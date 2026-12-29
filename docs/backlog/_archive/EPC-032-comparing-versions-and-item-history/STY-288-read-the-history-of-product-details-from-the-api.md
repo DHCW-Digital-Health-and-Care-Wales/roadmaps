@@ -1,9 +1,9 @@
 # STY-288: Read the history of product details from the API
 
-- **Status**: Proposed — what the history holds is agreed
+- **Status**: Done
 - **Type**: Feature
 - **Area**: API + Docs
-- **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
+- **Epic**: [EPC-032-comparing-versions-and-item-history](../../EPC-032-comparing-versions-and-item-history/README.md)
 - **Depends on**: STY-281 (hard)
 - **Binding ADRs**: ADR-015 §History, §STY-147 amendments, §CHO-134 amendments; ADR-017;
   ADR-019 §What members and assigned leads may do
@@ -69,3 +69,53 @@ _Audited at `e7dd73190`._
 - Product details are `entity_type = 'roadmap'`. Its rows also cover `slug`, `short_name`,
   `last_updated` and `retired_at`, and `published` before migration `0011`, which S5 leaves
   out.
+
+## Delivery
+
+No page uses this yet, and nothing the editor or the public site reads or writes has changed.
+There is no migration.
+
+### Observations
+
+- **As quick as an item's history.** On a roadmap whose vision and title changed in 1,000 saves,
+  a page of 100 takes 0.04 s, the newest or the oldest. So does the whole history of one whose
+  1,000 saves nearly all changed **Last updated** alone. Either takes 0.4 s on tables PostgreSQL
+  has not analysed yet.
+
+### Text saved in error
+
+Members can now read each value a save gave the product details, so ADR-015 _STY-288
+amendments_ add the roadmap's own rows to the manual fix that stands in for `content:redact`.
+
+### Contract for dependents
+
+`GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/product-details/history`, for any active
+member. The types are `ProductDetailsHistoryResponse` and those it names in
+`@roadmaps/api-types`. Its pages, `limit`, `beforeRevision`, each save's `snapshot`, and
+`hadWelsh` are an item's (`STY-281`, _Contract for dependents_). What differs for `STY-289`:
+
+- **`change.kind`** is `created` or `edited`. The last page always ends with the `created` save,
+  so there is always a history. It has the whole `details`: `title`, `family`, `category`,
+  `statusLabel`, `productLead`, `vision` and `serviceDescription`, as a saved version's own
+  `roadmap` gives them, `null` where there was none.
+- **An `edited` change** has `texts`, `family`, `category` and `productLead`. At least one has
+  something in it. `family`, `category` and `productLead` are `null` where the save left them
+  alone; otherwise each has `before` and `after`, either of which may be `null` for none.
+- **Each of `texts` is one language of one text**, as an item's, with `field` `title`,
+  `statusLabel`, `vision` or `serviceDescription`. The product lead isn't among them, having no
+  language.
+- **What is never given**: **Last updated**, the short name, and retiring or publishing the
+  roadmap. A save that changed nothing else isn't listed, so the newest save here may be older
+  than the latest draft.
+- **`404`** answers any roadmap the caller can't see.
+
+### Scenario evidence
+
+Tests are in `apps/api/tests/integration/`.
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S3 | `test_product_details_history.py` (`test_a_long_history_comes_a_page_at_a_time`) |
+| S4 | `test_authorisation.py` (the route's `CALL_SPECS` entry, `test_a_product_details_history_is_isolated_across_tenants`); `test_product_details_history.py` (`test_a_retired_roadmap_hides_its_history_from_who_may_not_edit_it`, `test_a_history_gives_a_job_s_save_no_reference_to_it`) |
+| S5 | `test_product_details_history.py` (`test_a_history_lists_each_save_that_changed_the_product_details`, `test_a_history_leaves_out_the_published_flag_kept_before_publications`, `test_a_changed_text_says_whether_it_had_welsh_before_or_after_the_save`) |

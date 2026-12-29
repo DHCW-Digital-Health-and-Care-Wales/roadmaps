@@ -747,6 +747,13 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
             f"/roadmaps/{UNASSIGNED_A_ID}/items/{data.item_a_id}/history"
         ),
     ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/product-details/history"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda data: (
+            f"/api/v1/tenants/{data.tenant_a_slug}"
+            f"/roadmaps/{UNASSIGNED_A_ID}/product-details/history"
+        ),
+    ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/snapshots"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}/snapshots",
@@ -1709,6 +1716,25 @@ def test_an_item_s_history_is_isolated_across_tenants(
             assert status(roadmap_b_id, item_b_id) == 200
             assert status(UNASSIGNED_A_ID, authz_data.item_a_id) == 404
             assert status(roadmap_b_id, authz_data.item_a_id) == 404
+
+
+def test_a_product_details_history_is_isolated_across_tenants(
+    authz_app: FastAPI, authz_data: AuthzFixture, worker_database: str
+) -> None:
+    """STY-288 S4: a member of one tenant names another's roadmap under their own."""
+    with harness.admin_session(worker_database) as session:
+        roadmap_b_id = seeding.roadmap(session, authz_data.tenant_b_id, "roadmap-b-history").id
+        session.commit()
+
+    with TestClient(authz_app) as client:
+        for caller in (authz_data.admin_b, authz_data.multi_ab):
+            _set_principal(authz_app, caller)
+            for roadmap_id, status in ((roadmap_b_id, 200), (UNASSIGNED_A_ID, 404)):
+                response = client.get(
+                    f"/api/v1/tenants/{authz_data.tenant_b_slug}"
+                    f"/roadmaps/{roadmap_id}/product-details/history"
+                )
+                assert response.status_code == status
 
 
 # ---------------------------------------------------------------------------

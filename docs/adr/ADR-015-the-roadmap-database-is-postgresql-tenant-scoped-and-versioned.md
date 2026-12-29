@@ -1,11 +1,11 @@
 # ADR-015: The roadmap database is PostgreSQL 18, scoped by tenant and keeping every version
 
 - Status: Accepted (owner, 2026-11-20, three reviews and grilling rounds 1–7)
-- Date: 2026-11-20 (last amended 2026-12-28, STY-281)
+- Date: 2026-11-20 (last amended 2026-12-29, STY-288)
 
 ## Binding rules
 
-_Synced through: STY-281 amendments; sections below are authoritative on conflict._
+_Synced through: STY-288 amendments; sections below are authoritative on conflict._
 
 - **Engine**: PostgreSQL 18 (`europe-west2`, UK backups/PITR), `uuidv7()` keys;
   personal data once in `people` (pseudonymisable); tests use real PostgreSQL as
@@ -63,7 +63,8 @@ _Synced through: STY-281 amendments; sections below are authoritative on conflic
   `change_sets` (including `note` of every kind), `snapshots`, non-secret/non-PII
   `change_summaries` are append-only (`TRUNCATE` revoked; DB-checked `content:redact` sole
   rewrite, `request_hash` alongside other hashed inputs); `note` never enters logs
-  or error `params`. Interim owner redaction also rewrites item `change_summaries`.
+  or error `params`. Interim owner redaction also rewrites
+  item/product-detail `change_summaries`.
 - **Snapshots**: Commit routines build JSONB snapshots by list key (`'lists'` v4, no
   `tags`; none from `publish`/`unpublish`/`access` or tag-only/empty `'lists'`: read
   latest `<= lists_revision`). Tag history: `change_summaries` alone. Live-only item-ID
@@ -1305,6 +1306,19 @@ covers is unchanged.
   application's roles, so it is an owner-level database fix, as one for `change_sets.note`
   is. Accepting that manual procedure, or shipping `content:redact`, still belongs before
   cut-over (`EPC-028`).
+
+### STY-288 amendments
+
+From `STY-288` (2026-12-29). It extends _STY-281 amendments_ to the product details; the rest
+stands.
+
+- **The product details' `change_summaries` values are readable by every active member too**
+  (_History_): `GET …/roadmaps/{roadmapId}/product-details/history` returns the `old_value` and
+  `new_value` of the roadmap's own rows for its title, status, product lead, vision, service
+  description, family and category, and all of these from the row of the save that created it.
+- **Until `content:redact` ships, the manual fix rewrites those rows as well**: each
+  `old_value` and `new_value` of a `'roadmap'` row holding the withdrawn text, its `'added'`
+  row's included, in the same way and at the same point as an item's.
 
 ## Consequences
 

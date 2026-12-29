@@ -104,6 +104,14 @@ export type CategoriesResponse = {
 };
 
 /**
+ * CategoryChangeResponse
+ */
+export type CategoryChangeResponse = {
+    after: RoadmapCategoryResponse | null;
+    before: RoadmapCategoryResponse | null;
+};
+
+/**
  * ChangeCategoryRequest
  *
  * A change to the name, in either language or both.
@@ -290,6 +298,14 @@ export type FamiliesResponse = {
      * Families
      */
     families: Array<RoadmapFamilyResponse>;
+};
+
+/**
+ * FamilyChangeResponse
+ */
+export type FamilyChangeResponse = {
+    after: RoadmapFamilyResponse | null;
+    before: RoadmapFamilyResponse | null;
 };
 
 /**
@@ -1021,6 +1037,129 @@ export type OrganisationsResponse = {
  * Permission
  */
 export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-any' | 'roadmaps:publish' | 'tags:edit' | 'lists:edit' | 'members:manage' | 'assignments:manage' | 'content:redact' | 'tenant:settings';
+
+/**
+ * ProductDetailsCreatedResponse
+ *
+ * The product details as the save that created the roadmap left them.
+ */
+export type ProductDetailsCreatedResponse = {
+    details: ProductDetailsResponse;
+    /**
+     * Kind
+     */
+    kind: 'created';
+};
+
+/**
+ * ProductDetailsEditedResponse
+ *
+ * What a save changed on the product details: at least one of these.
+ */
+export type ProductDetailsEditedResponse = {
+    category: CategoryChangeResponse | null;
+    family: FamilyChangeResponse | null;
+    /**
+     * Kind
+     */
+    kind: 'edited';
+    productLead: ProductLeadChangeResponse | null;
+    /**
+     * Texts
+     */
+    texts: Array<ProductTextChangeResponse>;
+};
+
+/**
+ * ProductDetailsHistoryResponse
+ *
+ * The saves that changed the product details, newest first, a page at a time.
+ */
+export type ProductDetailsHistoryResponse = {
+    /**
+     * Nextbeforerevision
+     */
+    nextBeforeRevision: number | null;
+    /**
+     * Saves
+     */
+    saves: Array<ProductDetailsSaveResponse>;
+};
+
+/**
+ * ProductDetailsResponse
+ *
+ * What a comparison counts as product details: never **Last updated** or the short name.
+ */
+export type ProductDetailsResponse = {
+    category: RoadmapCategoryResponse | null;
+    family: RoadmapFamilyResponse | null;
+    /**
+     * Productlead
+     */
+    productLead: string | null;
+    serviceDescription: LocalisedTextResponse | null;
+    statusLabel: LocalisedTextResponse | null;
+    title: LocalisedTextResponse;
+    vision: LocalisedTextResponse | null;
+};
+
+/**
+ * ProductDetailsSaveResponse
+ *
+ * A save that changed the product details: its saved version, and how.
+ */
+export type ProductDetailsSaveResponse = {
+    /**
+     * Change
+     */
+    change: ({
+        kind: 'created';
+    } & ProductDetailsCreatedResponse) | ({
+        kind: 'edited';
+    } & ProductDetailsEditedResponse);
+    snapshot: RoadmapSnapshotResponse;
+};
+
+/**
+ * ProductLeadChangeResponse
+ */
+export type ProductLeadChangeResponse = {
+    /**
+     * After
+     */
+    after: string | null;
+    /**
+     * Before
+     */
+    before: string | null;
+};
+
+/**
+ * ProductTextChangeResponse
+ *
+ * One language of a text, before and after the save; `null` where it had none.
+ *
+ * `hadWelsh` is whether the text had Welsh before or after the save.
+ */
+export type ProductTextChangeResponse = {
+    /**
+     * After
+     */
+    after: string | null;
+    /**
+     * Before
+     */
+    before: string | null;
+    field: ProductTextField;
+    /**
+     * Hadwelsh
+     */
+    hadWelsh: boolean;
+    language: TextLanguage;
+};
+
+export type ProductTextField = 'title' | 'statusLabel' | 'vision' | 'serviceDescription';
 
 /**
  * PublishRoadmapRequest
@@ -3555,6 +3694,46 @@ export type ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHis
 };
 
 export type ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponse = ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponses[keyof ListItemHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsItemIdHistoryGetResponses];
+
+export type ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Beforerevision
+         */
+        beforeRevision?: number | null;
+    };
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/product-details/history';
+};
+
+export type ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetError = ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetErrors[keyof ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetErrors];
+
+export type ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProductDetailsHistoryResponse;
+};
+
+export type ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetResponse = ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetResponses[keyof ListProductDetailsHistoryApiV1TenantsTenantSlugRoadmapsRoadmapIdProductDetailsHistoryGetResponses];
 
 export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostData = {
     body: PublishRoadmapRequest;

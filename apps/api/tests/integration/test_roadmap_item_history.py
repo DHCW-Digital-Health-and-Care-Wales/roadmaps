@@ -5,128 +5,27 @@ Through the real app over PostgreSQL, whose triggers write the `change_summaries
 its pages, and a retired roadmap refused before its item is looked up.
 """
 
-import itertools
 import uuid
-from collections.abc import Generator, Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any
 
 import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, select
-from sqlalchemy.orm import Session
 
-from roadmaps_api.authz import ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ItemOrganisation, ItemTag, RoadmapItem, Tag
 from tests import harness, seeding
-from tests.seeding import TEST_SEED
-from tests.support import before_first, make_principal, statements_run
-from tools.seed.factories import (
-    ChangeSetRequest,
-    internal_roadmap_change_set,
-    person_roadmap_change_set,
+from tests.roadmap_histories import (
+    JOB_ACTOR_REF,
+    HistoryCaller,
+    HistoryFixture,
+    seed_history_fixture,
 )
-
-JOB_ACTOR_REF: Final = "platform-job-exec-281"
-
-
-@dataclass(frozen=True)
-class Env:
-    alpha: uuid.UUID
-    people: dict[str, uuid.UUID]
-    emails: tuple[str, ...]
-    roadmap: uuid.UUID
-    other: uuid.UUID
-    tag: uuid.UUID
-    organisation: uuid.UUID
-    _keys: Iterator[int] = field(default_factory=itertools.count)
-
-    @contextmanager
-    def save(
-        self,
-        session: Session,
-        *,
-        by: str = "lead",
-        roadmap: uuid.UUID | None = None,
-        note: str | None = None,
-    ) -> Generator[None]:
-        """A `'save'` by the person, of the writes in its block."""
-        with person_roadmap_change_set(
-            session,
-            self.alpha,
-            self.people[by],
-            roadmap or self.roadmap,
-            ChangeSetRequest.seeded(TEST_SEED, f"save-{next(self._keys)}", note=note),
-            kind="save",
-        ):
-            yield
-            session.flush()
-
-    def add_item(
-        self,
-        session: Session,
-        placement: str = "now",
-        position: int = 1,
-        *,
-        roadmap: uuid.UUID | None = None,
-        **fields: Any,  # noqa: ANN401 - any of `seeding.roadmap_item`'s
-    ) -> uuid.UUID:
-        return seeding.roadmap_item(
-            session, self.alpha, roadmap or self.roadmap, placement, position, **fields
-        ).id
+from tests.support import before_first, statements_run
 
 
-@pytest.fixture
-def env(database_url: str, worker_database: str) -> Env:  # noqa: ARG001 - empties the tables
-    with harness.admin_session(worker_database) as session:
-        alpha = seeding.tenant(session, "alpha").id
-        roles = {
-            "admin": ShippedRoleKey.ADMIN,
-            "lead": ShippedRoleKey.PRODUCT_LEAD,
-            "other_lead": ShippedRoleKey.PRODUCT_LEAD,
-            "viewer": ShippedRoleKey.VIEWER,
-        }
-        seeded = {name: seeding.person(session, name) for name in roles}
-        people = {name: person.id for name, (person, _identity) in seeded.items()}
-        roadmap = seeding.roadmap(session, alpha, "roadmap").id
-        other = seeding.roadmap(session, alpha, "other").id
-        with seeding.access_change_set(session, alpha, "access"):
-            shipped = seeding.shipped_roles(session, alpha)
-            for name, role in roles.items():
-                seeding.membership(session, alpha, people[name], shipped[role].id)
-            seeding.roadmap_assignment(session, alpha, roadmap, people["lead"])
-        with seeding.lists_change_set(session, alpha, "lists"):
-            tag = seeding.tag(session, alpha, "Old name").id
-            organisation = seeding.organisation(session, alpha, "ORG").id
-        emails = tuple(identity.email for _person, identity in seeded.values())
-        session.commit()
-    return Env(
-        alpha=alpha,
-        people=people,
-        emails=emails,
-        roadmap=roadmap,
-        other=other,
-        tag=tag,
-        organisation=organisation,
-    )
-
-
-@dataclass(frozen=True)
-class Caller:
-    """Reads alpha's API as one of its people."""
-
-    app: FastAPI
-    client: TestClient
-    env: Env
-
-    def get(self, path: str, *, by: str = "viewer") -> httpx2.Response:
-        principal = make_principal(self.env.people[by])
-        self.app.dependency_overrides[get_current_principal] = lambda: principal
-        return self.client.get(f"/api/v1/tenants/alpha/roadmaps/{path}")
-
+class Caller(HistoryCaller):
     def history(
         self,
         item: uuid.UUID,
@@ -135,29 +34,24 @@ class Caller:
         roadmap: uuid.UUID | None = None,
         by: str = "viewer",
     ) -> httpx2.Response:
-        return self.get(
-            f"{roadmap or self.env.roadmap}/items/{item}/history{query}",
-            by=by,
-        )
+        return self.get(self._path(item, roadmap) + query, by=by)
 
     def saves(
         self, item: uuid.UUID, *, roadmap: uuid.UUID | None = None, limit: int = 100
     ) -> list[dict[str, Any]]:
-        """The item's whole history, `limit` saves to a page."""
-        saves: list[dict[str, Any]] = []
-        cursor = ""
-        while True:
-            response = self.history(item, f"?limit={limit}{cursor}", roadmap=roadmap)
-            assert response.status_code == 200, response.text
-            page = response.json()
-            saves += page["saves"]
-            if page["nextBeforeRevision"] is None:
-                return saves
-            cursor = f"&beforeRevision={page['nextBeforeRevision']}"
+        return self.all_saves(self._path(item, roadmap), limit=limit)
+
+    def _path(self, item: uuid.UUID, roadmap: uuid.UUID | None) -> str:
+        return f"{roadmap or self.env.roadmap}/items/{item}/history"
 
 
 @pytest.fixture
-def caller(app: FastAPI, client: TestClient, env: Env) -> Caller:
+def env(database_url: str, worker_database: str) -> HistoryFixture:  # noqa: ARG001 - empties the tables
+    return seed_history_fixture(worker_database)
+
+
+@pytest.fixture
+def caller(app: FastAPI, client: TestClient, env: HistoryFixture) -> Caller:
     return Caller(app, client, env)
 
 
@@ -199,7 +93,7 @@ def _text(field: str, before: str | None, after: str | None, **rest: Any) -> dic
 
 
 def test_a_history_lists_each_save_that_changed_the_item(
-    caller: Caller, env: Env, worker_database: str
+    caller: Caller, env: HistoryFixture, worker_database: str
 ) -> None:
     """S1: each save's version, author, note and exact changes; no other save, nor an order."""
     with harness.admin_session(worker_database) as session:
@@ -296,19 +190,11 @@ def test_a_history_lists_each_save_that_changed_the_item(
 
 
 def test_a_history_gives_a_job_s_save_no_reference_to_it(
-    caller: Caller, env: Env, worker_database: str
+    caller: Caller, env: HistoryFixture, worker_database: str
 ) -> None:
     """S4: a job's save says only that a job made it."""
     with harness.admin_session(worker_database) as session:
-        with internal_roadmap_change_set(
-            session,
-            env.alpha,
-            env.roadmap,
-            ChangeSetRequest.seeded(TEST_SEED, "job"),
-            kind="save",
-            actor_kind="platform_job",
-            actor_ref=JOB_ACTOR_REF,
-        ):
+        with env.job_save(session):
             item = env.add_item(session)
         session.commit()
 
@@ -320,7 +206,7 @@ def test_a_history_gives_a_job_s_save_no_reference_to_it(
 
 
 def test_a_tag_or_organisation_taken_away_is_a_change_to_the_item(
-    caller: Caller, env: Env, worker_database: str
+    caller: Caller, env: HistoryFixture, worker_database: str
 ) -> None:
     with harness.admin_session(worker_database) as session:
         with env.save(session):
@@ -344,7 +230,7 @@ def test_a_tag_or_organisation_taken_away_is_a_change_to_the_item(
 
 @pytest.mark.parametrize("limit", [100, 1])
 def test_a_changed_text_says_whether_it_had_welsh_before_or_after_the_save(
-    caller: Caller, env: Env, worker_database: str, limit: int
+    caller: Caller, env: HistoryFixture, worker_database: str, limit: int
 ) -> None:
     """S1, D6: from its Welsh in that save, else before it, back to its latest adding.
 
@@ -402,7 +288,9 @@ def test_a_changed_text_says_whether_it_had_welsh_before_or_after_the_save(
     ]
 
 
-def test_a_history_is_one_roadmap_s_alone(caller: Caller, env: Env, worker_database: str) -> None:
+def test_a_history_is_one_roadmap_s_alone(
+    caller: Caller, env: HistoryFixture, worker_database: str
+) -> None:
     """S2: an id two roadmaps have held names an item of each, whose Welsh is its own too."""
     item = uuid.uuid7()
     with harness.admin_session(worker_database) as session:
@@ -431,7 +319,7 @@ def test_a_history_is_one_roadmap_s_alone(caller: Caller, env: Env, worker_datab
 
 
 def test_a_long_history_comes_a_page_at_a_time(
-    caller: Caller, env: Env, worker_database: str
+    caller: Caller, env: HistoryFixture, worker_database: str
 ) -> None:
     """S3: each save once, though someone saves between pages and as one is read."""
     with harness.admin_session(worker_database) as session:
@@ -473,7 +361,7 @@ def test_a_long_history_comes_a_page_at_a_time(
 
 
 def test_a_retired_roadmap_hides_its_items_histories_from_who_may_not_edit_it(
-    caller: Caller, env: Env, worker_database: str
+    caller: Caller, env: HistoryFixture, worker_database: str
 ) -> None:
     """S4: `404` before the item is looked up."""
     with harness.admin_session(worker_database) as session:

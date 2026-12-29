@@ -178,6 +178,36 @@
         "title": "CategoriesResponse",
         "type": "object"
       },
+      "CategoryChangeResponse": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapCategoryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapCategoryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "CategoryChangeResponse",
+        "type": "object"
+      },
       "ChangeCategoryRequest": {
         "additionalProperties": false,
         "description": "A change to the name, in either language or both.",
@@ -565,6 +595,36 @@
           "families"
         ],
         "title": "FamiliesResponse",
+        "type": "object"
+      },
+      "FamilyChangeResponse": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapFamilyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapFamilyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "FamilyChangeResponse",
         "type": "object"
       },
       "FamilyColourChange": {
@@ -1809,6 +1869,309 @@
           "tenant:settings"
         ],
         "title": "Permission",
+        "type": "string"
+      },
+      "ProductDetailsCreatedResponse": {
+        "description": "The product details as the save that created the roadmap left them.",
+        "properties": {
+          "details": {
+            "$ref": "#/components/schemas/ProductDetailsResponse"
+          },
+          "kind": {
+            "const": "created",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "details"
+        ],
+        "title": "ProductDetailsCreatedResponse",
+        "type": "object"
+      },
+      "ProductDetailsEditedResponse": {
+        "description": "What a save changed on the product details: at least one of these.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryChangeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FamilyChangeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "edited",
+            "title": "Kind",
+            "type": "string"
+          },
+          "productLead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductLeadChangeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/ProductTextChangeResponse"
+            },
+            "title": "Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "texts",
+          "family",
+          "category",
+          "productLead"
+        ],
+        "title": "ProductDetailsEditedResponse",
+        "type": "object"
+      },
+      "ProductDetailsHistoryResponse": {
+        "description": "The saves that changed the product details, newest first, a page at a time.",
+        "properties": {
+          "nextBeforeRevision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextbeforerevision"
+          },
+          "saves": {
+            "items": {
+              "$ref": "#/components/schemas/ProductDetailsSaveResponse"
+            },
+            "title": "Saves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "saves",
+          "nextBeforeRevision"
+        ],
+        "title": "ProductDetailsHistoryResponse",
+        "type": "object"
+      },
+      "ProductDetailsResponse": {
+        "description": "What a comparison counts as product details: never **Last updated** or the short name.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapCategoryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapFamilyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productLead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productlead"
+          },
+          "serviceDescription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statusLabel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "family",
+          "category",
+          "statusLabel",
+          "productLead",
+          "vision",
+          "serviceDescription"
+        ],
+        "title": "ProductDetailsResponse",
+        "type": "object"
+      },
+      "ProductDetailsSaveResponse": {
+        "description": "A save that changed the product details: its saved version, and how.",
+        "properties": {
+          "change": {
+            "discriminator": {
+              "mapping": {
+                "created": "#/components/schemas/ProductDetailsCreatedResponse",
+                "edited": "#/components/schemas/ProductDetailsEditedResponse"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProductDetailsCreatedResponse"
+              },
+              {
+                "$ref": "#/components/schemas/ProductDetailsEditedResponse"
+              }
+            ],
+            "title": "Change"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/RoadmapSnapshotResponse"
+          }
+        },
+        "required": [
+          "snapshot",
+          "change"
+        ],
+        "title": "ProductDetailsSaveResponse",
+        "type": "object"
+      },
+      "ProductLeadChangeResponse": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "ProductLeadChangeResponse",
+        "type": "object"
+      },
+      "ProductTextChangeResponse": {
+        "description": "One language of a text, before and after the save; `null` where it had none.\n\n`hadWelsh` is whether the text had Welsh before or after the save.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "field": {
+            "$ref": "#/components/schemas/ProductTextField"
+          },
+          "hadWelsh": {
+            "title": "Hadwelsh",
+            "type": "boolean"
+          },
+          "language": {
+            "$ref": "#/components/schemas/TextLanguage"
+          }
+        },
+        "required": [
+          "field",
+          "language",
+          "before",
+          "after",
+          "hadWelsh"
+        ],
+        "title": "ProductTextChangeResponse",
+        "type": "object"
+      },
+      "ProductTextField": {
+        "enum": [
+          "title",
+          "statusLabel",
+          "vision",
+          "serviceDescription"
+        ],
         "type": "string"
       },
       "PublishRoadmapRequest": {
@@ -6715,6 +7078,85 @@
           }
         },
         "summary": "List Item History"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/product-details/history": {
+      "get": {
+        "description": "Pages the saves that changed a roadmap's product details, newest first (STY-288).\n\nThey go back to the save that created the roadmap, which gives the details as they were\nthen. **Last updated** is never given as a change, nor anything else a comparison leaves\nout, such as retiring the roadmap, and a save that changed nothing more is not among\nthem. A family or category has today's name. A retired roadmap answers `404` to all but\nwho may edit it, before its history is looked up.",
+        "operationId": "list_product_details_history_api_v1_tenants__tenantSlug__roadmaps__roadmapId__product_details_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforeRevision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Beforerevision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDetailsHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Product Details History"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish": {

@@ -35,6 +35,7 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { editRoadmap } from "../editing/pending-changes"
 import { tenantLinks } from "../navigation/workspace-links"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 
 const PUBLISHED_ID = "019b0000-0000-7000-8000-000000001001"
 const DRAFT_ID = "019b0000-0000-7000-8000-000000001002"
@@ -144,14 +145,8 @@ async function renderPage({
     roadmapItems: { [ROADMAP.id]: DRAFT.items },
     language,
     snapshotsRepositoryFor: () => ({
+      ...createInMemorySnapshotsRepository({ snapshots: [] }),
       getSnapshot,
-      listItemHistory: () => Promise.resolve({ status: "not-found" }),
-      listProductDetailsHistory: () => Promise.resolve({ status: "not-found" }),
-      listSnapshots: () =>
-        Promise.resolve({
-          status: "loaded",
-          page: { snapshots: [], nextBeforeRevision: null },
-        }),
     }),
   })
   return { ...rendered, getSnapshot }

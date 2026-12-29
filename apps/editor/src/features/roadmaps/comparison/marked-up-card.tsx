@@ -1,7 +1,6 @@
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { SavedItem } from "@/domain/roadmap/compare-versions"
 import { cn } from "@/lib/utils"
 
 import { CardTopRow } from "../components/card-top-row"
@@ -46,6 +45,7 @@ export function MarkedUpItemCard({
   const nameId = useId()
   const target = jump.targetProps(entry)
   const removed = entry.kind === "removed"
+  const item = itemOf(entry)
   return (
     <article
       aria-labelledby={nameId}
@@ -60,7 +60,10 @@ export function MarkedUpItemCard({
     >
       <CardTopRow
         corner={
-          <ItemHistoryButton item={itemOf(entry)} onOpen={onOpenHistory} />
+          <HistoryButton
+            subject={{ kind: "item", id: item.id, title: item.title }}
+            onOpen={onOpenHistory}
+          />
         }
       >
         <h3
@@ -90,16 +93,6 @@ export function MarkedUpItemCard({
       )}
     </article>
   )
-}
-
-function ItemHistoryButton({
-  item: { id, title },
-  onOpen,
-}: {
-  item: SavedItem
-  onOpen: OpenHistory
-}) {
-  return <HistoryButton subject={{ kind: "item", id, title }} onOpen={onOpen} />
 }
 
 function ChangeLabels({ entry }: { entry: MarkedUpCard["entry"] }) {
@@ -155,32 +148,27 @@ export function MarkedUpProductDetails({
 }) {
   const { t } = useTranslation()
   const nameId = useId()
-  const { edited } = entry
   const history = (
     <HistoryButton subject={{ kind: "product" }} onOpen={onOpenHistory} />
   )
-  const sameFields = same && (
-    <ComparedFieldList fields={same.fields} of="product" />
-  )
-  const samePanel = same && (
-    <SamePanel
-      panelId={same.panelId}
-      label={
-        edited
-          ? t("roadmaps.comparison.same.fields", { count: same.fields.length })
-          : t("roadmaps.comparison.same.productDetails")
-      }
-      panels={panels}
-      inCard={edited}
-    >
-      {edited ? (
-        sameFields
-      ) : (
-        <CardTopRow corner={history}>{sameFields}</CardTopRow>
-      )}
-    </SamePanel>
-  )
-  if (!edited) return samePanel
+  if (!entry.edited) {
+    return (
+      same && (
+        <SamePanel
+          panelId={same.panelId}
+          label={t("roadmaps.comparison.same.productDetails")}
+          panels={panels}
+        >
+          {/* Keeps the button off the row that closes the panel. */}
+          <div className="pt-2">
+            <CardTopRow corner={history}>
+              <ComparedFieldList fields={same.fields} of="product" />
+            </CardTopRow>
+          </div>
+        </SamePanel>
+      )
+    )
+  }
   const target = jump.targetProps(entry)
   return (
     <section
@@ -201,7 +189,18 @@ export function MarkedUpProductDetails({
         <EditedLabel />
       </div>
       <ComparedFieldList fields={fields} of="product" />
-      {samePanel}
+      {same && (
+        <SamePanel
+          panelId={same.panelId}
+          label={t("roadmaps.comparison.same.fields", {
+            count: same.fields.length,
+          })}
+          panels={panels}
+          inCard
+        >
+          <ComparedFieldList fields={same.fields} of="product" />
+        </SamePanel>
+      )}
     </section>
   )
 }
@@ -227,7 +226,12 @@ export function MarkedUpSameItemsPanel({
         {items.map(({ item, title, fields }) => (
           <li key={item.id} className={CARD_CLASSES}>
             <CardTopRow
-              corner={<ItemHistoryButton item={item} onOpen={onOpenHistory} />}
+              corner={
+                <HistoryButton
+                  subject={{ kind: "item", id: item.id, title: item.title }}
+                  onOpen={onOpenHistory}
+                />
+              }
             >
               <h3 className={CARD_TITLE_CLASSES}>
                 <MarkedWords words={title.words} written={title.language} />

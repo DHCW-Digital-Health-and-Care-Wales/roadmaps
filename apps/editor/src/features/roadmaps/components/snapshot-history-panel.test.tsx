@@ -33,6 +33,7 @@ import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { expectOpeningFocus } from "../testing/opening-focus"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 
 const ROADMAP_UUID = "c0ffee00-0000-4000-8000-000000000010"
 const SNAP_DEC_14 = "019b0000-0000-7000-8000-000000001006"
@@ -124,6 +125,7 @@ function makeRepo(options: {
 }): RoadmapSnapshotsRepository {
   const details = options.details ?? new Map<string, ReadSnapshotOutcome>()
   return {
+    ...createInMemorySnapshotsRepository({ snapshots: [] }),
     getSnapshot: (_roadmap, snapshotId) =>
       Promise.resolve(details.get(snapshotId) ?? { status: "not-found" }),
     listSnapshots: (_roadmap, listOptions) =>
@@ -133,8 +135,6 @@ function makeRepo(options: {
             status: "loaded",
             page: { snapshots: [], nextBeforeRevision: null },
           }),
-    listItemHistory: () => Promise.resolve({ status: "not-found" }),
-    listProductDetailsHistory: () => Promise.resolve({ status: "not-found" }),
   }
 }
 

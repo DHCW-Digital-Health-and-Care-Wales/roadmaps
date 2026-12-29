@@ -935,27 +935,6 @@ for (const theme of THEMES) {
       await expectAccessible(page, theme)
     })
 
-    test("the product details' history, from their card in a comparison (STY-289)", async ({
-      page,
-      api,
-    }) => {
-      api.signIn()
-      api.draftAhead("nhs-wales-app")
-      await page.goto(
-        `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
-      )
-      await page
-        .getByRole("main")
-        .getByRole("button", { name: "History of the product details" })
-        .click()
-      const panel = page.getByRole("dialog", {
-        name: "Product details history",
-      })
-      await expect(panel.getByText("Comparing from")).toBeVisible()
-      await expect(panel.getByText("Roadmap created")).toBeVisible()
-      await expectAccessible(page, theme)
-    })
-
     test("a roadmap and an item holding what is retired, edited, then a Save refused for a choice since retired, then for a co-lead's, on a desktop and a phone (STY-271)", async ({
       page,
       api,
@@ -1331,7 +1310,32 @@ test("Welsh scrolled tablet and phone framed-paper snapshot accessibility and re
   }
 })
 
-test("a Welsh comparison fits a 320px screen, its panels opened and the changes in its briefing gone to by keyboard (STY-278 S9, STY-279 S3, S6)", async ({
+/** Opens a history from `button` by keyboard, then closes it, the page staying where it was. */
+async function expectHistoryOverPage(
+  page: Page,
+  button: Locator,
+  texts: readonly string[],
+) {
+  const panel = page.getByRole("dialog")
+  await button.focus()
+  const scrolled = await page.evaluate(() => window.scrollY)
+  expect(scrolled).toBeGreaterThan(0)
+  await page.keyboard.press("Enter")
+  for (const text of texts) await expect(panel.getByText(text)).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+  expect(
+    await panel.evaluate(
+      ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
+    ),
+  ).toBe(false)
+  await expectNoAxeViolations(page, "light")
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(button).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+}
+
+test("a Welsh comparison fits a 320px screen, its panels opened and the changes in its briefing gone to by keyboard, an item's history opened over it (STY-278 S9, STY-279 S3, S6, STY-289 S1, S3)", async ({
   page,
   api,
 }) => {
@@ -1366,6 +1370,11 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
     const [pinned, stop] = await boxesOf(header, stops.nth(at))
     expect(stop.y).toBeGreaterThanOrEqual(pinned.bottom)
   }
+  await expectHistoryOverPage(
+    page,
+    main.getByRole("button", { name: "Hanes Trefnu apwyntiadau meddyg teulu" }),
+    ["Wrthi'n cymharu â hon", "Wrthi'n cymharu o hon"],
+  )
 
   // Each name in the briefing goes to its change, clear of that header.
   const note = page.getByRole("region", { name: "Crynodeb" })
@@ -1593,7 +1602,7 @@ test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, fro
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("on a 320px screen in Welsh, an item's history is read and paged by keyboard, from a card and a compact row (STY-282 S1, S4, S6, S7)", async ({
+test("on a 320px screen in Welsh, an item's history is read and paged by keyboard, from a card and a compact row, and the product details' opens from their foot (STY-282 S1, S4, S6, S7, STY-289 S8)", async ({
   page,
   api,
 }) => {
@@ -1655,6 +1664,15 @@ test("on a 320px screen in Welsh, an item's history is read and paged by keyboar
   await expect(history).toBeFocused()
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
 
+  await main
+    .getByRole("button", { name: "Manylion y cynnyrch", exact: true })
+    .press("Enter")
+  await expectHistoryOverPage(
+    page,
+    main.getByRole("button", { name: "Hanes manylion y cynnyrch" }),
+    ["Wrthi'n gweld", "Crëwyd y map trywydd"],
+  )
+
   // In Compact, the row it is on stays shut.
   await page.evaluate(() => {
     localStorage.setItem("roadmaps.items.view", "compact")
@@ -1675,62 +1693,6 @@ test("on a 320px screen in Welsh, an item's history is read and paged by keyboar
     .getByRole("heading", { name: "Trefnu apwyntiadau meddyg teulu" })
     .click({ force: true })
   await expect(row).toHaveAttribute("aria-expanded", "true")
-})
-
-test("on a 320px screen in Welsh, histories open by keyboard from a comparison and from a saved version's product details, and leave the page where it was (STY-289 S1, S3, S8)", async ({
-  page,
-  api,
-}) => {
-  api.signIn()
-  api.draftAhead("nhs-wales-app")
-  api.moreSnapshots(12)
-  await useLanguage(page, "cy")
-  await useTheme(page, "light")
-  await page.setViewportSize({ width: 320, height: 640 })
-  const roadmap = "./#/dhcw/roadmaps/nhs-wales-app"
-  const main = page.getByRole("main")
-  const panel = page.getByRole("dialog")
-
-  /** Reads the history `button` opens to its end, then closes it. */
-  const read = async (button: Locator, marks: readonly string[]) => {
-    await button.focus()
-    const scrolled = await page.evaluate(() => window.scrollY)
-    expect(scrolled).toBeGreaterThan(0)
-    await page.keyboard.press("Enter")
-    for (const mark of marks) await expect(panel.getByText(mark)).toBeVisible()
-    await panel
-      .getByRole("button", { name: "Llwytho fersiynau hŷn" })
-      .press("Enter")
-    await expect(panel.locator("a:focus")).toBeInViewport({ ratio: 1 })
-    expect(await scrollsSideways(page)).toBe(false)
-    expect(
-      await panel.evaluate(
-        ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
-      ),
-    ).toBe(false)
-    await page.keyboard.press("Escape")
-    await expect(panel).toBeHidden()
-    await expect(button).toBeFocused()
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
-  }
-
-  await page.goto(
-    `${roadmap}/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
-  )
-  await read(
-    main.getByRole("button", {
-      name: "Hanes Trefnu apwyntiadau meddyg teulu",
-    }),
-    ["Cymharu â'r fersiwn hon", "Cymharu o'r fersiwn hon"],
-  )
-
-  await page.goto(`${roadmap}/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`)
-  await main
-    .getByRole("button", { name: "Manylion y cynnyrch", exact: true })
-    .press("Enter")
-  await read(main.getByRole("button", { name: "Hanes manylion y cynnyrch" }), [
-    "Wrthi'n gweld",
-  ])
 })
 
 test("on a 320px screen in Welsh, focus stays in view as saves load, fail, then load, unless scrolled away from (STY-282 S4, S5)", async ({

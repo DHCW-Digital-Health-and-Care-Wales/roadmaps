@@ -14,9 +14,9 @@ import { useSnapshotsRepository } from "../snapshots-repository-context"
 import type { HistorySubject } from "./use-history-panel"
 
 /**
- * Reads the saves that changed an item or the product details, keeping the pages already loaded while the session
- * is expired. Each opening reads them afresh, and nothing is kept once the panel closes. A
- * refused read checks the session, as `useRoadmapSnapshots` does.
+ * Reads the saves that changed an item or the product details, keeping the pages already
+ * loaded while the session is expired. Each opening reads them afresh, and nothing is kept
+ * once the panel closes. A refused read checks the session, as `useRoadmapSnapshots` does.
  */
 export function useHistory(
   roadmap: Pick<Roadmap, "id" | "itemsLocation">,

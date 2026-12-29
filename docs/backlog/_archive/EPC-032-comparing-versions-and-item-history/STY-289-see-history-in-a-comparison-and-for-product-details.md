@@ -69,11 +69,12 @@ Nothing the editor or the public site writes has changed.
   offers no history.
 - **Each compared version waits by itself for the saves around it.** Both dates open their
   version, since neither is the page being read.
-- **A struck card's History isn't struck.** `CardTopRow` keeps the button beside the title, out of
-  the struck text, on the shared draft's cards too.
+- **A removed item's History isn't struck.** `CardTopRow` keeps whatever is in a card's corner out
+  of its struck text. The shared draft's own cards still have no History.
 - **At the foot of Product details, a phone shows History as its icon alone**, as in the mock-up.
-- **The Welsh marks are "Cymharu o'r fersiwn hon" and "Cymharu â'r fersiwn hon"**, for a Welsh
-  speaker to check with the rest of the history's copy.
+- **The Welsh marks are "Wrthi'n cymharu o hon" and "Wrthi'n cymharu â hon"**, a state like
+  **Viewing**'s "Wrthi'n gweld", since "Cymharu â'r fersiwn hon" already names the link that
+  starts a comparison. A Welsh speaker should check them.
 
 ### Contract for dependents
 
@@ -98,7 +99,7 @@ For the cards in `STY-280` and `STY-290`. Paths are under
   `editedProductFields` turns a save of the product details into marked fields, without
   **Last updated**.
 - **In a test**, `FakeApi` serves the history of the NHS Wales App's product details as well as its
-  items'.
+  items', those only in its published version included.
 
 ### Scenario evidence
 
@@ -108,6 +109,6 @@ For the cards in `STY-280` and `STY-290`. Paths are under
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `page` (`opens from a changed, a removed and an unchanged item's card, and gives focus back`, `strikes a removed item's words, and not its History`, and a change of person); `accessibility` (a phone's icon, and the page's scroll position) |
+| S1 | `page` (`opens from a changed, a removed and an unchanged item's card, never struck, and gives focus back`, and a change of person); `accessibility` (a phone's icon, and the page's scroll position) |
 | S3 | `history-entries.test.ts` (`places each version compared as the saves around it load, and marks which it is`); `page` (`marks both versions, each once the saves around it load, and opens either`); `STY-282` S3 (**Viewing**) |
-| S8 | `page` (_Product details history_, on both pages and in Welsh); `compared-fields.test.ts`; `api-roadmap-snapshots-repository.test.ts` (`listProductDetailsHistory`); `accessibility` (axe in both themes, and 320 px in Welsh by keyboard); `viewing-roadmap-snapshots.spec.ts` (against the real API) |
+| S8 | `page` (_Product details history_, on both pages and in Welsh); `compared-fields.test.ts`; `api-roadmap-snapshots-repository.test.ts` (`listProductDetailsHistory`); `accessibility` (320 px in Welsh by keyboard); `viewing-roadmap-snapshots.spec.ts` (against the real API) |

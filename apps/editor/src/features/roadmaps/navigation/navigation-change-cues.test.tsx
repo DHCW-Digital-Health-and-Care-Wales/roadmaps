@@ -31,6 +31,7 @@ import {
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 
 // STY-219: API-mode navigation cues, counts, closed-family summaries, icon-free rail,
 // narrowed changes filter with spelled-out reasons, snapshot draft link, focus rescue,
@@ -820,17 +821,8 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       authState: apiConnected(huwViewerSession),
       path: `/dhcw/roadmaps/nhs-wales-app/snapshots/${snapId}`,
       repository,
-      snapshotsRepositoryFor: () => ({
-        getSnapshot: () => Promise.resolve({ status: "not-found" }),
-        listItemHistory: () => Promise.resolve({ status: "not-found" }),
-        listProductDetailsHistory: () =>
-          Promise.resolve({ status: "not-found" }),
-        listSnapshots: () =>
-          Promise.resolve({
-            status: "loaded",
-            page: { snapshots: [], nextBeforeRevision: null },
-          }),
-      }),
+      snapshotsRepositoryFor: () =>
+        createInMemorySnapshotsRepository({ snapshots: [] }),
     })
 
     const nav = within(navigation())

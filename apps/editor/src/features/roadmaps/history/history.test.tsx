@@ -119,7 +119,7 @@ type ProductHistory = (
   options?: ListHistoryOptions,
 ) => Promise<ListHistoryOutcome<ProductSaveChange>>
 
-async function openVersion({
+async function openPage({
   history = () => Promise.resolve(page([retitled(VIEWING)])),
   productHistory = () => Promise.resolve({ status: "not-found" }),
   versions = {},
@@ -191,7 +191,7 @@ const loadOlder = (panel: Panel) =>
 describe("Item history on a saved version (STY-282)", () => {
   it("opens from an item's card and gives focus back to its button (S1)", async () => {
     const user = userEvent.setup()
-    const { listItemHistory } = await openVersion()
+    const { listItemHistory } = await openPage()
 
     const panel = await openHistory(user)
     expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
@@ -223,7 +223,7 @@ describe("Item history on a saved version (STY-282)", () => {
       snapshot: version(3),
       change: { kind: "removed", placement: "later" },
     }
-    await openVersion({
+    await openPage({
       history: () =>
         Promise.resolve(
           page([
@@ -259,7 +259,7 @@ describe("Item history on a saved version (STY-282)", () => {
 
   it("opens the version a date names, but not the one behind the panel (S2, S3)", async () => {
     const user = userEvent.setup()
-    const { router } = await openVersion({
+    const { router } = await openPage({
       history: () =>
         Promise.resolve(page([retitled(VIEWING), added(2, REMINDERS)])),
     })
@@ -292,7 +292,7 @@ describe("Item history on a saved version (STY-282)", () => {
 
   it("loads older saves at the end, focus going to the first of them (S4)", async () => {
     const user = userEvent.setup()
-    const { listItemHistory } = await openVersion({
+    const { listItemHistory } = await openPage({
       history: (_itemId, options) =>
         Promise.resolve(
           options?.beforeRevision === undefined
@@ -331,7 +331,7 @@ describe("Item history on a saved version (STY-282)", () => {
   it("retries a failed read, and a failed page of older saves from where it was (S5)", async () => {
     const user = userEvent.setup()
     let failing = true
-    const { getSnapshot } = await openVersion({
+    const { getSnapshot } = await openPage({
       history: (_itemId, options) =>
         failing
           ? Promise.reject(new AppError("network", { retryable: true }))
@@ -372,7 +372,7 @@ describe("Item history on a saved version (STY-282)", () => {
 
   it("no longer announces older saves once the next page of them fails (S5)", async () => {
     const user = userEvent.setup()
-    await openVersion({
+    await openPage({
       history: (_itemId, options) =>
         options?.beforeRevision === 5
           ? Promise.reject(new AppError("network", { retryable: true }))
@@ -397,7 +397,7 @@ describe("Item history on a saved version (STY-282)", () => {
 
   it("keeps what it loaded once the session expires (S5)", async () => {
     const user = userEvent.setup()
-    const { authClient } = await openVersion({
+    const { authClient } = await openPage({
       history: () => Promise.resolve(page([retitled(VIEWING)], 7)),
     })
     const panel = await openHistory(user)
@@ -415,23 +415,9 @@ describe("Item history on a saved version (STY-282)", () => {
     ).toBeInTheDocument()
   })
 
-  it("goes with its item once the person signed in changes", async () => {
-    const user = userEvent.setup()
-    const { authClient } = await openVersion()
-    await openHistory(user)
-
-    act(() => {
-      authClient.setState({ status: "ready" })
-    })
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Item history" })).toBeNull()
-    })
-    expect(screen.queryByText("Appointment reminders")).toBeNull()
-  })
-
   it("says a history that is refused isn't available (S5)", async () => {
     const user = userEvent.setup()
-    await openVersion({
+    await openPage({
       history: () => Promise.resolve({ status: "not-found" }),
     })
     const panel = await openHistory(user)
@@ -444,7 +430,7 @@ describe("Item history on a saved version (STY-282)", () => {
   it("announces no older saves once reading them again is refused (S5)", async () => {
     const user = userEvent.setup()
     let answer: "loads" | "fails" | "is refused" = "loads"
-    const { queryClient } = await openVersion({
+    const { queryClient } = await openPage({
       history: (_itemId, options) =>
         answer === "fails"
           ? Promise.reject(new AppError("unknown", { retryable: true }))
@@ -475,7 +461,7 @@ describe("Item history on a saved version (STY-282)", () => {
 
   it("announces no older saves once a page of them is refused (S5)", async () => {
     const user = userEvent.setup()
-    await openVersion({
+    await openPage({
       history: (_itemId, options) =>
         Promise.resolve(
           options?.beforeRevision === undefined
@@ -500,7 +486,7 @@ describe("Item history on a saved version (STY-282)", () => {
 
   it("reads in Welsh, marking the English it shows (S6)", async () => {
     const user = userEvent.setup()
-    await openVersion({
+    await openPage({
       language: "cy",
       history: () =>
         Promise.resolve(
@@ -539,7 +525,7 @@ describe("Item history on a saved version (STY-282)", () => {
       matchMediaQueries(...queries)
       const user = userEvent.setup()
       localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
-      await openVersion()
+      await openPage()
 
       const button = await historyButton()
       expect(within(button).getByText("History").matches(".sr-only")).toBe(
@@ -564,7 +550,7 @@ describe("Item history on a saved version (STY-282)", () => {
   )
 
   it("isn't on the shared draft's own page", async () => {
-    await openVersion({ path: PATH })
+    await openPage({ path: PATH })
     const main = within(screen.getByRole("main"))
     expect(
       await main.findByRole("heading", { name: "Appointment reminders" }),
@@ -595,9 +581,9 @@ const removed = (revision: number): Save<ItemSaveChange> => ({
 })
 
 describe("Item history in a comparison (STY-289)", () => {
-  it("opens from a changed, a removed and an unchanged item's card, and gives focus back (S1)", async () => {
+  it("opens from a changed, a removed and an unchanged item's card, never struck, and gives focus back (S1)", async () => {
     const user = userEvent.setup()
-    const { listItemHistory } = await openVersion({
+    const { listItemHistory } = await openPage({
       path: COMPARISON,
       versions: COMPARED,
     })
@@ -605,8 +591,13 @@ describe("Item history in a comparison (STY-289)", () => {
       await screen.findByRole("button", { name: "Show what's the same" }),
     )
 
+    expect(screen.getByRole("heading", { name: "Clinic letters" })).toHaveClass(
+      "line-through",
+    )
+
     for (const { id, title } of [REMINDERS, LETTERS, BOOKING]) {
       const button = `History of ${title.en}`
+      expect((await historyButton(button)).closest(".line-through")).toBeNull()
       const panel = await openHistory(user, button)
       expect(screen.getByRole("dialog")).toHaveAccessibleDescription(title.en)
       await entries(panel)
@@ -619,19 +610,11 @@ describe("Item history in a comparison (STY-289)", () => {
     }
   })
 
-  it("strikes a removed item's words, and not its History", async () => {
-    await openVersion({ path: COMPARISON, versions: COMPARED })
-    const button = await historyButton("History of Clinic letters")
-    expect(screen.getByRole("heading", { name: "Clinic letters" })).toHaveClass(
-      "line-through",
-    )
-    expect(button.closest(".line-through")).toBeNull()
-  })
-
   it("marks both versions, each once the saves around it load, and opens either (S3)", async () => {
     const user = userEvent.setup()
-    const { router } = await openVersion({
-      path: COMPARISON,
+    const { router } = await openPage({
+      // Within the older version's own address, whose link mustn't read as this page's.
+      path: `${PATH}/snapshots/${snapshotId(3)}/compare/${snapshotId(VIEWING)}`,
       versions: COMPARED,
       history: (_itemId, options) =>
         Promise.resolve(
@@ -662,6 +645,9 @@ describe("Item history in a comparison (STY-289)", () => {
       ])
     })
     expect(panel.getByRole("link", { name: /^3 November/ })).toHaveFocus()
+    for (const link of panel.getAllByRole("link")) {
+      expect(link).not.toHaveAttribute("aria-current")
+    }
 
     await user.click(panel.getByRole("link", { name: /^7 November/ }))
     await waitFor(() => {
@@ -669,32 +655,6 @@ describe("Item history in a comparison (STY-289)", () => {
         `${PATH}/snapshots/${snapshotId(VIEWING)}`,
       )
       expect(screen.queryByRole("dialog")).toBeNull()
-    })
-  })
-
-  it.each([
-    { after: "signing out", state: { status: "ready" as const } },
-    {
-      after: "someone else signing in",
-      state: apiConnected(
-        createTestApiSession({
-          personId: "019b0000-0000-7000-8000-00000000000b",
-        }),
-      ),
-    },
-  ])("goes with its item after $after", async ({ state }) => {
-    const user = userEvent.setup()
-    const { authClient } = await openVersion({
-      path: COMPARISON,
-      versions: COMPARED,
-    })
-    await openHistory(user)
-
-    act(() => {
-      authClient.setState(state)
-    })
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Item history" })).toBeNull()
     })
   })
 })
@@ -739,7 +699,7 @@ describe("Product details history (STY-289 S8)", () => {
     const withVision = (en: string) => ({
       roadmap: { ...DETAILS, vision: { en, cy: "" } },
     })
-    await openVersion({
+    await openPage({
       path: COMPARISON,
       versions: {
         [COMPARING_FROM]: withVision(vision),
@@ -784,7 +744,7 @@ describe("Product details history (STY-289 S8)", () => {
           : page([created(1)]),
       ),
     )
-    await openVersion({ productHistory })
+    await openPage({ productHistory })
     await historyButton()
     expect(screen.queryByRole("button", { name: PRODUCT_BUTTON })).toBeNull()
     await user.click(screen.getByRole("button", { name: "Product details" }))
@@ -811,7 +771,7 @@ describe("Product details history (STY-289 S8)", () => {
 
   it("reads in Welsh, saying which edit is to the English (S6)", async () => {
     const user = userEvent.setup()
-    await openVersion({
+    await openPage({
       language: "cy",
       productHistory: () => Promise.resolve(page([envisioned(9), created(1)])),
     })
@@ -834,5 +794,38 @@ describe("Product details history (STY-289 S8)", () => {
     expect(viewing).toHaveTextContent("Dim newid i fanylion y cynnyrch.")
     expect(creation).toHaveTextContent("Crëwyd y map trywydd")
     expect(creation).toHaveTextContent("Ap GIG Cymru")
+  })
+})
+
+describe("A history once the person signed in changes (ADR-018)", () => {
+  const signedOut = { status: "ready" as const }
+  const someoneElse = apiConnected(
+    createTestApiSession({ personId: "019b0000-0000-7000-8000-00000000000b" }),
+  )
+  const comparison = { path: COMPARISON, versions: COMPARED }
+
+  it.each([
+    { on: "a saved version", after: "signing out", state: signedOut },
+    { on: "a saved version", after: "another sign-in", state: someoneElse },
+    { on: "a comparison", after: "signing out", state: signedOut, comparison },
+    {
+      on: "a comparison",
+      after: "another sign-in",
+      state: someoneElse,
+      comparison,
+    },
+  ])("goes from $on after $after", async ({ state, comparison: opened }) => {
+    const user = userEvent.setup()
+    const { authClient } = await openPage(opened)
+    await openHistory(user)
+
+    act(() => {
+      authClient.setState(state)
+    })
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Item history", hidden: true }),
+      ).toBeNull()
+    })
   })
 })

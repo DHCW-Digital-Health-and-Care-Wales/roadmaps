@@ -13,6 +13,7 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { editRoadmap } from "../editing/pending-changes"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 
 // What the shell's navigation lists (STY-054); the shell's drawer and fold are held in
 // `components/layout/app-shell-navigation.test.tsx`. Rendered on a desktop, where the
@@ -250,17 +251,8 @@ describe("the shell's navigation", () => {
       authMode: "api",
       authState: apiConnected(),
       path: `/dhcw/roadmaps/beds/snapshots/${snapId}`,
-      snapshotsRepositoryFor: () => ({
-        getSnapshot: () => Promise.resolve({ status: "not-found" }),
-        listItemHistory: () => Promise.resolve({ status: "not-found" }),
-        listProductDetailsHistory: () =>
-          Promise.resolve({ status: "not-found" }),
-        listSnapshots: () =>
-          Promise.resolve({
-            status: "loaded",
-            page: { snapshots: [], nextBeforeRevision: null },
-          }),
-      }),
+      snapshotsRepositoryFor: () =>
+        createInMemorySnapshotsRepository({ snapshots: [] }),
     })
     const bedRoadmap = ROADMAPS.find((r) => r.id === "beds")
     if (!bedRoadmap) throw new Error("Expected beds roadmap")

@@ -292,13 +292,15 @@ const ITEM_TEXTS = [
   "details",
 ] as const
 
-/** What the shared draft changed of `after`, an item of the published version, `before`. */
+/** What the shared draft changed of an item, from `before` in the published version. */
 function draftChange(
   before: RoadmapItemResponse | undefined,
-  after: RoadmapItemResponse,
+  after: RoadmapItemResponse | undefined,
 ): object | null {
   // The seed uses an unchanged item's own object in both versions.
   if (before === after) return null
+  if (after === undefined)
+    return { kind: "removed", placement: before?.placement }
   const item = asSaved(after)
   if (before === undefined) return { kind: "added", item }
   const was = asSaved(before)
@@ -357,9 +359,10 @@ const NOTHING_CHANGED = {
 }
 
 /**
- * Item history stub (`GET …/items/{itemId}/history`, STY-281, STY-282) of an item the
- * shared draft holds: what the draft changed of it, nothing in the published version, a
- * move before that, then a phase in each of the `extraSnapshots` to the one that added it.
+ * Item history stub (`GET …/items/{itemId}/history`, STY-281, STY-282) of an item in the
+ * shared draft or the published version: what the draft changed of it, nothing in the
+ * published version, a move before that, then a phase in each of the `extraSnapshots` to
+ * the one that added it.
  */
 export function readItemHistory(
   roadmaps: readonly RoadmapResponse[],
@@ -370,10 +373,10 @@ export function readItemHistory(
 ): unknown {
   const roadmap = roadmaps.find(({ id }) => id === roadmapId)
   const item = NHS_WALES_APP_ITEMS.find(({ id }) => id === itemId)
-  if (roadmap?.id !== NHS_WALES_APP || !item) return null
   const published = NHS_WALES_APP_PUBLISHED_ITEMS.find(
     ({ id }) => id === itemId,
   )
+  if (roadmap?.id !== NHS_WALES_APP || !(item ?? published)) return null
   const rows = snapshotRowsFor(roadmap, extraSnapshots)
   const changeIn = (row: SnapshotRow): object | null => {
     if (row.id === NHS_WALES_APP_DRAFT_SNAPSHOT)
@@ -416,8 +419,8 @@ const PUBLISHED_VISION = {
 
 /**
  * Product details history stub (`GET …/product-details/history`, STY-288, STY-289): the
- * draft's new vision, nothing in the published version, a family and product lead before
- * that, then a status in each of the `extraSnapshots` to the one that created the roadmap.
+ * draft's new vision, a family and product lead before the published version, and the
+ * `extraSnapshots` leaving them alone back to the one that created the roadmap.
  */
 export function readProductDetailsHistory(
   roadmaps: readonly RoadmapResponse[],
@@ -436,8 +439,13 @@ export function readProductDetailsHistory(
       return {
         kind: "created",
         details: {
-          ...{ title, category, statusLabel, serviceDescription },
-          ...{ family: null, productLead: null, vision: PUBLISHED_VISION },
+          title,
+          family: null,
+          category,
+          statusLabel,
+          productLead: null,
+          vision: PUBLISHED_VISION,
+          serviceDescription,
         },
       }
     }
@@ -454,8 +462,6 @@ export function readProductDetailsHistory(
             after: vision?.[language] ?? null,
           })),
         }
-      case NHS_WALES_APP_PUBLISHED_SNAPSHOT:
-        return null
       case NHS_WALES_APP_EARLIER_SNAPSHOT:
         return {
           kind: "edited",
@@ -464,19 +470,7 @@ export function readProductDetailsHistory(
           productLead: { before: GARETH.displayName, after: productLead },
         }
       default:
-        return {
-          kind: "edited",
-          ...nothing,
-          texts: [
-            {
-              field: "statusLabel",
-              language: "en",
-              hadWelsh: true,
-              before: `Trial ${String(row.revision - 1)}`,
-              after: `Trial ${String(row.revision)}`,
-            },
-          ],
-        }
+        return null
     }
   }
   return zProductDetailsHistoryResponse.parse(

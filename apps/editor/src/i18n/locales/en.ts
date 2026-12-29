@@ -1227,7 +1227,7 @@ export const en = {
         done: "Done",
       },
     },
-    /** The saves that changed one item, in a side panel (`STY-282`). */
+    /** The saves that changed an item or the product details, in a side panel (`STY-282`, `STY-289`). */
     history: {
       title: { item: "Item history", product: "Product details history" },
       /** Visually hidden, continuing the **History** button's label (WCAG 2.5.3). */

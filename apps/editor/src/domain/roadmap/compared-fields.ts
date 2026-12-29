@@ -1,6 +1,7 @@
 /**
  * The fields of an item and of the product details, each compared between two saved
- * versions (EPC-032 _What counts as a difference_, STY-285 S3 and S4).
+ * versions (EPC-032 _What counts as a difference_, STY-285 S3 and S4), or as one save
+ * recorded changing them (STY-282 S2, STY-289 S8).
  */
 
 import { detailsOf } from "./item-details"
@@ -170,18 +171,19 @@ export function editedItemFields({
     removed.length > 0 || added.length > 0
       ? [{ field, changed: true, removed, added, same: [] }]
       : []
-  return [
-    ...text("title"),
-    ...text("phase"),
-    ...text("description"),
-    ...text("expectedOutcome"),
-    ...entries("tags", tags),
-    ...entries("organisations", organisations),
-    ...editsOf("details", texts).map(({ was, is, ...edit }) => ({
+  const fields: Record<ComparedItemField["field"], ComparedItemField[]> = {
+    title: text("title"),
+    phase: text("phase"),
+    description: text("description"),
+    expectedOutcome: text("expectedOutcome"),
+    tags: entries("tags", tags),
+    organisations: entries("organisations", organisations),
+    details: editsOf("details", texts).map(({ was, is, ...edit }) => ({
       ...edit,
       lines: markedLines(detailsOf(was), detailsOf(is)),
     })),
-  ]
+  }
+  return Object.values(fields).flat()
 }
 
 /** What one save did to a field, each language of a text apart, English first. */
@@ -213,17 +215,10 @@ function editedText<Field extends string>(
   }))
 }
 
-/**
- * What a saved version holds that is no product field of its own: `familyId` and
- * `categoryId` tell those two apart, and the colour is the family's today.
- */
-type NoProductField =
-  "id" | "shortName" | "lastUpdated" | "colour" | "familyId" | "categoryId"
-
-/** The product details as a saved version holds them. */
+/** The product details as a saved version holds them. The colour is the family's today. */
 export type ProductContent = Omit<
   RoadmapSnapshotContent,
-  Exclude<NoProductField, "familyId" | "categoryId">
+  "id" | "shortName" | "lastUpdated" | "colour"
 >
 
 /**
@@ -236,9 +231,10 @@ export function comparedProductFields(
 ): ComparedProductField[] {
   const text = <Field extends ProductText>(field: Field) =>
     comparedText(field, before[field], after[field])
-  // As for an item, a new part fails to compile until it is compared or named above.
+  // As for an item, a new part fails to compile until it is compared or left out here. The
+  // IDs are no fields of their own: they tell a family or a category from another.
   const fields: Record<
-    Exclude<keyof RoadmapSnapshotContent, NoProductField>,
+    Exclude<keyof ProductContent, "familyId" | "categoryId">,
     ComparedProductField[]
   > = {
     title: text("title"),
@@ -284,17 +280,19 @@ export function editedProductFields({
     field: ComparedChoice["field"],
     edit: ValueEdit<LocalisedText> | null,
   ): ComparedChoice[] => (edit ? [{ field, changed: true, ...edit }] : [])
-  return [
-    ...text("title"),
-    ...choice("family", family),
-    ...choice("category", category),
-    ...text("statusLabel"),
-    ...(productLead
-      ? comparedProductLead(productLead.before ?? "", productLead.after ?? "")
-      : []),
-    ...text("vision"),
-    ...text("serviceDescription"),
-  ]
+  const fields: Record<ComparedProductField["field"], ComparedProductField[]> =
+    {
+      title: text("title"),
+      family: choice("family", family),
+      category: choice("category", category),
+      statusLabel: text("statusLabel"),
+      productLead: productLead
+        ? comparedProductLead(productLead.before ?? "", productLead.after ?? "")
+        : [],
+      vision: text("vision"),
+      serviceDescription: text("serviceDescription"),
+    }
+  return Object.values(fields).flat()
 }
 
 function comparedText<Field extends string>(

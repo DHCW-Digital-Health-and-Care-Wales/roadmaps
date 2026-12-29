@@ -99,7 +99,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   `default_uri_disabled = true` and project-enforced `constraints/run.allowedIngress` =
   `internal-and-cloud-load-balancing` (`STY-120` D5; leaving `allowedPolicyMemberDomains`
   untouched everywhere and scoping `constraints/run.managed.requireInvokerIam` to `dev`
-  alone).
+  alone). During `STY-291`'s temporary `pre-prod` exception, Cloud Run checks
+  invocation by the IAP agent and the two serving backends use IAP without CDN.
 
 ### F5 — Existing ADR constraints that bind infrastructure and deployment
 
@@ -361,7 +362,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   Balancer request logs and Cloud Run `run.googleapis.com/requests` logs route to a single
   restricted `europe-west2` log bucket excluded from `_Default` (30-day unlocked retention
   in `STY-257`, confirmed in `STY-267` D5; `STY-120` D14).
-- **Cloud Run ingress & backend auth**: `invoker_iam_disabled = true`,
+- **Cloud Run ingress & backend auth**: `invoker_iam_disabled = true` except during
+  temporary `pre-prod` IAP (`STY-291`, F4 above),
   `INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER`, `default_uri_disabled = true`, and
   project-enforced `constraints/run.allowedIngress` = `internal-and-cloud-load-balancing`
   (`STY-120` D5); capped instance count; budget alerts.
@@ -535,6 +537,8 @@ flowchart LR
   D077["DEF-077: Managed key & expanded UK org-policy check"] --> S264
   D079["DEF-079: bootstrap.sql Cloud SQL re-run check"] --> S264
   S264 --> S258["STY-258: Live pre-prod application & edge proof"]
+  S257 --> S291["STY-291: Temporary pre-prod Load Balancer IAP toggle"]
+  S291 --> S258
   S257 --> S258
   S259 --> S258
   S258 --> S261["STY-261: Live pre-prod CLI, CDN 200 & reset proof"]
@@ -633,7 +637,12 @@ flowchart LR
     caller roles (`roadmaps_app`, `roadmaps_site_reader`, `roadmaps_migrator`,
     `roadmaps_platform`, `roadmaps_purge`), and the on-demand `europe-west2` clean-empty
     baseline backup.
-  - **`STY-258`** (after `STY-257` and `STY-264`, also hard-depending on `EPC-024`'s
+  - **`STY-291`** (after `STY-256` and `STY-257`) adds an opt-in, explicitly temporary
+    `pre-prod`-only Load Balancer IAP toggle (`temporary_iap_members`, `null` by default,
+    never `prod`) so Stage 4 proceeds while DHCW's GCP organisation administrators
+    settle the long-term invocation policy. Application sign-in
+    stays untouched and `public-read` Cloud CDN pauses only while the toggle is active.
+  - **`STY-258`** (after `STY-257`, `STY-264` and `STY-291`, also hard-depending on `EPC-024`'s
     `STY-259` and `STY-263`, transitively covering `STY-104` and `STY-262`) copies a
     provenance-verified digest containing all seven platform CLIs, wires the `pre-prod`
     OAuth client/secret (gated on owner's §7 Phase 1 sign-off), runs `api:migrate`, and

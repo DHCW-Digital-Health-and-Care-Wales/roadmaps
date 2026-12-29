@@ -106,6 +106,10 @@ run "only_the_two_named_hosts_reach_a_service" {
   command = apply
 
   assert {
+    condition     = length(google_iap_web_backend_service_iam_binding.accessor) == 0 && alltrue([for b in google_compute_backend_service.this : length(b.iap) == 0])
+    error_message = "With no allow-list the edge must have no IAP."
+  }
+  assert {
     condition = {
       for m in google_compute_url_map.https.path_matcher :
       one([for r in google_compute_url_map.https.host_rule : one(r.hosts) if r.path_matcher == m.name]) => m.default_service
@@ -134,9 +138,44 @@ run "only_the_two_named_hosts_reach_a_service" {
   }
 }
 
+run "only_named_hosts_use_iap_and_neither_is_cached" {
+  command = apply
+
+  variables {
+    temporary_iap_members = ["user:developer@wales.nhs.uk", "user:operator@wales.nhs.uk"]
+  }
+
+  assert {
+    condition = (
+      { for name, b in google_compute_backend_service.this : name => [for i in b.iap : i.enabled] }
+      == { editor = [true], public-read = [true], deny = [] }
+      && alltrue([for b in google_compute_backend_service.this : !b.enable_cdn && length(b.cdn_policy) == 0])
+    )
+    error_message = "Only the serving backends use IAP, which cannot coexist with Cloud CDN."
+  }
+  assert {
+    condition = (
+      keys(google_iap_web_backend_service_iam_binding.accessor) == ["editor", "public-read"]
+      && alltrue([for name, grant in google_iap_web_backend_service_iam_binding.accessor :
+        grant.web_backend_service == name && grant.role == "roles/iap.httpsResourceAccessor" && grant.members == var.temporary_iap_members
+      ])
+    )
+    error_message = "Both hosts must admit exactly the people named, and deny must have no grant."
+  }
+}
+
+# Check the desired configuration after the mock apply. The mock does not suppress IAP diffs.
 run "the_public_read_alone_is_cached_and_never_stale" {
   command = plan
 
+  assert {
+    condition = (
+      length(google_iap_web_backend_service_iam_binding.accessor) == 0
+      && alltrue([for b in google_compute_backend_service.this : length(b.iap) == 0])
+      && google_compute_backend_service.this["public-read"].enable_cdn
+    )
+    error_message = "The mock must plan neither IAP grants nor blocks and restore Cloud CDN. Live IAP needs the runbook disable step."
+  }
   assert {
     condition     = [for name, b in google_compute_backend_service.this : name if b.enable_cdn || length(b.cdn_policy) > 0] == ["public-read"]
     error_message = "No answer of the editor's is ever cached, nor a refusal."
@@ -254,4 +293,60 @@ run "a_reader_that_is_everyone_is_refused" {
   }
 
   expect_failures = [var.request_log_readers]
+}
+
+run "refuse_everyone_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "allUsers"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_all_signed_in_users_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "allAuthenticatedUsers"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_a_domain_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "domain:wales.nhs.uk"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_a_group_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "group:developers@wales.nhs.uk"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_uppercase_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "user:Developer@wales.nhs.uk"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_another_domain_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "user:outsider@example.com"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_an_empty_list_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = []
+  }
+  expect_failures = [var.temporary_iap_members]
 }

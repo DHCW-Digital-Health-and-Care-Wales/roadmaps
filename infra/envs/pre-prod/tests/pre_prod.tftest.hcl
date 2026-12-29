@@ -159,6 +159,44 @@ run "the_migration_comes_before_the_services" {
   }
 }
 
+run "temporary_iap_for_both_services" {
+  command = plan
+
+  override_data {
+    target = data.google_project.iap
+    values = { number = "123" }
+  }
+
+  variables {
+    migration_image              = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    service_image                = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    editor_host                  = "editor.example"
+    public_host                  = "public.example"
+    google_client_id             = "example-client"
+    google_client_secret_version = "2"
+    google_allowed_hd            = "example.com"
+    temporary_iap_members        = ["user:developer@wales.nhs.uk"]
+  }
+
+  assert {
+    condition = (
+      one(google_project_service.iap).service == "iap.googleapis.com"
+      && !one(google_project_service.iap).disable_on_destroy
+      && one(google_project_iam_audit_config.iap).service == "iap.googleapis.com"
+      && [for config in one(google_project_iam_audit_config.iap).audit_log_config : config.log_type] == ["DATA_WRITE"]
+    )
+    error_message = "Enable IAP without disabling it on retirement and audit only writes."
+  }
+  assert {
+    condition = (
+      module.edge[0].iap_backends == toset(["editor", "public-read"])
+      && length(module.service) == 2
+      && alltrue([for service in module.service : service.invoker == "serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com"])
+    )
+    error_message = "Both backends require IAP and both services check this project's IAP agent."
+  }
+}
+
 run "each_service_takes_its_own_settings" {
   command = plan
 
@@ -172,6 +210,13 @@ run "each_service_takes_its_own_settings" {
     google_allowed_hd            = "example.com"
   }
 
+  assert {
+    condition = (
+      length(google_project_service.iap) == 0 && length(google_project_iam_audit_config.iap) == 0
+      && length(module.edge[0].iap_backends) == 0 && alltrue([for service in module.service : service.invoker == null])
+    )
+    error_message = "Normally stage 4 needs no IAP API, audit config or invoker."
+  }
   assert {
     condition     = toset([for s in module.service : s.name]) == toset(["roadmaps", "roadmaps-public"])
     error_message = "With both images, both services exist."
@@ -348,4 +393,60 @@ run "a_project_that_admits_any_ingress_fails_closed" {
   }
 
   expect_failures = [terraform_data.org_policies_enforced]
+}
+
+run "refuse_everyone_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "allUsers"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_all_signed_in_users_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "allAuthenticatedUsers"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_a_domain_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "domain:wales.nhs.uk"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_a_group_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "group:developers@wales.nhs.uk"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_uppercase_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "user:Developer@wales.nhs.uk"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_another_domain_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = ["user:operator@wales.nhs.uk", "user:outsider@example.com"]
+  }
+  expect_failures = [var.temporary_iap_members]
+}
+
+run "refuse_an_empty_list_for_iap" {
+  command = plan
+  variables {
+    temporary_iap_members = []
+  }
+  expect_failures = [var.temporary_iap_members]
 }

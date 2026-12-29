@@ -1,6 +1,13 @@
 # The global external load balancer: the only way in to the editor and the public read
 # (ADR-020, ADR-021 STY-120 amendments).
 
+locals {
+  # Only the switch is public. IAP and Cloud CDN cannot share a backend.
+  temporary_iap = nonsensitive(var.temporary_iap_members != null)
+  iap_backends  = local.temporary_iap ? toset(keys(local.hosts)) : toset([])
+  cdn_backend   = local.temporary_iap ? null : "public-read"
+}
+
 resource "google_compute_region_network_endpoint_group" "this" {
   for_each = local.hosts
 
@@ -27,7 +34,25 @@ resource "google_compute_backend_service" "this" {
   name                  = each.key
   load_balancing_scheme = "EXTERNAL_MANAGED"
   security_policy       = google_compute_security_policy.this[each.key].id
-  enable_cdn            = each.key == "public-read"
+  enable_cdn            = each.key == local.cdn_backend
+
+  dynamic "iap" {
+    for_each = contains(local.iap_backends, each.key) ? [1] : []
+    content {
+      enabled = true
+    }
+  }
+
+  # Google provider 8.12.0 suppresses the diff for an omitted IAP block, even
+  # when live IAP is still on. Refuse that plan before reopening Cloud Run.
+  # Mocks drop the block. Verify with an offline provider plan against synthetic
+  # state with IAP enabled, then disabled (STY-291, Delivery).
+  lifecycle {
+    postcondition {
+      condition     = coalesce(one(self.iap[*].enabled), false) == contains(local.iap_backends, each.key)
+      error_message = "Unexpected IAP state on ${each.key}. Follow the hosting runbook's IAP retirement steps before clearing temporary_iap_members."
+    }
+  }
 
   backend {
     group = google_compute_region_network_endpoint_group.this[each.value].id
@@ -42,7 +67,7 @@ resource "google_compute_backend_service" "this" {
   # withdrawn content is gone when they end (ADR-020). No query string reaches the key: the
   # public read takes none, and one would let a caller miss the cache at will.
   dynamic "cdn_policy" {
-    for_each = each.key == "public-read" ? [1] : []
+    for_each = each.key == local.cdn_backend ? [1] : []
     content {
       cache_mode        = "USE_ORIGIN_HEADERS"
       serve_while_stale = 0
@@ -53,6 +78,20 @@ resource "google_compute_backend_service" "this" {
       }
     }
   }
+}
+
+resource "google_iap_web_backend_service_iam_binding" "accessor" {
+  for_each = local.iap_backends
+
+  project             = var.project_id
+  web_backend_service = google_compute_backend_service.this[each.key].name
+  role                = "roles/iap.httpsResourceAccessor"
+  members             = var.temporary_iap_members
+}
+
+output "iap_backends" {
+  description = "The backends protected by IAP, without exposing the private allow-list."
+  value       = toset([for grant in google_iap_web_backend_service_iam_binding.accessor : grant.web_backend_service])
 }
 
 resource "google_compute_url_map" "https" {

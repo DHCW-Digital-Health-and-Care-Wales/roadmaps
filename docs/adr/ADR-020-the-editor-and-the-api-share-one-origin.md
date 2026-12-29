@@ -1,11 +1,11 @@
 # ADR-020: The editor and the API share one origin, behind edge rate limits and strict response headers; the public read has its own host
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-21, STY-120)
+- Date: 2026-11-21 (last amended 2026-12-29, STY-291)
 
 ## Binding rules
 
-_Synced through: STY-120 amendments; sections below are authoritative on conflict._
+_Synced through: STY-291 amendments; sections below are authoritative on conflict._
 
 - **One editor/API origin, separate public host**: Editor and API share one origin, one
   image, and no editor CORS (local Vite `/api` proxy; one `run.app` service pre-domain;
@@ -46,8 +46,9 @@ _Synced through: STY-120 amendments; sections below are authoritative on conflic
     redaction or list rename), `Access-Control-Allow-Origin: *`,
     `Cross-Origin-Resource-Policy: cross-origin`, OGL v3 `Link`; no `Set-Cookie`,
     `Access-Control-Allow-Credentials`, `Vary: Origin`, `ETag` (`STY-120` D7). Cloud CDN
-    uses `USE_ORIGIN_HEADERS`, `serve_while_stale = 0`, excludes query strings from cache
-    keys, and runs no runtime API invalidation (manual operator purge for emergency
+    (paused during temporary `pre-prod` IAP, `STY-291`) uses `USE_ORIGIN_HEADERS`,
+    `serve_while_stale = 0`, excludes query strings from cache keys, and runs no
+    runtime API invalidation (manual operator purge for emergency
     redaction). Public `404`/`5xx` send `Access-Control-Allow-Origin: *` and `no-store`;
     `OPTIONS` returns `405` (_STY-157_, _STY-120_).
 - **Bounded 422s**: 422s use ADR-017's envelope without submitted input (`input`, `msg`,
@@ -328,6 +329,14 @@ the rest stands.
   Cloud CDN cache misses. Both Load Balancer and Cloud Run `run.googleapis.com/requests`
   logs route to a restricted `europe-west2` log bucket excluded from `_Default` (30-day
   unlocked retention in `STY-257`, confirmed in `STY-267` D5).
+
+### STY-291 amendments
+
+The owner's temporary `pre-prod` exception (`STY-291` D1, `STY-258` D12) puts both
+serving backends behind IAP and pauses Cloud CDN on the public read because a
+backend cannot use both. The application headers, separate hosts, sign-in and
+Cloud Armor rules still apply. Resume anonymous reads and the `STY-120` CDN policy
+on retirement. Production is unchanged.
 
 ## Consequences
 

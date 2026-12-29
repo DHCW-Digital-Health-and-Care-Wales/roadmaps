@@ -37,8 +37,9 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   the project's ID and the environment's name, and `pre-prod.tfvars.json` the project's
   ID, the images as the verified copy printed them, both host names, the Google
   sign-in client's ID, admitted domains and secret version, never the secret, and the
-  edge's rate limits, emergency rules, and request-log and audit-log readers. For
-  `pre-prod` and `prod`, keep `dns.tfvars.json` in DHCW's private governance record
+  edge's rate limits, emergency rules, request-log and audit-log readers, and any
+  temporary IAP allow-list. For `pre-prod` and `prod`, keep `dns.tfvars.json` in
+  DHCW's private governance record
   until bootstrap creates that project's config bucket, then transfer it there with
   operator-only access. Operators write the config bucket; `dev-infra-apply` and
   `dev-policy-checker` hold read-only `objectViewer` on `dev.tfvars.json` alone, and
@@ -176,8 +177,9 @@ creates public zones only: no API code, Cloud Run service, real data or live tra
 Use an operator account with no live `gcloud` or browser credential on any agent host
 (`STY-121` D2). The owner's one-time empty-project exceptions to host isolation
 (`STY-240` D5 on 2026-12-17 and `STY-264` D11 on 2026-12-24; recorded in `STY-121` D8
-and D15) have both ended; `STY-121` D2 applies in full to `STY-258`, `prod` bootstrap
-and every later re-apply.
+and D15) have both ended. `STY-121` D17 records a separate exception for
+`STY-258`'s empty-project sessions only. Confirm its scope with the owner.
+It never covers DNS re-applies, stage 4, `prod` bootstrap or later work.
 
 1. **Take the baseline in both projects** before granting any apply role. Have the
    platform team use its existing access — or follow the read-only fallback under
@@ -658,7 +660,8 @@ Compare the answers with this list and `$ENV`'s part of
 run without:
 
 - `run.managed.requireInvokerIam` and the older `run.requireInvokerIam` are **not**
-  enforced, or do not exist. Services behind the load balancer turn Cloud Run's own
+  enforced, or do not exist. Outside [temporary IAP](#temporary-iap-on-the-two-pre-prod-hosts),
+  services behind the load balancer turn Cloud Run's own
   invoker check off, which either would refuse (`STY-120` D5).
 - `run.allowedIngress` allows `internal-and-cloud-load-balancing` alone, written without
   a prefix.
@@ -668,7 +671,8 @@ run without:
   (`in:europe-west2-locations`), or as Google expands it in an effective policy
   (`europe-west2`, `europe-west2-a`, `europe-west2-b`, `europe-west2-c` and
   `europe-west2-locations`).
-- `iam.allowedPolicyMemberDomains` stays as DHCW set it. Ask for no exception to it.
+- `iam.allowedPolicyMemberDomains` stays as DHCW set it. This procedure authorises
+  no change to it, including under [Path B](#retire-temporary-iap).
 
 Google documents that `gcp.resourceLocations` [does not affect global
 resources](https://docs.cloud.google.com/resource-manager/docs/organization-policy/defining-locations),
@@ -835,13 +839,13 @@ of them and the platform operator jobs. An operator applies it by hand, under th
 account and checkout rules of [the bootstrap](#bootstrap-pre-prod-or-prod), whose policy
 check and stack come first. It goes in five stages, each finished before the next:
 
-| Stage                                                                          | Private variables it adds                                                                                          | Waits for                    |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| 1. Apply the network, database, secrets and [audit logs](#read-the-audit-logs) | `project_id`                                                                                                       | The bootstrap                |
-| 2. [Set up the database](#set-up-the-database)                                 | None                                                                                                               | Phase 1 sign-off             |
-| 3. Apply the migration's job, then run it                                      | `migration_image`                                                                                                  | A verified copy of the image |
-| 4. Apply the services and [the edge](#the-edge)                                | `service_image`, `editor_host`, `public_host`, the three `google_` settings the services require and `rate_limits` | A migration that succeeded   |
-| 5. Apply [the platform operator jobs](#apply-the-platform-operator-jobs)       | `platform_image`                                                                                                   | A migration that succeeded   |
+| Stage                                                                          | Private variables it adds                                                                                                         | Waits for                    |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 1. Apply the network, database, secrets and [audit logs](#read-the-audit-logs) | `project_id`                                                                                                                      | The bootstrap                |
+| 2. [Set up the database](#set-up-the-database)                                 | None                                                                                                                              | Phase 1 sign-off             |
+| 3. Apply the migration's job, then run it                                      | `migration_image`                                                                                                                 | A verified copy of the image |
+| 4. Apply the services and [the edge](#the-edge)                                | `service_image`, `editor_host`, `public_host`, the three `google_` settings, `rate_limits` and optionally `temporary_iap_members` | A migration that succeeded   |
+| 5. Apply [the platform operator jobs](#apply-the-platform-operator-jobs)       | `platform_image`                                                                                                                  | A migration that succeeded   |
 
 Terraform refuses `service_image` and `platform_image` without `migration_image`, but cannot
 tell whether the migration ran, so check that yourself. It also refuses any image outside
@@ -864,10 +868,17 @@ this project's own repository, and any run while an organisation policy is not e
    `roles/cloudsql.admin`, `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`,
    `roles/resourcemanager.projectIamAdmin` and `roles/logging.admin`. A plan reads all that
    earlier stages made, so each stage's own roles are needed in every later apply too.
+   **Before the owner uploads the OAuth secret**, remove any operator grants and
+   revoke credentials on agent hosts. From then on, use only an isolated operator
+   account and host for every privileged step, including planning and recovery.
+   [Secret Manager Admin](https://docs.cloud.google.com/iam/docs/roles-permissions/secretmanager)
+   can read secret versions. The `STY-258` D11 exception cannot keep the secret
+   out of agent reach with these roles on an agent host.
    Stage 3 adds `roles/run.admin`, `roles/artifactregistry.reader` on the `roadmaps`
    repository, and `roles/iam.serviceAccountUser` on the three runtime accounts alone.
    Stage 4 adds, for the edge, `roles/compute.loadBalancerAdmin`,
-   `roles/certificatemanager.owner` and `roles/dns.admin`. Stage 5 adds
+   `roles/certificatemanager.owner` and `roles/dns.admin`. For [temporary IAP](#temporary-iap-on-the-two-pre-prod-hosts),
+   take the extra roles and prepare its service agent before planning. Stage 5 adds
    `roles/iam.roleAdmin`, and `roles/iam.serviceAccountUser` on the `platform` account.
 2. **Review and apply one saved plan**:
 
@@ -897,10 +908,10 @@ this project's own repository, and any run while an organisation policy is not e
    )
    ```
 
-   Refuse any deletion or replacement but
-   [the one stage 5 allows](#apply-the-platform-operator-jobs). Stage 1 makes one network
-   with two subnets, two firewall rules and Cloud SQL's private range; one database server
-   with one database and five logins; two service accounts; five
+   Refuse any deletion or replacement except those listed for
+   [IAP retirement](#retire-temporary-iap) or [stage 5](#apply-the-platform-operator-jobs).
+   Stage 1 makes one network with two subnets, two firewall rules and Cloud SQL's private
+   range; one database server with one database and five logins; two service accounts; five
    `roles/cloudsql.instanceUser` grants; two secrets, each with its readers, and one
    version, the database's certificate authority; the audit configuration of Secret Manager,
    Cloud SQL and Cloud Run; and one log bucket, one sink, one exclusion and the list of the
@@ -1132,7 +1143,7 @@ Data API reads it only from a regional secret:
 1. Grant the operator `roles/compute.instanceAdmin.v1`, `roles/compute.securityAdmin`,
    `roles/compute.osAdminLogin`, `roles/iap.tunnelResourceAccessor` and
    `roles/serviceusage.serviceUsageAdmin`, each expiring within two hours, and turn on
-   `iap.googleapis.com`, which is off until then.
+   `iap.googleapis.com` if it is off. Record whether it was already enabled.
 2. Make one machine with no external address and no service account
    (`--no-address --no-service-account --no-scopes`) on the `editor` subnet with OS Login
    on, and one firewall rule that lets `35.235.240.0/20`, IAP's own range, reach `tcp:22`
@@ -1144,8 +1155,9 @@ Data API reads it only from a regional secret:
    `sslmode=verify-ca`, `sslrootcert` set to the server's authority
    (`gcloud sql instances describe roadmaps --project="$PROJECT_ID" --format='value(serverCaCert.cert)'`)
    and `PGPASSWORD` set from `gcloud sql generate-login-token`.
-4. Delete the login, the machine, its disk and the firewall rule, turn
-   `iap.googleapis.com` off again, and remove every grant. With
+4. Delete the login, the machine, its disk and the firewall rule. Turn off
+   `iap.googleapis.com` only if this fallback turned it on. Remove every temporary
+   grant. With
    `--project="$PROJECT_ID"` on each, confirm that `gcloud compute instances list` and
    `gcloud compute disks list` are empty, that `gcloud compute firewall-rules list`
    shows only `allow-cloud-sql`, `deny-egress` and, after stage 5,
@@ -1301,9 +1313,10 @@ jobs are protected from deletion.
 ### Read the audit logs
 
 Data Access audit logs, which say who read a secret, sent the database SQL through the Data
-API, started a Cloud Run job, used the state and config buckets or pushed an image, go to the
-`audit-logs` bucket in `europe-west2`, for 30 days, and never to `_Default`. An entry for a
-started job may hold the arguments typed, an email address among them. Admin Activity audit
+API, started a Cloud Run job, changed temporary IAP settings, used the state and
+config buckets or pushed an image, go to the `audit-logs` bucket in `europe-west2`
+for 30 days, and never to `_Default`. An entry for a started job may hold the arguments
+typed, an email address among them. Admin Activity audit
 logs, such as a change to a grant, stay in Google's own `_Required` bucket.
 
 `audit_log_readers` names whoever may always read them, and is empty by default. Grant anyone
@@ -1399,6 +1412,129 @@ certificates are listed in public logs. A host loads no page until its own certi
 gcloud certificate-manager certificates list --project="$PROJECT_ID" \
   --format='table(name,managed.state)'
 ```
+
+### Temporary IAP on the two pre-prod hosts
+
+Use this only for stage 4 of `pre-prod` and subsequent tests while the long-term
+invocation policy is being settled (`STY-291`). Leave `temporary_iap_members` unset or
+`null` for normal access. Never use it in `prod`. Keep the same isolated operator
+host, private evidence, baseline comparison and cleanup even on failure as for
+[the apply](#apply-infraenvspre-prod). Stage 4 uses the OAuth secret, so keep
+operator and browser credentials out of agent reach throughout. Keep real data
+and invitations out. For `STY-258`, obtain explicit owner approval before each
+apply and revoke credentials even at a pause (D11).
+
+1. **Prepare the project before planning.** In addition to the stage 4 roles, grant
+   `roles/serviceusage.serviceUsageAdmin` to enable the API and create its service
+   agent, and `roles/iap.admin` to manage backend access. Both expire within two
+   hours. Keep the latter for each apply through retirement, with the same expiry.
+   `roles/run.admin` covers service IAM and `roles/resourcemanager.projectIamAdmin`
+   covers the audit configuration. Enable the API if needed. Check that this
+   project's [IAP service agent](https://docs.cloud.google.com/iap/docs/enabling-cloud-run)
+   exists. If absent, run the second command and check again. Terraform grants
+   the agent access on the two services. Give it no project-wide role.
+   Record manual changes under [Changes made by hand](#changes-made-by-hand).
+   Terraform adopts the enabled API. Leave bootstrap alone.
+
+   ```sh
+   gcloud services enable iap.googleapis.com --project="$PROJECT_ID"
+   gcloud beta services identity create --service=iap.googleapis.com --project="$PROJECT_ID"
+   ```
+
+2. **Set the allow-list in private `pre-prod.tfvars.json` alongside `service_image`.**
+   Give `temporary_iap_members` a non-empty list of individual `user:` members by
+   lowercase primary address at `wales.nhs.uk`. Review the addresses privately
+   because the plan hides them. Check for other access, including conditional
+   grants, group membership and inherited grants at the IAP, project, folder and
+   organisation levels. Stop on any unexpected access. Check the saved plan and
+   compare the applied policies with the list. Expect only the following changes
+   beyond normal stage 4.
+
+   - IAP API and `DATA_WRITE` audit logging through the existing `audit-logs` sink.
+   - Cloud Run checks invokers on both services. Only this project's IAP service
+     agent has `roles/run.invoker`. Ingress stays restricted and both default URLs
+     stay disabled.
+   - `editor` and `public-read` use Google's managed IAP client and grant
+     `roles/iap.httpsResourceAccessor` only to the listed users. No IAP on `deny`,
+     no custom IAP role and no Cloud CDN or cache policy on either host.
+
+   On every apply through retirement, have administrators check IAP settings on the
+   organisation and folders. Read the project, web and backend-service settings,
+   then check each backend once created. Stop if effective `allowHttpOptions` is
+   true or cannot be verified. It would admit unauthenticated preflight requests.
+   Use the time-bound role above, never a custom role with `TESTING` permissions.
+
+   ```sh
+   gcloud iap settings get --project="$PROJECT_ID"
+   gcloud iap settings get --project="$PROJECT_ID" --resource-type=iap_web
+   gcloud iap settings get --project="$PROJECT_ID" --resource-type=backend-services
+   for backend in editor public-read; do
+     gcloud iap settings get --project="$PROJECT_ID" --resource-type=backend-services --service="$backend"
+   done
+   ```
+
+3. **Verify both hosts after the certificates are active.** In a clean browser
+   session confirm that each host challenges an anonymous visitor and refuses an
+   unlisted account. Sign in to IAP on each host with a listed account. Check the
+   final responses in the browser's Network panel. The editor's `/` must have
+   strict CSP, frame protection and HSTS, and `/api/v1/auth/providers` must list
+   only Google. Application sign-in is separate and may prompt again. On the
+   public host, `/api/v1/public/<unknown-slug>/roadmaps` must give the API's
+   `404` with `Cache-Control: no-store` and `Access-Control-Allow-Origin: *`.
+   Defer anonymous public reads and CDN checks until retirement (`STY-258` D12
+   and `STY-261` D4).
+
+   [Cloud Armor runs first](https://docs.cloud.google.com/armor/docs/integrating-cloud-armor)
+   on this global external load balancer. Without cookies or following redirects,
+   check `404` for an unknown or IP-literal Host with valid TLS SNI and for
+   `/health`, `/ready` and their encoded forms. Use controlled unauthenticated
+   bursts above each private limit on sign-in (including `sign%2Din`), callback,
+   invitation lookup and public read. Confirm `429` and the matching policies in
+   [the request logs](#read-the-request-logs). Check the restricted log destinations
+   and disabled default URLs as in `STY-258` S3.
+
+### Retire temporary IAP
+
+For Path A, first confirm with the organisation administrators and a Cloud Run
+`validateOnly` update that both services can set `invoker_iam_disabled = true`.
+A different invocation policy (Path B) does not itself enable that flag.
+Keep IAP until a separately approved ADR amendment and tested invocation policy
+are in place if Path B needs another grant. This stack never grants `allUsers`.
+
+1. **Schedule a short interruption.** Before granting apply roles, confirm both
+   invoker checks are on. Check each service's `roles/run.invoker` binding and
+   effective `run.routes.invoke` permissions, including conditional, group and
+   inherited access. Only this project's IAP agent should have standing access.
+   Stop on any discrepancy. Take the same time-bound roles on the isolated host.
+   [Cloud Run Admin](https://docs.cloud.google.com/iam/docs/roles-permissions/run)
+   also allows invocation. Account for this temporary operator access separately
+   and verify its removal on exit, even on failure.
+
+   Google provider 8.12.0 ignores an omitted IAP block on an existing backend, so [disable IAP explicitly](https://docs.cloud.google.com/sdk/gcloud/reference/compute/backend-services/update)
+   while both invoker checks remain on. Confirm IAP is disabled on both backends.
+   Stop if either still reports `True` or the check fails.
+
+   ```sh
+   (
+     set -eu
+     for backend in editor public-read; do
+       gcloud compute backend-services update "$backend" --global --iap=disabled --project="$PROJECT_ID"
+       gcloud compute backend-services describe "$backend" --global --project="$PROJECT_ID" --format='value(iap.enabled)'
+     done
+   )
+   ```
+
+2. **Set `temporary_iap_members` to `null` and review a fresh saved plan.** Refuse
+   any remaining enabled IAP. Allow removal of just the two accessor and two
+   invoker bindings, the IAP audit configuration and Terraform's management of the
+   API. The API stays enabled. Expect both invoker checks off, no change to ingress
+   or default URLs, and Cloud CDN back on `public-read` alone. Apply and check the
+   effective policies again. If interrupted, inspect both services before recovery.
+   To restore the bridge, reapply the private allow-list and verify all grants and
+   both IAP challenges again. Record the manual changes and close operator access.
+3. **Repeat the deferred checks.** Verify anonymous public `404`, CDN
+   `USE_ORIGIN_HEADERS`, zero stale serving and no query strings in cache keys.
+   Complete the cache-hit and reset checks with `STY-261`'s test tenant.
 
 ### Set the rate limits
 

@@ -25,6 +25,7 @@ run "one_container_that_only_the_load_balancer_reaches" {
   assert {
     condition = (
       google_cloud_run_v2_service.this.invoker_iam_disabled
+      && length(google_cloud_run_v2_service_iam_binding.invoker) == 0
       && google_cloud_run_v2_service.this.ingress == "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
       && google_cloud_run_v2_service.this.default_uri_disabled
     )
@@ -151,4 +152,104 @@ run "another_repositorys_image_is_refused" {
   }
 
   expect_failures = [var.image]
+}
+
+run "only_iap_invokes_the_service" {
+  command = apply
+
+  variables {
+    invoker_iam_disabled = false
+    invoker_members      = ["serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition = (
+      !google_cloud_run_v2_service.this.invoker_iam_disabled
+      && google_cloud_run_v2_service.this.ingress == "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
+      && google_cloud_run_v2_service.this.default_uri_disabled
+      && one(google_cloud_run_v2_service_iam_binding.invoker).name == var.name
+      && one(google_cloud_run_v2_service_iam_binding.invoker).role == "roles/run.invoker"
+      && one(google_cloud_run_v2_service_iam_binding.invoker).members == var.invoker_members
+    )
+    error_message = "IAP alone invokes the service, still behind the load balancer with no default URL."
+  }
+}
+
+run "retiring_iap_removes_the_invoker" {
+  command = plan
+
+  assert {
+    condition     = google_cloud_run_v2_service.this.invoker_iam_disabled && length(google_cloud_run_v2_service_iam_binding.invoker) == 0
+    error_message = "The service must return to its original invoker settings."
+  }
+}
+
+run "a_grant_without_an_invoker_check_is_refused" {
+  command = plan
+  variables {
+    invoker_members = ["serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com"]
+  }
+  expect_failures = [var.invoker_members]
+}
+
+run "an_invoker_check_without_a_grant_is_refused" {
+  command = plan
+  variables {
+    invoker_iam_disabled = false
+  }
+  expect_failures = [var.invoker_members]
+}
+
+run "refuse_everyone_as_invoker" {
+  command = plan
+  variables {
+    invoker_iam_disabled = false
+    invoker_members      = ["allUsers"]
+  }
+  expect_failures = [var.invoker_members]
+}
+
+run "refuse_all_signed_in_users_as_invoker" {
+  command = plan
+  variables {
+    invoker_iam_disabled = false
+    invoker_members      = ["allAuthenticatedUsers"]
+  }
+  expect_failures = [var.invoker_members]
+}
+
+run "refuse_a_domain_as_invoker" {
+  command = plan
+  variables {
+    invoker_iam_disabled = false
+    invoker_members      = ["domain:wales.nhs.uk"]
+  }
+  expect_failures = [var.invoker_members]
+}
+
+run "refuse_a_group_as_invoker" {
+  command = plan
+  variables {
+    invoker_iam_disabled = false
+    invoker_members      = ["group:developers@wales.nhs.uk"]
+  }
+  expect_failures = [var.invoker_members]
+}
+
+run "refuse_a_person_as_invoker" {
+  command = plan
+  variables {
+    invoker_iam_disabled = false
+    invoker_members      = ["user:developer@wales.nhs.uk"]
+  }
+  expect_failures = [var.invoker_members]
+}
+
+run "refuse_another_service_account_as_invoker" {
+  command = plan
+  variables {
+    invoker_iam_disabled = false
+    invoker_members      = ["serviceAccount:runtime@example-project.iam.gserviceaccount.com"]
+  }
+  expect_failures = [var.invoker_members]
 }

@@ -188,3 +188,14 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   initial `infra/bootstrap-env/` (importing `STY-240`'s state bucket, with minimal IAM/DNS
   alerts); `STY-268` adds the shared alert module and `projectIamAdmin`/`bootstrap-apply`
   PAM entitlements so `prod` holds zero standing `projectIamAdmin` from day 1 of `STY-121`.
+- **D17** (owner, 2026-12-25, `STY-258` D11): amends D8 and D15 for `STY-258`
+  alone. Extends D15's one-time empty-project
+  host-isolation exception strictly to `STY-258`'s zero-real-data `pre-prod` session(s)
+  (zero tenants, zero users, zero invitations; OAuth client secret created and uploaded
+  directly by the owner out of agent reach; credentials revoked at pause/close). D15's
+  re-qualification, host browser sign-out, staged-evidence transfer/deletion and
+  independent `CHO-147` cross-scope audit-log review cover `STY-258`'s session window(s)
+  too before any real data enters `pre-prod`.
+- **D18** (owner, 2026-12-29, `STY-291` D1): `prod` never uses the temporary IAP
+  inputs. Check the production stack keeps anonymous public read and Cloud CDN
+  when it wires the service and edge modules.

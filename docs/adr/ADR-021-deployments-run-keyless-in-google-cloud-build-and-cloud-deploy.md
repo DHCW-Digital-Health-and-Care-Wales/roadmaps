@@ -1,11 +1,11 @@
 # ADR-021: Deployments run keyless in Google Cloud Build and Cloud Deploy, from Terraform, across three projects
 
 - Status: Accepted (owner, 2026-12-01 and 2026-12-02, EPC-023 planning)
-- Date: 2026-12-01 (last amended 2026-12-23, STY-265 / STY-266)
+- Date: 2026-12-01 (last amended 2026-12-29, STY-291)
 
 ## Binding rules
 
-_Synced through: STY-265 / STY-266 amendments; sections below are authoritative on conflict._
+_Synced through: STY-291 amendments; sections below are authoritative on conflict._
 
 - **Keyless GCP, zero GitHub creds**: Cloud Build builds and Cloud Build/Deploy promotes
   under keyless user-managed SAs (Terraform under `infra/`). GitHub Actions runs CI only
@@ -64,7 +64,8 @@ _Synced through: STY-265 / STY-266 amendments; sections below are authoritative 
   project ID/trigger name (`STY-119` D6); Cloud-Build-only regions go unread
   (`STY-126`); token outcomes stay in DHCW's private governance record (`STY-126` D8).
   `pre-prod` and `prod` use `infra/bootstrap-env/`, per-environment `infra/org-policies.json`
-  (`run.allowedIngress = internal-and-cloud-load-balancing` with `invoker_iam_disabled = true`,
+  (`run.allowedIngress = internal-and-cloud-load-balancing` with `invoker_iam_disabled = true`
+  except during temporary `pre-prod` IAP, `STY-291`,
   leaving `run.managed.requireInvokerIam` on `dev` alone and zero waivers on
   `pre-prod`/`prod`), provenance-verified digest copies into each project's own immutable
   Artifact Registry, split VPC egress (`roadmaps-public` and `api:migrate` sealed off
@@ -312,6 +313,15 @@ _Decision_ and the amendments above stands.
   has UK backups and point-in-time recovery, and `prod` keeps the standby.
 - **`pre-prod`'s gates before real data are `STY-265`–`STY-268`**, split from `STY-121` and
   `STY-122`, which now hold `prod`'s.
+
+### STY-291 amendments
+
+Under the owner's `STY-291` D1 and `STY-258` D12, `pre-prod` alone may temporarily
+keep Cloud Run's invoker checks on. Only the project's IAP agent invokes both
+services. The load balancer admits named individual NHS Wales accounts through
+IAP on both serving backends (ADR-020). The application still authenticates users
+itself. Ingress, disabled default URLs, organisation policy checks and the normal
+`STY-120` rules outside this mode stand.
 
 ## Consequences
 

@@ -130,3 +130,8 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
   `_Required` / `system_event` DPIA check); and use a custom list/get/access/destroy
   Secret Manager role rather than `roles/secretmanager.secretVersionManager` (with zero
   Secret Manager grant for audit-only runs).
+- **D4** (owner, 2026-12-29, `STY-258` D12 & `STY-291`): while `STY-291`'s temporary
+  `pre-prod` Load Balancer IAP toggle stays active, Cloud CDN cannot be enabled on
+  `public-read`; live `200` Cloud CDN cache-hit and `?x=1`/`?x=2` normalisation proofs
+  (and the anonymous post-reset `404` check without an IAP token) wait until
+  `temporary_iap_members` returns to `null` under the [retirement procedure](../../operations/google-cloud-hosting.md#retire-temporary-iap).

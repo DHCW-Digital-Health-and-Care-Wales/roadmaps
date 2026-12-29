@@ -149,6 +149,10 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   (replaced by `STY-268`'s module); `envs/pre-prod` drops `logging.admin` in `STY-267` and
   `projectIamAdmin`/`roleAdmin` in `STY-268` once those controls move; accepts `TM-63`
   residual risk of owner standing `projectIamAdmin` through `STY-269` (retired into PAM).
+- **D6** (agent, 2026-12-29, from `STY-121` D17 and `STY-258` D11): extend D4's checks
+  to each `STY-258` session under the host exception. A separate operator on a clean
+  host captures each window before its 30-day retention expires. Complete the
+  cross-scope review and re-qualification before any real data enters `pre-prod`.
 
 ## Out of scope
 

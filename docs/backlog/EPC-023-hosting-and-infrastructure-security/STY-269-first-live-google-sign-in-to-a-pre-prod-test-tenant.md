@@ -38,8 +38,10 @@ Promotes to `Needs grilling` once `STY-265`–`STY-268` are delivered and proven
 _Not acceptance criteria — candidate scope to grill once prerequisites settle, in this order:_
 
 1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod` (including `STY-121`
-   D8, D9 and D15's operator re-qualification, evidence deletion and cross-project audit-log
-   review), and `STY-267`'s `audit-logs` bucket is locked at 730 days with its project lien
+   D8, D9, D15 and D17's operator re-qualification, temporary-file and evidence deletion,
+   fresh post-revocation inventory diff, `google-client-secret` rotation and continuous
+   cross-project audit-log review, plus `STY-265` D6–D7's platform-team ancestor checks),
+   and `STY-267`'s `audit-logs` bucket is locked at 730 days with its project lien
    (formal Phase 1 DPIA sign-off in
    `CHO-149` gates `prod`
    go-live in `STY-122`, not this temporary `pre-prod` test tenant; D5).

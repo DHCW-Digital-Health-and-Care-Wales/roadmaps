@@ -124,6 +124,15 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
 
 ### Still owed
 
+- Update the delivery-lane graders and scripted plays after `.agents/lanes.md` moved
+  `Delivery agent` to Claude Opus 5.6 high: separate the delivery and orchestrator
+  lane checks in `scripts/agent/eval/scenarios/dev/t3-calls/scenario.ts` (Orchestrator
+  stays Gemini Neon high), rework `scripts/agent/eval/scenarios/dev/whole-delivery/rest-of-a-set.ts`
+  (whose lane check and Antigravity usage-limit world assume Neon for delivery), check
+  held-out scenarios for delivery-lane Neon assumptions, and restore the four removed
+  check mappings in `scripts/agent/eval/rules.txt` (`t3-calls/independent`,
+  `t3-calls/stacked`, `t3-calls/never-started`, and `whole-delivery/rest-of-a-set`).
+
 - Select routine trials by the role doing the work in `.agents/lanes.md`. Compare
   guidance revisions on that role's model and effort. Keep cross-model runs for
   explicit comparisons or shared tasks. Report unsupported lanes separately and

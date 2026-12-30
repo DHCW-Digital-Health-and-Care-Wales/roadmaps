@@ -87,9 +87,11 @@ None. Choices the scenarios leave open:
   no room beside its neighbour takes a line of its own. At 320 px History and **Manage** go under the
   title, and **Jump to** and **Compact view** under **Add an item**. This also ends a fault on `main`: at
   320 px in Welsh that row ran 9 px past the page's margin and **Jump to** showed no words.
-- **Pinned on a phone the controls keep one row**, over a third pinned row, so **Jump to**'s words are cut
-  sooner than before, as STY-060 S5 allows. In English "Jump to: Next" is whole at 414 px, reads
-  "Jump to: …" at 375 and "J…" at 320. Its accessible name and its list are whole.
+- **Pinned on a phone, Add an item's icon sits beside History**, at the end of the title's row, over a third
+  pinned row. That leaves the second row to **Manage**, **Jump to** and **Compact view**, in the order the
+  keyboard reaches them, so "Jump to: Later" and "Neidio i: Hwyrach" are whole at 360 px and wider. At 320 px
+  they are cut after "Jump to:" or "Neidio i:", as STY-060 S5 allows, their accessible name and list whole.
+  The title has 48 px less, on its two lines.
 - **While the page is read again the spinner takes the chevron's place in Manage**, over a spinner in
   front of the word, so the button never grows.
 - **A Viewer's pinned controls go under the title where the title would have under 112 px**, as at 1024 px
@@ -99,6 +101,13 @@ None. Choices the scenarios leave open:
 - **Focus on Add an item goes to Manage or Refresh** when the member may no longer edit, beyond what S3
   names.
 - **A status of one long word wraps on a phone.** On `main` it scrolled the page sideways too.
+
+### After the PR opened
+
+CI's API E2E run failed `accessibility.spec.ts`'s "sticky History leaves room for the current section at
+375px" in both languages: **Manage**, beside **Add an item**, cut "Jump to: Now" (STY-294 S2). No Playwright
+suite had run locally, and this record had taken the cut as allowed. Moving **Add an item** fixed it, with that
+test unchanged.
 
 ### Observations
 
@@ -120,7 +129,7 @@ Under `apps/editor/src/features/roadmaps/`:
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `api/read-only-roadmap.spec.ts` (_Rheoli_ at 320 px, at the top and pinned, with every control on screen), `roadmap-header.spec.ts` (**Manage** at 375 px and wider), `roadmap-controls.spec.ts` (a long unbroken word as the status and in Product details, at 375 px), `roadmap-detail-page-read-only.test.tsx` and `roadmap-detail-page-assigned-leads.test.tsx` (who has it, and what it holds); observed run: 20 widths from 320 to 1600 px in each language, at the top and pinned, and eight more beside the widest navigation |
+| S1 | `api/read-only-roadmap.spec.ts` (_Rheoli_ at 320 px, at the top and pinned, with every control on screen), `api/accessibility.spec.ts` (**Jump to** whole at 375 px, pinned, in both languages), `roadmap-header.spec.ts` (**Manage** at 375 px and wider), `roadmap-controls.spec.ts` (a long unbroken word as the status and in Product details, at 375 px), `roadmap-detail-page-read-only.test.tsx` and `roadmap-detail-page-assigned-leads.test.tsx` (who has it, and what it holds); observed run: 20 widths from 320 to 1600 px in each language, at the top and pinned, and eight more beside the widest navigation |
 | S2 | `api/read-only-roadmap.spec.ts` (Refresh and the switch, whole, in Welsh and beside the widest navigation; focus on the view chosen, and on the page's switch as the header lets go) |
 | S3 | `roadmap-header.test.tsx` (each right gained and lost, the menu open and closed), `api/read-only-roadmap.spec.ts` (pinned, from the open menu); observed run: 24 changes of access, at the top and pinned, by pointer and keyboard, and while the menu closes |
 | S4 | `account-page-assigned-roadmaps.test.tsx` (both languages), `api/account.spec.ts` |

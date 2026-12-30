@@ -101,7 +101,9 @@ const LAYOUT_CLASSES = {
     // Out of sight but still reachable (`LEFT_OUT`).
     details: "sr-only",
     controls: "flex min-w-0 items-start gap-2 max-md:basis-full sm:gap-3",
-    addItem: "",
+    // On a phone the icons end the title's row, History last, as the row below has no
+    // room for them beside Manage and "Jump to".
+    addItem: "max-sm:absolute max-sm:top-0 max-sm:right-0",
     tools: "",
     history: "max-md:absolute max-md:top-0 max-md:right-0",
     jumpTo: "flex-1",
@@ -160,10 +162,11 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  *
  * It sticks at the top of the screen once the page has scrolled past it (STY-052 S1,
  * D5), slimmed to the title and the controls (STY-060 S3, S4): narrower than a tablet
- * it has two rows. History sits beside the title and menu button so "Jump to"
- * can fill the space before "Compact view" in the controls below. On a phone the
- * title has two lines and Add an item is an icon (D2). From a tablet
- * the tools sit to the right of the title, with the links underneath.
+ * it has two rows. History sits beside the title and menu button, and on a phone Add an
+ * item too, so "Jump to" can fill the space between Manage and "Compact view" in the
+ * controls below (STY-306 S1). On a phone the title has two lines and Add an item is an
+ * icon (D2). From a tablet the tools sit to the right of the title, with the links
+ * underneath.
  * Its full title stays its name. Stuck, the details and the notice are visually
  * hidden, never unmounted, so the product details keep their state, and Manage holds
  * "Review draft" ("Publish roadmap" in Sheets) at every width (STY-059 D7).
@@ -241,9 +244,13 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
               focusable
               className={cn(
                 layoutClasses.title,
-                // On narrow sticky headers History shares this row, leaving Jump to
-                // its full width. Reserve the icon button and the gap beside it.
+                // On narrow sticky headers History shares this row, and on a phone Add
+                // an item too, leaving Jump to its width. Reserve each icon button and
+                // the gap beside it.
                 stuck && props.history && "max-md:pr-13",
+                stuck &&
+                  roadmap.canEdit &&
+                  (props.history ? "max-sm:pr-25" : "max-sm:pr-13"),
               )}
               after={
                 <>
@@ -269,10 +276,10 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
 }
 
 /**
- * The action strip of `RoadmapHeader` holds "Add an item", History (visually beside
- * the title on narrow sticky headers), Manage (or Refresh, with the switch between the
- * items' views where Manage would hold it, for a member with nothing to manage), and
- * below a tablet's width the "Jump to" and view-switch controls. Stays mounted under one
+ * The action strip of `RoadmapHeader` holds "Add an item" and History (once stuck, drawn
+ * beside the title: "Add an item" on a phone, History below a tablet's width), Manage
+ * (or Refresh, with the switch between the items' views where Manage would hold it, for
+ * a member with nothing to manage), and below a tablet's width the "Jump to" and view-switch controls. Stays mounted under one
  * key across stuck and breakpoint transitions so focused controls keep focus
  * (`StickyHeader`, STY-065 D8). Focus on one that goes as the member's access changes
  * moves to Manage or Refresh, and on a view as the header lets go, to the same view in
@@ -325,7 +332,10 @@ function RoadmapHeaderControls({
             compact={compactAdd}
             disabled={!canAddItem}
             onAdd={onAddItem}
-            className={layoutClasses.addItem}
+            className={cn(
+              layoutClasses.addItem,
+              stuck && header.history && "max-sm:right-12",
+            )}
           />
         </span>
       )}

@@ -643,7 +643,7 @@ test("keeps a 360px phone's top to the screen's width in Cymraeg, Jump to naming
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("shapes a phone's stuck strip as two rows: the menu button and the title cut after two lines, then +, Manage, Jump to and Compact view (STY-060 S3, STY-067 S2, STY-306 S1)", async ({
+test("shapes a phone's stuck strip as two rows: the menu button, the title cut after two lines and +, then Manage, Jump to and Compact view (STY-060 S3, STY-067 S2, STY-306 S1)", async ({
   page,
   sheets,
 }) => {
@@ -675,9 +675,13 @@ test("shapes a phone's stuck strip as two rows: the menu button and the title cu
     strip.getByRole("button", { name: "Jump to: Next" }),
     strip.getByRole("button", { name: "Compact view" }),
   )
-  // Row one: the menu button, then the title, cut after two lines with an ellipsis.
+  // Row one: the menu button, the title, cut after two lines with an ellipsis, then a
+  // plus alone, its label hidden.
   expect(title.x).toBeGreaterThan(menuButton.right)
   expect(title.y).toBeLessThan(menuButton.bottom)
+  expect(add.x).toBeGreaterThan(title.right)
+  expect(add.y).toBe(menuButton.y)
+  expect(add.width).toBeLessThan(70)
   await expect(titleHeading).toHaveCSS("-webkit-line-clamp", "2")
   const lines = await titleHeading.evaluate((h1) => ({
     cut: h1.scrollHeight > h1.clientHeight,
@@ -686,15 +690,12 @@ test("shapes a phone's stuck strip as two rows: the menu button and the title cu
   expect(lines.cut).toBe(true)
   expect(Math.round(lines.lines)).toBe(2)
 
-  // Row two, in order: +, Manage, "Jump to: Next", then Compact view.
-  expect(add.y).toBeGreaterThanOrEqual(
+  // Row two, in order: Manage, its word showing, "Jump to: Next", then Compact view.
+  expect(manage.y).toBeGreaterThanOrEqual(
     Math.max(title.bottom, menuButton.bottom),
   )
-  for (const box of [manage, jump, toggle]) expect(box.y).toBe(add.y)
-  // A plus alone, no visible label, then the word.
-  expect(add.width).toBeLessThan(70)
+  for (const box of [jump, toggle]) expect(box.y).toBe(manage.y)
   expect(manage.width).toBeGreaterThan(70)
-  expect(manage.x).toBeGreaterThan(add.right)
   expect(jump.x).toBeGreaterThan(manage.right)
   expect(toggle.x).toBeGreaterThan(jump.right)
   expect(await scrollsSideways(page)).toBe(false)

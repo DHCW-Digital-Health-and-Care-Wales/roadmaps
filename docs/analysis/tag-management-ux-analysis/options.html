@@ -947,9 +947,10 @@
       let sourceButton
       function panel(title, html, center = false) {
         const layer = $("#layer")
-        if (!layer.innerHTML) sourceButton = document.activeElement
+        if (!layer.hasChildNodes()) sourceButton = document.activeElement
         $("#shell").inert = true
-        layer.innerHTML = `<section role="dialog" aria-modal="true" aria-labelledby="dialog-title" class="panel stack ${center ? "center" : ""}"><div class="between"><h2 class="grow" id="dialog-title" tabindex="-1">${title}</h2>${btn("close", icon("x"), "plain").replace("<button ", '<button aria-label="Close" ')}</div>${html}</section>`
+        layer.innerHTML = `<section role="dialog" aria-modal="true" aria-labelledby="dialog-title" class="panel stack ${center ? "center" : ""}"><div class="between"><h2 class="grow" id="dialog-title" tabindex="-1"></h2>${btn("close", icon("x"), "plain").replace("<button ", '<button aria-label="Close" ')}</div>${html}</section>`
+        $("#dialog-title").textContent = title
         const focusTarget = center
           ? $("#layer .primary + [data-do=close]")
           : $("#dialog-title")
@@ -964,7 +965,7 @@
         const tag = tags[id],
           { all } = usage(id)
         panel(
-          esc(tag.en),
+          tag.en,
           `<div class="row"><span class="chip ${tag.retired ? "grey" : "green"}">${tag.retired ? "Retired" : "Active"}</span>${tag.cy ? '<span lang="cy">' + esc(tag.cy) + "</span>" : "No Welsh name"}</div>${counts(id)}
  ${actions(tag)}<h3>Where it appears</h3>${all.map((i) => itemRow(i, id)).join("") || "<p>No uses in current shared drafts or published versions.</p>"}`,
         )
@@ -985,7 +986,7 @@
         const t = tags[id],
           verb = t.retired ? "Reinstate" : "Retire"
         panel(
-          `${verb} “${esc(t.en)}”?`,
+          `${verb} “${t.en}”?`,
           `${counts(id)}
  ${usage(id).roads.length ? "<p>" + usage(id).roads.join(" · ") + "</p>" : ""}<p>${t.retired ? "People can add this tag again. It will appear in suggestions once used in a shared draft." : "People won’t be able to add this tag. Items that already have it will keep it, including published items. You can reinstate it later."}</p>
  <p class="muted">Retired names stay reserved and count towards the limit.</p>
@@ -1210,34 +1211,46 @@
         })
       }
 
-      function preview(en, cy) {
-        return `<div class="box"><strong>Display preview</strong><p><span class="chip">EN</span> ${esc(en) || "—"}</p><p><span class="chip plum">CY</span> ${cy ? '<span lang="cy">' + esc(cy) + "</span>" : esc(en) + " (English)"}</p></div>`
+      const preview = `<div class="box" id="preview"><strong>Display preview</strong>
+ <p><span class="chip">EN</span> <span id="preview-en"></span></p>
+ <p><span class="chip plum">CY</span> <span id="preview-cy"></span></p></div>`
+      function showPreview({ en, cy }) {
+        $("#preview-en").textContent = en || "—"
+        const welsh = $("#preview-cy")
+        welsh.lang = cy ? "cy" : "en"
+        welsh.textContent = cy || en + " (English)"
+      }
+      function fillForm(names) {
+        $("#english").value = names.en
+        $("#welsh").value = names.cy
+        showPreview(names)
       }
       function renameJourney() {
         const tag = tags[10]
         const context = variant === 2
         if (state.message)
-          return `<div class="stack"><h1>${state.local ? "Shared care record" : "Tags"}</h1><div class="notice success" role="status">${esc(state.message)}</div>${state.local ? "" : preview(tag.en, tag.cy) + counts(10)}<div>${btn("again", "Try again")}</div></div>`
+          return `<div class="stack"><h1>${state.local ? "Shared care record" : "Tags"}</h1><div class="notice success" role="status">${esc(state.message)}</div>${state.local ? "" : preview + counts(10)}<div>${btn("again", "Try again")}</div></div>`
         if (context)
           return `<div class="stack"><p class="sub">Shared care record · Later</p><h1>Share discharge notes</h1><h2>Tags</h2><div class="row">${icon("tag")} Data sharing</div><div class="box"><div class="row">${icon("tag")} <strong>${esc(tag.en)}</strong></div><div class="row">${btn("local", "Change on this item")}${btn("edit", "Change across DHCW", "link", 10)}</div></div>
  <p class="muted">A change on this item starts as a private edit. Changing the shared name affects everyone who uses it.</p></div>`
         return `<div class="stack"><h1>Tags</h1><p class="muted">Digital Health and Care Wales</p><div class="box"><div class="between"><h2>${esc(tag.en)}</h2>${variant === 0 ? btn("edit", "Change", "", 10) : ""}</div>
- ${variant === 1 ? formHTML(10, tag.en, tag.cy, true) : '<p class="sub">No Welsh name</p>' + counts(10)}</div></div>`
+ ${variant === 1 ? formHTML(10, true) : '<p class="sub">No Welsh name</p>' + counts(10)}</div></div>`
       }
-      function formHTML(id, en, cy, inline) {
-        return `<div class="stack"><label><span class="chip">EN</span> English<input id="english" value="${esc(en)}" required></label>
- <label><span class="chip plum">CY</span> Welsh (optional)<input id="welsh" value="${esc(cy)}"></label>
+      function formHTML(id, inline) {
+        return `<div class="stack"><label><span class="chip">EN</span> English<input id="english" required></label>
+ <label><span class="chip plum">CY</span> Welsh (optional)<input id="welsh"></label>
  <p class="sub">Up to 100 characters per name. Leave Welsh blank to use the English name in both languages.</p>
  <div id="invalid" role="alert" hidden></div>
- <div id="preview">${preview(en, cy)}</div>
+ ${preview}
  ${inline ? counts(id) + '<p class="notice">This changes the name everywhere, including in saved versions. Published roadmaps show it after the next public site update, without republishing.</p>' : ""}
  <div class="row">${btn("review", inline ? "Save across DHCW" : id === null ? "Add tag" : "Review change", "primary", id ?? "new")}${btn(inline ? "again" : "close", inline ? "Reset names" : "Cancel")}</div></div>`
       }
       function editTag(id, names = tags[id] || { en: "", cy: "" }) {
         panel(
           id === null ? "Add a tag" : "Change tag across DHCW",
-          formHTML(id, names.en, names.cy, false),
+          formHTML(id, false),
         )
+        fillForm(names)
         $("#english").focus()
       }
       function entered() {
@@ -1281,12 +1294,13 @@
         const { p, roads } = usage(id)
         panel(
           "Check the change",
-          `<p>Across Digital Health and Care Wales</p><div class="box"><strong>Current names</strong><p>English · ${esc(current.en)}<br>Welsh · ${esc(current.cy) || "Uses English"}</p></div>${preview(en, cy)}
+          `<p>Across Digital Health and Care Wales</p><div class="box"><strong>Current names</strong><p>English · ${esc(current.en)}<br>Welsh · ${esc(current.cy) || "Uses English"}</p></div>${preview}
  ${counts(id)}${roads.length ? "<p>" + roads.join(" · ") + "</p>" : ""}
  <p class="notice">${p.length ? "Published roadmaps show the change after the next public site update. You don’t need to republish." : "No current publication uses this tag."} Saved versions also show today’s names.</p>
  <div class="row">${btn("apply", "Save across DHCW", "primary", id)}${btn("back-edit", "Back", "", id)}${btn("close", "Cancel", "link")}</div>
  ${journey === 2 && current.en !== "Medication" ? btn("race", "Simulate a colleague changing this name", "link", id) : ""}`,
         )
+        showPreview(state.proposal)
       }
       function apply(id) {
         const t = tags[id]
@@ -1305,9 +1319,11 @@
           sourceButton = $('main [data-do="edit"]')
           panel(
             "Someone changed this tag",
-            `<p>Your changes haven’t been saved. Check the latest names before continuing.</p><div class="box">Now in DHCW · ${esc(tags[id].en)}</div><div class="box">Your English name · ${esc(state.proposal.en)}<br>Your Welsh name · ${esc(state.proposal.cy) || "Uses English"}</div>
+            `<p>Your changes haven’t been saved. Check the latest names before continuing.</p><div class="box">Now in DHCW · ${esc(tags[id].en)}</div><div class="box">Your English name · <span id="proposal-en"></span><br>Your Welsh name · <span id="proposal-cy"></span></div>
  <div class="row">${btn("back-edit", "Review my changes", "primary", id)}${btn("latest", "Keep latest names", "", id)}</div>`,
           )
+          $("#proposal-en").textContent = state.proposal.en
+          $("#proposal-cy").textContent = state.proposal.cy || "Uses English"
         }
         if (action === "latest")
           finish("Kept the latest names. Your changes were discarded.")
@@ -1830,6 +1846,10 @@
           duplicateJourney,
           saveJourney,
         ][journey]()
+        if (journey === 2 && !state.local) {
+          if (state.message) showPreview(tags[10])
+          else if (variant === 1) fillForm(tags[10])
+        }
       }
       function start(j, v, r = journeys[j][1]) {
         dismiss()
@@ -1903,8 +1923,7 @@
           $("#results").innerHTML = table()
         }
         if (["english", "welsh"].includes(e.target.id)) {
-          const { en, cy } = entered()
-          $("#preview").innerHTML = preview(en, cy)
+          showPreview(entered())
           $("#invalid").hidden = true
         }
       })

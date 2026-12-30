@@ -32,10 +32,15 @@ introduced by DEF-087 after the original walkthrough.
   for publishers, keeps **See what's changed** for other members and retains
   **View published version**. Move **History** to the roadmap tools. Without
   a publication, **Review draft** opens the full saved version.
-- After saving, offer review of that exact save. Keep the separate combined
-  **Save and publish…** choice and its warning.
+- After saving, offer review of that exact save. The later STY-311
+  decision retires **Save and publish…** in API mode.
 - Navigation uses underlined links and visible keyboard focus. Opening a panel
   or confirmation and carrying out an action use buttons.
+
+[Automatic refresh](automatic-editor-refresh.md#settled-design) extends this
+design in STY-300. If a co-lead saves during an established review, the lead
+can publish the reviewed save directly. The separate earlier-version route
+still applies to an intentional rollback from History.
 
 ## Walkthrough before DEF-087
 
@@ -166,16 +171,16 @@ Try these labels at 375 px in both languages. The Welsh is proposed copy for rev
 
 ## Where the route changes
 
-| Circumstance                               | Recommended behaviour                                                                                                                                                                                                                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| First publication or currently unpublished | **Review draft** opens the full saved version. There is no current publication to compare against. Keep one confirmation.                                                                                                                                                                  |
-| Up to date                                 | Quiet published line, **View published version** and access to **History**. No publication review prompt.                                                                                                                                                                                  |
-| Identical content in two distinct saves    | Say the content is the same. De-emphasise publication, explain that publishing would change which save is public. If only **Last updated** changes, show both dates.                                                                                                                       |
-| A co-lead saves a newer draft              | Keep the reviewed version fixed. Offer **Review latest draft**. Publishing the older choice goes through the explicit earlier-version warning. Never switch the target silently.                                                                                                           |
-| A co-lead changes or ends publication      | Recheck the baseline. If the candidate is already public, say so. Otherwise show what changed and offer a fresh review against the new baseline or the unpublished route.                                                                                                                  |
-| History, rollback or an arbitrary pair     | Keep history rows for navigation. Select one saved version for **Publish this version…** with the earlier-version warning. The shared draft stays intact. Keep **Unpublish roadmap** in **More**.                                                                                          |
-| Comparison fails                           | Name the unreadable version and offer retry. Allow a readable candidate to be inspected in full. Never present a partial comparison as complete.                                                                                                                                           |
-| Just saved                                 | Point the post-save **Publish now…** shortcut to review of that exact save, labelled **Review changes** or **Review draft** as appropriate. Keep **Save and publish…** as a separate, deliberate combined action. A comparison of two saved versions cannot include pending private edits. |
+| Circumstance                               | Recommended behaviour                                                                                                                                                                                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First publication or currently unpublished | **Review draft** opens the full saved version. There is no current publication to compare against. Keep one confirmation.                                                                                                                                 |
+| Up to date                                 | Quiet published line, **View published version** and access to **History**. No publication review prompt.                                                                                                                                                 |
+| Identical content in two distinct saves    | Say the content is the same. De-emphasise publication, explain that publishing would change which save is public. If only **Last updated** changes, show both dates.                                                                                      |
+| A co-lead saves a newer draft              | Keep the reviewed version fixed. Offer **Review latest draft**. STY-300 adds a dismissible footer and keeps the reviewed save publishable in place with an explicit explanation.                                                                          |
+| A co-lead changes or ends publication      | Recheck the baseline. If the candidate is already public, say so. Otherwise show what changed and offer a fresh review against the new baseline or the unpublished route.                                                                                 |
+| History, rollback or an arbitrary pair     | Keep history rows for navigation. Select one saved version for **Publish this version…** with the earlier-version warning. The shared draft stays intact. Keep **Unpublish roadmap** in **More**.                                                         |
+| Comparison fails                           | Name the unreadable version and offer retry. Allow a readable candidate to be inspected in full. Never present a partial comparison as complete.                                                                                                          |
+| Just saved                                 | Point the post-save **Publish now…** shortcut to review of that exact save, labelled **Review changes** or **Review draft** as appropriate. STY-311 retires the combined action. A comparison of two saved versions cannot include pending private edits. |
 
 ## What the editor can reuse
 
@@ -188,8 +193,9 @@ existing guarded write. Preserve permission, private-edit, session and conflict 
 No new publication API or public data format is needed.
 
 The important constraint is direction. [Comparison orders by save revision](../../apps/editor/src/domain/roadmap/compare-versions.ts).
-When reverting, the proposed replacement can be on the left. Offer direct publication
-only for a verified current-publication to latest-draft pair. Never infer the target
+When reverting, the proposed replacement can be on the left. Start review only for
+a verified current-publication to latest-draft pair. Under STY-300 a later
+draft save alone leaves that review publishable. Never infer the target
 from the right-hand column, a copied link or a page title. Recheck when opening
 confirmation and retain the server's publication guard. An old link must keep showing
 the original pair.
@@ -198,11 +204,10 @@ This revisits STY-218 D2, STY-278 S11 and the
 [post-save shortcut](scratch-and-draft-save-ux-analysis.md#settled-design).
 The Outcome records the superseding decisions.
 
-One limitation remains for **Save and publish…**. It can merge changes a co-lead has
-saved in the meantime. Keep its warning and give anyone who needs to inspect the
-exact result a clear route to **Save to shared draft** and then **Review changes**.
-If every publication must have a prior review of the exact saved version, retire the
-combined shortcut. That would be a separate product decision.
+The original **Save and publish…** shortcut could silently include a later
+co-lead save. STY-311 retires the shortcut, keeping **Save to shared draft**
+and the banner link to review that exact save. STY-300 lets the lead finish
+that review even if someone else saves before the link opens.
 
 ## Options and recommendation
 
@@ -221,11 +226,11 @@ and in Welsh, including a viewer who just wants to read.
 
 ## Decisions needed
 
-| Decision                                                 | Recommendation                                                                                                                        |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Does viewing the exact pair count as publication review? | Yes. Allow confirmation there and make the full draft optional.                                                                       |
-| How prominent should publishing be on the draft?         | One **Review changes** link and a sentence explaining publication follows. Test whether leads can find it unaided.                    |
-| Should saving provide a faster route past review?        | Send the post-save link through review of the save. Preserve the separately chosen **Save and publish…** action and its confirmation. |
+| Decision                                                 | Recommendation                                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Does viewing the exact pair count as publication review? | Yes. Allow confirmation there and make the full draft optional.                                                    |
+| How prominent should publishing be on the draft?         | One **Review changes** link and a sentence explaining publication follows. Test whether leads can find it unaided. |
+| Should saving provide a faster route past review?        | Use the post-save banner to review the exact save. STY-311 removes the combined action.                            |
 
 ## Outcome
 
@@ -234,3 +239,6 @@ distinction between navigation and actions. EPC-027 records review and confirmat
 in STY-293 D1–D3, followed by entry points and shortcuts in STY-294 D1–D3.
 The prototype illustrates the choices. The settled design and story decisions
 govern delivery.
+
+On 30 December the owner chose to retire the combined action in STY-311 D1,
+superseding that part of STY-294 D2. See the [automatic refresh decisions](automatic-editor-refresh.md#outcome).

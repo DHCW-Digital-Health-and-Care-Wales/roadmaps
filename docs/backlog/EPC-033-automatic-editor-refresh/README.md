@@ -1,6 +1,6 @@
 # EPC-033: Automatic editor refresh — keep the page current without losing work
 
-- **Status**: Needs grilling — agree how fresh each view needs to be and when a change needs attention.
+- **Status**: Active — the shared behaviour is agreed, with details to settle per story.
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -9,14 +9,10 @@ In API mode, staff should be able to leave a roadmap open, come back and trust
 what they see without pressing Refresh anywhere. A co-lead's save should show
 up quietly where it is safe. Someone typing, reviewing a publication or waiting
 for a save must keep their work and know exactly what they are agreeing to.
+Save to the shared draft first. Offer review from the save banner and
+publish only the version the lead explicitly chooses.
 Check again automatically after interruptions. Ask for help only when the
 editor cannot safely proceed. Keep Sheets behaviour and the public site unchanged.
-
-## Owner decisions waiting
-
-- How long may a visible screen lag, and what counts as activity when the editor checks it?
-- When does old information become misleading enough to flag, even if the person is only reading?
-- When someone edits in two tabs, which changes can the editor safely combine without asking?
 
 ## Findings
 
@@ -53,6 +49,12 @@ Loading another tab's private edits can discard local work. A newer draft cannot
 be silently substituted for a reviewed save. A write whose answer was lost can
 already have taken effect. Removing the controls alone strands these flows.
 
+### F4 — Saving and publishing together can include unseen work
+
+In `features/roadmaps/editing`, search for `saveAndPublish` in the private edits
+bar and save dialog. The shortcut can merge a co-lead’s later save into the
+public version. Separate review shows the actual result before publication.
+
 ## Design
 
 1. Replace every API-mode manual data check with automatic checks and recovery,
@@ -60,6 +62,8 @@ already have taken effect. Removing the controls alone strands these flows.
 2. Keep routine updates quiet and keep the person's place. Explain a delay or
    ask for a choice only when work, access or a decision is at risk (F1, F3).
 3. Preserve idle expiry, isolation, write safety and explicit publication intent (F2, F3).
+4. Retire the combined save and publish flow in API mode. Saving never changes
+   the public version. Offer review of the exact confirmed save (F4).
 
 ## Shared assumptions and contracts
 
@@ -67,8 +71,19 @@ already have taken effect. Removing the controls alone strands these flows.
 
 Use the existing ports, authenticated client, generated API contract and scoped
 caches. Stop obsolete reads and ignore late results after a person, organisation
-or session change. Respect access loss immediately. Any exception to ADR-018's
-activity rule needs owner agreement and a recorded decision before rollout.
+or session change. Respect access loss immediately. Apply STY-295 D1’s interaction rule
+across screens. Amend ADR-018 before rollout.
+
+### Freshness and interruptions
+
+Apply STY-296 D1–D2 across the editor. Aim for about a minute on visible
+screens. Check on return, reconnect and before consequential actions.
+Keep successful checks quiet. Warn after five minutes without confirmation
+or immediately when blocked. During publication review, warn of a newer
+shared draft in a dismissible footer. Offer to review the latest draft
+while keeping the exact reviewed save publishable in place if the public
+version and other checks still hold (STY-300 D1–D8). Dismissing the
+footer silences it for this review. Keep the newer saves discoverable.
 
 ### Work in progress
 
@@ -76,7 +91,9 @@ Keep local input and its original basis separate from incoming data. Respect
 existing access-loss disposal rules. A read cannot authorise a write, discard
 edits, retarget a confirmation or prove which request caused the observed state.
 Keep sign-in, an intentional write retry and choosing a different version distinct
-from refreshing data.
+from refreshing data. If automatic recovery cannot proceed, explain what
+remains safe and what help is needed. Never strand someone behind a removed
+Refresh control.
 
 ### Presentation
 
@@ -86,7 +103,13 @@ each check. Retire each manual path with its safe replacement.
 
 ## Sequencing
 
-Start with STY-295 and prove the shared behaviour on Roadmaps in STY-296.
+STY-311 can start independently. Prefer it before STY-299, STY-300 and
+STY-301 so those stories only need the separate save and publish paths.
+After STY-311 deploys and CHO-111 removes the old republish option, CHO-155
+retires the combined endpoint once older clients are accounted for.
+
+Start automatic checks with STY-295 and prove the shared behaviour on
+Roadmaps in STY-296.
 Limit the first automatic checks to the Roadmaps route, including its
 navigation. Ignore late answers after leaving it. Each later slice
 enables navigation checks on its routes only once every consumer of the
@@ -104,6 +127,6 @@ paths after the other slices. Split further at grilling if needed.
 
 ## Related
 
-- [Options and interactive examples](../../analysis/automatic-editor-refresh.md)
+- [Options and interactive examples](../../analysis/automatic-editor-refresh.md) and [owner decisions](../../analysis/automatic-editor-refresh.md#outcome)
 - [Editor roadmap editing on the API](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - [Tenant members and invitations](../EPC-025-tenant-members-and-invitations/README.md)

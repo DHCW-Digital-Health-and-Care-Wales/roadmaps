@@ -56,6 +56,10 @@ affected Playwright E2E specs pass
   `SegmentedSwitch` on `Button join` during `STY-217` and record the `ButtonGroup` vs
   `Button join` overlap in the backlog for a separate decision (filed here after
   `CHO-110` archived in `#642`).
+- **D2** (agent, 2026-12-30, STY-311 D1): the only current consumer of
+  `ButtonGroup` is the split button STY-311 retires. Recheck consumers
+  there before consolidating anything. If both components go, verify
+  `SegmentedSwitch` and close the overlap with that delivery.
 
 ## Out of scope
 

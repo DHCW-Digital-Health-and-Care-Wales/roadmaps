@@ -40,7 +40,7 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   recent publication) for the filter and **Load older versions** for pagination,
   keeping `snapshot` as the internal code, API and route term.
 - Review the version before confirming publication, including first publication.
-  Keep **Unpublish roadmap** in **More** on the draft. Keep atomic **Save and publish**.
+  Keep **Unpublish roadmap** in **More** on the draft. STY-311 retires **Save and publish**.
   [STY-293 and STY-294](review-before-publishing-ux-analysis.md#settled-design)
   change publication review and the post-save shortcut.
 - Private edits stay private. Offer a route to save them to the shared draft first.
@@ -159,8 +159,8 @@ edits private. Carys can publish November's version immediately.
 **Return to draft to save** closes the dialog without publishing and clears any
 picker selection (`2C11`). Saving adds the edit to the current shared draft,
 creating a new version. It cannot change November's version. To make the edit
-public, Carys can publish the new version or use Pass 1's **Save and publish**.
-A failed private save offers a return to **Retry** (`2B4`). Check her own private
+public, Carys can review and publish the new version.
+STY-299 replaces manual **Retry** (`2B4`) with safe recovery. Check her own private
 state on a direct visit too, allowing for a local edit that has yet to reach the server.
 
 `POST …/publish` sends the chosen `snapshotId` and the `expectedPublishedSnapshotId`
@@ -218,9 +218,8 @@ site without deleting it.
 
 **Recommendation — 2B**, with **Unpublish roadmap** in **More** as in `2A6`.
 The November note mentions prescriptions. Only the saved version lets Carys
-check the reminder wording too. Keep Pass 1's **Publish now…** immediately after
-a successful save. It goes straight to confirmation for that exact version. In all
-three designs, keep the separate atomic **Save and publish** path from Pass 1.
+check the reminder wording too. STY-294 replaces the original **Publish now…**
+with review of that save. STY-311 retires Pass 1’s combined shortcut.
 
 ### Combining the choices
 
@@ -348,6 +347,10 @@ Sheets keeps its existing publish flow.
   and [ADR-019 on permissions](../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md)
 
 ## Outcome
+
+[STY-300 and STY-311](automatic-editor-refresh.md#outcome) extend these
+decisions. A newer draft alone does not block a reviewed publication.
+Saving and publishing become separate actions in API mode.
 
 The owner selected **1B** for browsing and **2B** for publication on 14 December
 2026, then **F** for viewing older snapshots on 15 December.

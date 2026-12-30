@@ -1,6 +1,6 @@
 # STY-298: Keep shared lists and choices current during editing
 
-- **Status**: Placeholder — agree what happens to changed selections.
+- **Status**: Placeholder — map the selection rules to each form.
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy)
 - **Epic**: [EPC-033-automatic-editor-refresh](README.md)
@@ -13,7 +13,7 @@ See changes to families, categories, organisations and tags without refreshing. 
 
 ## Why this is a placeholder
 
-Distinguish a renamed entry from one that can no longer be chosen, including in a form already open.
+Families, categories, organisations and tags have different rules for keeping a retired choice. Check each form against those rules.
 
 ## Rough shape of the work
 
@@ -21,3 +21,11 @@ _Not acceptance criteria._
 
 - Replace manual checks on shared lists. Coordinate list readers, roadmap usage, filters and pickers without fetching every usage report in the background.
 - Preserve existing references, private tags and the values on which edits were based. Recheck a consequential action against current choices.
+
+## Decisions
+
+- **D1** (owner, 2026-12-30, EPC-033 R2 Q5): keep the current selection
+  and the rest of the form intact. Flag an unavailable choice when the
+  person next interacts with it or finishes editing. Require a replacement
+  only when the existing rules require one. Preserve a valid reference
+  through a rename.

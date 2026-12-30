@@ -174,8 +174,8 @@ update (ADR-012, STY-035). In API mode, to make a saved **snapshot** of the shar
 before **Publish this draft…**. Without an active publication, **Review draft** opens
 the saved version in full. The same links after saving open that exact save.
 A version opened in full, including from **History**, offers **Publish this version…**.
-**Save and publish** merges private edits with the shared draft and publishes
-atomically (STY-187, STY-217, STY-218, STY-251, STY-293, STY-294).
+STY-311 retires the API-mode **Save and publish** shortcut from STY-217.
+The save banner leads to separate review and publication (STY-294, STY-300).
 _Avoid_: Save (for a published roadmap in Sheets mode, or for making a draft public), sync, push, go live, enable
 
 **Save**:

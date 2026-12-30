@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test"
 
 import { boxesOf, scrollsSideways } from "../fixtures/layout"
+import { useLanguage } from "../fixtures/look"
 import {
   NHS_WALES_APP_DRAFT_SNAPSHOT,
   NHS_WALES_APP_PUBLISHED_SNAPSHOT,
@@ -11,44 +12,27 @@ import { expect, test } from "./fixtures/test"
 // (STY-303). What they do is held by roadmap-comparison-review.test.tsx and
 // compare-with.test.tsx.
 
-const WORDS = {
-  en: {
-    pages: ["Changes", "Latest draft", "Published version"],
-    publish: "Publish this draft…",
-    compare: "Compare with…",
-    briefing: "Briefing",
-    title: "Review changes",
-  },
-  cy: {
-    pages: ["Newidiadau", "Drafft diweddaraf", "Fersiwn a gyhoeddwyd"],
-    publish: "Cyhoeddi'r drafft hwn…",
-    compare: "Cymharu â…",
-    briefing: "Crynodeb",
-    title: "Adolygu'r newidiadau",
-  },
-} as const
+const PAGES = [
+  "Newidiadau",
+  "Drafft diweddaraf",
+  "Fersiwn a gyhoeddwyd",
+] as const
 
-/** Opens the review, started from the published version so that it offers to stop. */
-async function openReview(page: Page, language: keyof typeof WORDS) {
-  const words = WORDS[language]
-  await page.addInitScript((chosen) => {
-    localStorage.setItem("roadmaps.language", chosen)
-  }, language)
+/** Opens the review in Welsh, started from the published version so that it offers to stop. */
+async function openReview(page: Page) {
+  await useLanguage(page, "cy")
   await page.goto(
     `./#/dhcw/roadmaps/nhs-wales-app/snapshots/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}`,
   )
   const main = page.getByRole("main")
-  const top = main.getByRole("region", { name: words.title })
+  const top = main.getByRole("region", { name: "Adolygu'r newidiadau" })
   await expect(top).toBeVisible()
   return {
     main,
     top,
-    tabs: words.pages.map((name) => main.getByRole("tab", { name })),
-    heading: main.getByRole("heading", { level: 1, name: words.title }),
-    publish: top.getByRole("button", { name: words.publish }),
-    compare: top.getByRole("button", { name: words.compare }),
-    briefing: main.getByRole("region", { name: words.briefing }),
-    latestDraft: main.getByRole("region", { name: words.pages[1] }),
+    tabs: PAGES.map((name) => main.getByRole("tab", { name })),
+    publish: top.getByRole("button", { name: "Cyhoeddi'r drafft hwn…" }),
+    compare: top.getByRole("button", { name: "Cymharu â…" }),
   }
 }
 
@@ -59,8 +43,7 @@ test("on the narrowest phone, its tabs are equal and on one row, and its buttons
   api.signIn()
   api.draftAhead("nhs-wales-app")
   await page.setViewportSize({ width: 320, height: 812 })
-  const { tabs, heading, publish, compare, briefing, latestDraft } =
-    await openReview(page, "cy")
+  const { main, tabs, publish, compare } = await openReview(page)
 
   const [first, ...others] = await boxesOf(...tabs)
   if (!first) throw new Error("No tabs")
@@ -75,10 +58,10 @@ test("on the narrowest phone, its tabs are equal and on one row, and its buttons
     ).toBe(true)
   }
   const [title, publishBox, compareBox, note] = await boxesOf(
-    heading,
+    main.getByRole("heading", { level: 1 }),
     publish,
     compare,
-    briefing,
+    main.getByRole("region", { name: "Crynodeb" }),
   )
   expect(first.bottom).toBeLessThanOrEqual(title.y)
   expect(compareBox.y).toBe(publishBox.y)
@@ -88,11 +71,11 @@ test("on the narrowest phone, its tabs are equal and on one row, and its buttons
 
   // A full version's top is another paper, with the same buttons.
   await tabs[1]?.click()
-  await expect(latestDraft).toBeVisible()
+  await expect(main.getByRole("region", { name: PAGES[1] })).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("beside the widest navigation, its tabs keep to one row and its buttons go under the versions, then in a column beside them as the window widens (cy, STY-303 S2, S8)", async ({
+test("beside the widest navigation, its tabs keep to one row and its buttons go under the versions, then in a column beside them as the window widens, where the keyboard stops comparing from the foot of the menu (cy, STY-303 S2, S7, S8)", async ({
   page,
   api,
 }) => {
@@ -102,7 +85,7 @@ test("beside the widest navigation, its tabs keep to one row and its buttons go 
     localStorage.setItem("roadmaps.navigation.width", "400")
   })
   await page.setViewportSize({ width: 1024, height: 768 })
-  const { top, tabs, publish, compare } = await openReview(page, "cy")
+  const { main, top, tabs, publish, compare } = await openReview(page)
 
   const [first, , last] = await boxesOf(...tabs)
   expect(last?.y).toBe(first?.y)
@@ -125,24 +108,13 @@ test("beside the widest navigation, its tabs keep to one row and its buttons go 
       )
     })
     .toBe(true)
-})
 
-test("stops comparing from the foot of its menu by the keyboard, back on the version it was started from (STY-303 S7)", async ({
-  page,
-  api,
-}) => {
-  api.signIn()
-  api.draftAhead("nhs-wales-app")
-  const { main, compare } = await openReview(page, "en")
   await compare.press("Enter")
-  const menu = page.getByRole("menu")
-  await expect(menu.getByRole("menuitem").first()).toBeFocused()
+  await expect(page.getByRole("menuitem").first()).toBeFocused()
   await page.keyboard.press("End")
   await expect(
-    menu.getByRole("menuitem", { name: "Stop comparing" }),
+    page.getByRole("menuitem", { name: "Rhoi'r gorau i gymharu" }),
   ).toBeFocused()
   await page.keyboard.press("Enter")
-  await expect(
-    main.getByRole("region", { name: "Published version" }),
-  ).toBeFocused()
+  await expect(main.getByRole("region", { name: PAGES[2] })).toBeFocused()
 })

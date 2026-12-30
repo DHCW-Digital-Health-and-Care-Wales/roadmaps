@@ -73,8 +73,8 @@ severity and decline totals, token use and cost are unknown.
   fresh pass in both correctness lanes caught an off-screen History button
   after resizing (P1) and a stale warning (P3). B rechecked the fixes.
   Earlier findings included clipped section names and hidden return focus.
-- Escapes: unknown. The CI failure has no confirmed cause or attribution
-  to either story.
+- Escapes: unknown. At the time, the CI failure had no confirmed cause
+  or attribution to either story.
 - Rework: updated a test that assumed a particular header structure.
   No post-handoff fix push.
 - Recovery: the native parser crashed again. Temporary WASI bindings worked.
@@ -85,7 +85,7 @@ severity and decline totals, token use and cost are unknown.
 - Human interventions: none observed during delivery.
 - Bot status at readiness: CodeQL completed on the merged PR head.
 - Retro: completed in this report. DEF-088 records both resize sequences
-  for triage. The evidence does not yet justify a test or runtime change.
+  for triage. At the time, the evidence did not justify a test or runtime change.
 - Evidence limits: at least one orchestration context compaction during
   investigation. The local runs cannot establish what happens on a CI runner.
 
@@ -99,8 +99,9 @@ severity and decline totals, token use and cost are unknown.
 - Both local parser crashes were on the same host. That is weak evidence for
   changing repository defaults. The handoff let the second agent reuse the
   workaround. No change to agent guidance proposed.
-- Follow-up work: triage DEF-088. The new Welsh copy still needs fluent review
-  before public launch under ADR-008.
+- Follow-up work: DEF-088 subsequently reproduced the failure and fixed the
+  scroll position. The new Welsh copy still needs fluent review before public
+  launch under ADR-008.
 - Next comparison: on a similar responsive header change, check whether testing
   keyboard return after a layout change before review reduces later focus fixes.
   Keep checking that an unchanged page restores the reader's place.

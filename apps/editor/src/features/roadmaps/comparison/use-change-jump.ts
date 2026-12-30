@@ -148,7 +148,6 @@ export function useChangeJump(
   )
 
   useEffect(() => {
-    let frame = 0
     /** Keeps the change the reader is at through a new size; `false` once it is kept. */
     const settle = (): boolean => {
       const last = drawnRef.current
@@ -191,9 +190,9 @@ export function useChangeJump(
         framesLeft > 1 ? { ...settling, framesLeft: framesLeft - 1, to } : null
       return true
     }
-    const follow = () => {
+    const follow = (queue: () => void) => {
       if (settle()) {
-        frame = requestAnimationFrame(follow)
+        queue()
         return
       }
       const held = heldRef.current
@@ -225,22 +224,9 @@ export function useChangeJump(
         current.id === id ? current : { id, by: "reading" },
       )
     }
-    const stop = followScroll(follow)
     // The page can be given another width without the window: by folding the navigation.
     const target = place.id === null ? null : document.getElementById(place.id)
-    const observer =
-      target && typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => {
-            cancelAnimationFrame(frame)
-            frame = requestAnimationFrame(follow)
-          })
-        : null
-    if (target) observer?.observe(target)
-    return () => {
-      stop()
-      observer?.disconnect()
-      cancelAnimationFrame(frame)
-    }
+    return followScroll(follow, target)
     // A new layout is followed from its first frame, as it settles.
   }, [changes, top, layout, place.id, inViewRef])
 

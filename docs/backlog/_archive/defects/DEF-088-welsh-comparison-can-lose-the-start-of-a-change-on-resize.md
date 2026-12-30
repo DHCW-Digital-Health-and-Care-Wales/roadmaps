@@ -1,8 +1,8 @@
 # DEF-088: A Welsh comparison can lose the start of a change on resize in CI
 
-- **Status**: Needs triage — found by STY-294 delivery
+- **Status**: Done — found by STY-294 delivery
 - **Severity**: Low — an intermittent browser check can block a merge, with user impact unconfirmed
-- **Area**: E2E
+- **Area**: Features/UI + E2E
 - **Epic**: EPC-032-comparing-versions-and-item-history
 - **Depends on**: none
 - **Binding ADRs**: ADR-008, ADR-010
@@ -43,9 +43,11 @@ resize during motion case at line 1820 both passed.
 
 ## Cause
 
-Unknown. Check when `useChangeJump` restores the change relative to the new pinned
-height from `usePinnedHeader`. Capture both positions through reflow before deciding
-whether the problem lies in the comparison or the test.
+Verified on `77e12dea`. A window resize and a pending comparison update could
+both call `follow` in the same frame. Each scheduled another frame in
+`useChangeJump`, overwriting the first handle. When the pinned height changed,
+cleanup cancelled only the last one. The surviving callback could then scroll
+back to the old height plus the card's margin (245 + 12 px).
 
 - `rg -n 'useChangeJump\(|<LoadedComparisonView|<RoadmapComparisonPage' apps/editor/src -g '!*.test.*'`
   finds one hook caller in `loaded-comparison-view.tsx`, shared by both branches
@@ -61,3 +63,28 @@ whether the problem lies in the comparison or the test.
 **Then** the start of the third change stays clear of the header, the count stays
 on three and changing layout preserves keyboard focus. The browser check proves
 these outcomes without relaxing the position or focus assertions.
+
+## Decisions
+
+- **D1** (owner, 2026-12-30, triage): Fix if the check earns its keep, otherwise
+  delete it.
+- **D2** (agent, 2026-12-30): Keep the check. A reader can scroll away from
+  keyboard focus and then zoom in. The count and focus can both be right while
+  the header hides the version label and date.
+
+## Delivery
+
+`followScroll` now schedules one frame for window events, changes in the card's
+size and follow-up measurements. Replacing the listener cancels all pending work
+for the old header height. Nothing the editor writes has changed.
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `apps/editor/tests/e2e/api/accessibility.spec.ts` (Welsh comparison in both views, unchanged) and `roadmap-comparison-page.test.tsx` (DEF-088, two resize events during reflow). In Chromium, releasing a pending card resize on window resize reproduced the move from 324 back to 257 px under a 312 px header. |

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 import { boxesOf, scrollsSideways, shareRow } from "../fixtures/layout"
 import { useLanguage } from "../fixtures/look"
@@ -181,10 +181,23 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
       expect(Math.abs(under.bottom - kept)).toBeLessThanOrEqual(1)
       expect(await scrollsSideways(page)).toBe(false)
     }).toPass()
+  /** Scrolls once the page has kept still, as a new size puts back a scroll made with it. */
   const scrollTo = (top: number) =>
-    page.evaluate((to) => {
+    page.evaluate(async (to) => {
+      const frame = () => new Promise(requestAnimationFrame)
+      for (let still = 0, last = NaN; still < 10; last = window.scrollY) {
+        await frame()
+        still = window.scrollY === last ? still + 1 : 0
+      }
       window.scrollTo({ top: to, behavior: "instant" })
     }, top)
+  /** `tab` whole and in view, under the strip and not behind it. */
+  const expectClearOfStrip = (tab: Locator) =>
+    expect(async () => {
+      await expect(tab).toBeInViewport({ ratio: 1 })
+      const [strip, box] = await boxesOf(slot("paper-strip"), tab)
+      expect(box.y).toBeGreaterThanOrEqual(strip.bottom)
+    }).toPass()
 
   // The page's own tabs go under the strip, which takes them in, focus and all.
   const changes = main.getByRole("tab", { name: PAGES[0] })
@@ -204,10 +217,11 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
   await expect(changes).toBeFocused()
   // Short of the bar, the tabs are only on the paper, which comes to them.
   await scrollTo(420)
+  await expect(pinned).toHaveCount(1)
   await expect(slot("paper-strip").getByRole("tab")).toHaveCount(3)
   await page.setViewportSize(phone)
   await expect(changes).toBeFocused()
-  await expect(changes).toBeInViewport({ ratio: 1 })
+  await expectClearOfStrip(changes)
   await scrollTo(1300)
   await expect(view).toBeFocused()
   await expectPinned("reading-bar")
@@ -261,6 +275,14 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
   await expect(main.getByRole("region", { name: PAGES[2] })).toBeVisible()
   await expect(published).toBeFocused()
   await scrollTo(700)
+  await expectPinned("paper-tabs")
+  await expect(published).toBeFocused()
+
+  // They go to the strip and back with the room for them, leaving the reader's place.
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await expect(pinned).toHaveCount(1)
+  await expect(published).toBeFocused()
+  await page.setViewportSize(phone)
   await expectPinned("paper-tabs")
   await expect(published).toBeFocused()
 

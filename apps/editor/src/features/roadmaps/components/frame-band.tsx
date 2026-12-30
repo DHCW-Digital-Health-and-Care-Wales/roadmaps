@@ -10,7 +10,7 @@ import { FRAME_SIDES_CLASSES } from "./paper-parts"
 /** A band across the plum frame, drawn over it where it pins. */
 export function FrameBand({
   slot,
-  band: { placeRef, bandRef, stuck, flowHeight, top, away },
+  band: { placeRef, bandRef, pins, stuck, flowHeight, top, away },
   shadow,
   className,
   children,
@@ -32,6 +32,7 @@ export function FrameBand({
         <div
           ref={bandRef}
           data-slot={slot}
+          data-pins={pins || undefined}
           data-stuck={stuck || undefined}
           className={cn(stuck && PINNED_BAND_CLASSES)}
           style={stuck ? { top } : undefined}

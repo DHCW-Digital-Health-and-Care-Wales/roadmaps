@@ -111,10 +111,11 @@ None. Choices the scenarios leave open:
 - **Focus that went from a tab to View goes back to the tab only in the strip**, if it finds room again.
   If the reader scrolls back up instead it stays on **View**, as taking it back to the paper would move
   the keyboard out from under them.
-- **A tab left with focus above the window by a window made narrower brings the page up to it**, as
-  between the strip and the bar pinning nothing else offers the pages.
-- **Copy link**'s message makes the strip taller while it shows: by 26 px when it has copied, and by 46
-  on a phone when it couldn't, which stays until the next try. A change the page is at rest on moves
+- **A tab left with focus above the window or behind the strip, by a window made narrower, brings the
+  page up to it**, as until the bar pins nothing else offers the pages. A full version's tabs pin, so
+  there the page keeps its place.
+- **Copy link**'s message makes the strip taller while it shows: by 26 px when it has copied. When it
+  couldn't, by 46 on a phone, or 66 at 320 px in Welsh, which stays until the next try. A change the page is at rest on moves
   clear of it.
 
 ### Contract for dependents
@@ -158,4 +159,4 @@ Under `apps/editor/src/features/roadmaps/components/` unless it says otherwise:
   while the bar is pinned, and the prototype does the same.
 - **At 320 px in Welsh 147 px stay pinned**, as in the prototype, since **Back to shared draft** and
   **Copy link** take a line each. That is for DEF-089, which this eases and leaves open.
-- [experiment:timely-startup-checks] 2026-12-30 STY-308/review-rounds counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's four, round 2's three and the final pass were each read at about three minutes, with short local work in between | none, every worker had started | STY-308 Delivery
+- [experiment:timely-startup-checks] 2026-12-30 STY-308/review-rounds counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's four, round 2's three, the final pass and its recheck were each read at about three minutes, with short local work in between | none, every worker had started | STY-308 Delivery

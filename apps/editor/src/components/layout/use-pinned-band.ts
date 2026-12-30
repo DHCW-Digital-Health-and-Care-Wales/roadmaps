@@ -15,6 +15,8 @@ export interface PinnedBand {
   readonly bandRef: RefObject<HTMLDivElement | null>
   /** How far down the window it pins, in pixels. */
   readonly top: number
+  /** Whether it pins once the page scrolls it there, in a window of this size. */
+  readonly pins: boolean
   readonly stuck: boolean
   /** Whether it has left its place, for the page to draw what it holds elsewhere. */
   readonly away: boolean
@@ -42,7 +44,17 @@ export function usePinnedBand(
   // Followed whether or not it leaves, to know as soon as it does.
   const away = useScrolledPast(placeRef, pinning, top) && leaves
   const height = useMeasuredHeight(bandRef, pinning && !away)
-  const stuck = useScrolledPast(placeRef, pinning && pins, top + (height ?? 0))
+  const pinsHere = pinning && pins
+  const stuck = useScrolledPast(placeRef, pinsHere, top + (height ?? 0))
   const flowHeight = useMeasuredHeight(bandRef, pinning && !away && !stuck)
-  return { placeRef, bandRef, top, stuck, away, height, flowHeight }
+  return {
+    placeRef,
+    bandRef,
+    top,
+    pins: pinsHere,
+    stuck,
+    away,
+    height,
+    flowHeight,
+  }
 }

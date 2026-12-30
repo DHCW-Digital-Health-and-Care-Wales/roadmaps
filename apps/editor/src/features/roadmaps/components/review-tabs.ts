@@ -19,13 +19,18 @@ export const REVIEW_PAGES = ["changes", "draft", "baseline"] as const
 
 /**
  * Focuses what chooses the page, wherever it is drawn now. The page keeps its place, unless
- * a window made narrower has left the paper's tabs above it.
+ * a window made narrower has left the paper's tabs above it or behind the strip. Tabs that
+ * pin come into view by themselves.
  */
 export function focusPageControl(
   control: HTMLElement | null | undefined,
 ): void {
   if (!control) return
   control.focus({ preventScroll: true })
-  if (control.getBoundingClientRect().bottom <= 0)
+  if (control.closest("[data-pins]")) return
+  const strip = control
+    .closest('[data-slot="tabs"]')
+    ?.querySelector<HTMLElement>('[data-slot="paper-strip"][data-pins]')
+  if (control.getBoundingClientRect().top < (strip?.offsetHeight ?? 0))
     control.scrollIntoView({ block: "nearest", behavior: "instant" })
 }

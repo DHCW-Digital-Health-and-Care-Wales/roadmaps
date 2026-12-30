@@ -53,13 +53,18 @@ export function TwoBarPaper({
   children,
   ...stripProps
 }: TwoBarPaperProps) {
-  const { stripRowRef, strip, tabsBand, readingBar } = useTwoBars({
-    tabs,
-    hasReadingBar,
-    wordsOnStrip: Boolean(stripProps.besideCopyLink),
-  })
+  const { stripRowRef, strip, tabsBand, stripTakesTabs, readingBar } =
+    useTwoBars({
+      tabs,
+      hasReadingBar,
+      wordsOnStrip: Boolean(stripProps.besideCopyLink),
+    })
   const { tabsProps, onContentBlur } = usePageFocus(
-    { onStrip: tabsBand.away, inBar: readingBar.offersPages },
+    {
+      stripTakesTabs,
+      onStrip: tabsBand.away,
+      inBar: readingBar.offersPages,
+    },
     tabs?.controlRef,
   )
   const pageTabs = tabs && (

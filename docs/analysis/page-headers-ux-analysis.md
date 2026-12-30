@@ -50,7 +50,7 @@ roadmap` beside the `Not published` tag under the facts, then `About this roadma
 - **Controls row, sticky strip & phone pending bar (`STY-060`)**: `"Jump to"` below 1024px
   and six placement links on desktop (identical at top and once stuck); desktop `Add` and
   `More` sit left at top and right once stuck; phone stuck `Add`/`More` render as icons
-  (`+`, `…`); phone pending bar compresses to one row (count wrapping, `Publish` without
+  (`+`, `…`; from STY-306 `More` is **Manage**, always in words); phone pending bar compresses to one row (count wrapping, `Publish` without
   icon).
 - **Decisions live in**: `EPC-013` (`STY-058`, `STY-059`, `STY-060`) and updates in
   `STY-052`, `STY-053`, `STY-054`.

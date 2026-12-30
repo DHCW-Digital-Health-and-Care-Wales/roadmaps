@@ -288,7 +288,7 @@ describe("Manage holds Edit product details (STY-065 S5)", () => {
 })
 
 describe("The header at each width (STY-065 S6, S7)", () => {
-  it("reaches Add an item, Manage, Product details, then Jump to by Tab, narrower than a tablet (S7, D8)", async () => {
+  it("reaches Product details, Add an item, Manage, then Jump to by Tab, narrower than a tablet (S7, D8)", async () => {
     const user = await renderPage(demographics)
 
     await expectTabs(user, main().getByRole("heading", { level: 1 }), [

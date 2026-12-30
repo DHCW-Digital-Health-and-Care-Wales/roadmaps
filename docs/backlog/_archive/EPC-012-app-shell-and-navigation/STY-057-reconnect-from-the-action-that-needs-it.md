@@ -82,6 +82,10 @@ control
   [STY-080](../EPC-011-adding-roadmaps-and-items/STY-080-quick-add-items-where-they-go.md)
   D7): "Add an item" leaves D1's list. Adding an item changes only pending edits, so it
   never asks to reconnect, as D3 has Edit and Move. STY-080 delivers it.
+- **D5** (owner, 2026-12-30, STY-295 D8, API mode only): refines D2 and S3.
+  After sign-in, recheck permissions and the target. Require fresh submission
+  of a shared, public or access change. Safe reads, opening a dialog and
+  eligible private sync can resume. Sheets keeps D2.
 
 ## Out of scope
 

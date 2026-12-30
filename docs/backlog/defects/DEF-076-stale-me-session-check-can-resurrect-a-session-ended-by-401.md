@@ -12,6 +12,9 @@
 
 While a signed-in tab has a session check in flight (for example on tab focus or after a permission-triggered check), another API request can answer 401 and prove the server-side session has ended (such as after "Sign out everywhere" or session revocation in another tab). Session extensions already ignore answers to calls started before a 401, so a late extension cannot undo expiry. Session checks do not check that 401 fence, so if the older session-check answer arrives after the 401, the tab switches back from `expired` to `connected` and hides the reconnect prompt until the next API call fails with 401.
 
+STY-295 S10 also requires a stale response to respect a confirmed session
+end. Check S1 here when planning that work to avoid scheduling the fix twice.
+
 ## Reproduce
 
 At commit `fafaedf61ffa3ad3160356ec8825a60532e8dac3` on `main`:

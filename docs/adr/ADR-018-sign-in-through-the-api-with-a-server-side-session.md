@@ -43,12 +43,12 @@ _Synced through: STY-295 amendments; sections below are authoritative on conflic
   cookies; only local plain-HTTP loopback off Cloud Run drops `__Host-`/`Secure`
   (`Settings.cookie_secure`; port-scoped locally). Requests re-read session/person
   (refusing disabled). Mutations check asserted person. Sign-out revokes app session
-  only (no `Clear-Site-Data`/provider sign-out). Editor holds no token. STY-295 binds
-  automatic reads to the expected person. Only deliberate interaction extends idle
-  time across tabs. Warn two minutes before either limit. Expiry preserves local
-  work. Confirmed sign-out or disablement hides it. Re-sign in via new tab,
-  keep forms only for the same person and reconfirm shared, public or access
-  changes. Switcher awaits `EPC-030`.
+  only (no `Clear-Site-Data`/provider sign-out). Editor holds no token. Requests count
+  until STY-295 requires deliberate interaction across tabs and person-bound
+  automatic reads. Warn two minutes before either limit. Expiry preserves local
+  work. Sign-out or disablement hides it. Reauthenticate in a new tab.
+  Restore same-person forms only. Reconfirm shared, public or access changes.
+  Switcher awaits `EPC-030`.
 - **Mock provider**: One OIDC path, excluded from prod; refused on Cloud Run except
   `ROADMAPS_ENV=dev` (no Google/Entra, literal loopback mock/DB URLs, `dev`-only image;
   `pre-prod`/`prod` refuse `dev`/mock/sidecars). Binds `127.0.0.1` locally except

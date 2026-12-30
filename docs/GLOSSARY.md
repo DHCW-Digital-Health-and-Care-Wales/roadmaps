@@ -496,8 +496,10 @@ person signs in, held by a cookie page scripts cannot read; it ends on signing o
 from API requests to deliberate interaction across tabs sharing that sign-in (ADR-018).
 
 **Expired session**:
-A session that has reached its time limit. In API mode, the editor keeps open work
-for the same person, who signs in again in a new tab to resume server actions.
+In Sheets mode, a session whose access token has lapsed or been rejected by the
+data source. Reconnect to continue. In API mode, a session that has reached its
+idle or absolute limit. The same person signs in again in a new tab to resume
+server actions.
 STY-295 keeps the local view on expiry and hides it on learning of sign-out
 elsewhere or account disablement.
 _Avoid_: Logged out, timed out
@@ -547,7 +549,7 @@ is to ask its owner for access. In API mode, the signed-in person's role in the 
 does not hold the permission the action needs, or, without `roadmaps:edit-any`, an edit is
 to a roadmap they hold no assignment for (`authz.forbidden`, ADR-019); a tenant they are
 not a member of answers as not found.
-_Avoid_: Unauthorised (which means an expired session)
+_Avoid_: Unauthorised (a missing or invalid session)
 
 ### Languages
 

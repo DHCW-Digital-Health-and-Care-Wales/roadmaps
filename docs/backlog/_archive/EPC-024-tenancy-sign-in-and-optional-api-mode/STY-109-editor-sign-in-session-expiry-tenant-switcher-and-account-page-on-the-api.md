@@ -244,6 +244,13 @@ VITE_AUTH_PROVIDER=local_mock`) using hermetic `page.route` API fakes validated 
   `@roadmaps/api-types` schemas (thin browser-only suite per
   `apps/editor/tests/e2e/AGENTS.md`), plus run and record one manual live smoke pass
   against `pnpm api:dev` and `mock_oidc` in Delivery.
+- **D21** (owner, 2026-12-30, STY-295 D1, D3–D7 and D11–D13): refines S4,
+  D6, D9, D10 and D18. Only deliberate interaction extends idle time across
+  tabs. A return check is passive. Show the idle modal above open work
+  and the 10-hour warning without taking focus. Distinguish confirmed
+  expiry from sign-out and disablement. See STY-295 S6–S7 and S11–S13
+  for when to prompt, keep local work visible or hide it in the original
+  tab. A different person still triggers discard.
 
 ## Out of scope
 

@@ -187,12 +187,15 @@ of the change, the local view allowed by S6 may remain visible.
 Prove the stored idle and absolute deadlines against PostgreSQL, including
 repeated automatic reads and writes, a refused person assertion and expiry
 during extension. Use controlled time in the editor for skewed clocks, sleep
-and late answers. Exercise real browser tabs for shared sign-in, modal focus
+and late answers. Return with 30 seconds left and a stalled check. Verify
+the countdown appears immediately and clears if another tab's extension
+is confirmed. Exercise real browser tabs for shared sign-in, modal focus
 over an open form and the return from sign-in. Include a description still
 being typed before **Done**. A count of edits waiting to sync misses that
 input. Contrast idle expiry, offline recovery, a missed sign-out in
-another tab and revocation from a second device. Verify that Sheets still
-uses its own renewal flow.
+another tab and revocation from a second device. For S7 and S13, verify
+that neither the page nor the query cache contains protected server data.
+Verify that Sheets still uses its own renewal flow.
 
 ## Decisions
 
@@ -203,7 +206,8 @@ uses its own renewal flow.
   60-minute idle limit and the 10-hour absolute limit. Amend ADR-018’s
   request-based rule before enabling this behaviour.
 - **D2** (agent, 2026-12-30, grilling R1, with Opus): report deliberate
-  activity separately after verifying the expected person and session.
+  activity separately through a protected write that checks the expected
+  person and session before extending idle time.
   Ordinary reads and writes are passive by default. A read-only exception
   would miss automatic private sync retries. Use server-confirmed deadlines
   across tabs and never replay offline activity on reconnect.
@@ -255,8 +259,9 @@ uses its own renewal flow.
   latter, hide work under S7 without claiming a cause or discarding it on
   that evidence alone. Revocation takes precedence over timeout. A network
   or server failure alone follows S6.
-- **D15** (agent, 2026-12-30, final check with Opus): check passively
-  before warning on an old deadline. Bound the wait by the time left.
+- **D15** (agent, 2026-12-30, final check with Opus): recheck an old
+  deadline passively. When the warning is due, show it immediately while
+  the check runs. A confirmed extension clears the obsolete warning.
   Close or Escape dismisses the idle warning only in that tab, and means
   **Not now** after expiry. An input intended for **Stay signed in** must
   never activate **Sign in again** as the dialog changes.
@@ -264,6 +269,15 @@ uses its own renewal flow.
   before closing a tab would lose work, even when hidden. After **Not now**,
   explain that any unsynced edits survive only in this open tab. A clean
   tab needs no such warning.
+- **D17** (agent, 2026-12-30, applying D5 and D12): use S12 at the 10-hour
+  limit whether someone is typing, scrolling or reading. The notice keeps
+  their place without needing to guess what they are doing. The prompt
+  waits for a return or an action requiring sign-in.
+- **D18** (agent, 2026-12-30, applying D7, D13 and D14): on sign-out,
+  disablement or a missing or unknown session, remove the workspace from
+  the page and clear cached server data. Keep only recoverable unsynced
+  input in tab memory. Recheck access and fetch fresh data before restoring
+  work. A failed connection alone still follows S6.
 
 ## Starting point
 

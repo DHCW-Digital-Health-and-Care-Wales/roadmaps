@@ -342,9 +342,10 @@ entitlement grants, confirms refusal after expiry, and records zero standing
   enablement and `DATA_WRITE` audit configuration from `infra/envs/pre-prod/edge.tf` into
   `infra/bootstrap-env/` (`var.environment == "pre-prod"` only, keeping `prod` free of
   IAP) via state move before `envs/pre-prod` drops `projectIamAdmin`, and extend S3's
-  tamper alerts to cover `UpdateIapSettings` (a Data Access entry, so gated on S5 item 5),
-  `iap.googleapis.com` in `DisableService`, and IAP backend `SetIamPolicy` changes (with
-  synthetic `auth.*`/`authz.*` triggers in S6 sent via browser past IAP).
+  tamper alerts to cover backend-service `iap.enabled` updates, `UpdateIapSettings` (a
+  Data Access entry, so gated on S5 item 5), `iap.googleapis.com` in `DisableService`, and
+  IAP backend `SetIamPolicy` changes (with synthetic `auth.*`/`authz.*` triggers in S6
+  sent via browser past IAP).
 
 ## Starting point
 

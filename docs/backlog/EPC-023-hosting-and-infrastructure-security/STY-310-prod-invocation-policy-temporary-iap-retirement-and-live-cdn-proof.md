@@ -68,12 +68,13 @@ _Not acceptance criteria — candidate scope to grill once the invocation policy
 max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation:
     - if run before `STY-269` step 7 retires the clean reset, use a disposable smoke
       tenant and confirm post-reset `404` after more than five minutes (TTL expiry);
-    - if run after `STY-269` step 7 (while `pre-prod` is empty ahead of `STY-122`), settle
-      at grilling whether to use a temporary empty fixture tenant or `STY-122`'s `dhcw`
-      tenant, verifying `200` cache hit + `?x=1`/`?x=2`, verifying emergency `gcloud
-compute url-maps invalidate-cdn-cache` removes a published roadmap (`200` with
-      `roadmaps: []`, since unpublishing leaves the tenant returning `200`), and
-      independently verifying unknown-slug `404`.
+    - if run after `STY-269` step 7 (while `pre-prod` is empty ahead of `STY-122`, which
+      hard-depends on this story and reserves `dhcw` empty for Sheets import), settle an
+      independent synthetic fixture tenant and its clean-up strategy at grilling (verifying
+      `200` cache hit, `?x=1`/`?x=2` normalisation and unknown-slug `404` here, and either
+      proving publication disappearance — `200` with `roadmaps: []` — after unpublish and
+      `gcloud compute url-maps invalidate-cdn-cache` on that fixture or handing the
+      published-roadmap invalidation check to `EPC-028` once a published roadmap exists).
   - Clean up any temporary `pre-prod` IAP alerts or `policy-check` allowances added in
     `STY-265`/`STY-268`.
 - **If IAP remains long-term**:

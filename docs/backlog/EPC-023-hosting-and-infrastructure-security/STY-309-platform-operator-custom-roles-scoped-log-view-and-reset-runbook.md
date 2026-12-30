@@ -115,8 +115,10 @@ read` commands;
   a fresh IAP sign-in on the editor host immediately _before_ opening any invitation link
   (revoking and reissuing if opened without one, so IAP never redirects the
   `#/invitations/accept?token=...` fragment to Google sign-in), keep credential revocation
-  on exit or pause consistent with `STY-261` D5, and record `STY-261`'s owner-accepted
-  zero-real-data ancestor-check waiver (`STY-261` D6);
+  on exit or pause consistent with `STY-261` D5, record `STY-261`'s owner-accepted
+  zero-real-data ancestor-check waiver (`STY-261` D6), and add the zero-real-data
+  precondition (plus explicit owner-acceptance exception) to `_Retire temporary IAP_`
+  (`STY-310` D1);
 - a manual `pre-prod`-only clean-empty baseline reset section using
   `roadmapsPreProdDatabaseReset`, `roles/run.invoker` on `api-migrate` alone and
   `roadmapsExecutionReader` (manual `gcloud sql backups restore` with no `--quiet` and no

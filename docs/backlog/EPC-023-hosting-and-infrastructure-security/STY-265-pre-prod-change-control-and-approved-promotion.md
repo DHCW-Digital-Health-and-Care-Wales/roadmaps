@@ -181,12 +181,12 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `europe-west2` or to a broader reader set.
 - **D8** (owner, 2026-12-30, `STY-261` grilling R1 #1a & R2 #1a, with Opus): all `pre-prod`
   editor work proceeds behind `STY-291` temporary IAP without waiting on `STY-310`, so
-  `STY-265` `policy-check` expects the exact IAP service-agent invoker, listed IAP
-  accessors and `iap.googleapis.com` audit config while IAP is active, the promotion
-  pipeline preserves the live invoker mode rather than hard-coding
-  `invoker_iam_disabled = true`, and post-deploy verification does not rely on an
-  unauthenticated HTTP probe (automated IAP settings checks remain gated on `STY-121` D7
-  at `STY-265` grilling).
+  `STY-265` `policy-check` expects IAP enabled on both backends, invoker check on with the
+  exact IAP service-agent invoker, listed IAP accessors and `iap.googleapis.com` audit
+  config while IAP is active, the promotion pipeline preserves the live invoker mode
+  rather than hard-coding `invoker_iam_disabled = true`, and post-deploy verification does
+  not rely on an unauthenticated HTTP probe (automated IAP settings checks remain gated on
+  `STY-121` D7 at `STY-265` grilling).
 
 ## Out of scope
 

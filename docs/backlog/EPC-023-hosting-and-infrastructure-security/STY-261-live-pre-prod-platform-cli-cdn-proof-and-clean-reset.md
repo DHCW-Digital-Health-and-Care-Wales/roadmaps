@@ -125,8 +125,10 @@ identifiers, tokens or links committed):
   `--flags-file=-`: interrupted once after `Started <execution>` to prove recovery —
   running `roadmaps-invite-admin` refuses cleanly and prints the metadata-only leftover
   enabled-version warning without auto-opening v1, and `--resume <execution>` then
-  verifies the payload envelope (`execution_id`, `command`), prints once, destroys v1 and
-  leaves zero tokens in Cloud Logging;
+  verifies the payload envelope (`execution_id`, `command`), prints once, destroys v1,
+  leaves zero tokens in Cloud Logging, and records the committed `platform.tenant_created`
+  event's `execution_id` joined to its matching `RunJob` IAM principal in `audit-logs`
+  before S5's reset (so both refused and committed executions are proven joined);
 - the owner completes a **fresh IAP sign-in** on the editor host immediately before
   opening the smoke invitation URL in their own clean browser (zero browser session on the
   agent host, `D11`), confirming `POST /api/v1/invitations/lookup` returns `200` (without
@@ -172,10 +174,11 @@ argv) and audit/execution records are inspected
   leftover diagnostic jobs in S5, and never added to the runbook as a repeatable check);
 - DPIA findings are recorded for `CHO-149`, `STY-267` S5 and `STY-269`: whether `--email`
   appears in (1) `audit-logs` Data Access `RunJob` (`europe-west2`), (2) `_Required`
-  `cloudaudit.googleapis.com/system_event` (`global`), and (3) Cloud Run Execution
-  resource details (`overrides`), plus what Execution `creator` reports (noting the
-  same-account caveat if applier and operator match); **zero** platform job executions are
-  deleted during `STY-261` (`D8`, preserving `STY-265` D6 reconciliation).
+  `cloudaudit.googleapis.com/system_event` (`global`), and (3) the v2 Cloud Run Execution
+  resource (inspecting `template.containers[].args` and the full returned Execution JSON
+  for the synthetic email), plus what Execution `creator` reports (noting the same-account
+  caveat if applier and operator match); **zero** platform job executions are deleted
+  during `STY-261` (`D8`, preserving `STY-265` D6 reconciliation).
 
 ### S5: `pre-prod`-only clean-empty baseline reset, post-reset verification, clean-up and exception closeout (D1, D2, D5, D7)
 
@@ -221,9 +224,9 @@ recorded privately:
   checks, `run_platform_job.py` across all seven jobs and `--resume`, `platform-job-stdout`
   exclusion checks, REST negative overrides, diagnostic `platform` SA read refusal,
   `audit-logs` / `_Required` / Execution DPIA inspection, manual `gcloud sql backups
-restore` + `api-migrate --wait` + post-reset `disable-person` refusal + `terraform plan`
-  - browser `404`, and full before/after inventory diff), with only public-safe summaries
-    committed (`infra/AGENTS.md`).
+restore`, `api-migrate --wait`, post-reset `disable-person` refusal, `terraform plan`,
+  browser `404`, and full before/after inventory diff), with only public-safe summaries
+  committed (`infra/AGENTS.md`).
 - `pnpm repo:test`, `pnpm test:docs` and `pnpm format:check` (plus `pnpm infra:verify` if
   live findings prompt any Terraform/script/runbook adjustment).
 
@@ -249,11 +252,12 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
   `STY-122` creates `dhcw` (`STY-121` D14, `STY-269` D3). `STY-267` now holds the locked
   export D1 names.
 - **D3** (owner, 2026-12-23, `STY-260` D5–D8 & `STY-270` D1–D4, with Opus & Astra): amends
-  D1 — hard-depend on `STY-270` (`infra/scripts/run_platform_job.py`) beside `STY-260`;
-  apply Stage 5 in one step with Terraform-managed `platform-config`; verify the `RunJob`
-  audit join in `STY-260`'s dedicated `audit-logs` bucket (plus `_Required` `system_event`
-  for DPIA); and use `roadmapsPlatformOutputReader` rather than `secretVersionManager`
-  (zero Secret Manager grant for audit-only runs).
+  D1 and the rough shape — hard-depend on `STY-270` (`infra/scripts/run_platform_job.py`)
+  beside `STY-260`; apply Stage 5 in one step with Terraform-managed `platform-config`;
+  verify the `RunJob` audit join in `STY-260`'s dedicated `audit-logs` bucket (plus a
+  `_Required` / `system_event` DPIA check); and use a custom list/get/access/destroy
+  Secret Manager role rather than `roles/secretmanager.secretVersionManager` (with zero
+  Secret Manager grant for audit-only runs).
 - **D4** (owner, 2026-12-29; amended 2026-12-30, `STY-258` D12, D15 & `STY-291`, grilling
   R1 #1a & R2 #2a, with Opus): split live Cloud CDN `200`, `?x=1`/`?x=2`, over-5-minute
   TTL wipe, anonymous `404` and `STY-258` D10 raw-path probes into `STY-310` (gating

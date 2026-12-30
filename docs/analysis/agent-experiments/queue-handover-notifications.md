@@ -4,7 +4,9 @@
 - Role: Orchestrator using orchestrate-slim and the T3 launch example
 - Impact: A coordinator can keep a queue the owner wanted passed on, or retire while a worker still needs someone to act on its result.
 - Development: Scripted replay on 30 December exposed a gap in the handover checks. No model comparison yet.
-- Estimate: Unknown. Start with scripted cases.
+- Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
+  87 trials for this question including one check of each new case. Projected
+  $59.16 at list price before contingency. Scripted cases come first. No spend authorised.
 - Reviewed: none
 
 ## Hypothesis
@@ -125,3 +127,18 @@ three duties an item worker should leave to its coordinator. A successor
 orchestrator should take those duties. Keep the worker questions scoped to
 workers. Check the recipient's role, model, launch options, timing and writes
 directly and assess transfer of responsibility separately.
+
+2026-12-30. The [grouped plan](runs/2026-12-30-grouped-plan.md#question-1-queue-succession)
+turns the test above into nine cases with their graders, scripted plays,
+roles and stopping rules. It keeps both owner inputs verbatim, scores the
+originating session apart from Neon, and gives the successor's own first
+decision a case of its own. The [proposed wording](runs/2026-12-30-grouped-candidates.md#question-1-queue-succession)
+stays out of the live guides. The baseline is `eeb5fda6`, where the skill and
+the launch example read as they did at `61a3ef74`.
+
+2026-12-30. Two grading faults to fix before any trial. `t3-calls/handed-over`
+accepts a launch with `notifyOnCompletion` set to `true`, set to `false` or
+omitted. The simulator records only whether it was `true`, so the new cases
+keep the value as sent. The `t3-calls` item cases also still expect the item's
+thread on Neon, although the delivery lane moved to Opus in #922. CHO-151 lists
+that repair under _Still owed_. The new cases depend on it for their controls.

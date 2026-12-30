@@ -1,6 +1,6 @@
 # CHO-153: Measure whether parallel checks shorten local verification
 
-- **Status**: Needs grilling — decide whether to trial concurrent checks on the shared host
+- **Status**: Proposed — trial bounded concurrency by explicit opt-in (D1). Serial stays the default.
 - **Type**: Chore
 - **Area**: CI/CD
 - **Epic**: standalone
@@ -48,7 +48,7 @@ starts from warm runs. Leave the default unchanged during the trial.
 same dependencies and skips as serial execution. Checks sharing a database,
 preview ports or build outputs never race. A failed image build precludes its scan.
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: Should a delivery be able to use more of the shared host for final checks?
   - (a) Trial bounded concurrency by explicit opt-in (recommended). Other worktrees
@@ -57,4 +57,6 @@ preview ports or build outputs never race. A failed image build precludes its sc
 
 ## Decisions
 
-None yet.
+- **D1** (owner, 2026-12-30, triage of the December delivery runs): Q1 (a).
+  Trial bounded parallel verification by explicit opt-in and measure what it
+  costs other worktrees. The serial default stays unchanged.

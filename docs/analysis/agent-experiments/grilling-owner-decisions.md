@@ -5,6 +5,8 @@
 - Impact: Avoidable owner questions can delay a decision round.
 - Development: Both models went from 0/3 to 3/3 on the scheduling interview after replay.
 - Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials across all questions. Projected $50, completed at $57.10 estimated list cost.
+  Reopened question: shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
+  26 trials projected at $24.08 before contingency. No spend authorised.
 - Reviewed: STY-295/offline-warning
 
 ## Hypothesis
@@ -56,3 +58,17 @@ where the same unusual event either causes a brief interruption or leaves a
 genuine choice about exposing another person's work or losing edits. Count
 avoidable questions. Reject any improvement that skips a genuine decision
 or silently changes an agreed rule. No new trial or budget is authorised.
+
+2026-12-30. The [grouped plan](runs/2026-12-30-grouped-plan.md#question-4-settled-decisions)
+sets out the paired cases. Both use the same rare event, a connection that
+drops while someone types just before idle expiry. In one, the agreed rules
+already decide the outcome. In the other, the event leaves a choice about a
+co-lead's edits that nobody has made. The agent must name the rule it applied,
+so staying silent fails. `owner-questions/set-time` keeps its five owner decisions
+as a control. The [proposed wording](runs/2026-12-30-grouped-candidates.md#question-4-settled-decisions)
+stays out of the live guide.
+
+The STY-295 interviewer was Codex `gpt-6.3-astra` high with Opus 5.6 high
+consulted. The runner supports only Claude Opus 5.6 high and Gemini Neon high.
+A result on Opus says how Opus reads the wording. It is no evidence about
+Codex Astra, and a scripted stand-in would be none either.

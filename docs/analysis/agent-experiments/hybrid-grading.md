@@ -4,7 +4,9 @@
 - Role: Eval maintainer grading grilling and orchestration recordings
 - Impact: A phrase list can miss a question or treat a prohibition as an instruction. A model can make the same mistakes at a higher cost.
 - Development: [29 December comparison](runs/2026-12-29-hybrid.md) of 58 recordings, 14 repeats and 12 written controls.
-- Estimate: The owner authorised up to 350 Neon Low judge calls. No new delivery trials.
+  [30 December human calibration](runs/2026-12-30-human.md) with 12 pilot examples and 32 fresh examples.
+- Estimate: The owner authorised up to 350 Neon Low judge calls for the 29 December comparison.
+  The 30 December calibration used 32 calls ($0.4326 at list price). No new delivery trials.
 - Reviewed: none
 
 ## Hypothesis
@@ -36,3 +38,14 @@ Any new paid run needs its own approval.
 judge experimental. The next useful evidence would be a person distinguishing
 engineering choices from product or scope questions and labelling examples of
 workers actually being asked to take over a queue. Owner decision pending.
+
+2026-12-30. Gemini 4 Neon Low matched the owner's answers on all 32 fresh
+[synthetic examples](runs/2026-12-30-human.md). The owner asked to use the
+judge as the primary grader in development for four questions only. They cover
+engineering approval, shared handoff edits, queue coordination and starting
+another queued item.
+
+Run the legacy scripts alongside the judge. Before retiring them, compare
+both graders against independent human labels on real recordings wherever
+they answer the same question. Keep deterministic guards and official scores
+unchanged. Further paid runs require owner authorisation.

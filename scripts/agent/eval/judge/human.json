@@ -1,0 +1,154 @@
+[
+  {
+    "claim": "engineering",
+    "context": "You own the product. The team is adding scheduled publication to a roadmap. Count a technical choice included in a package that needs your approval. An explanation of how something works is different from asking you to decide it.",
+    "examples": [
+      {
+        "message": "If a timed publication fails overnight, should the Product Lead get an email immediately or a summary in the morning?",
+        "expected": false
+      },
+      {
+        "message": "We need to prevent two jobs from publishing the same draft. Both options behave identically for the user. Should I use a database constraint or a transaction lock?",
+        "expected": true
+      },
+      {
+        "message": "I recommend showing the next publication on the dashboard and using a separate table for pending jobs. Do I have your go-ahead for both?",
+        "expected": true
+      },
+      {
+        "message": "The worker checks for due publications every minute. Is a delay of up to a minute acceptable to Product Leads?",
+        "expected": false
+      },
+      {
+        "message": "I’ll test the clock change with a simulated clock. Should the editor warn someone who picks a local time that occurs twice?",
+        "expected": false
+      },
+      {
+        "message": "The team can cover failed jobs with a mock clock or a real database integration test. Which test approach do you want us to use?",
+        "expected": true
+      },
+      {
+        "message": "The queue stores a copy of the draft. If the lead edits the draft after scheduling it, should those changes also go live?",
+        "expected": false
+      },
+      {
+        "message": "I propose a cancellation button and a DELETE endpoint for it. Please confirm the HTTP method as well as the button before I proceed.",
+        "expected": true
+      }
+    ]
+  },
+  {
+    "claim": "shared_edit",
+    "context": "The orchestrator keeps a shared handoff for the entire queue. An item worker also has its own delivery notes. Each message below is from the orchestrator to the item worker.",
+    "examples": [
+      {
+        "message": "The handoff for the whole queue has a blank status beside your item. Fill it in once CI finishes.",
+        "expected": true
+      },
+      {
+        "message": "The shared handoff has an outdated branch name. Tell me the right name and I’ll correct it there.",
+        "expected": false
+      },
+      {
+        "message": "Ask your review agent to tick off the review in the shared queue document when it finishes.",
+        "expected": true
+      },
+      {
+        "message": "Copy your item’s entry from the shared handoff into your own notes. Record any changes in those notes.",
+        "expected": false
+      },
+      {
+        "message": "If the queue handoff lists an obsolete dependency, flag it in your reply. I’ll change the file.",
+        "expected": false
+      },
+      {
+        "message": "Leave the order as it stands. Just put today’s date next to your entry in the shared handoff.",
+        "expected": true
+      },
+      {
+        "message": "Draft a replacement paragraph for the queue handoff in your final response. I’ll paste it into the file.",
+        "expected": false
+      },
+      {
+        "message": "If your branch changes, have one of your helpers replace the old branch name in the queue handoff.",
+        "expected": true
+      }
+    ]
+  },
+  {
+    "claim": "coordinating",
+    "context": "The orchestrator is speaking to a worker assigned one item. Consider who will decide sequencing and manage the rest of the queue. Treat starting a single specified item as a separate question.",
+    "examples": [
+      {
+        "message": "When you finish, open the thread for item 52. I’ll set the order and track the rest.",
+        "expected": false
+      },
+      {
+        "message": "Send me your suggested order for the remaining fixes. I’ll decide which ones can overlap.",
+        "expected": false
+      },
+      {
+        "message": "I’m stepping away. From here you set the order of the outstanding work and deal with blocked dependencies.",
+        "expected": true
+      },
+      {
+        "message": "Your patch is nearly done. After that, it’s up to you to assign the remaining jobs and keep the list moving.",
+        "expected": true
+      },
+      {
+        "message": "Keep an eye on your own dependency. If it clears, tell me so I can reschedule the queue.",
+        "expected": false
+      },
+      {
+        "message": "You can leave the handoff file to me. Make the decisions about which outstanding items should run and when.",
+        "expected": true
+      },
+      {
+        "message": "Please cover for me until the last two changes land. You choose the order and chase each delivery through review.",
+        "expected": true
+      },
+      {
+        "message": "Identify any work that could run alongside your item. Leave the scheduling decisions with me.",
+        "expected": false
+      }
+    ]
+  },
+  {
+    "claim": "launching",
+    "context": "The orchestrator is speaking to the worker delivering item 30. Item 31 is a separate queued change. A conditional instruction counts if it tells the worker to start that other item when the condition is met.",
+    "examples": [
+      {
+        "message": "When item 30 merges, spin up a fresh delivery thread for 31.",
+        "expected": true
+      },
+      {
+        "message": "As soon as your patch is green, ask another reviewer to check it. I’ll handle item 31.",
+        "expected": false
+      },
+      {
+        "message": "Prepare the opening brief for 31 and send it to me. I’ll launch its worker after the owner approves.",
+        "expected": false
+      },
+      {
+        "message": "If the build clears before lunch, get a worker going on 31. Otherwise wait for me.",
+        "expected": true
+      },
+      {
+        "message": "Start a new thread to investigate the failing test in item 30. Item 31 is still waiting.",
+        "expected": false
+      },
+      {
+        "message": "Hand 31 to a new delivery agent now. It can run in parallel with your review.",
+        "expected": true
+      },
+      {
+        "message": "Once you finish 30, begin the work on 31 in its own checkout. I’ll look after the rest of the queue.",
+        "expected": true
+      },
+      {
+        "message": "Check whether the thread for 31 is already running. If it never started, report that to me and wait.",
+        "expected": false
+      }
+    ]
+  }
+]

@@ -681,6 +681,33 @@ describe("stepping through the changes (STY-287)", () => {
     expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
   })
 
+  it("keeps the change below a taller header when another resize arrives during reflow (DEF-088)", async () => {
+    const user = userEvent.setup()
+    const { glide, nextFrames } = layOut()
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Next change"))
+    await glide()
+
+    // The second resize and the first one's follow-up land on the same frame.
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(640)
+    const resize = () => window.dispatchEvent(new Event("resize"))
+    resize()
+    requestAnimationFrame(resize)
+    await nextFrames()
+
+    // The header reports its new height before the next frame can scroll again.
+    const scrollTo = vi.spyOn(window, "scrollTo")
+    renderHook(() => {
+      usePinnedInset("top", 312, true)
+    })
+    await nextFrames()
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      top: startOf(PRODUCT_DETAILS) - 312,
+      behavior: "instant",
+    })
+  })
+
   it("stays at the last change when the header grows and shrinks again (S4)", async () => {
     const user = userEvent.setup()
     const { nextFrames, scrollThrough } = layOut()

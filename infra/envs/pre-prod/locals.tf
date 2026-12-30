@@ -14,4 +14,9 @@ locals {
     for name in ["editor-runtime", "public-runtime", "migrate", "platform", "purge"] :
     name => "pre-prod-${name}@${var.project_id}.iam.gserviceaccount.com"
   }
+
+  # Bootstrap-owned identities with zero database login rights (STY-267 D6, D8).
+  scheduler_service_account      = "pre-prod-scheduler@${var.project_id}.iam.gserviceaccount.com"
+  output_cleanup_service_account = "pre-prod-output-cleanup@${var.project_id}.iam.gserviceaccount.com"
+  output_cleanup_role            = "projects/${var.project_id}/roles/roadmapsPlatformOutputCleaner"
 }

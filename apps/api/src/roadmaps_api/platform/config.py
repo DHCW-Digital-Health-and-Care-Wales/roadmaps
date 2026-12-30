@@ -14,6 +14,7 @@ from roadmaps_api.database_url import DatabaseMode, admits_database_url
 from roadmaps_api.environment import ENV, Environment
 from roadmaps_api.google_metadata import project_id
 from roadmaps_api.platform import launch
+from roadmaps_api.platform.delivery import OUTPUT_SECRET_ID
 from roadmaps_api.platform.launch import Launch, reported_names
 from roadmaps_api.settings import (
     EDITOR_ORIGIN,
@@ -24,8 +25,6 @@ from roadmaps_api.settings import (
     parse_origin,
     refuse,
 )
-
-OUTPUT_SECRET_ID: Final = "platform-operator-output"  # noqa: S105 - a secret's name
 
 # The file's keys, and the variable each is read from off Cloud Run, where nothing is
 # delivered to a secret.

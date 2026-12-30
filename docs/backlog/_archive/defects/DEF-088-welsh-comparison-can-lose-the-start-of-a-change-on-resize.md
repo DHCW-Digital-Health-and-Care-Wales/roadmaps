@@ -67,8 +67,10 @@ these outcomes without relaxing the position or focus assertions.
 ## Decisions
 
 - **D1** (owner, 2026-12-30, triage): Fix if the check earns its keep, otherwise
-  delete it. Keep it because a reader can scroll away from keyboard focus and
-  then zoom in. The count and focus can both be right while the heading is hidden.
+  delete it.
+- **D2** (agent, 2026-12-30): Keep the check. A reader can scroll away from
+  keyboard focus and then zoom in. The count and focus can both be right while
+  the header hides the version label and date.
 
 ## Delivery
 

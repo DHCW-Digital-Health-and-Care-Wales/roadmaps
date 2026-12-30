@@ -73,8 +73,8 @@ severity and decline totals, token use and cost are unknown.
   fresh pass in both correctness lanes caught an off-screen History button
   after resizing (P1) and a stale warning (P3). B rechecked the fixes.
   Earlier findings included clipped section names and hidden return focus.
-- Escapes: unknown. The CI failure has no confirmed cause or attribution
-  to either story.
+- Escapes: unknown. At the time, the CI failure had no confirmed cause
+  or attribution to either story.
 - Rework: updated a test that assumed a particular header structure.
   No post-handoff fix push.
 - Recovery: the native parser crashed again. Temporary WASI bindings worked.

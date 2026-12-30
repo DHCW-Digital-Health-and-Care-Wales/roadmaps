@@ -24,7 +24,7 @@ export function changeTargetId(change: VersionChange): string {
 }
 
 /**
- * How far down the page scrolls to rest a change's start clear of the pinned header, or to
+ * How far down the page scrolls to rest a change's start clear of the pinned bars, or to
  * its end where that is short of it.
  */
 export function restWithinReach(target: Element, top: number): number {
@@ -54,7 +54,7 @@ function endOfPage(): number {
 }
 
 /**
- * Puts a change's start under the pinned header at once, or a little above it to show
+ * Puts a change's start under the pinned bars at once, or a little above that to show
  * `focused` too. Returns where its start rests there, and where the page was put.
  */
 export function keepInView(
@@ -69,7 +69,7 @@ export function keepInView(
 }
 
 /**
- * How much further down than `rest`, where `target` starts under the pinned header, the
+ * How much further down than `rest`, where `target` starts under the pinned bars, the
  * page scrolls to show `focused` too: not at all where the two don't both fit, as the
  * change the reader is at is the one counted.
  */
@@ -90,7 +90,7 @@ export interface Drawn {
   readonly width: number
   /** The window's height, which a change can end up below. */
   readonly height: number
-  /** Whether any of it shows, between the pinned header and the window's foot. */
+  /** Whether any of it shows, between the pinned bars and the window's foot. */
   readonly shown: boolean
 }
 
@@ -109,8 +109,8 @@ export function drawnAs(id: string | null, top: number): Drawn {
 
 /**
  * The id of the change the reader is at, who was at `from`: the last of `changes` to have
- * reached the pinned header, if any has, or the last of all once they scroll to the end of
- * the page with it in view, where it may never reach the header (STY-307 S6). They do that
+ * reached the pinned bars, if any has, or the last of all once they scroll to the end of
+ * the page with it in view, where it may never reach them (STY-307 S6). They do that
  * only by `goingDown`, not as the page gets shorter or the window taller.
  */
 export function changeReadAt(
@@ -166,7 +166,7 @@ function scrolledToEnd(): boolean {
   return window.scrollY > 0 && window.scrollY + LEEWAY >= endOfPage()
 }
 
-/** Whether any of the element with `id` shows below the pinned header. */
+/** Whether any of the element with `id` shows below the pinned bars. */
 function showsUnder(id: string, top: number): boolean {
   const box = document.getElementById(id)?.getBoundingClientRect()
   return box !== undefined && box.bottom > top && box.top < window.innerHeight

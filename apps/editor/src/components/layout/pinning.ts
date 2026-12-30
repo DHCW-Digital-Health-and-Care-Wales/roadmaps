@@ -63,38 +63,32 @@ export function usePinnedHeight(edge: Edge): number {
   )
 }
 
-/** `element`'s height while `measuring`, as it last was: kept once measuring stops. */
+/**
+ * `element`'s height while `measuring`, as it last was: kept once measuring stops. Its
+ * border box is watched, so the padding and border an element gains as it sticks are
+ * measured too.
+ */
 export function useMeasuredHeight(
   element: RefObject<HTMLElement | null>,
   measuring: boolean,
 ): number | undefined {
   const [height, setHeight] = useState<number>()
-  useWatchedHeight(element, measuring, setHeight)
-  return height
-}
-
-/**
- * Calls the stable `onHeight` with `element`'s height, and each new one, while
- * `watching`. Its border box is watched, so the padding and border an element gains as
- * it sticks are measured too.
- */
-export function useWatchedHeight(
-  element: RefObject<HTMLElement | null>,
-  watching: boolean,
-  onHeight: (height: number) => void,
-): void {
   useLayoutEffect(() => {
     const watched = element.current
-    if (!watching || !watched) return
+    if (!measuring || !watched) return
     const observer = new ResizeObserver(() => {
-      onHeight(watched.offsetHeight)
+      setHeight(watched.offsetHeight)
     })
     observer.observe(watched, { box: "border-box" })
     return () => {
       observer.disconnect()
     }
-  }, [element, watching, onHeight])
+  }, [element, measuring])
+  return height
 }
+
+/** In pixels: further below the window than any page goes. */
+const PAGE_BELOW = 1_000_000
 
 /**
  * Whether `element` has scrolled wholly above the viewport, or above `line` pixels down
@@ -119,7 +113,9 @@ export function useScrolledPast(
           )
         }
       },
-      { rootMargin: `${String(-line)}px 0px 0px` },
+      // All that is below the line counts as in view, however far down: one jump from below
+      // the window to above the line is then a crossing too, which it wouldn't be reported as.
+      { rootMargin: `${String(-line)}px 0px ${String(PAGE_BELOW)}px` },
     )
     observer.observe(watched)
     return () => {

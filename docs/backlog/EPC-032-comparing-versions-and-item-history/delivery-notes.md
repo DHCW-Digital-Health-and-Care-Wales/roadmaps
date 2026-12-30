@@ -22,7 +22,7 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   screenshots.
 - **Go to a change with `useChangeJump`**, which also knows the one the reader is at. Its
   targets, one for each change, are described in `STY-279`, _Contract for dependents_, and the
-  steps, the count and the header that pins early in `STY-287`'s.
+  steps and the count in `STY-287`'s.
 - **Before and after's two sides are described in `STY-280`**, _Contract for dependents_: what one
   side shows, the room it needs, and how the reader and the keyboard keep their place when the
   layout changes. `useComparisonView` gives the `view` chosen and the `layout` that draws it, one
@@ -46,3 +46,8 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
 - **The reading bar, and how it takes the form that fits, are described in `STY-307`**, _Contract for
   dependents_. In jsdom it is always the full bar, unless a test gives it a `scrollWidth` wider than
   its room (`giveRoom`).
+- **What stays on screen as a comparison or a full version scrolls is described in `STY-308`**,
+  _Contract for dependents_. Nothing pins in jsdom, so check it in a browser: `[data-stuck]` marks
+  what is pinned, and more than two is a fault. It replaces what `STY-278`, `STY-303` and `STY-307`
+  say of `ComparisonBanner`'s `toolbar`, `FramedPaper`'s `tabs`, `slimContent` and who calls
+  `useReadingBarRoom`.

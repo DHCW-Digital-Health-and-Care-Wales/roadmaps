@@ -9,7 +9,7 @@ import {
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { AssignedLeads } from "../../components/assigned-leads"
-import type { ReviewTabs } from "../../components/framed-paper"
+import type { ReviewTabs } from "../../components/review-tabs"
 import { FramedPaperSnapshot } from "../../components/framed-paper-snapshot"
 import { ItemsViewSwitch } from "../../components/items-view-switch"
 import { ReadOnlyRoadmapItems } from "../../components/read-only-roadmap-items"

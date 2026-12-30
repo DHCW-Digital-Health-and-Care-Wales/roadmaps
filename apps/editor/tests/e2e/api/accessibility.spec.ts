@@ -788,7 +788,7 @@ for (const theme of THEMES) {
         main.getByText("Change 2 of 5", { exact: true }),
       ).toBeVisible()
       await expect(
-        page.locator('[data-slot="snapshot-sticky-header"][data-stuck="true"]'),
+        page.locator('[data-slot="reading-bar"][data-stuck="true"]'),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -1487,18 +1487,18 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
   const showBriefing = note.getByRole("button", {
     name: "Dangos y crynodeb llawn",
   })
-  await showBriefing.focus()
+  await main.getByRole("button", { name: "Y newid nesaf" }).focus()
 
-  const header = page.locator('[data-slot="snapshot-sticky-header"]')
+  const bar = page.locator('[data-slot="reading-bar"]')
   // Tabbing on, each panel opened and each card's History comes out from under the
-  // pinned header.
+  // reading bar.
   const stops = main.getByRole("button", { name: /yr un fath$|^Hanes / })
   await expect(stops).not.toHaveCount(0)
   for (let at = 0; at < (await stops.count()); at += 1) {
     await page.keyboard.press("Tab")
     await expect(stops.nth(at)).toBeFocused()
     await expect(stops.nth(at)).toBeInViewport({ ratio: 1 })
-    const [pinned, stop] = await boxesOf(header, stops.nth(at))
+    const [pinned, stop] = await boxesOf(bar, stops.nth(at))
     expect(stop.y).toBeGreaterThanOrEqual(pinned.bottom)
   }
   await expectHistoryOverPage(
@@ -1512,7 +1512,7 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
     ],
   )
 
-  // Each name in the briefing goes to its change, clear of that header.
+  // Each name in the briefing goes to its change, clear of that bar.
   await showBriefing.focus()
   await page.keyboard.press("Enter")
   await expect(note.getByRole("heading", { name: "Golygwyd" })).toBeVisible()
@@ -1528,7 +1528,7 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
     await expect(change).toBeFocused()
     await expect.poll(() => indicatorOf(change, colours)).toBe("ring")
     await expect(async () => {
-      const [pinned, start] = await boxesOf(header, change)
+      const [pinned, start] = await boxesOf(bar, change)
       expect(start.y).toBeGreaterThanOrEqual(pinned.bottom)
       expect(start.y).toBeLessThan(pinned.bottom + 40)
     }).toPass()
@@ -1563,42 +1563,43 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   await expect(
     main.getByRole("region", { name: "Review changes" }),
   ).toBeFocused()
-  // The slim header is a line taller in Welsh, and measured again for it.
+  // The strip is a line taller in Welsh, and measured again for it.
   const languages = await openMenu(
     page.getByRole("button", { name: "Language English" }),
   )
   await languages.getByRole("menuitemradio", { name: "Cymraeg" }).click()
   await main.getByRole("button", { name: "Pwy a'u cadwodd a pham" }).click()
   await expect(main.getByText("O: Carys Evans")).toBeVisible()
-  const header = page.locator('[data-slot="snapshot-sticky-header"]')
-  const pinned = page.locator(
-    '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
-  )
+  const readingBar = page.locator('[data-slot="reading-bar"]')
+  const pinned = page.locator('[data-slot="reading-bar"][data-stuck="true"]')
 
-  // The header pins once what is left of it on screen is as tall as its slim form.
-  const scrollHeaderFoot = (fromSlim: number) =>
-    header.evaluate((element, offset) => {
-      const slim = Number.parseFloat(
+  // The bar pins as it reaches its place under the strip, and both take what is kept clear.
+  const scrollBarTo = (past: number) =>
+    readingBar.evaluate((element, offset) => {
+      const kept = Number.parseFloat(
         getComputedStyle(document.documentElement).scrollPaddingTop,
       )
       const foot = element.parentElement?.getBoundingClientRect().bottom ?? 0
-      window.scrollBy({ top: foot - slim - offset, behavior: "instant" })
-      return slim
-    }, fromSlim)
-  await scrollHeaderFoot(4)
+      window.scrollBy({ top: foot - kept + offset, behavior: "instant" })
+      return kept
+    }, past)
+  const strip = main.locator('[data-slot="paper-strip"][data-stuck="true"]')
+  await scrollBarTo(-4)
+  await expect(strip).toBeVisible()
   await expect(pinned).toHaveCount(0)
-  const slim = await scrollHeaderFoot(-4)
+  const kept = await scrollBarTo(4)
   await expect(pinned).toBeVisible()
-  const [slimHeader] = await boxesOf(pinned)
-  expect(Math.abs(slimHeader.height - slim)).toBeLessThanOrEqual(1)
+  const [pinnedStrip, pinnedBar] = await boxesOf(strip, pinned)
+  expect(pinnedBar.y).toBe(pinnedStrip.bottom)
+  expect(Math.abs(pinnedBar.bottom - kept)).toBeLessThanOrEqual(1)
   const next = pinned.getByRole("button", { name: "Y newid nesaf" })
-  for (const kept of [
-    pinned.getByText(/^10 Rhagfyr 2026\s*14 Rhagfyr 2026$/),
+  for (const control of [
+    strip.getByRole("link", { name: "Yn ôl at y drafft a rennir" }),
     pinned.getByText("5 newid", { exact: true }),
     pinned.getByRole("button", { name: "Y newid blaenorol" }),
     next,
   ]) {
-    await expect(kept).toBeInViewport({ ratio: 1 })
+    await expect(control).toBeInViewport({ ratio: 1 })
   }
 
   // The count goes straight to each change stepped to, whatever the page glides past.
@@ -1653,35 +1654,41 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   await expect(count).toHaveText("Newid 2 o 5")
   await expect(fourth).toHaveCSS("outline-style", "none")
 
-  // Tabbing back through the header, it lets go to show the parts its slim form leaves out.
+  // Tabbing back up the page from its foot, nothing is reached under either bar.
   const reached = page.locator(":focus")
+  /** Whether nothing is drawn over the top of what has focus. */
+  const uncovered = () =>
+    reached.evaluate((each) => {
+      const { x, y, width } = each.getBoundingClientRect()
+      return each.contains(document.elementFromPoint(x + width / 2, y + 2))
+    })
+  await page.getByRole("contentinfo").getByRole("link").first().focus()
+  // Whether or not the bar is pinned by then.
+  const lastOnBar = readingBar.getByRole("button", { name: "Y newid nesaf" })
+  for (let stop = 0; stop < 20; stop += 1) {
+    await page.keyboard.press("Shift+Tab")
+    await expect(reached).toBeInViewport({ ratio: 1 })
+    await expect.poll(uncovered).toBe(true)
+    if (await lastOnBar.evaluate((each) => each === document.activeElement))
+      break
+  }
+  await expect(lastOnBar).toBeFocused()
+
+  // Nor through the bar and on up, though what is above it scrolled away.
   for (const name of [
     "Y newid blaenorol",
     "Golwg: Wedi'u marcio",
+    "Dangos y crynodeb llawn",
     "Cymharu â…",
     "Cyhoeddi'r drafft hwn…",
     "Pwy a'u cadwodd a pham",
+    "Newidiadau",
   ]) {
     await page.keyboard.press("Shift+Tab")
     await expect(reached).toHaveAccessibleName(name)
     await expect(reached).toBeInViewport({ ratio: 1 })
+    await expect.poll(uncovered).toBe(true)
   }
-
-  // Tabbing back up the page, nothing is reached under the header.
-  await page.getByRole("contentinfo").getByRole("link").first().focus()
-  const briefing = main.getByRole("button", { name: "Dangos y crynodeb llawn" })
-  for (let stop = 0; stop < 20; stop += 1) {
-    await page.keyboard.press("Shift+Tab")
-    await expect(reached).toBeInViewport({ ratio: 1 })
-    const [bar, control] = await boxesOf(header, reached)
-    expect(control.y).toBeGreaterThanOrEqual(bar.bottom)
-    if (await briefing.evaluate((each) => each === document.activeElement))
-      break
-  }
-  await expect(briefing).toBeFocused()
-  await page.keyboard.press("Shift+Tab")
-  await expect(reached).toHaveAccessibleName("Y newid nesaf")
-  await expect(reached).toBeInViewport({ ratio: 1 })
 })
 
 /** Opens the NHS Wales App's comparison in **Before and after**, at `size`. */
@@ -1724,9 +1731,7 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
     `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
   )
   const main = page.getByRole("main")
-  const pinned = page.locator(
-    '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
-  )
+  const pinned = page.locator('[data-slot="reading-bar"][data-stuck="true"]')
   const third = main.getByRole("article", {
     name: /Anfon neges at eich practis/,
   })
@@ -1734,7 +1739,7 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
   const second = main.getByRole("article", {
     name: "Trefnu apwyntiadau meddyg teulu",
   })
-  /** A change is the one counted, its start just under the header. */
+  /** A change is the one counted, its start just under the reading bar. */
   const expectAt = (change: Locator, count: string) =>
     expect(async () => {
       const [bar, start] = await boxesOf(pinned, change)
@@ -1792,7 +1797,7 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
   await expectAtThird()
 
   // So is the change the reader scrolled on into, rather than one stepped to: in a window
-  // too short for the header to stay pinned, then in a narrower one.
+  // too short for the bar to stay pinned, then in a narrower one.
   const scrollOn = async () => {
     await page.mouse.move(wide.width / 2, wide.height - 100)
     await page.mouse.wheel(0, 60)
@@ -1860,9 +1865,7 @@ test.describe("with motion", () => {
     api.draftAhead("nhs-wales-app")
     await openBeforeAndAfter(page, { width: 820, height: 640 })
     const main = page.getByRole("main")
-    const pinned = page.locator(
-      '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
-    )
+    const pinned = page.locator('[data-slot="reading-bar"][data-stuck="true"]')
     // Within one layout, then into the other.
     for (const { width, count, change } of [
       {
@@ -1876,8 +1879,10 @@ test.describe("with motion", () => {
         change: main.getByRole("article", { name: "Book GP appointments" }),
       },
     ]) {
+      const next = main.getByRole("button", { name: "Next change" })
+      await next.scrollIntoViewIfNeeded()
       const from = await page.evaluate(() => window.scrollY)
-      await main.getByRole("button", { name: "Next change" }).click()
+      await next.click()
       await page.waitForFunction((y) => window.scrollY !== y, from)
       await page.setViewportSize({ width, height: 640 })
       await expect(async () => {
@@ -1888,7 +1893,7 @@ test.describe("with motion", () => {
       await expect(pinned.getByText(count, { exact: true })).toBeVisible()
     }
 
-    // The last change can't reach the header, so a shorter window could leave it below.
+    // The last change can't reach the bar, so a shorter window could leave it below.
     await page.setViewportSize({ width: 1600, height: 1440 })
     for (const at of [3, 4, 5]) {
       await main.getByRole("button", { name: "Next change" }).click()
@@ -1915,15 +1920,15 @@ test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by m
   await useLanguage(page, "cy")
   await openBeforeAndAfter(page, { width: 320, height: 640 })
   const main = page.getByRole("main")
-  const header = page.locator('[data-slot="snapshot-sticky-header"]')
+  const readingBar = page.locator('[data-slot="reading-bar"]')
   const card = main.getByRole("article", {
     name: "Trefnu apwyntiadau meddyg teulu",
   })
   const older = card.getByRole("button", { name: /^Dangos yr un hŷn/ })
   const newer = card.getByRole("button", { name: /^Dangos yr un fwy newydd/ })
 
-  // Every stop is clear of the header, and each card has two: turning it, and History.
-  await main.getByRole("button", { name: "Dangos y crynodeb llawn" }).focus()
+  // Every stop is clear of the bar, and each card has two: turning it, and History.
+  await main.getByRole("button", { name: "Y newid nesaf" }).focus()
   const reached = page.locator(":focus")
   for (const name of [
     /^Dangos yr un hŷn o fanylion y cynnyrch$/,
@@ -1936,7 +1941,7 @@ test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by m
     await page.keyboard.press("Tab")
     await expect(reached).toHaveAccessibleName(name)
     await expect(reached).toBeInViewport({ ratio: 1 })
-    const [bar, stop] = await boxesOf(header, reached)
+    const [bar, stop] = await boxesOf(readingBar, reached)
     expect(stop.y).toBeGreaterThanOrEqual(bar.bottom)
   }
 
@@ -2015,9 +2020,7 @@ test.describe("on a touch screen", () => {
     await next.click()
     const card = main.getByRole("article", { name: "Book GP appointments" })
     const count = main.getByText("Change 2 of 5", { exact: true })
-    const pinned = page.locator(
-      '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
-    )
+    const pinned = page.locator('[data-slot="reading-bar"][data-stuck="true"]')
     await expect(count).toBeVisible()
     await expect(async () => {
       const [bar, start] = await boxesOf(pinned, card)

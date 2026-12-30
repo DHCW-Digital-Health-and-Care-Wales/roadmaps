@@ -45,7 +45,10 @@ export interface ChangeJump {
     readonly className: string
     readonly onBlur: (event: FocusEvent) => void
   }
-  /** What the element that holds every change takes. */
+  /**
+   * What each element that holds the page's content takes: not one that holds `stepsProps`'s
+   * bar, as that stays on screen by itself.
+   */
   readonly contentProps: ReturnType<
     typeof useFocusAcrossLayouts
   >["contentProps"]
@@ -72,7 +75,7 @@ interface Place {
  */
 interface Held {
   readonly id: string
-  /** The pinned header's height it rests under: at a new one, the page goes to it again. */
+  /** The pinned bars' height it rests under: at a new one, the page goes to it again. */
   readonly top: number
   /** Where the page rests at it, or ends short of it, which a change of layout moves. */
   readonly rest: number
@@ -102,19 +105,19 @@ const NEAREST = { block: "nearest", behavior: "instant" } as const
 const SETTLING_FRAMES = 3
 
 /**
- * Going to a change scrolls its start clear of the pinned header and outlines it: a
+ * Going to a change scrolls its start clear of the pinned bars and outlines it: a
  * pointer's press shows no `:focus-visible` there, and a step leaves focus on its
  * button. The outline goes once the reader does, by scrolling to another change, or by
  * moving focus from the change, or from the steps, to something else.
  *
- * The reader is at the last of `changes` to have reached the pinned header, or the last of
+ * The reader is at the last of `changes` to have reached the pinned bars, or the last of
  * all once they scroll to the end of the page with it in view. The one gone to counts as
  * that until the page scrolls away from it, however many it glides past on the way, or
- * where the page ends before its start can reach the header.
+ * where the page ends before its start can reach them.
  *
  * Where the page draws the changes in another `layout`, or a new size moves the one the
- * reader is at from the pinned header, that one stays in view (STY-280 S1, S6): its start
- * goes to the header at once, or a little above to show what has focus as well, with
+ * reader is at from the pinned bars, that one stays in view (STY-280 S1, S6): its start
+ * goes to them at once, or a little above to show what has focus as well, with
  * focus and outline as they were.
  */
 export function useChangeJump(
@@ -134,9 +137,14 @@ export function useChangeJump(
 
   /** The change the reader is at, if any, as the page last drew it. */
   const drawnRef = useRef<Drawn>(null)
+  const drawnForRef = useRef<string>(null)
   useLayoutEffect(() => {
-    // Not again as the header's height changes, which a new size of window can bring: the
-    // size it was last drawn in would be lost. `settle` measures against the header.
+    // Not again as a page hidden behind another shows once more, perhaps at a new size.
+    const drawing = `${layout} ${String(place.id)}`
+    if (drawnForRef.current === drawing) return
+    drawnForRef.current = drawing
+    // Nor as the bars' height changes, which a new size of window can bring: the
+    // size it was last drawn in would be lost. `settle` measures against the bars.
     drawnRef.current = drawnAs(place.id, 0)
   }, [layout, place.id])
   const settlingRef = useRef<Settling | null>(null)
@@ -205,7 +213,7 @@ export function useChangeJump(
       if (target) {
         const rest = restWithinReach(target, top)
         const distance = Math.abs(rest - window.scrollY)
-        // A header that wraps or a window made taller moves this, not the reader.
+        // A bar that wraps or a window made taller moves this, not the reader.
         const moved = Math.abs(rest - held.rest)
         // On its way the page may come nearer. Once there, either way is the reader's.
         const settled = held.arrived && held.top === top
@@ -239,8 +247,12 @@ export function useChangeJump(
   useLayoutEffect(() => {
     const relaid = laidOutRef.current !== layout
     laidOutRef.current = layout
-    // A new layout's header is measured after this, so its new height comes later.
-    if (!relaid && !heldRef.current?.relaid) return
+    const held = heldRef.current
+    // The page is at rest there, but its bars grew over the change's start, as they do when
+    // **Copy link** says it has copied, or shrank away from it.
+    const barsResized = held?.arrived && held.top !== top
+    // A new layout's bars are measured after this, so their new height comes later.
+    if (!relaid && !held?.relaid && !barsResized) return
     const target = place.id === null ? null : document.getElementById(place.id)
     const focused = inViewRef.current
     let to: number | null = null

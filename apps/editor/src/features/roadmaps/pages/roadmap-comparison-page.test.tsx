@@ -243,9 +243,9 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     const makeRoom = giveRoom(400)
     vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800)
     await renderPage()
-    const banner = within(await findBanner())
-    const button = (name: string) => banner.getByRole("button", { name })
-    expect(banner.queryByRole("button", { name: "Marked up" })).toBeNull()
+    await findBanner()
+    const button = (name: string) => main().getByRole("button", { name })
+    expect(main().queryByRole("button", { name: "Marked up" })).toBeNull()
     expect(button("Next change")).toBeInTheDocument()
 
     const open = async (trigger: HTMLElement) => {
@@ -307,8 +307,8 @@ describe("RoadmapComparisonPage (STY-278)", () => {
       const makeRoom = giveRoom(400)
       vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800)
       await renderPage()
-      const banner = within(await findBanner())
-      await user.click(banner.getByRole("button", { name: "View: Marked up" }))
+      await findBanner()
+      await user.click(main().getByRole("button", { name: "View: Marked up" }))
       const chosen = await screen.findByRole(role, { name })
       // The menu never finishes closing.
       const closing = { finished: new Promise(() => undefined) }
@@ -318,17 +318,17 @@ describe("RoadmapComparisonPage (STY-278)", () => {
       })
       await user.click(chosen)
       expect(
-        banner.getByRole("button", { name: "View: Marked up", hidden: true }),
+        main().getByRole("button", { name: "View: Marked up", hidden: true }),
       ).toBeInTheDocument()
 
       makeRoom(900)
-      const inUse = await banner.findByRole("button", { name: now })
+      const inUse = await main().findByRole("button", { name: now })
       await waitFor(() => {
         expect(inUse).toHaveFocus()
       })
       expect(inUse).toHaveAttribute("aria-pressed", "true")
       expect(
-        banner.getByRole("button", {
+        main().getByRole("button", {
           name:
             role === "menuitem"
               ? "Hide what's the same"
@@ -360,12 +360,12 @@ describe("RoadmapComparisonPage (STY-278)", () => {
       }),
       draft: loaded({ ...DRAFT, items: DRAFT.items.slice(0, 1) }),
     })
-    const banner = within(await findBanner())
-    expect(banner.getByRole("button", { name: "Marked up" })).toBeVisible()
+    await findBanner()
+    expect(main().getByRole("button", { name: "Marked up" })).toBeVisible()
     expect(main().queryByRole("button", { name: /the same$/ })).toBeNull()
 
     makeRoom(400)
-    await user.click(banner.getByRole("button", { name: "View: Marked up" }))
+    await user.click(main().getByRole("button", { name: "View: Marked up" }))
     const menu = within(await screen.findByRole("menu"))
     expect(menu.getAllByRole("menuitemradio")).toHaveLength(2)
     expect(menu.queryByRole("menuitem")).toBeNull()
@@ -380,9 +380,9 @@ describe("RoadmapComparisonPage (STY-278)", () => {
         roadmap: { ...PUBLISHED.roadmap, lastUpdated: "2027-03-18" },
       }),
     })
-    const banner = within(await findBanner())
-    expect(banner.queryByRole("button", { name: "Marked up" })).toBeNull()
-    expect(banner.queryByRole("button", { name: "Next change" })).toBeNull()
+    await findBanner()
+    expect(main().queryByRole("button", { name: "Marked up" })).toBeNull()
+    expect(main().queryByRole("button", { name: "Next change" })).toBeNull()
   })
 
   it("says so when the two hold the same, with nothing to open or close (S6)", async () => {
@@ -962,6 +962,33 @@ describe("stepping through the changes (STY-287)", () => {
       top: startOf(PRODUCT_DETAILS) - 312,
       behavior: "instant",
     })
+  })
+
+  it("keeps the start of a change clear of bars that grow, then shrink, over it (STY-308 S6)", async () => {
+    const user = userEvent.setup()
+    const { scrollThrough, nextFrames } = layOut()
+    const { rerender } = renderHook(
+      ({ height }) => {
+        usePinnedInset("top", height, true)
+      },
+      { initialProps: { height: 105 } },
+    )
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+    await scrollThrough(startOf("change-order-now") - 105)
+    const scrollTo = vi.spyOn(window, "scrollTo")
+    // As **Copy link** saying it has copied does.
+    for (const height of [131, 105]) {
+      rerender({ height })
+      await nextFrames()
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: startOf("change-order-now") - height,
+        behavior: "instant",
+      })
+    }
+    expect(main().getByText("Change 2 of 7")).toBeInTheDocument()
   })
 
   it("stays at the last change when the header grows and shrinks again (S4)", async () => {

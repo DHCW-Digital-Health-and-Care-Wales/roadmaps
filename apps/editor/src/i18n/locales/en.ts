@@ -1254,6 +1254,8 @@ export const en = {
       title: "Review changes",
       view: "Review view",
       changes: "Changes",
+      /** Heads the two versions in the changes' **View** menu, where the tabs are off screen (`STY-308`). */
+      readInFull: "Read in full",
       publish: "Publish this draft…",
       question: "Publish this draft?",
       confirm: "Publish draft",

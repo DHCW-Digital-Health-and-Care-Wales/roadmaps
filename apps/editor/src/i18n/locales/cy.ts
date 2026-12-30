@@ -1242,6 +1242,7 @@ export const cy = {
       title: "Adolygu'r newidiadau",
       view: "Golwg adolygu",
       changes: "Newidiadau",
+      readInFull: "Darllen yn llawn",
       publish: "Cyhoeddi'r drafft hwn…",
       question: "Cyhoeddi'r drafft hwn?",
       confirm: "Cyhoeddi'r drafft",

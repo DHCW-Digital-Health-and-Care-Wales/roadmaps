@@ -62,12 +62,11 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
   stays untouched.
 - **Journey 1 — Live private edits & recovery (`1A`, `STY-186` D4)**: keep all
   private-edit status and recovery in `PinnedFoot` (`1A1`–`1A6`), with no welcome-back
-  banner. On sync failure (`1A2`), pause sync, hold `Save to shared draft`
-  (`aria-disabled`) and require **Retry**. On stale second-tab `409` (`1A3`), show an
-  inline foot warning holding page edit controls and `Discard` (`aria-disabled`) until
-  refresh-only **Load latest** drops the stale tab's unsaved edit. On initial
-  `GET …/scratch` retryable failure, hold editing with a retryable foot alert until load
-  succeeds. On mid-edit `403` (`1A4`), state saved private edits were deleted when access
+  banner. Today, sync failure (`1A2`) requires **Retry**. A stale tab (`409`, `1A3`)
+  blocks editing and **Discard** until **Load latest** drops unsynced edits.
+  STY-299 retries safely, preserves input and asks about clashes. Block shared
+  save while unsynced and editing until initial load succeeds. On mid-edit
+  `403` (`1A4`), state saved private edits were deleted when access
   ended and remaining edits exist only in this tab, keep the tab-close warning active, and
   clear the tab only on `Discard`. On `409 scratch.unreadable` (`1A6`), hold editing and
   offer `Discard private edits`. Design `1C`'s tray/save-history concept is deferred to
@@ -78,9 +77,10 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
   `Save to shared draft`), `2C2`'s post-save shortcut (superseded by
   [STY-294](review-before-publishing-ux-analysis.md#settled-design)), and `2B3`'s
   foot-bar warning on actual overlapping `409 roadmap.conflict` before
-  `ConflictReviewDialog` (`2A4`/`2C3`, reopening `2A1` pre-filled) land in `STY-187`;
+  `ConflictReviewDialog` (`2A4`/`2C3`, reopening `2A1` pre-filled) land in `STY-187`.
   `2A1`'s `canPublish`-only `Save and publish…` → Step 2 `2A2` and `2B1`'s reusable
-  `SplitButton` caret `▾` (atomic `POST …/save-and-publish`) land in `STY-217`.
+  `SplitButton` caret `▾` landed in STY-217. STY-311 retires both in
+  API mode. The save banner offers review of the exact save.
 - **Journey 3 — Header status cue & sidebar (`3A`, `STY-187` D4 & `STY-217` D5)**: `STY-228` adds one
   slot below `Assigned leads` — quiet green inline line when up to date (`3A1`), blue
   strip when draft changes exist (`3A2`/`3A3`/`3A5`/`3A6`), and `NotPublishedNotice` when
@@ -403,6 +403,11 @@ header status cue split into `STY-217` (`STY-187` D12), then the cue into `STY-2
   the shared draft no longer changes what it serves until a publisher explicitly publishes.
 
 ## Outcome
+
+The [automatic refresh decisions](automatic-editor-refresh.md#outcome)
+update the original choices below. STY-299 changes recovery for unsynced
+work. STY-311 removes the combined action from the private edits bar and
+save dialog, keeping review after saving.
 
 All owner scope and design decisions (2026-12-14) are recorded in
 [STY-186](../backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-186-editor-live-server-scratch-sync-hydration-and-discard.md)

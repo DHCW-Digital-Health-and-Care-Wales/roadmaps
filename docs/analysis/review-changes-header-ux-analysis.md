@@ -28,8 +28,10 @@ STY-308 build the layout in turn, STY-304 the confirmation and STY-305 the "Read
 - **The confirmation repeats the Briefing's summary and named removals.**
 - **The tilted Read only sticker goes**, from every saved version. The words sit beside **Copy
   link**, or after the save time on a phone.
-- **A co-lead saving during a review changes nothing here.** The tab says **Latest draft**
-  throughout, and separate work on automatic updates covers the rest.
+- **Latest draft** stays the tab name in STY-303. [Automatic updates](automatic-editor-refresh.md#settled-design)
+  later add a dismissible warning at the foot of the page when a newer save
+  exists, separate from the pinned controls above. STY-300 D9 leaves the tab
+  wording for that case open.
 
 Two words used below: a control is **pinned** when it stays on screen as you scroll, and the
 **reading bar** is the row that changes how the changes are shown and steps through them.

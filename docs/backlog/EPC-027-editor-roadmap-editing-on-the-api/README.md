@@ -125,7 +125,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   retire "Snapshots" (`Cipluniau`) from editor copy in favour of **History** (`Hanes`),
   **Version history** (`Hanes fersiynau`), **All versions** | **Published versions** and
   **Load older versions**, keeping `snapshot` as the internal code, API and route term.
-- **Deferred**: `STY-191` (background polling while idle) and `STY-195`
+- **Deferred**: `STY-195`
   (cross-roadmap "Save all" with `batch_ref`), alongside `EPC-026`'s `STY-190` (restore into draft),
   `STY-193` (discard shared draft) and `STY-194` (scratch expiry warning).
 
@@ -233,8 +233,9 @@ check filtering when the assignments read fails and complete S9 across both page
 For API-mode drafting and publishing, after `EPC-026`'s `STY-183` and `STY-185`: Pass 1 is
 `STY-225`, `STY-226`, `STY-186`, `STY-198`, `STY-227`, `STY-187`, `STY-228` and `STY-217`;
 Pass 2 is `STY-229`, `STY-188` and `STY-218`; Pass 3 is `STY-189` and `STY-219`. The tidy-up
-stories `STY-249`, `STY-250` and `STY-251` (after `STY-250`) come next, and `STY-191`
-and `STY-195` follow the core drafting and publishing stories.
+stories `STY-249`, `STY-250` and `STY-251` (after `STY-250`) come next, and
+`STY-195` follows the core drafting and publishing stories. STY-191 moves to
+[EPC-033](../EPC-033-automatic-editor-refresh/README.md) for automatic refresh.
 
 For Tenant Admin shared lists, `CHO-143` and `EPC-019`'s `STY-078` come before `STY-248`. Then
 `STY-274` (on `EPC-026`'s `STY-273`), `STY-245`, `STY-246`, `STY-275`, `STY-271`, `STY-247`
@@ -252,7 +253,7 @@ ahead.
 
 - Backend schema and endpoints:
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) (multi-layer
-  stories `STY-191` and `STY-195` split into separate `EPC-026` API and
+  story `STY-195` splits into separate `EPC-026` API and
   `EPC-027` editor stories when promoted).
 - Comparing two saved versions, and who changed an item:
   [EPC-032](../EPC-032-comparing-versions-and-item-history/README.md).

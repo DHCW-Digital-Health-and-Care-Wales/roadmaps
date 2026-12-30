@@ -58,3 +58,5 @@ PR. `docs/AGENTS.md` has the layout and ID rules. A record in a terminal status 
   design tokens, and moving off Tailwind
 - [EPC-032 Comparing versions and item history](EPC-032-comparing-versions-and-item-history/):
   see what differs between two saved versions of a roadmap, and who changed an item
+- [EPC-033 Automatic editor refresh](EPC-033-automatic-editor-refresh/):
+  keep API-mode screens current without interrupting work or extending idle sessions

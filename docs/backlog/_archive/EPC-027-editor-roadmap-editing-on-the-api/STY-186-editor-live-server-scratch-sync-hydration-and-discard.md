@@ -253,6 +253,9 @@ and this story settle)
   glossary and full-stack proofs. Remove STY-220's parity shim and blind
   retry when connecting **both** D9 and D16 writers. No competing writers,
   even temporarily. STY-227 later distinguishes replay outcomes for drafting.
+- **D19** (owner, 2026-12-30, STY-299 D1–D3): STY-299 replaces manual
+  private sync recovery with safe retries and reconciliation across tabs.
+  Preserve unsynced input and ask about clashes before losing work.
 
 ## Starting point
 

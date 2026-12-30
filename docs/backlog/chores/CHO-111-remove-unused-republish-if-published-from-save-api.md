@@ -67,9 +67,12 @@ remain (only the documented legacy hash constant in `roadmap_save.py`'s `_reques
   `STY-187` deploys (following `CHO-074`'s post-deploy precedent), preserving the constant
   `"republishIfPublished": False` input in `_request_hash` so in-flight lost-answer
   replays never fail with `409 request.idempotency_conflict` across the deploy boundary.
+- **D2** (agent, 2026-12-30, STY-311 D1): S1 preserves the combined
+  route during the transition only. CHO-155 retires it after STY-311
+  deploys and older clients are accounted for. Preserve draft replay
+  compatibility and historical paired save and publication records.
 
 ## Out of scope
 
-- Removing `POST …/save-and-publish` (`PublishMode.ALWAYS`), which remains the atomic
-  backend for `STY-217`'s secondary `"Save and publish"` shortcut.
+- Removing `POST …/save-and-publish` (`PublishMode.ALWAYS`), tracked in CHO-155.
 - Dropping the frozen `roadmaps.published` DB column (`CHO-074`).

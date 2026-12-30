@@ -6,11 +6,11 @@
 
 ## Settled design
 
-In API mode, aim to show changes within about a minute on visible screens.
-Check on return and reconnect. Verify consequential actions immediately.
-Keep the reader’s place. Warn once after five minutes without a successful
-check, or immediately if an action is blocked. Clear the warning on recovery.
-Only deliberate interaction extends idle time.
+In API mode, aim for updates within about a minute on visible screens. Recheck
+on return and reconnect. Verify consequential actions immediately. Keep
+the reader’s place. Warn once after five minutes without confirmation or
+immediately when blocked. Clear on recovery. Only deliberate interaction
+extends idle time across tabs. See STY-295 for warnings and recovery.
 
 In API mode **Save to shared draft** stands alone. No split button or
 **Save and publish** prompt. A publisher can follow **Review changes** in
@@ -37,10 +37,9 @@ Ask about changes that cannot stand alone. Keep an unavailable selection
 visible and flag it on the next interaction with it or when editing ends.
 Require a replacement only where necessary. Preserve access controls.
 
-Retry private sync automatically when safe. For an uncertain shared action,
-check the outcome automatically, maintain write restrictions and allow safe
-reading. See [Outcome](#outcome) for the decisions. These are plans for the
-editor. Sheets and the public site are unchanged.
+Retry private sync automatically when safe. For uncertain shared actions,
+check outcomes automatically, maintain write restrictions and allow safe
+reading. See [Outcome](#outcome). Sheets and the public site are unchanged.
 
 ## Try the first two scenarios
 
@@ -205,23 +204,28 @@ Audited at `77e12dea`. Paths below start at `apps/editor/src` unless stated.
 
 ### 1. Preserve expiry first
 
-[ADR-018](../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md)
-counts API requests as activity. A visible unattended tab sending normal GETs
-can keep pushing the 60-minute idle deadline towards the 10-hour absolute
-limit. The once-per-minute throttle does not solve this.
+At the audited revision the API counts requests as activity. A visible
+unattended tab sending normal GETs can keep pushing the 60-minute idle
+deadline towards the 10-hour absolute limit. Throttling these extensions
+to once a minute still leaves the session open.
 `infrastructure/roadmaps-api/api-http-client.ts` uses `activity: false` locally.
 That flag does not tell `apps/api/src/roadmaps_api/authz/policies.py` to suppress
 a touch in `services/sessions.py`.
 
-STY-295 D1 requires an amendment for passive checks and deliberate
-interaction. Carry the purpose of a check through the query, repository and
-HTTP client to the API, for example with a
-GET-only header that can only **suppress** activity. Include retries, dependent
-reads and session rechecks caused by a poll. Preserve authentication, tenant
-policy and expiry. Keep the editor clock in step. Count deliberate navigation even
-if a passive read is already under way or the cache is fresh. A dedicated
-non-touching probe alone still leaves the follow-up GETs. Record the ADR
-decision and review the session threat model before enabling periodic requests.
+The [STY-295 amendment to ADR-018](../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md#sty-295-amendments)
+records the new interaction rule (D1).
+Under D2, report activity separately from ordinary reads and writes. A header
+that suppresses activity on selected GETs would miss automatic private sync
+retries and any follow-up read that omitted the header. Deliberate navigation
+counts even if a read is already under way or the cache is fresh. Check the
+expected person and session before extending idle time. Use the server's
+deadline across tabs. A return or reconnect checks the deadline without
+replaying earlier interactions. A lost **Stay signed in** response calls for
+a passive check of the deadline. A failed check cannot prove expiry or
+sign-out. The same 401 currently covers a timeout and a revoked session.
+STY-295 needs to distinguish them even if a tab missed the sign-out event.
+Preserve authentication, tenant policy and expiry. Review the session threat
+model before enabling periodic requests.
 
 **Check who answered.** Today `buildRequestHeaders` asserts the person on
 signed-in writes and `require_asserted_person` exempts reads. Another tab can
@@ -333,7 +337,7 @@ The epic-level choices are settled. Shape the details with each story.
 
 | Story               | Detail to settle                                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------- |
-| STY-295 and STY-296 | Expiry warnings across tabs and the first check after sleep.                                      |
+| STY-296             | The first Roadmaps data check after sleep.                                                        |
 | STY-297 and STY-298 | Access changes and dependent choices in open forms.                                               |
 | STY-191 and STY-299 | Recovering wording that depends on a removed item.                                                |
 | STY-300 and STY-311 | Presenting multiple authors, the reviewed version label and the banner when another save arrives. |
@@ -367,3 +371,23 @@ In round three on 30 December 2026 the owner chose the following.
   (Q1–Q3). D8 covers arrival from the save banner.
 - STY-311 D1 retires **Save and publish** in API mode (Q4, **C**). CHO-155
   tracks the subsequent API cleanup.
+
+On 30 December 2026, STY-295 D2 separated activity from data requests.
+The owner settled the following in STY-295 round one, recorded in ADR-018.
+
+- D3–D5 (Q1–Q3) share the deadline across tabs, put the idle modal above
+  open work and keep keyboard focus during the 10-hour warning.
+- D6–D7 (Q4–Q5) preserve local editing on expiry but hide unsynced work
+  after sign-out in another tab. A different person never inherits it.
+- D8 (Q6) requires fresh submission of shared, public and access changes
+  after sign-in. Safe private sync and reads can resume.
+
+In STY-295 round two the owner settled expiry and remote sign-out.
+
+- D11 (Q1) gives each open tab one modal on confirmed idle expiry. **Not
+  now** leaves the notice and existing local editing available.
+- D12 (Q2) defers the modal while typing at the 10-hour limit or offline
+  past the deadline. Recheck on reconnect without extending idle time.
+- D13 (Q3) hides the workspace as soon as the editor learns of remote
+  sign-out or account disablement. An offline device may still show
+  loaded content until it reconnects.

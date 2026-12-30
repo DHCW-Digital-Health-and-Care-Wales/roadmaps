@@ -33,3 +33,18 @@ whether the distinction transfers.
 engineering choices in [#877](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/877)
 (`72f0317fb`). Closed on the scheduling evidence. Whether it transfers to
 other interviews remains untested.
+
+### Later delivery evidence
+
+- [experiment:grilling-owner-decisions] 2026-12-30 STY-295/offline-warning support | interviewer, Codex gpt-6.3-astra high with Opus 5.6 high consultation | grilling-slim at 72f0317f | apply the agreed warning and expiry rules without reopening the decision | the interviewer asked the owner to approve an exception for someone typing offline just before idle expiry | one avoidable exchange and the story briefly returned to Needs grilling | STY-295 S4, S10 and S12. The owner challenged the need for the question and the interviewer withdrew it.
+
+The two-minute modal already covered the warning. If the editor was still
+offline at the deadline, a persistent notice would replace it and local work
+would survive. The consultation identified a possible interruption. The
+interviewer treated that as a missing decision. We have no usage data on how
+often this happens.
+
+A useful comparison for triage is whether the interviewer can apply a safe,
+settled default to an unlikely inconvenience while still asking about an
+unresolved risk of exposing another person's work or losing edits. Skipping
+either genuine decision would count against any reduction in questions.

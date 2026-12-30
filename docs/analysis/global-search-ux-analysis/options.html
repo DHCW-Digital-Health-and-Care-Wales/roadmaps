@@ -1566,16 +1566,19 @@ SOFTWARE.
       function select(label, id, options, value = "", empty = "Choose…") {
         return `<label>${label}<select id="${id}">${empty ? `<option value="">${empty}</option>` : ""}${options.map((o) => `<option ${o === value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`
       }
-      function field(id, value, placeholder) {
-        return `<div class="field fill">${icon("Search")}<input id="${id}" aria-label="${placeholder}" placeholder="${placeholder}" autocomplete="off" value="${esc(value)}"><button type="button" data-clear="${id}" aria-label="Clear search">${icon("X")}</button></div>`
+      // Keep typed queries out of the markup. Populate fields with .value
+      // and render query fragments and validation messages as text nodes.
+      function field(id, placeholder) {
+        return `<div class="field fill">${icon("Search")}<input id="${id}" aria-label="${placeholder}" placeholder="${placeholder}" autocomplete="off"><button type="button" data-clear="${id}" aria-label="Clear search">${icon("X")}</button></div>`
       }
       function rail() {
         $("aside").innerHTML =
           `<div class="org"><div class="small">Organisation</div><strong class="row">${icon("Building2")} Digital Health and Care Wales</strong></div>
- <nav><div class="row"><div id="rail">${icon("Search")}<input id="local" type="search" placeholder="Filter roadmaps" aria-label="Filter roadmaps" value="${esc(local)}"></div><span class="square">${icon("PanelLeftClose")}</span></div>
+ <nav><div class="row"><div id="rail">${icon("Search")}<input id="local" type="search" placeholder="Filter roadmaps" aria-label="Filter roadmaps"></div><span class="square">${icon("PanelLeftClose")}</span></div>
  <button class="gap ${view === "home" ? "current" : ""}" data-home>${icon("LayoutGrid")}<b>All roadmaps</b></button>
  <div id="tree"></div><hr><button data-browse="lists">${icon("Globe")}Families, categories and organisations</button>
  <button data-browse="Member">${icon("Users")}Members</button></nav>`
+        $("#local").value = local
         tree()
       }
       function tree() {
@@ -1604,11 +1607,12 @@ SOFTWARE.
             ? `<button class="btn" data-launch>${icon("Search")} Search DHCW <kbd>Ctrl K</kbd></button>`
             : palette || variant === 2
               ? `<button class="btn" data-launch>${icon(palette ? "Command" : "Search")} ${palette ? "Search and commands" : "Advanced search"} <kbd>Ctrl K</kbd></button>`
-              : `<div id="quick" class="row">${field("top", view === "home" ? q : "", "Search DHCW")}${variant === 1 ? '<button class="btn" data-submit>Search</button>' : ""}<div id="popup" hidden></div></div>`
+              : `<div id="quick" class="row">${field("top", "Search DHCW")}${variant === 1 ? '<button class="btn" data-submit>Search</button>' : ""}<div id="popup" hidden></div></div>`
         $("header").innerHTML =
           `<span class="square narrow">${icon("Menu")}</span>
  <button class="row brand" data-home><img class="wide" alt="" src="../../../apps/editor/src/assets/dhcw/nhsw-logo.svg"><img class="mobile" alt="" src="../../../apps/editor/src/assets/dhcw/dhcw-icon-white.svg"><span class="wide">Roadmap Editor</span><span class="mobile">Roadmaps</span></button>
  <div id="launch">${launch}</div><span class="btn lang">${icon("Languages")}<span>English</span></span><span class="btn account">${icon("CircleUserRound")}<span>${people[role]}</span></span>`
+        if (view === "home" && $("#top")) $("#top").value = q
       }
       function shell(next) {
         closeLayer()
@@ -1647,7 +1651,7 @@ SOFTWARE.
       const advancedButton =
         '<button class="link small" data-advanced>Advanced search</button>'
       function problem(error) {
-        return `<div class="stack pad"><h2>${error ? "Check your search" : "No matches in DHCW"}</h2><p>${esc(error || "Try fewer words or remove a filter. Private edits and earlier versions aren’t searched.")}</p><button class="link" data-restart>Clear search</button></div>`
+        return `<div class="stack pad"><h2>${error ? "Check your search" : "No matches in DHCW"}</h2><p data-problem>Try fewer words or remove a filter. Private edits and earlier versions aren’t searched.</p><button class="link" data-restart>Clear search</button></div>`
       }
       function quickResults() {
         const popup = $("#popup")
@@ -1668,6 +1672,7 @@ SOFTWARE.
        : problem(error)
  }</div>
  <div class="drop row wrap between">${!error && hits.length ? `<button class="link" data-submit>${q.trim() ? `See all ${count(hits.length)}` : "Browse everything"} ${icon("ArrowRight")}</button>` : ""}${advancedButton}</div>`
+        if (error) popup.querySelector("[data-problem]").textContent = error
       }
       function examples() {
         return `<h3 class="pophead">Try a search</h3>${["appointment", 'tag:"Welsh language"', "title:appointment horizon:Now", "Carys"].map((t) => `<button class="example" data-example="${esc(t)}">${icon("Search")}${esc(t)}</button>`).join("")}`
@@ -1717,9 +1722,10 @@ SOFTWARE.
         $("#shell").inert = true
         $("#dialog").innerHTML =
           `<div class="pophead"><b>${icon("Command")} Search and commands</b><button class="link small" data-close>Close ${icon("X")}</button></div>
- <div class="pad" style="padding-top:0">${field("palette", q, variant === 3 ? "Search DHCW or find a command" : "Search DHCW or type > for commands")}</div>
+ <div class="pad" style="padding-top:0">${field("palette", variant === 3 ? "Search DHCW or find a command" : "Search DHCW or type > for commands")}</div>
  <div class="segment" id="modes"></div><div id="matches"></div>
  <div class="drop row wrap between small"><span class="quiet">↑ ↓ Move · Enter Open · Esc Back</span>${advancedButton}</div>`
+        $("#palette").value = q
         paletteResults()
         focusSearch("#palette")
       }
@@ -1759,10 +1765,14 @@ SOFTWARE.
           only && !target
             ? '<div class="pad stack">No matching commands.<button class="link" data-mode="all">Search content instead</button></div>'
             : !target && !only && actions.length
-              ? `<div class="pad stack">No matching content.<button class="link" data-mode="commands">Search commands for “${esc(text)}”</button></div>`
+              ? `<div class="pad stack">No matching content.<button class="link" data-mode="commands">Search commands for “<span data-command-query></span>”</button></div>`
               : problem(error)
         $("#matches").innerHTML =
           `<div class="compact">${actionBlock + contentBlock || empty}</div>${!only && !target && matches.length ? `<div class="drop"><button class="link" data-submit>See all ${count(matches.length)} ${icon("ArrowRight")}</button></div>` : ""}`
+        const message = $("#matches [data-problem]")
+        if (message && error) message.textContent = error
+        const suggestion = $("#matches [data-command-query]")
+        if (suggestion) suggestion.textContent = text
         move(1)
       }
       function move(step) {
@@ -1813,6 +1823,14 @@ SOFTWARE.
           if (variant === 0) quickResults()
         }
       }
+      function displayTerms(container, terms) {
+        container.querySelectorAll("[data-term]").forEach((node, i) => {
+          const { key, value } = terms[i]
+          const label = document.createElement("b")
+          label.textContent = fields[key]
+          node.replaceChildren(label, " · ", value)
+        })
+      }
       let submitted = ""
       function refine(update) {
         const value = $("#queryText").value
@@ -1834,8 +1852,8 @@ SOFTWARE.
         const roadmapCount = new Set(itemHits.map((x) => x.map)).size
         const chips = terms
           .map(
-            ({ key, value }, i) =>
-              `<button class="chip" data-remove="${i}">${fields[key]} · ${esc(value)} ${icon("X")}</button>`,
+            (_, i) =>
+              `<button class="chip" data-remove="${i}"><span data-term></span> ${icon("X")}</button>`,
           )
           .join("")
         const filters = ["type", "horizon", "tag", "lead"]
@@ -1851,12 +1869,15 @@ SOFTWARE.
           .join("")
         $("main").innerHTML =
           `<div class="stack"><h1>Search results</h1><p class="quiet">${scope} · Excludes private edits</p>
- <form class="row" id="query">${field("queryText", q, "Search DHCW")}<button class="btn primary">Search</button></form>
+ <form class="row" id="query">${field("queryText", "Search DHCW")}<button class="btn primary">Search</button></form>
  <div class="row wrap between">${advancedButton}<button class="link small" data-home>Back to roadmaps</button></div>
  ${!error ? `<details id="facets" ${$("#frame").clientWidth >= 640 ? "open" : ""}><summary>Filters</summary><div class="filters gap">${filters}</div></details>${chips ? `<div class="row wrap">${chips}<button class="link small" data-restart>Clear all</button></div>` : ""}` : ""}</div>
  <section id="results"><div class="row between wrap"><h2 tabindex="-1">${error ? "Search unavailable until corrected" : count(hits.length)}</h2>
  ${itemHits.length ? `<span class="quiet">${itemHits.length} item${itemHits.length === 1 ? "" : "s"} across ${roadmapCount} roadmap${roadmapCount === 1 ? "" : "s"}</span>` : ""}</div>
  ${hits.length ? hits.map((x) => hit(x, terms)).join("") : problem(error)}</section>`
+        $("#queryText").value = q
+        if (error) $("#results [data-problem]").textContent = error
+        displayTerms($("main"), terms)
         showTop()
         $("#results h2").focus({ preventScroll: true })
       }
@@ -1875,26 +1896,30 @@ SOFTWARE.
       }
       function typed(value, error) {
         $("#builder").innerHTML =
-          `<form id="manual" class="stack"><label for="manualText"><b>Search text</b></label>${field("manualText", value, "Search text")}
+          `<form id="manual" class="stack"><label for="manualText"><b>Search text</b></label>${field("manualText", "Search text")}
  <p class="quiet">Use quotes for phrases. Try <code>title:appointment horizon:Now</code> or <code>tag:"Welsh language"</code>. Repeat a tag to require both.</p>
  <p class="quiet">Filters · ${Object.keys(fields)
    .filter((k) => !["text", "phrase"].includes(k))
    .join(", ")}</p>
- <p id="error" role="alert">${esc(error || "")}</p>
+ <p id="error" role="alert"></p>
  <div class="row wrap"><button class="btn primary">Search</button><button type="button" class="link" data-build>Use the form</button></div></form>`
+        $("#manualText").value = value
+        $("#error").textContent = error || ""
         focusSearch("#manualText")
       }
       function builder() {
         const preview = serialize(draft)
         $("#builder").innerHTML = `<div class="stack panel">
  <h2>Match all of these</h2>
- <div id="rows" class="stack">${draft.map(({ key, value }, i) => `<div class="row wrap"><div class="fill"><b>${fields[key]}</b> · ${esc(value)}</div><button class="link small" data-edit="${i}">Edit</button><button class="link small" data-drop="${i}">Remove</button></div>`).join("") || '<span class="quiet">No conditions yet. Choose a field below.</span>'}</div>
+ <div id="rows" class="stack">${draft.map((_, i) => `<div class="row wrap"><div class="fill" data-term></div><button class="link small" data-edit="${i}">Edit</button><button class="link small" data-drop="${i}">Remove</button></div>`).join("") || '<span class="quiet">No conditions yet. Choose a field below.</span>'}</div>
  <form id="add" class="stack"><div class="filters">${select("Field", "key", Object.values(fields), "", "")}<div id="valueBox"></div></div>
  <div class="row wrap"><button class="btn">${icon("Plus")} Add condition</button><span class="quiet">Only the conditions above count.</span></div></form>
  </div>
  <div class="row between wrap"><b>Search text</b><button class="link" data-type>Edit as text</button></div>
- <code id="preview">${esc(preview) || "All results"}</code>
+ <code id="preview"></code>
  <div class="row wrap"><button class="btn primary" data-run>Show ${count(find(draft).length)}</button><button class="link" data-reset-draft>Clear all</button></div>`
+        displayTerms($("#rows"), draft)
+        $("#preview").textContent = preview || "All results"
         valueField()
       }
       function keyName() {
@@ -1904,7 +1929,8 @@ SOFTWARE.
         const k = keyName()
         $("#valueBox").innerHTML = values[k]
           ? select("Is", "value", values[k], value)
-          : `<label>Contains<input id="value" placeholder="${k === "text" ? "All these words" : "Word or phrase"}" value="${esc(value)}" pattern='[^"]+' title="Enter a word or phrase without quotation marks"></label>`
+          : `<label>Contains<input id="value" placeholder="${k === "text" ? "All these words" : "Word or phrase"}" pattern='[^"]+' title="Enter a word or phrase without quotation marks"></label>`
+        if (!values[k]) $("#value").value = value
         $("#value").required = true
       }
 

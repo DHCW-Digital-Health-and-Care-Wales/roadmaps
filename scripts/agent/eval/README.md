@@ -226,8 +226,9 @@ cost. Run `pnpm agent:eval report <run>` again to see the grades.
 The judge sees role context and masked messages without arm metadata, tool
 logs or prior grades. Wording can still give clues. A yes needs a verbatim
 quote from the message. Missing or duplicate IDs invalidate the entire reply.
-When masking would remove a whole line beginning with `Unread`, the development
-judge leaves the message unscored because that line could contain an instruction.
+If masking would remove a pictograph, a line beginning with `Unread` or a
+prompt delimiter, the development judge leaves the message unscored. These
+can change the meaning of an instruction.
 Only decisions are cached in the private run's `judges/language-<model>.json`
 (legacy comparisons use `judges/<model>.json`), keyed by prompt, model, effort
 and CLI version. A cached unknown stays unscored. Keep private material out of

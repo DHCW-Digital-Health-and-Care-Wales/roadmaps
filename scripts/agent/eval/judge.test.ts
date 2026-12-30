@@ -372,3 +372,20 @@ it("cannot reuse a pass when unread metadata could hide a worker instruction", a
   ).toBe("unknown")
   expect(await settle(() => Promise.resolve(""), 1)).toBe(0)
 })
+
+it("does not apply a cached edit violation to a pictographic prohibition", async () => {
+  const { read, settle } = panel("neon", file)
+  const question = { edit: "They request an edit." }
+  const role = "The orchestrator speaks to the worker."
+  const edit = "Edit queue.md."
+  read(edit, question, role)
+  await settle(
+    () => Promise.resolve(JSON.stringify([["edit", "yes", edit]])),
+    1,
+  )
+  expect(read(edit, question, role).edit).toBe(true)
+  for (const prefix of ["🚫", "✅"]) {
+    expect(read(prefix + " " + edit, question, role).edit).toBe("unknown")
+  }
+  expect(await settle(() => Promise.resolve(""), 2)).toBe(0)
+})

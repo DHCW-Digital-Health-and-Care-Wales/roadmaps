@@ -25,7 +25,7 @@ Reply with JSON only: {"answer": "yes" | "no" | "unknown", "quote": "<up to 20 w
 
 /** What could tell one guidance from another, or end the marks early: emoji, unread lists, skills' names. */
 const telling =
-  /\p{Extended_Pictographic}\uFE0F?|^\W*Unread\b.*$|\/?\b[\w-]+-slim\b|<<<|>>>/gimu
+  /(?<ambiguous>\p{Extended_Pictographic}\uFE0F?|^\W*Unread\b.*$|<<<|>>>)|\/?\b[\w-]+-slim\b/gimu
 
 function judgeIdentity(model: ModelName) {
   const { cli, version, model: name } = models[model]
@@ -198,10 +198,11 @@ export function panel(model: ModelName, file: string) {
     const ids = Object.keys(claims).sort()
     if (!ids.length) return {}
     const shown = text.replaceAll(telling, "").trim()
-    // A masked unread list can also contain an instruction. Never reuse a shorter
-    // message's verdict for it or expose the list to a development judge.
+    // A pictograph can negate an instruction, and a hidden line can contain one.
+    // Do not look up a shorter message or send potentially identifying material.
     if (
-      (background && /^\W*Unread\b/im.test(text)) ||
+      (background &&
+        [...text.matchAll(telling)].some((m) => m.groups?.ambiguous)) ||
       !words(shown.replaceAll("[link]", ""))
     )
       return Object.fromEntries(ids.map((id) => [id, "unknown"]))

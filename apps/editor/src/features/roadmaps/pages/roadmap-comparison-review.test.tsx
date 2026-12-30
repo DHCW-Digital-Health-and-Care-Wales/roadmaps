@@ -9,7 +9,9 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import { AppError } from "@/lib/errors"
 import { withPublished, type Roadmap } from "@/domain/roadmap/roadmap"
+import { WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
+import { matchMediaQueries } from "@/test/media-query"
 import { refreshHold } from "../testing/write-hold"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
@@ -118,6 +120,16 @@ describe("The summary in the confirmation (STY-304)", () => {
 })
 
 describe("Review changes (STY-293)", () => {
+  it("says Read only beside Copy link on a full version, and nothing on Changes (STY-305 S1, D3)", async () => {
+    matchMediaQueries(WIDER_THAN_A_PHONE)
+    const { user } = await review()
+    expect(main().queryByText("Read only")).toBeNull()
+    await user.click(main().getByRole("button", { name: "Full draft" }))
+    const banner = main().getByRole("region", { name: "Latest draft" })
+    expect(main().getByText("Read only")).toBeVisible()
+    expect(within(banner).queryByText("Read only")).toBeNull()
+  })
+
   it("copies the displayed save, keeps the comparison open and publishes only its reviewed pair, even with the IDs reversed", async () => {
     const { user, repository, scratch, open } = await review({
       path: DRAFT_PATH + "/compare/" + PUBLISHED_ID + "/" + DRAFT_ID,

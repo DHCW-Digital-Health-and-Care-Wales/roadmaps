@@ -1,9 +1,9 @@
 # STY-305: Say "Read only" in plain words in place of the sticker
 
-- **Status**: Proposed — the owner asked for it on 30 December 2026
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: EPC-027-editor-roadmap-editing-on-the-api
 - **Depends on**: STY-304 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
@@ -53,8 +53,42 @@ strip beside **Copy link**, as text that doesn't look like a button or link
 ## Starting point
 
 Audited at `b2965dd5e`. The
-[prototype](../../analysis/review-changes-header-ux-analysis/options.html) shows both places: choose
+[prototype](../../../analysis/review-changes-header-ux-analysis/options.html) shows both places: choose
 B, then **Latest draft**.
 
 - **Copy link**'s own message can make the strip taller while it shows.
 - `viewing-roadmap-snapshots.spec.ts` (full stack) looks for the stamp itself.
+
+## Delivery
+
+### Departures
+
+None. The change from a phone comes at 640 px, where the rest of this page's layout changes.
+
+### Contract for dependents
+
+- `FramedPaper` takes what sits beside **Copy link** as `besideCopyLink`. A comparison gives nothing
+  there (D3).
+- One place renders the words at a time, chosen by width, so they are in the page once. On a phone
+  they are visually hidden while the header is pinned, never removed (S3).
+- **Copy link**'s message still takes a row of its own under the strip, 26 px for a success at every
+  width and more where the longer failure message wraps. The words don't move.
+- Measured at 320, 375, 639, 640, 768, 1024 and 1280 px in both languages: the strip is the height it
+  was, two rows at 320 px in Welsh included, and the pinned header is the same on a phone and
+  18 to 26 px shorter on a wider screen.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `viewing-roadmap-snapshots.spec.ts` (one row at 768, 1024 and 1280 px, pinned or not), `roadmap-comparison-review.test.tsx` (beside **Copy link** on a full version in a review, and none on **Changes**) |
+| S2 | `viewing-roadmap-snapshots.spec.ts` (320 px, in English and Welsh); observed run: the strip's rows and the pinned header's height before and after, as measured above |
+| S3 | `roadmap-snapshot-page.test.tsx` (once at either width), `viewing-roadmap-snapshots.spec.ts` (once in the accessibility tree, pinned or not) |
+
+### Observations
+
+- **A changed full-stack spec overrides `--skip-e2e`**: `pnpm verify:gate --skip-e2e` still plans the
+  containers and the full-stack suite. With browser runs left to CI, this delivery ran the gate's
+  other stages one by one and proved the spec's new checks once over the API-mode fake.
+- [experiment:timely-startup-checks] 2026-12-30 STY-305/round-one-reviewers counter | delivery agent, Claude Opus 5.6, high | 97624fd9b | read each new worker's status three minutes after its launch | one of the four had reported by then and the other three were read at about three minutes | none, every worker had started | STY-305 Delivery

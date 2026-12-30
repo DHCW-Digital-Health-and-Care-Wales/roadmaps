@@ -224,14 +224,18 @@ test("opens published snapshot via real API, restores scroll and focus on return
 
 const SM_BREAKPOINT = 640
 
-async function expectStampLayout(
+interface PinnedHeaderWords {
+  expectedHeading: string
+  readOnly: string
+  backLabel: string
+  copyLabel: string
+  viewportWidth: number
+}
+
+/** **Read only** sits beside **Copy link**, or on a phone after the save time until stuck. */
+async function expectReadOnlyWords(
   page: Page,
-  options: {
-    expectedHeading: string
-    expectedStamp: string
-    viewportWidth: number
-    expectWrappedStamp?: boolean
-  },
+  options: PinnedHeaderWords,
   { stuck }: { stuck: boolean },
 ) {
   const banner = main(page).getByRole("region", {
@@ -239,58 +243,47 @@ async function expectStampLayout(
   })
   const heading = banner.getByText(options.expectedHeading, { exact: true })
   const savedTime = banner.locator("time")
-  const stamp = banner.locator('[data-slot="read-only-stamp"]')
+  const header = main(page).locator('[data-slot="snapshot-sticky-header"]')
+  const words = main(page).getByText(options.readOnly, { exact: true })
+  const back = main(page).getByRole("link", { name: options.backLabel })
+  const copy = main(page).getByRole("button", { name: options.copyLabel })
 
-  await expect(stamp).toHaveText(options.expectedStamp)
+  // Once in what a screen reader is given, in sight or not.
+  await expect
+    .poll(async () => (await header.ariaSnapshot()).split(options.readOnly))
+    .toHaveLength(2)
+  expect(await scrollsSideways(page)).toBe(false)
 
-  if (options.viewportWidth < SM_BREAKPOINT && stuck) {
+  if (options.viewportWidth >= SM_BREAKPOINT) {
+    await expect(words).toBeInViewport({ ratio: 1 })
+    const [backBox, wordsBox, copyBox] = await boxesOf(back, words, copy)
+    // One row: back to the draft, then the words, then Copy link.
+    expect(wordsBox.x).toBeGreaterThanOrEqual(backBox.right)
+    expect(copyBox.x).toBeGreaterThanOrEqual(wordsBox.right)
+    expect(wordsBox.y).toBeLessThan(backBox.bottom)
+    expect(backBox.y).toBeLessThan(wordsBox.bottom)
+    expect(wordsBox.y).toBeLessThan(copyBox.bottom)
+    expect(copyBox.y).toBeLessThan(wordsBox.bottom)
+    return
+  }
+
+  const [timeBox, wordsBox] = await boxesOf(savedTime, words)
+  if (stuck) {
     await expect(heading).toBeInViewport({ ratio: 1 })
     await expect(savedTime).toBeInViewport({ ratio: 1 })
-    // Visually hidden via `max-sm:sr-only` while kept in the accessibility tree.
-    const [stampBox] = await boxesOf(stamp)
-    expect(stampBox.width).toBeLessThanOrEqual(2)
-    expect(stampBox.height).toBeLessThanOrEqual(2)
-    expect(await scrollsSideways(page)).toBe(false)
+    // Out of sight, so the header is no taller, but still there for a screen reader.
+    expect(wordsBox.width).toBeLessThanOrEqual(2)
+    expect(wordsBox.height).toBeLessThanOrEqual(2)
     return
   }
-
-  if (options.expectWrappedStamp) {
-    const [timeBox, stampBox] = await boxesOf(savedTime, stamp)
-    expect(stampBox.y).toBeGreaterThanOrEqual(timeBox.bottom)
-    expect(stampBox.right).toBeLessThanOrEqual(options.viewportWidth)
-    expect(await scrollsSideways(page)).toBe(false)
-    return
-  }
-
-  if (stuck) {
-    await expect(stamp).toBeInViewport({ ratio: 1 })
-  }
-  const [headingBox, timeBox, stampBox] = await boxesOf(
-    heading,
-    savedTime,
-    stamp,
-  )
-  // Stamp stays on the trailing side of the top row when it fits alongside the heading/time.
-  expect(stampBox.x).toBeGreaterThanOrEqual(headingBox.right)
-  expect(stampBox.x).toBeGreaterThanOrEqual(timeBox.right)
-  expect(stampBox.y).toBeLessThan(headingBox.bottom)
-  expect(stampBox.right).toBeLessThanOrEqual(options.viewportWidth)
-  expect(await scrollsSideways(page)).toBe(false)
+  await expect(words).toBeInViewport({ ratio: 1 })
+  const follows = wordsBox.x >= timeBox.right || wordsBox.y >= timeBox.bottom
+  expect(follows).toBe(true)
 }
 
-async function expectSlimPinnedHeader(
-  page: Page,
-  options: {
-    expectedHeading: string
-    expectedStamp: string
-    backLabel: string
-    copyLabel: string
-    viewportWidth: number
-    expectWrappedStamp?: boolean
-  },
-) {
+async function expectSlimPinnedHeader(page: Page, options: PinnedHeaderWords) {
   await backToTop(page)
-  await expectStampLayout(page, options, { stuck: false })
+  await expectReadOnlyWords(page, options, { stuck: false })
 
   await page.evaluate(() => {
     window.scrollTo(0, 800)
@@ -305,7 +298,7 @@ async function expectSlimPinnedHeader(
   await expect(
     pinnedHeader.getByRole("button", { name: options.copyLabel }),
   ).toBeInViewport({ ratio: 1 })
-  await expectStampLayout(page, options, { stuck: true })
+  await expectReadOnlyWords(page, options, { stuck: true })
 
   // S4 (D5): title, navigation menu, Refresh, placement links, Jump to and Compact/Card view stay out of the pinned header.
   await expect(pinnedHeader.getByRole("heading", { level: 1 })).toHaveCount(0)
@@ -342,7 +335,7 @@ async function expectSlimPinnedHeader(
   expect(await scrollsSideways(page)).toBe(false)
 }
 
-test("keeps Read only stamp beside the heading when it fits, wraps it on narrow Welsh phones and hides it visually on phone scroll (STY-229 S6; STY-250 S3–S5 tablet/desktop)", async ({
+test("says Read only beside Copy link, or after the save time on a phone, under a slim pinned header (STY-229 S6; STY-250 S3–S5; STY-305 S1–S3)", async ({
   page,
 }) => {
   test.slow()
@@ -379,7 +372,7 @@ test("keeps Read only stamp beside the heading when it fits, wraps it on narrow 
 
   const englishHeader = {
     expectedHeading: "Published version",
-    expectedStamp: "Read only",
+    readOnly: "Read only",
     backLabel: "Back to shared draft",
     copyLabel: "Copy link to this saved version",
   }
@@ -395,20 +388,20 @@ test("keeps Read only stamp beside the heading when it fits, wraps it on narrow 
   await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 1024 })
   await page.getByRole("button", { name: "Open the navigation" }).click()
 
-  // Tablet 768px and phone 375px (en — READ ONLY fits side-by-side unstuck, hides while stuck on phone).
+  // Tablet, then the narrowest phone (en).
   await page.setViewportSize({ width: 768, height: 900 })
   await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 768 })
 
-  await page.setViewportSize({ width: 375, height: 812 })
-  await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 375 })
+  await page.setViewportSize({ width: 320, height: 700 })
+  await expectSlimPinnedHeader(page, { ...englishHeader, viewportWidth: 320 })
 
-  // Switch to Welsh (`cy`) and verify tablet 768px (side-by-side) and phone 375px (wraps below unstuck, hides while stuck).
+  // The same two in Welsh, whose words are longer.
   await backToTop(page)
   await switchLanguage(page, "cy")
 
   const welshHeader = {
     expectedHeading: "Fersiwn a gyhoeddwyd",
-    expectedStamp: "Darllen yn unig",
+    readOnly: "Darllen yn unig",
     backLabel: "Yn ôl at y drafft a rennir",
     copyLabel: "Copïo'r ddolen i'r fersiwn hon a gadwyd",
   }
@@ -416,12 +409,8 @@ test("keeps Read only stamp beside the heading when it fits, wraps it on narrow 
   await page.setViewportSize({ width: 768, height: 900 })
   await expectSlimPinnedHeader(page, { ...welshHeader, viewportWidth: 768 })
 
-  await page.setViewportSize({ width: 375, height: 812 })
-  await expectSlimPinnedHeader(page, {
-    ...welshHeader,
-    viewportWidth: 375,
-    expectWrappedStamp: true,
-  })
+  await page.setViewportSize({ width: 320, height: 700 })
+  await expectSlimPinnedHeader(page, { ...welshHeader, viewportWidth: 320 })
 })
 
 test("filters Published versions against the real API, reconciles co-lead republishing with focus intact, and fits a 375px Welsh bottom sheet (STY-188 S1, S6, S7, S8)", async ({

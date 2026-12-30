@@ -190,5 +190,6 @@ further, but every keystroke is a request, and it could match words differently.
 
 On 30 December 2026 the owner accepted the recommended answer, **a**, to all 14 questions:
 **E with F's results page**, searching shared drafts in the browser, with the public site
-switch to follow. No epic or story exists yet. The epic will record these answers as its
-decisions and name the stories that carry them. _Not tested_ above still applies.
+switch to follow.
+[EPC-034](../backlog/EPC-034-searching-across-an-organisation/README.md) carries the design.
+_Not tested_ above still applies.

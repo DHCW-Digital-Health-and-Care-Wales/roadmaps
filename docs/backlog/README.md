@@ -60,3 +60,5 @@ PR. `docs/AGENTS.md` has the layout and ID rules. A record in a terminal status 
   see what differs between two saved versions of a roadmap, and who changed an item
 - [EPC-033 Automatic editor refresh](EPC-033-automatic-editor-refresh/):
   keep API-mode screens current without interrupting work or extending idle sessions
+- [EPC-034 Searching across an organisation](EPC-034-searching-across-an-organisation/):
+  find any roadmap, item or person in the editor from one place

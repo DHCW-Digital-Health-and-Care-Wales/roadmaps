@@ -4,7 +4,7 @@
 - **Type**: Feature + Copy
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: none
+- **Depends on**: STY-308 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
 
@@ -53,7 +53,7 @@ marked
 
 - **D1** (owner, 2026-12-30,
   [question 7](../../analysis/review-changes-header-ux-analysis.md#outcome)): rename this menu in
-  a story of its own, apart from the review's **View** menu (STY-303).
+  a story of its own, apart from the review's **View** menu (STY-307).
 - **D2** (owner, 2026-12-30, chat): **Manage** (_Rheoli_) for people who can change the roadmap,
   and **Refresh** with the Cards and Compact switch for Viewers, over **Roadmap options** for
   everyone or **More** with the word always showing. Changes the "…" of STY-060 S2 and STY-065 S7 and, for
@@ -62,3 +62,14 @@ marked
   finds "…" ambiguous and a gear is easily read as settings for the whole app.
 - **D4** (agent, 2026-12-30): a member who may only publish, or only manage leads, counts as someone
   who can change the roadmap, since their menu holds more than **Refresh** and the view.
+
+## Starting point
+
+Audited at `b2965dd5e`.
+
+- **Focus is handed over today only for a read-only member** (`useFocusHandOff` in
+  `roadmap-header.tsx`). S3 also covers someone who gains or loses edit, publish or leads rights,
+  with the menu open or closed.
+- **Google Sheets mode shows the same menu, and tests in every mode find it by its name**: the Sheets,
+  API and full-stack E2E specs, their shared fixtures and the accessibility snapshots, in English and
+  Welsh.

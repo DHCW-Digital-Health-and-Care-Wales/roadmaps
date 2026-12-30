@@ -210,7 +210,8 @@ points. Both retain DEF-087's underlined navigation links.
 [The top of Review changes](../../analysis/review-changes-header-ux-analysis.md#settled-design)
 adds three stories here: STY-304 puts the briefing's summary in the confirmation, ahead of
 EPC-032's STY-303, which moves publishing above the briefing on a phone. STY-305 replaces the
-**Read only** sticker with plain words. STY-306 renames a roadmap's **More** menu **Manage**.
+**Read only** sticker with plain words. STY-306 renames a roadmap's **More** menu **Manage**, last.
+EPC-032's Sequencing gives the order across both epics.
 
 `STY-117` depends on `EPC-026`'s `STY-116` (`GET /api/v1/tenants/{tenantSlug}/roadmaps`)
 and `EPC-024` prerequisites (`STY-107`, `STY-109`), and `STY-129`

@@ -64,6 +64,15 @@ same, or only a changed **Last updated** date
   of sight, against STY-293 S6. Pinning the buttons on a phone was rejected, since every dialog
   shares that part.
 
+## Starting point
+
+Audited at `b2965dd5e`.
+
+- The comparison and the words for a removal already exist: `briefingLine` and `CoverNote` in
+  `features/roadmaps/comparison/`.
+- **Other things make the confirmation long too**: a long save note, a short desktop window, and
+  warnings that arrive after it opens.
+
 ## Out of scope
 
 - **The full briefing in the confirmation**: it is one step back, on **Changes**.

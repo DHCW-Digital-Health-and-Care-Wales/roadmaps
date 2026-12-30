@@ -36,7 +36,7 @@ The owner chose **30**, **27** and **24** on 27 December 2026, then changed 30
   "Change 3 of 9", in page order. The product details count as one change, as does each
   horizon's or section's order, at its heading.
 - Those buttons and the view switch pin under the briefing. The dates scroll away
-  ([layout](review-changes-header-ux-analysis.md#settled-design), STY-303).
+  ([layout](review-changes-header-ux-analysis.md#settled-design), STY-308).
 - Each change has one row and one number in both views. Where a moved item landed, the
   older side shows its older wording, marked "Was in Next".
 - A card, here or in a saved version, starts with its title, any labels below, and

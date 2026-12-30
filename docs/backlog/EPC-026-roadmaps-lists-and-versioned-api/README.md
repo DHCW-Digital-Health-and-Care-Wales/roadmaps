@@ -169,7 +169,7 @@ _Reserved for later `EPC-026` stories:_
   `POST /reinstate`, `STY-048`).
 - Until the tag management epic takes them: reading every tag with its usage, tag rename,
   retire/reinstate and combining, and old names that lead to the current tag. The last two
-  need an ADR-015 amendment.
+  need an ADR-015 amendment, and no rename ships before old names lead on.
 - Batched cross-roadmap `batch_ref` support (paired with `STY-195`). `EPC-032` holds the
   change-summary history reads.
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`; covering

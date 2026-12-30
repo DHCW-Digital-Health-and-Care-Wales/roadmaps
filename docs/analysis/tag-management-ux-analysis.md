@@ -7,7 +7,7 @@
 - **Scope**: API mode only. Explores
   [IDA-005](../ideas/IDA-005-rename-retire-and-reinstate-tags.md), with the edges it shares
   with [IDA-009](../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md) and
-  [IDA-010](../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md). `EPC-026` and `EPC-027` name tag management only as unsplit scope.
+  [IDA-010](../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md).
 - **Prototypes**: [`tag-management-ux-prototypes.html`](tag-management-ux-analysis/tag-management-ux-prototypes.html).
   Open it in a browser. Every design works, on desktop (1280px) and phone (390px), in light
   and dark, as an Admin, a Product Lead or a Viewer.
@@ -35,8 +35,9 @@ On 30 December 2026 the owner chose **7A** and every recommendation under _Decis
   and on **Done**, and loses its **Rename** button. It must stop offering retired tags sooner, when
   **Retire** ships.
 
-Combining, and what an old name does, need an ADR-015 amendment before their stories. _Open
-questions for the epic_ lists what is still to settle.
+Combining, and what an old name does, need an ADR-015 amendment before their stories. No rename
+ships before old names lead on (`STY-253`). ADR-019's `lists:edit` must also say that it covers
+combining. _Open questions for the epic_ lists what is still to settle.
 
 ## The short version
 
@@ -111,9 +112,9 @@ The page gives each design's strengths and costs beside it. The reasons for the 
    6B leaves leads able to change very little: in the sample, 2 of the 13 tags on one lead's
    roadmaps.
 
-**One consequence for the item form, whichever design wins.** The form has a _Rename_ button
-that swaps the tag on that item alone. Once tags can be renamed everywhere, that word means
-two things. 5A asks which; 5B and 5C drop the button, as removing and adding does the same.
+**One consequence for the item form.** It has a _Rename_ button that swaps the tag on that item
+alone. Once tags can be renamed everywhere, that word means two things. So 5B drops the button,
+as removing and adding does the same.
 
 ## What the system supports
 
@@ -148,8 +149,9 @@ can't wait for 5B.
 
 **Combining.** Items in shared drafts can be moved to the kept tag. Published versions can't:
 they are saved snapshots that hold each tag's ID and must not be rewritten. So the old tag has
-to stay, hidden, and point to the one that replaced it, and everything that reads a tag has to
-follow that pointer: the public site, version history, comparisons and private edits.
+to stay, hidden, and point to the one that replaced it, and the public site, shared drafts and private edits have to follow that pointer. Whether saved
+versions and comparisons do is an open question below. A search link that holds a combined tag's
+ID should follow it too.
 
 **Search.** The [global search design](global-search-ux-analysis.md) was settled the same day. It
 filters items by tag too, so the two overlap: search answers "which items have this?" with other
@@ -182,8 +184,9 @@ Combining and old names, for the ADR-015 amendment:
 - Can another tag be renamed to a name that already leads somewhere? Can a tag take its own old
   name back?
 - Saved versions show today's names (`STY-192` D8), and `STY-283` holds the work to show the old
-  ones. Does a combined tag follow the same rule? If so, `STY-283` must be able to replay it.
-- A search link that holds a combined tag's ID should follow it to the kept tag.
+  ones. Does a combined tag follow the same rule, so that old versions show the kept tag?
+  `STY-283` would then have to replay it.
+- Does a combined tag still count towards the limit of 10,000, as a retired one does (ADR-015)?
 
 The page:
 
@@ -193,6 +196,7 @@ The page:
   most members can't see those roadmaps, but an admin may want to know before retiring it.
 - Can someone say two look-alikes are different? 1C and 3C allow it, but 7A doesn't, so such a
   pair stays under **Look alike** for good.
+- Should an admin see how much of that limit is used?
 - Should each tag have its own address, so that a colleague can be sent to it?
 - Can an admin add a tag here, with its Welsh name, before any item uses it? Today a tag nothing
   uses isn't suggested on items.
@@ -206,7 +210,6 @@ The page:
   shipped lists.
 - An organisation with hundreds of tags. The sample has 46, and 1B's list scrolls in a box.
 - What a changed or combined tag's old name does. The prototype forgets it.
-
 - Two tags with the same Welsh name, which `CHO-141` is still to rule on.
 - Links from 1B into an item. They're drawn but go nowhere.
 - The frames' header and navigation, which are captured from the real app and don't open.
@@ -215,7 +218,7 @@ The page:
 
 The page is built from the editor's own components and compiled styles, inside chrome captured
 from the running app in API mode, and compared with the real categories, organisations and item
-screens. A script completed 25 tasks on desktop and phone, covering every design but 1A,
+screens. A script completed 33 tasks on desktop and phone, covering every design but 1A,
 whose table the tasks for 2A, 3A and 4A use. Another checked that each design offers each role
 only what it may do. Every design loads without errors, scrolls sideways nowhere and passes axe
 in both themes. No lead, admin or viewer has tried it.
@@ -224,8 +227,9 @@ in both themes. No lead, admin or viewer has tried it.
 
 On 30 December 2026 the owner accepted 7A and the recommended answer to all ten questions, and
 asked for the introduction under the heading to go and for the **Show** and **Sort by** lists to
-line up and fill the width of the search box. The prototype shows both. Since then it has also
-told a lead in 7A which other leads a change affects, which the first version left to 6A, and kept a tag typed in 5B when **Done** is pressed.
+line up and fill the width of the search box. The prototype shows both. Review then added two
+things to the chosen designs: 7A tells a lead which other leads a change affects, as 6A does, and
+5B keeps a typed tag when **Done** is pressed.
 
-No epic or story exists yet. The epic will record these answers as its decisions, and an ADR-015
-amendment will cover combining and old names.
+No epic or story exists yet. The epic will record these answers as its decisions, and
+amendments to ADR-015 and ADR-019 will cover combining and old names.

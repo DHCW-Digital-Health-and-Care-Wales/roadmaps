@@ -5,7 +5,7 @@
 - **Area**: Editor
 - **Raised**: 2026-12-19
 - **Origin**: Owner grilling on tenant list entry limits and shared tags (`CHO-082`, 2026-12-19)
-- **Related**: [Product Lead](../backlog/personas/product-lead.md), [Tenant Admin](../backlog/personas/tenant-admin.md), [Viewer](../backlog/personas/viewer.md), `STY-252`, `STY-253`, `IDA-005`, [Global search analysis](../analysis/global-search-ux-analysis.md)
+- **Related**: [Product Lead](../backlog/personas/product-lead.md), [Tenant Admin](../backlog/personas/tenant-admin.md), [Viewer](../backlog/personas/viewer.md), `STY-252`, `STY-253`, `IDA-005`, [Global search analysis](../analysis/global-search-ux-analysis.md), [tag management analysis](../analysis/tag-management-ux-analysis.md)
 - **Promoted to**: none
 
 ## Problem

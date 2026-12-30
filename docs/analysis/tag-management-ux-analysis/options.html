@@ -1,0 +1,1912 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tag management · Roadmap Editor design comparison</title>
+    <style>
+      /* Editor semantic colours from apps/editor/src/styles/globals.css resolved
+   against packages/design-tokens/tokens.css. DHCW marks are editor-only. */
+      :root {
+        --background: #ffffff;
+        --foreground: #212b32;
+        --card: #ffffff;
+        --primary: #1b365d;
+        --primary-foreground: #ffffff;
+        --primary-hover: #32598a;
+        --muted: #f0f4f5;
+        --muted-foreground: #4c6272;
+        --border: #d8dde0;
+        --input: #4c6272;
+        --link: #005aa8;
+        --link-hover: #7c2855;
+        --focus: #ffeb3b;
+        --focus-foreground: #212b32;
+        --control-shadow: #0e1b2f;
+        --popup-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        --overlay: rgba(11, 12, 12, 0.6);
+        --status-neutral-bg: #dbe0e3;
+        --status-neutral-fg: #354550;
+        --status-info-bg: #ccdff1;
+        --status-info-fg: #004281;
+        --status-success-bg: #cce5d8;
+        --status-success-fg: #004c23;
+        --status-success-border: #004c23;
+        --language-cy-bg: #efd3e3;
+        --language-cy-fg: #57133a;
+        --header: #1b365d;
+        --header-foreground: #ffffff;
+        --header-border: #d8dde0;
+        --sidebar-accent: #0056b3;
+        --sidebar-border: rgba(255, 255, 255, 0.2);
+      }
+      .dark {
+        --background: #0e1b2f;
+        --foreground: #f0f4f5;
+        --card: #13233c;
+        --primary: #32598a;
+        --primary-foreground: #ffffff;
+        --primary-hover: #1b365d;
+        --muted: #1b365d;
+        --muted-foreground: #afb8bf;
+        --border: #4c6272;
+        --input: #afb8bf;
+        --link: #8ab8e6;
+        --link-hover: #efd3e3;
+        --control-shadow: #4c6272;
+        --status-neutral-bg: #354550;
+        --status-neutral-fg: #dbe0e3;
+        --status-info-bg: #004281;
+        --status-info-fg: #ccdff1;
+        --status-success-bg: #004c23;
+        --status-success-fg: #cce5d8;
+        --status-success-border: #cce5d8;
+        --language-cy-bg: #57133a;
+        --language-cy-fg: #efd3e3;
+      }
+
+      @font-face {
+        font-family: Roboto;
+        font-weight: 100 900;
+        src:
+          local("Roboto"),
+          url("../../../apps/editor/node_modules/@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2");
+      }
+      @font-face {
+        font-family: Roboto;
+        font-weight: 100 900;
+        src:
+          local("Roboto"),
+          url("../../../apps/editor/node_modules/@fontsource-variable/roboto/files/roboto-latin-ext-wght-normal.woff2");
+        unicode-range: U+0100-024F, U+1E00-1EFF;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 1680px;
+        font:
+          16px/1.5 Roboto,
+          Arial,
+          sans-serif;
+        color: var(--foreground);
+        overflow-wrap: anywhere;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      p,
+      ul {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.2;
+      }
+      h1 {
+        font-size: 32px;
+      }
+      h2 {
+        font-size: 27px;
+      }
+      h3 {
+        font-size: 22px;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        border: 1px solid var(--input);
+        background: var(--background);
+        border-radius: 4px;
+        max-width: 100%;
+      }
+      button {
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 6px 16px;
+        min-height: 40px;
+        font-weight: 700;
+        box-shadow: 0 2px var(--input);
+        line-height: 1.35;
+      }
+      button:hover {
+        background: var(--muted);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+        box-shadow: none;
+      }
+      button.primary,
+      button[aria-pressed="true"] {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border-color: var(--primary);
+        box-shadow: 0 2px var(--control-shadow);
+      }
+      button.primary:hover,
+      button[aria-pressed="true"]:hover {
+        background: var(--primary-hover);
+      }
+      button.small {
+        font-size: 14px;
+        min-height: 32px;
+        padding: 4px 12px;
+        gap: 6px;
+      }
+      button.link,
+      button.plain {
+        padding: 0;
+        box-shadow: none;
+        border: none;
+        min-height: 28px;
+        color: var(--link);
+        background: none;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-align: left;
+      }
+      button.link:hover {
+        color: var(--link-hover);
+      }
+      button.plain {
+        color: inherit;
+        text-decoration: none;
+      }
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--focus);
+        background: var(--focus) !important;
+        color: var(--focus-foreground) !important;
+        box-shadow: 0 4px var(--focus-foreground) !important;
+      }
+      input,
+      select,
+      textarea {
+        padding: 6px 10px;
+        width: 100%;
+        min-height: 40px;
+        border: 2px solid var(--input);
+        border-radius: 0;
+        font-weight: 400;
+      }
+      input:focus,
+      select:focus,
+      textarea:focus {
+        outline: 3px solid var(--focus);
+        box-shadow: inset 0 0 0 2px var(--input);
+      }
+      input:is([type="checkbox"], [type="radio"]) {
+        width: 21px;
+        height: 21px;
+        min-height: 0;
+        flex: none;
+        accent-color: var(--primary);
+      }
+      label,
+      summary {
+        display: block;
+        font-weight: 700;
+      }
+      summary {
+        cursor: pointer;
+        display: list-item;
+        color: var(--link);
+      }
+      label input,
+      label select,
+      label textarea {
+        margin-top: 4px;
+      }
+      textarea {
+        resize: vertical;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        flex: none;
+      }
+      .row,
+      .check,
+      .between {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .check {
+        flex-wrap: nowrap;
+        font-weight: 400;
+        cursor: pointer;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .stack,
+      .pair,
+      .box,
+      .notice {
+        display: grid;
+        gap: 16px;
+        align-content: start;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .box,
+      .notice {
+        border: 1px solid var(--border);
+        padding: 16px;
+        gap: 10px;
+        background: var(--card);
+      }
+      .notice {
+        background: var(--muted);
+        border: 0;
+        border-left: 5px solid var(--link);
+      }
+      .warning {
+        border-color: var(--link-hover);
+      }
+      .success {
+        border-color: var(--status-success-border);
+      }
+      .sub,
+      .muted {
+        color: var(--muted-foreground);
+      }
+      .sub {
+        font-size: 14px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid currentColor;
+        background: var(--status-info-bg);
+        color: var(--status-info-fg);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 700;
+        padding: 2px 8px;
+        width: fit-content;
+        gap: 5px;
+      }
+      .green {
+        background: var(--status-success-bg);
+        color: var(--status-success-fg);
+      }
+      .grey {
+        background: var(--status-neutral-bg);
+        color: var(--status-neutral-fg);
+      }
+      .plum {
+        background: var(--language-cy-bg);
+        color: var(--language-cy-fg);
+      }
+      .grow {
+        flex: 1 1 220px;
+      }
+      .tight {
+        gap: 6px;
+      }
+      #study {
+        padding: 10px 16px 12px;
+        display: grid;
+        gap: 10px;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+      }
+      #study select {
+        width: auto;
+        min-height: 34px;
+        padding: 4px 8px;
+        border-width: 1px;
+        border-radius: 4px;
+      }
+      #study button {
+        min-height: 34px;
+        padding: 6px 10px;
+        box-shadow: none;
+      }
+      #steps {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      #steps button {
+        border: 0;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+        font-weight: 600;
+        background: none;
+        color: var(--muted-foreground);
+      }
+      #steps button:hover,
+      #steps button[aria-pressed="true"] {
+        border-color: var(--link-hover);
+        color: var(--link-hover);
+      }
+      .number {
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+      }
+      #exercise {
+        font-size: 15px;
+      }
+      #choices,
+      #tools {
+        gap: 6px;
+      }
+      #study details {
+        max-width: 850px;
+      }
+      #study details p {
+        margin-top: 4px;
+      }
+      #pick {
+        display: none;
+      }
+      @media (max-width: 850px) {
+        #steps {
+          display: none;
+        }
+        #pick {
+          display: block;
+        }
+        #study {
+          padding: 8px;
+          gap: 8px;
+        }
+        #study button {
+          padding: 5px 8px;
+          font-size: 13px;
+        }
+        #study select {
+          font-size: 14px;
+        }
+        #exercise {
+          font-size: 14px;
+        }
+      }
+      #frame {
+        container: app / inline-size;
+        position: relative;
+        margin: auto;
+        background: var(--background);
+        color: var(--foreground);
+        height: 820px;
+        border-block: 1px solid var(--border);
+        isolation: isolate;
+      }
+      #frame.phone {
+        max-width: 390px;
+        border: 1px solid var(--input);
+      }
+      #shell {
+        display: flex;
+        height: 100%;
+      }
+      #page {
+        flex: 1;
+        overflow: auto;
+      }
+      aside {
+        background: var(--header);
+        color: var(--header-foreground);
+        width: 256px;
+        flex: none;
+        border-right: 1px solid var(--sidebar-border);
+        padding: 0 8px;
+        overflow: auto;
+      }
+      .org {
+        padding: 12px 8px;
+        border-bottom: 1px solid var(--sidebar-border);
+        margin: 0 -8px 12px;
+        padding-inline: 16px;
+      }
+      aside .nav {
+        padding: 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 4px;
+      }
+      .activeNav {
+        background: var(--sidebar-accent);
+        font-weight: 700;
+      }
+      .family {
+        margin-top: 12px;
+        padding: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .swatch {
+        width: 6px;
+        align-self: stretch;
+        border: 1px solid var(--header-foreground);
+        border-radius: 4px;
+        background: var(--link-hover);
+      }
+      .fake {
+        background: var(--header-foreground);
+        color: var(--input);
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        border: 2px solid var(--input);
+      }
+      header {
+        background: var(--header);
+        color: var(--header-foreground);
+        padding: 17px 40px;
+        display: flex;
+        align-items: center;
+        font-weight: bold;
+        gap: 12px;
+      }
+      header img {
+        height: 48px;
+      }
+      header .right {
+        margin-left: auto;
+      }
+      .outline {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--header-border);
+        border-radius: 4px;
+        min-height: 40px;
+        padding: 6px 16px;
+        gap: 8px;
+      }
+      .beta {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 8px 40px;
+        border-bottom: 1px solid var(--border);
+        font-size: 14px;
+      }
+      .beta button {
+        margin-left: auto;
+        min-width: 32px;
+      }
+      main {
+        padding: 32px 40px 60px;
+        max-width: 1360px;
+        margin: auto;
+        container: content / inline-size;
+      }
+      .intro {
+        display: grid;
+        gap: 6px;
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        border-bottom: 1px solid var(--border);
+        gap: 4px;
+      }
+      .tabs span {
+        padding: 8px 16px 4px;
+        font-weight: 700;
+        border-bottom: 4px solid transparent;
+      }
+      .tabs .selected {
+        background: var(--muted);
+        border-color: var(--primary);
+      }
+      .segment {
+        gap: 0;
+        display: flex;
+        flex-wrap: wrap;
+      }
+      .segment button {
+        border-radius: 0;
+        margin-right: -1px;
+      }
+      .segment button:first-child {
+        border-radius: 4px 0 0 4px;
+      }
+      .segment button:last-child {
+        border-radius: 0 4px 4px 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        border: 1px solid var(--border);
+        text-align: left;
+      }
+      th:last-child:not(:nth-child(3)) {
+        text-align: right;
+      }
+      th,
+      td {
+        padding: 12px 16px;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--border);
+      }
+      td:first-child {
+        width: 38%;
+      }
+      td:last-child {
+        text-align: right;
+      }
+      td:last-child .row {
+        justify-content: end;
+      }
+      .entry {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-left: 5px solid var(--link-hover);
+        padding: 16px;
+      }
+      .separator {
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+      }
+      #layer:not(:empty) {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        justify-content: end;
+        background: var(--overlay);
+      }
+      .panel {
+        width: 512px;
+        max-width: 100%;
+        background: var(--card);
+        padding: 24px;
+        overflow: auto;
+        box-shadow: var(--popup-shadow);
+      }
+      .panel.center {
+        margin: auto;
+        width: 550px;
+        max-height: 96%;
+        border-radius: 4px;
+        max-width: 96%;
+      }
+      footer {
+        padding: 20px 40px;
+        border-top: 1px solid var(--border);
+      }
+      .mobile,
+      .narrow,
+      .caption {
+        display: none;
+      }
+      @container app (width < 1024px) {
+        aside {
+          display: none;
+        }
+        .narrow {
+          display: flex;
+        }
+        header {
+          padding-inline: 24px;
+        }
+        main {
+          padding-inline: 24px;
+        }
+        .beta {
+          padding-inline: 24px;
+        }
+      }
+      @container app (width < 640px) {
+        header {
+          padding: 13px 16px;
+          gap: 6px;
+        }
+        header img {
+          height: 32px;
+        }
+        .desktop {
+          display: none;
+        }
+        .mobile {
+          display: flex;
+        }
+        .outline {
+          padding: 4px;
+          min-width: 32px;
+        }
+        .beta {
+          padding: 8px 16px;
+        }
+        main {
+          padding: 24px 16px 40px;
+        }
+        .tabs span {
+          padding-inline: 5px;
+          font-size: 14px;
+        }
+        .panel {
+          padding: 16px;
+        }
+        .panel:not(.center) {
+          width: 100%;
+          margin-top: 24px;
+          border-radius: 8px 8px 0 0;
+        }
+        .panel.center {
+          max-width: 94%;
+        }
+        footer {
+          padding: 16px;
+        }
+        .pair {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @container content (width < 720px) {
+        table,
+        tbody,
+        tr,
+        td {
+          display: block;
+          width: 100%;
+        }
+        thead {
+          display: none;
+        }
+        td:first-child {
+          width: 100%;
+        }
+        table {
+          border: none;
+        }
+        tr {
+          padding: 14px 16px;
+          border: 1px solid var(--border);
+          margin-bottom: 10px;
+        }
+        td {
+          padding: 2px 0;
+          border: none;
+        }
+        td:last-child .row {
+          justify-content: start;
+          margin-top: 6px;
+        }
+        .caption {
+          display: inline;
+          font-weight: 400;
+        }
+        .pair {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .beta .chip,
+      .beta button {
+        flex: none;
+      }
+      .beta button {
+        min-height: 28px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 500px) {
+        #tools [data-do="phone"] {
+          display: none;
+        }
+        #study #pick {
+          max-width: 55%;
+        }
+        #study .between {
+          gap: 6px;
+        }
+        #study #choices {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          width: 100%;
+        }
+        #choices button {
+          height: 100%;
+          padding: 4px;
+        }
+        #actor {
+          font-size: 13px;
+        }
+        #study select {
+          min-height: 32px;
+        }
+      }
+      @container app (width < 640px) {
+        .filters {
+          display: grid;
+          grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+          gap: 8px;
+        }
+        .filters .grow,
+        .filters .segment {
+          grid-column: 1/-1;
+        }
+        .filters select {
+          font-size: 14px;
+          padding: 4px;
+        }
+        .filters .segment button {
+          padding: 4px 7px;
+        }
+        .intro.grow {
+          flex-basis: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="study" aria-label="Design comparison">
+      <div class="between">
+        <nav id="steps" aria-label="Journeys"></nav>
+        <select id="pick" aria-label="Journey"></select>
+        <div class="row" id="tools"></div>
+      </div>
+      <div class="between">
+        <div
+          id="choices"
+          class="row"
+          role="group"
+          aria-label="Approaches"
+        ></div>
+        <div id="actor"></div>
+      </div>
+      <div class="between">
+        <p id="exercise"></p>
+        <details>
+          <summary>Design notes</summary>
+          <p id="tradeoff"></p>
+          <p class="sub">
+            Fictional data. Changing journey, approach or role resets this
+            example. The editor header and unrelated navigation are shown for
+            context.
+          </p>
+        </details>
+      </div>
+    </div>
+    <div id="frame">
+      <div id="shell">
+        <aside></aside>
+        <div id="page">
+          <div id="top"></div>
+          <main></main>
+          <footer class="sub">© Digital Health and Care Wales</footer>
+        </div>
+      </div>
+      <div id="layer"></div>
+    </div>
+    <script>
+      const $ = (selector) => document.querySelector(selector)
+      const esc = (value) =>
+        String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+      const paths = {
+        "building-complex":
+          '<path d="M10 12h4"></path><path d="M10 8h4"></path><path d="M14 21v-3a2 2 0 0 0-4 0v3"></path><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"></path><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"></path>',
+        search:
+          '<path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle>',
+        "panel-left-close":
+          '<rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="m16 15-3-3 3-3"></path>',
+        "layout-grid":
+          '<rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect>',
+        "chevrons-down-up":
+          '<path d="m7 20 5-5 5 5"></path><path d="m7 4 5 5 5-5"></path>',
+        "chevron-down": '<path d="m6 9 6 6 6-6"></path>',
+        globe:
+          '<circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path>',
+        users:
+          '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle>',
+        languages:
+          '<path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path>',
+        "circle-user-round":
+          '<path d="M17.925 20.056a6 6 0 0 0-11.851.001"></path><circle cx="12" cy="11" r="4"></circle><circle cx="12" cy="12" r="10"></circle>',
+        x: '<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>',
+        "refresh-cw":
+          '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path>',
+      }
+      paths.tag =
+        '<path d="M3 3h9l9 9a2 2 0 0 1 0 3l-6 6a2 2 0 0 1-3 0l-9-9Z"/><circle cx="8" cy="8" r="1"/>'
+      paths.menu = '<path d="M3 6h18M3 12h18M3 18h18"/>'
+      const icon = (name) =>
+        `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
+      function btn(action, label, css = "", id = "") {
+        return `<button type="button" class="${css}" data-do="${action}" data-id="${esc(id)}">${label}</button>`
+      }
+      function toggle(action, label, id, active, css = "small") {
+        return btn(action, label, css, id).replace(
+          "<button ",
+          `<button aria-pressed="${active}" `,
+        )
+      }
+      const number = (n, unit) => n + " " + unit + (n === 1 ? "" : "s")
+      const distinct = (list) => [...new Set(list)]
+      const maps = (list) => distinct(list.map((i) => i.road))
+      const people = ["Gareth Davies", "Carys Evans", "Huw Owen"]
+      const roles = ["Admin", "Product Lead", "Viewer"]
+      const app = "NHS Wales App",
+        rx = "Electronic prescribing",
+        record = "Shared care record",
+        msg = "Patient messaging"
+      const leaders = {
+        [app]: "Carys Evans and Rhys Pritchard",
+        [rx]: "Rhys Pritchard",
+        [record]: "Carys Evans",
+        [msg]: "Carys Evans",
+        "Appointment booking": "Dafydd Owen",
+      }
+      const items = [
+        [rx, "Check for allergies", "Now", [1, 2], [1, 2]],
+        [record, "Flag medicine allergies", "Next", [2], []],
+        [app, "Check prescription details", "Now", [1], [2]],
+        [rx, "Warn about duplicate doses", "Next", [1], [1]],
+        [app, "Hospital letters in Welsh", "Later", [3, 4], [3, 4]],
+        [msg, "Choose a language for reminders", "Next", [3, 5], []],
+        [record, "Record preferred language", "Now", [3, 6], [6]],
+        [app, "Hospital appointment reminders", "Now", [5, 7, 8], [5, 7, 8]],
+        [app, "Repeat prescription status updates", "Next", [5], [5]],
+        [app, "Proxy access for carers", "Next", [4, 9], [4, 9]],
+        [app, "Book GP appointments", "Now", [4, 5], [4, 5]],
+        [rx, "Check the medicines list", "Now", [10], [10, 11]],
+        [record, "Share discharge notes", "Later", [6, 10], [6, 10, 11]],
+        ["Appointment booking", "Change an appointment", "Now", [8], [8]],
+      ].map(([road, title, phase, d, p]) => ({
+        road,
+        title,
+        phase,
+        d,
+        p,
+        lead: leaders[road],
+      }))
+      function examples() {
+        return [
+          ["Telehealth", ""],
+          ["Patient safety", "Diogelwch cleifion"],
+          ["Patient safety work", ""],
+          ["Welsh language", "Cymraeg"],
+          ["Accessibility", "Hygyrchedd"],
+          ["Patients", "Cleifion"],
+          ["Data sharing", "Rhannu data"],
+          ["Text messages", "Negeseuon testun", true],
+          ["Outpatients", "Cleifion allanol"],
+          ["Carers", "Gofalwyr"],
+          ["Medicines", ""],
+          ["Paper records", "Cofnodion papur"],
+          ["Accesibility", ""],
+          ["Waiting lists", "Rhestrau aros", true],
+          ["Digital inclusion", "Cynhwysiant digidol"],
+        ].map(([en, cy, retired = false], id) => ({ id, en, cy, retired }))
+      }
+      let tags, state, journey, variant, role
+      function usage(id) {
+        const d = items.filter((x) => x.d.includes(id)),
+          p = items.filter((x) => x.p.includes(id))
+        const all = distinct([...d, ...p])
+        return { d, p, all, roads: maps(all) }
+      }
+      const stats = (list) =>
+        number(list.length, "item") +
+        " on " +
+        number(maps(list).length, "roadmap")
+      function counts(id) {
+        const { d, p, all } = usage(id)
+        return `<div class="box"><strong>${stats(all)}</strong><div>Shared drafts · ${stats(d)}<br>Published versions · ${stats(p)}</div><p class="sub">An item in both versions counts once in the total.</p></div>`
+      }
+      function itemRow(x, id) {
+        const published = x.p.includes(id),
+          draft = x.d.includes(id)
+        return `<div class="separator stack tight"><strong>${x.title}</strong><span class="sub">${x.road} · ${x.phase}</span><div class="row tight">${draft ? '<span class="chip">Shared draft</span>' : ""}${published ? '<span class="chip green">Published</span>' : ""}</div><span class="sub">Assigned leads · ${x.lead}</span></div>`
+      }
+      let sourceButton
+      function panel(title, html, center = false) {
+        const layer = $("#layer")
+        if (!layer.innerHTML) sourceButton = document.activeElement
+        $("#shell").inert = true
+        layer.innerHTML = `<section role="dialog" aria-modal="true" aria-labelledby="dialog-title" class="panel stack ${center ? "center" : ""}"><div class="between"><h2 class="grow" id="dialog-title" tabindex="-1">${title}</h2>${btn("close", icon("x"), "plain").replace("<button ", '<button aria-label="Close" ')}</div>${html}</section>`
+        const focusTarget = center
+          ? $("#layer .primary + [data-do=close]")
+          : $("#dialog-title")
+        focusTarget.focus()
+      }
+      function dismiss() {
+        $("#layer").replaceChildren()
+        $("#shell").inert = false
+        sourceButton?.focus({ preventScroll: true })
+      }
+      function showUses(id) {
+        const tag = tags[id],
+          { all } = usage(id)
+        panel(
+          esc(tag.en),
+          `<div class="row"><span class="chip ${tag.retired ? "grey" : "green"}">${tag.retired ? "Retired" : "Active"}</span>${tag.cy ? '<span lang="cy">' + esc(tag.cy) + "</span>" : "No Welsh name"}</div>${counts(id)}
+ ${actions(tag)}<h3>Where it appears</h3>${all.map((i) => itemRow(i, id)).join("") || "<p>No uses in current shared drafts or published versions.</p>"}`,
+        )
+      }
+
+      function actions(t) {
+        if (role === 2) return ""
+        const change = t.retired ? "" : btn("edit", "Change", "small", t.id)
+        const lifecycle =
+          role === 0
+            ? btn("life", t.retired ? "Reinstate" : "Retire", "small", t.id)
+            : ""
+        return change || lifecycle
+          ? `<div class="row tight">${change}${lifecycle}</div>`
+          : ""
+      }
+      function lifecycle(id) {
+        const t = tags[id],
+          verb = t.retired ? "Reinstate" : "Retire"
+        panel(
+          `${verb} “${esc(t.en)}”?`,
+          `${counts(id)}
+ ${usage(id).roads.length ? "<p>" + usage(id).roads.join(" · ") + "</p>" : ""}<p>${t.retired ? "People can add this tag again. It will appear in suggestions once used in a shared draft." : "People won’t be able to add this tag. Items that already have it will keep it, including published items. You can reinstate it later."}</p>
+ <p class="muted">Retired names stay reserved and count towards the limit.</p>
+ <div class="row">${btn("life-confirm", verb + " tag", "primary", id)}${btn("close", "Cancel")}</div>`,
+          true,
+        )
+      }
+      const filters = {
+        All: () => true,
+        Active: (t) => !t.retired,
+        Retired: (t) => t.retired,
+        Unused: (t) => !usage(t.id).all.length && !t.retired,
+        "Only published": (t) =>
+          !usage(t.id).d.length && usage(t.id).p.length > 0,
+        "No Welsh name": (t) => !t.cy && !t.retired,
+      }
+      function table() {
+        const q = state.q?.trim().toLowerCase() || ""
+        const rows = tags.filter(
+          (t) =>
+            filters[state.filter](t) &&
+            [t.en, t.cy].some((n) => n.toLowerCase().includes(q)),
+        )
+        rows.sort(
+          (a, b) =>
+            (state.byUse
+              ? usage(b.id).all.length - usage(a.id).all.length
+              : 0) || a.en.localeCompare(b.en, "en"),
+        )
+        if (!rows.length)
+          return `<div class="box"><h3>No tags found</h3><div>${btn("clear", "Show all tags", "link")}</div></div>`
+        return `<p role="status" class="sub">${number(rows.length, "tag")} · Items on current roadmaps. An item can appear in both columns.</p><table><thead><tr><th>Tag</th><th>Shared drafts</th><th>Published</th>${role !== 2 ? "<th>Actions</th>" : ""}</tr></thead><tbody>
+ ${rows
+   .map((t) => {
+     const { p, d } = usage(t.id)
+     return `<tr><td>${btn("uses", esc(t.en), "link", t.id)} ${t.retired ? '<span class="chip grey">Retired</span>' : ""}<div class="sub">${t.cy ? 'Welsh · <span lang="cy">' + esc(t.cy) + "</span>" : "No Welsh name"}</div></td>
+ <td><span class="caption">Shared drafts · </span>${number(d.length, "item")}</td><td><span class="caption">Published · </span>${number(p.length, "item")}</td>${role !== 2 ? "<td>" + actions(t) + "</td>" : ""}</tr>`
+   })
+   .join("")}</tbody></table>`
+      }
+      function directory() {
+        const lists = variant === 1,
+          tasks = variant === 2
+        state.filter ??= lists ? "Active" : tasks ? "Unused" : "All"
+        const options = Object.keys(filters)
+        const add = role === 2 ? "" : btn("add", "＋ Add tag")
+        const choices = (names) =>
+          names
+            .map((n) =>
+              toggle(
+                "filter",
+                n + " (" + tags.filter(filters[n]).length + ")",
+                n,
+                state.filter === n,
+              ),
+            )
+            .join("")
+        return `<div class="stack">
+ ${
+   lists
+     ? `<div class="intro"><h1>Shared lists</h1><p class="muted">The names people use across DHCW’s roadmaps.</p></div>
+ <div class="tabs"><span>Families (4)</span><span>Categories (6)</span><span>Organisations (9)</span><span class="selected">Tags (${tags.filter(filters.Active).length})</span></div>`
+     : ""
+ }
+ <div class="between"><div class="intro grow"><h1>${tasks ? "Review tags" : "Tags"}</h1><p class="muted">Digital Health and Care Wales · ${tags.length} of 10,000 tags, including retired tags</p></div>${add}</div>
+ ${state.message ? `<p class="notice success" role="status">${esc(state.message)}</p>` : ""}
+ ${
+   tasks
+     ? `<div class="row tight">${choices(["Unused", "Only published", "No Welsh name", "Retired", "All"])}</div>
+ <p class="notice">${{ Unused: "These active tags have no uses in current shared drafts or published versions. Retiring them won’t free up space.", "Only published": "Readers can still see these tags, even though no shared draft uses them.", "No Welsh name": "These active tags appear in English when people read in Welsh.", Retired: "Existing items keep their tags. Retired names stay reserved." }[state.filter] || "Select a tag to see which roadmaps use it."}</p>`
+     : ""
+ }
+ <div class="row filters" style="align-items:end">
+ <label class="grow">Find a tag<input id="query" type="search" value="${esc(state.q || "")}" placeholder="English or Welsh name"></label>
+ ${tasks ? "" : lists ? `<div class="segment">${choices(["Active", "Retired", "All"])}</div>` : `<label>Show<select id="filter">${options.map((n) => `<option value="${n}" ${state.filter === n ? "selected" : ""}>${n} (${tags.filter(filters[n]).length})</option>`).join("")}</select></label>`}
+ <label>Sort by<select id="sort"><option>Name</option><option ${state.byUse ? "selected" : ""}>Most used</option></select></label>
+ </div>
+ <div id="results" class="stack tight">${table()}</div></div>`
+      }
+      function finish(message) {
+        dismiss()
+        if (journey === 0) {
+          state = { message, filter: "All", byUse: state.byUse }
+        } else state = { message }
+        draw()
+        $("#page").scrollTop = 0
+      }
+      function directoryAction(action, id) {
+        switch (action) {
+          case "clear":
+            state.q = ""
+            state.filter = "All"
+            draw()
+            break
+          case "filter":
+            state.filter = id
+            state.message = ""
+            draw()
+            break
+          case "uses":
+            showUses(+id)
+            break
+          case "life":
+            lifecycle(+id)
+            break
+          case "life-confirm": {
+            const t = tags[id]
+            t.retired = !t.retired
+            finish(
+              `“${t.en}” ${t.retired ? "retired" : "reinstated"}. No items changed.`,
+            )
+            break
+          }
+          case "add":
+            editTag(null)
+            break
+          case "edit":
+            editTag(+id)
+            break
+        }
+      }
+
+      function discovery() {
+        state.picked ??= [3]
+        state.version ??= variant === 1 ? "p" : "both"
+        const picked = state.picked
+        const versions = state.version === "both" ? ["d", "p"] : [state.version]
+        const matches = (ids) =>
+          picked.length &&
+          (state.every
+            ? picked.every((id) => ids.includes(id))
+            : picked.some((id) => ids.includes(id)))
+        const results = items.filter((i) => versions.some((v) => matches(i[v])))
+        const options = tags
+          .filter((t) => usage(t.id).all.length)
+          .sort((a, b) => a.en.localeCompare(b.en))
+        const controls =
+          variant === 2
+            ? `<div class="row tight">${options.map((t) => toggle("pick-tag", esc(t.en), t.id, picked.includes(t.id))).join("")}</div>
+ <div class="segment">${toggle("match", "Match any", "some", !state.every)}${toggle("match", "Match all", "every", !!state.every)}</div>`
+            : `<label class="grow">Tag<select id="tag-choice">${options.map((t) => `<option value="${t.id}" ${picked[0] === t.id ? "selected" : ""}>${esc(t.en)}</option>`).join("")}</select></label>`
+        const scope = `<label>Look in<select id="scope">${Object.entries({
+          both: "Both versions",
+          d: "Shared drafts",
+          p: "Published versions",
+        })
+          .map(
+            ([v, n]) =>
+              `<option value="${v}" ${v === state.version ? "selected" : ""}>${n}</option>`,
+          )
+          .join("")}</select></label>`
+        const row = (
+          i,
+        ) => `<div class="stack tight"><strong>${i.title}</strong><p class="sub">${variant === 1 ? "" : i.road + " · "}${i.phase}</p>
+ <div class="row">${versions
+   .filter((v) => matches(i[v]))
+   .map((v) =>
+     btn(
+       "read",
+       v === "p" ? "Published version" : "Shared draft",
+       "link",
+       items.indexOf(i) + "-" + v,
+     ),
+   )
+   .join("")}</div></div>`
+        return `<div class="stack"><div class="intro"><h1>${["Where a tag is used", "Roadmaps", "Find items by tag"][variant]}</h1><p class="muted">Digital Health and Care Wales · Current roadmaps</p></div>
+ <div class="row" style="align-items:end">${controls}${scope}</div>
+ <div class="between"><h2>${stats(results)}</h2>${btn("start-over", "Reset filters", "link")}</div>
+ ${results.length ? "" : `<p class="notice">${picked.length ? "No items match. Try another version or tag." : "Choose at least one tag."}</p>`}
+ ${
+   variant === 1
+     ? maps(results)
+         .map(
+           (road) =>
+             `<section class="entry stack"><h3>${road}</h3><p>Assigned leads · ${leaders[road]}</p>${results
+               .filter((x) => x.road === road)
+               .map(row)
+               .join("")}</section>`,
+         )
+         .join("")
+     : results
+         .map(
+           (i) =>
+             `<section class="box">${row(i)}<p class="sub">Assigned leads · ${i.lead}</p></section>`,
+         )
+         .join("")
+ }</div>`
+      }
+      function discoverAction(action, id) {
+        if (action === "read") {
+          const [index, v] = id.split("-"),
+            i = items[index]
+          panel(
+            v === "p" ? "Published version" : "Shared draft",
+            `<p class="muted">${i.road} · ${i.phase}</p><h3>${i.title}</h3>
+ <div class="row">${i[v].map((n) => '<span class="chip">' + esc(tags[n].en) + "</span>").join("")}</div>
+ <p>Assigned leads · ${i.lead}</p><p class="notice">${v === "p" ? "This is the version chosen for the public site." : "You’re reading the shared draft. Changes may still be waiting for publication."}</p><div>${btn("close", "Back to results")}</div>`,
+          )
+          return
+        }
+        if (action === "pick-tag")
+          state.picked = state.picked.includes(+id)
+            ? state.picked.filter((i) => i !== +id)
+            : [...state.picked, +id]
+        if (action === "match") state.every = id === "every"
+        if (action === "start-over") state = {}
+        draw()
+      }
+
+      function preview(en, cy) {
+        return `<div class="box"><strong>Display preview</strong><p><span class="chip">EN</span> ${esc(en) || "—"}</p><p><span class="chip plum">CY</span> ${cy ? '<span lang="cy">' + esc(cy) + "</span>" : esc(en) + " (English)"}</p></div>`
+      }
+      function renameJourney() {
+        const tag = tags[10]
+        const context = variant === 2
+        if (state.message)
+          return `<div class="stack"><h1>${state.local ? "Shared care record" : "Tags"}</h1><div class="notice success" role="status">${esc(state.message)}</div>${state.local ? "" : preview(tag.en, tag.cy) + counts(10)}<div>${btn("again", "Try again")}</div></div>`
+        if (context)
+          return `<div class="stack"><p class="sub">Shared care record · Later</p><h1>Share discharge notes</h1><h2>Tags</h2><div class="row">${icon("tag")} Data sharing</div><div class="box"><div class="row">${icon("tag")} <strong>Medicines</strong></div><div class="row">${btn("local", "Change on this item")}${btn("edit", "Change across DHCW", "link", 10)}</div></div>
+ <p class="muted">A change on this item starts as a private edit. Changing the shared name affects everyone who uses it.</p></div>`
+        return `<div class="stack"><h1>Tags</h1><p class="muted">Digital Health and Care Wales</p><div class="box"><div class="between"><h2>${esc(tag.en)}</h2>${variant === 0 ? btn("edit", "Change", "", 10) : ""}</div>
+ ${variant === 1 ? formHTML(10, tag.en, tag.cy, true) : '<p class="sub">No Welsh name</p>' + counts(10)}</div></div>`
+      }
+      function formHTML(id, en, cy, inline) {
+        return `<div class="stack"><label><span class="chip">EN</span> English<input id="english" value="${esc(en)}" required></label>
+ <label><span class="chip plum">CY</span> Welsh (optional)<input id="welsh" value="${esc(cy)}"></label>
+ <p class="sub">Up to 100 characters per name. Leave Welsh blank to use the English name in both languages.</p>
+ <div id="invalid" role="alert" hidden></div>
+ <div id="preview">${preview(en, cy)}</div>
+ ${inline ? counts(id) + '<p class="notice">This changes the name everywhere, including in saved versions. Published roadmaps show it after the next public site update, without republishing.</p>' : ""}
+ <div class="row">${btn("review", inline ? "Save across DHCW" : id === null ? "Add tag" : "Review change", "primary", id ?? "new")}${btn(inline ? "again" : "close", inline ? "Reset names" : "Cancel")}</div></div>`
+      }
+      function editTag(id, names = tags[id] || { en: "", cy: "" }) {
+        panel(
+          id === null ? "Add a tag" : "Change tag across DHCW",
+          formHTML(id, names.en, names.cy, false),
+        )
+        $("#english").focus()
+      }
+      function entered() {
+        const clean = (field) => $(field).value.trim().replace(/\s+/gu, " ")
+        return { en: clean("#english"), cy: clean("#welsh") }
+      }
+      function invalid(message) {
+        const error = $("#invalid")
+        error.hidden = false
+        error.className = "notice warning"
+        error.textContent = message
+        error.scrollIntoView({ block: "nearest" })
+      }
+      function review(id) {
+        const { en, cy } = entered(),
+          current = tags[id]
+        const duplicate = tags.find(
+          (t) => t.id !== id && t.en.toLowerCase() === en.toLowerCase(),
+        )
+        if (!en) return invalid("Enter an English name.")
+        if ([en, cy].some((n) => [...n].length > 100 || n.includes(",")))
+          return invalid(
+            "Use up to 100 characters for each name, without commas.",
+          )
+        if (duplicate)
+          return invalid(
+            duplicate.retired
+              ? "That name belongs to a retired tag. An Admin can reinstate it."
+              : "That tag already exists. Choose a different name.",
+          )
+        if (!current) {
+          tags.push({ en, cy, id: tags.length, retired: false })
+          return finish(
+            `“${en}” added. It will appear in suggestions once used in a shared draft.`,
+          )
+        }
+        if (current.en === en && current.cy === cy)
+          return invalid("Change at least one name before saving.")
+        state.proposal = { en, cy }
+        if (journey === 2 && variant === 1) return apply(id)
+        const { p, roads } = usage(id)
+        panel(
+          "Check the change",
+          `<p>Across Digital Health and Care Wales</p><div class="box"><strong>Current names</strong><p>English · ${esc(current.en)}<br>Welsh · ${esc(current.cy) || "Uses English"}</p></div>${preview(en, cy)}
+ ${counts(id)}${roads.length ? "<p>" + roads.join(" · ") + "</p>" : ""}
+ <p class="notice">${p.length ? "Published roadmaps show the change after the next public site update. You don’t need to republish." : "No current publication uses this tag."} Saved versions also show today’s names.</p>
+ <div class="row">${btn("apply", "Save across DHCW", "primary", id)}${btn("back-edit", "Back", "", id)}${btn("close", "Cancel", "link")}</div>
+ ${journey === 2 ? btn("race", "Simulate a colleague changing this name", "link", id) : ""}`,
+        )
+      }
+      function apply(id) {
+        const t = tags[id]
+        Object.assign(t, state.proposal)
+        finish(
+          `“${t.en}” saved across DHCW. ${usage(id).p.length ? "Published roadmaps will show the change after the next public site update." : "No current publication uses this tag."}`,
+        )
+      }
+      function editAction(action, id) {
+        if (action === "review") review(id === "new" ? null : +id)
+        if (action === "apply") apply(+id)
+        if (action === "back-edit") editTag(+id, state.proposal)
+        if (action === "race") {
+          tags[id].en = "Medication"
+          panel(
+            "Someone changed this tag",
+            `<p>Your changes haven’t been saved. Check the latest names before continuing.</p><div class="box">Now in DHCW · Medication</div><div class="box">Your English name · ${esc(state.proposal.en)}<br>Your Welsh name · ${esc(state.proposal.cy) || "Uses English"}</div>
+ <div class="row">${btn("back-edit", "Review my changes", "primary", id)}${btn("latest", "Keep latest names", "", id)}</div>`,
+          )
+        }
+        if (action === "latest")
+          finish("Kept the latest names. Your changes were discarded.")
+        if (action === "local")
+          panel(
+            "Change on this item",
+            `<p>Replace “Medicines” on “Share discharge notes”. Other items keep their tags.</p><label>Replacement<select id="replacement">${tags
+              .filter(
+                (t) =>
+                  !t.retired && ![6, 10].includes(t.id) && usage(t.id).d.length,
+              )
+              .map((t) => "<option>" + esc(t.en) + "</option>")
+              .join(
+                "",
+              )}</select></label><div class="row">${btn("local-done", "Apply to this item", "primary")}${btn("close", "Cancel")}</div>`,
+          )
+        if (action === "local-done") {
+          const replacement = $("#replacement").value
+          dismiss()
+          state = {
+            local: true,
+            message: `“Medicines” replaced with “${replacement}” on this item in your private edits. The shared draft and published version haven’t changed.`,
+          }
+          draw()
+        }
+      }
+
+      function duplicateAction(action, id) {
+        if (action === "dup-back") state.review = null
+        if (action === "dup-review") state.review = id
+        if (action === "dup-apply" && state.review) {
+          const choice = state.review
+          if (choice === "merge" || choice === "replace") {
+            const roads = items
+              .filter((item) => item.d.includes(2))
+              .map((item) => item.road)
+            state.replaced =
+              choice === "merge"
+                ? [...new Set(roads)]
+                : [...(state.replaced || []), state.road]
+          }
+          if (choice !== "replace") state.retired = choice !== "reinstate"
+          state.result = choice
+          state.review = null
+        }
+        if (action === "dup-road") {
+          state.road = id
+          state.review = "replace"
+        }
+        draw()
+        document.getElementById("duplicate-heading")?.focus()
+      }
+
+      function duplicateJourney() {
+        const kept = "Patient safety"
+        const source = "Patient safety work"
+        const replaced = state.replaced || []
+        const records = items.filter((item) =>
+          [...item.d, ...item.p].some((id) => id === 1 || id === 2),
+        )
+        const roads = [...new Set(records.map((item) => item.road))]
+        const draft = (item) =>
+          replaced.includes(item.road) && item.d.includes(2) ? [1] : item.d
+        const pending = records.filter((item) => draft(item).includes(2))
+        const published = records.filter((item) => item.p.includes(2))
+        const reviewing = state.review
+        const changing =
+          reviewing === "merge"
+            ? pending
+            : reviewing === "replace"
+              ? pending.filter((item) => item.road === state.road)
+              : []
+        const total = (list) =>
+          `${list.length} item${list.length === 1 ? "" : "s"}`
+        const tagNames = (ids) =>
+          [1, 2]
+            .filter((id) => ids.includes(id))
+            .map((id) => (id === 1 ? kept : source))
+            .join(" · ") || "Neither tag"
+        const card = (id, name, status) => `
+    <div class="box stack">
+      <div class="row between"><h3>${name}</h3><span class="chip">${status}</span></div>
+      <p>Shared drafts · ${total(records.filter((item) => draft(item).includes(id)))}<br>
+         Published versions · ${total(records.filter((item) => item.p.includes(id)))}</p>
+    </div>`
+        const impact = `Published versions still show “${source}” on ${total(published)}, including the NHS Wales App where the draft already uses “${kept}”. Each roadmap needs publishing separately for changes to reach the public site.`
+        const retirement = `People won’t be able to add “${source}” to more items. Its name stays reserved and counts towards the tag limit.`
+        const actions = {
+          retire: [
+            "Retire “Patient safety work”?",
+            "Retire tag",
+            `${retirement} Existing uses stay in place. You can reinstate it later.`,
+          ],
+          reinstate: [
+            "Reinstate “Patient safety work”?",
+            "Reinstate tag",
+            "People will be able to add this tag again. No item changes.",
+          ],
+          replace: [
+            `Change the shared draft of ${esc(state.road || "")}?`,
+            "Save to shared draft",
+            "Only this roadmap changes. Both tags stay available for other items.",
+          ],
+          merge: [
+            "Merge these tags across all shared drafts?",
+            "Merge drafts and retire tag",
+            `${retirement} Reinstating the tag won’t undo the changes to items.`,
+          ],
+        }
+        if (reviewing) {
+          const [heading, button, explanation] = actions[reviewing]
+          return `<div class="stack">
+      <h1 id="duplicate-heading" tabindex="-1">${heading}</h1>
+      ${
+        changing.length
+          ? `
+        <p>Replace “${source}” with “${kept}” on ${total(changing)}.</p>
+        ${changing
+          .map(
+            (item) => `<div class="box">
+          <p class="sub">${esc(item.road)}</p><h3>${esc(item.title)}</h3>
+          <p>${item.d.includes(1) ? `Already has “${kept}”. Remove only “${source}”.` : `Change “${source}” to “${kept}”.`}</p>
+        </div>`,
+          )
+          .join("")}
+        <p class="notice">${impact}</p>`
+          : `
+        <p>Shared drafts · ${total(pending)}<br>Published versions · ${total(published)}</p>`
+      }
+      <p class="notice ${reviewing === "merge" ? "warning" : ""}">${explanation}</p>
+      <div class="row">${btn("dup-back", "Cancel")}${btn("dup-apply", button, "primary")}</div>
+    </div>`
+        }
+        const outcome = {
+          retire: `“${source}” retired. No items changed.`,
+          reinstate: `“${source}” reinstated. You can add it to items again.`,
+          replace: `Shared draft saved for ${esc(replaced.at(-1) || "")}. ${pending.length ? total(pending) + " left to change." : "All replacements made."}`,
+          merge: `Updated ${replaced.length} shared drafts and retired “${source}”.`,
+        }
+        const lifecycle = state.retired ? "reinstate" : "retire"
+        const decision =
+          variant === 1 && pending.length
+            ? "<p>Review one roadmap at a time. Change the shared drafts that mean the same thing.</p>"
+            : variant === 2 && pending.length
+              ? `<div class="stack">
+          <p>Keep “${kept}” once on each item, then retire “${source}”.</p>
+          <div>${btn("dup-review", "Review merge", "primary", "merge")}</div>
+        </div>`
+              : `<div class="stack">
+          <p>${state.retired ? "Existing items keep their tags." : `Retire “${source}” to stop new uses. Existing items keep their tags.`}</p>
+          <div>${btn("dup-review", state.retired ? "Reinstate tag" : "Retire tag", "primary", lifecycle)}</div>
+        </div>`
+        return `<div class="stack">
+    <h1 id="duplicate-heading" tabindex="-1">Compare tags</h1>
+    ${state.result ? `<p class="notice success" role="status">${outcome[state.result]}</p>` : ""}
+    <div class="pair">${card(1, kept, "Active")}${card(2, source, state.retired ? "Retired" : "Active")}</div>
+    ${decision}
+    ${replaced.length ? `<p class="notice">${impact}</p>` : ""}
+    <h2>Where these tags appear</h2>
+    ${roads
+      .map((road) => {
+        const entries = records.filter((item) => item.road === road)
+        const canChange =
+          variant === 1 && pending.some((item) => item.road === road)
+        return `<section class="box stack">
+        <div class="row between">
+          <h3>${esc(road)}</h3>
+          ${canChange ? btn("dup-road", "Review replacement", "small", road) : ""}
+          ${replaced.includes(road) ? '<span class="chip green">Draft changed</span>' : ""}
+        </div>
+        ${entries
+          .map(
+            (item) => `<div>
+          <strong>${esc(item.title)}</strong>
+          <div class="pair">
+            <p><span class="sub">Shared draft</span><br>${tagNames(draft(item))}</p>
+            <p><span class="sub">Published version</span><br>${tagNames(item.p)}</p>
+          </div>
+        </div>`,
+          )
+          .join("")}
+      </section>`
+      })
+      .join("")}
+  </div>`
+      }
+
+      const saveExamples = [
+        {
+          title: "Hospital appointment reminders",
+          edit: "Send reminders 7 days and 24 hours before an appointment.",
+          kept: ["Patients", "Text messages"],
+          tag: "Appointment alerts",
+          reason: "DHCW has reached its limit of 10,000 tags.",
+          alternative: "Outpatients",
+        },
+        {
+          title: "Repeat prescription status updates",
+          edit: "Tell patients when their pharmacy has dispensed a repeat prescription.",
+          kept: ["Patients"],
+          tag: "Text messages",
+          reason: "An Admin retired this tag while you were editing.",
+          alternative: "Medicines",
+        },
+      ]
+
+      function saveJourney() {
+        state.note ??=
+          "Clarified when patients will hear about appointments and prescriptions."
+        state.fixes ??= [null, null]
+        const count = state.fixes.filter((x) => x === null).length
+        const heading = state.saved
+          ? "Saved to the shared draft"
+          : count === 2
+            ? "Two tags stopped your save"
+            : count
+              ? "One tag still needs attention"
+              : "Ready to save"
+        const progress =
+          "Your private edits are safe. Nothing was saved to the shared draft."
+        const summary = state.saved
+          ? "Colleagues can now review these changes. The public site is unchanged."
+          : count
+            ? progress
+            : "Your other edits and note are still here. Save to share these changes with colleagues."
+        const review = count && variant === 1 && state.review
+        const itemCards = saveExamples
+          .map((item, i) => {
+            const fix = state.fixes[i]
+            const open = fix === null
+            const tags = [...item.kept, fix ?? item.tag].filter(Boolean)
+            const choices = `<label for="fix-${i}">What should happen to “${item.tag}”?</label>
+      <select id="fix-${i}"><option value="">Remove from this item</option>
+      <option>${item.alternative}</option><option>Patient safety</option></select>`
+            const action = review
+              ? choices
+              : state.editing === i
+                ? `${choices}<div class="row">${btn("fix-one", "Apply to this item", "primary", String(i))}${btn("cancel-fix", "Cancel")}</div>`
+                : variant === 0 && state.editing == null
+                  ? btn(
+                      "edit-fix",
+                      "Change “" + item.tag + "”",
+                      "small",
+                      String(i),
+                    )
+                  : ""
+            return `<article class="box stack">
+      <h3>${item.title}</h3>
+      <p>${item.edit}</p>
+      <div class="row">${tags.map((tag) => `<span class="chip">${esc(tag)}</span>`).join("")}</div>
+      ${i === 0 && !state.saved ? '<p class="sub">This item already had “Text messages” in the shared draft, so it can keep it.</p>' : ""}
+      ${
+        open
+          ? `<p><strong>Can’t add “${item.tag}”.</strong> ${item.reason}</p>${action}`
+          : state.saved
+            ? ""
+            : `<div class="row between"><p class="sub">${fix ? "Replaced “" + item.tag + "” with “" + esc(fix) + "”." : "Removed “" + item.tag + "” from this item."}</p>
+          ${variant === 0 && state.editing == null ? btn("undo-one", "Undo", "link", String(i)) : ""}</div>`
+      }
+    </article>`
+          })
+          .join("")
+        const controls = state.saved
+          ? ""
+          : !count && variant !== 0
+            ? btn("undo-fixes", "Undo changes to tags", "link")
+            : count && variant === 2
+              ? btn("remove-fixes", "Remove both blocked tags", "primary")
+              : count && variant === 1 && !review
+                ? btn("review-fixes", "Review both tags", "primary")
+                : ""
+        return `<div class="stack">
+    <h1>NHS Wales App</h1>
+    <section class="notice stack ${state.saved ? "success" : count ? "warning" : ""}" tabindex="-1" id="save-result">
+      <h2>${heading}</h2><p>${summary}</p>
+      ${count && variant === 2 ? "<p>Remove “Appointment alerts” from Hospital appointment reminders and “Text messages” from Repeat prescription status updates. Existing tags will stay.</p>" : ""}
+      ${controls ? `<div class="row">${controls}</div>` : ""}
+    </section>
+    <h2>${state.saved ? "Shared draft" : review ? "Review both tags" : "Your private edits"}</h2>
+    ${itemCards}
+    ${review ? `<div class="row">${btn("apply-fixes", "Apply both choices", "primary")}${btn("cancel-fix", "Cancel")}</div>` : ""}
+    ${
+      state.saved
+        ? state.note.trim()
+          ? `<h3>Note for version history</h3><p style="overflow-wrap:anywhere">${esc(state.note)}</p>`
+          : ""
+        : `<div><label for="save-note">Note for version history (optional)</label>
+        <p class="sub">Everyone in DHCW, including Viewers, can read this note.</p>
+        <textarea id="save-note" maxlength="1000" rows="3" oninput="state.note=this.value">${esc(state.note)}</textarea></div>
+        ${
+          count
+            ? '<p class="sub">You can still use existing active tags. Retiring tags won’t free up space.</p>'
+            : `<div class="row">${btn("save-fixed", "Save to shared draft", "primary")}<span class="sub">The public site will keep showing the published version.</span></div>`
+        }`
+    }
+  </div>`
+      }
+
+      function saveAction(action, id) {
+        switch (action) {
+          case "edit-fix":
+            state.editing = Number(id)
+            break
+          case "fix-one":
+            state.fixes[id] = document.getElementById("fix-" + id).value
+            state.editing = null
+            break
+          case "undo-one":
+            state.fixes[id] = null
+            break
+          case "review-fixes":
+            state.review = true
+            break
+          case "cancel-fix":
+            state.review = false
+            state.editing = null
+            break
+          case "apply-fixes":
+            state.fixes = saveExamples.map(
+              (_, i) => document.getElementById("fix-" + i).value,
+            )
+            state.review = false
+            break
+          case "remove-fixes":
+            state.fixes = ["", ""]
+            break
+          case "undo-fixes":
+            state.fixes = [null, null]
+            break
+          case "save-fixed":
+            state.saved = true
+            break
+          default:
+            return
+        }
+        draw()
+        const focus =
+          action === "review-fixes"
+            ? "fix-0"
+            : action === "edit-fix"
+              ? "fix-" + id
+              : "save-result"
+        document.getElementById(focus)?.focus()
+      }
+
+      const journeys = [
+        [
+          "Manage tags",
+          0,
+          "Find “Paper records”, check its published uses, then try retiring and reinstating it.",
+          [
+            [
+              "Tags page",
+              "A direct route for everyone. Compare active and retired names together, with two usage columns. Costs a navigation entry.",
+            ],
+            [
+              "Shared lists",
+              "A fourth tab keeps list management together. Try the extra row of tabs on a phone and check whether a Lead would look here.",
+            ],
+            [
+              "Review by task",
+              "Start with unused names, missing translations or published-only tags. Lists can overlap. Switch to All for a known name.",
+            ],
+          ],
+        ],
+        [
+          "Find uses",
+          2,
+          "Find “Hospital letters in Welsh”. Check what readers see and who leads the work.",
+          [
+            [
+              "By item",
+              "A single tag reveals relevant items and both versions together. Useful when checking the impact of a rename.",
+            ],
+            [
+              "By roadmap",
+              "Start from products and their leads. Published versions come first. Compare how easy it is to spot work found only in a draft.",
+            ],
+            [
+              "Combine tags",
+              "Select Accessibility as well as Welsh language, then switch between any and all. Both tags must occur in the same version for an exact match.",
+            ],
+          ],
+        ],
+        [
+          "Change a name",
+          1,
+          "Add “Meddyginiaethau” to Medicines. Check who will see the change.",
+          [
+            [
+              "Review in a panel",
+              "A separate step shows existing and proposed names alongside current impact. Try a collision or simulate another edit before saving.",
+            ],
+            [
+              "Edit in place",
+              "See impact as you type, with one less step. Test whether the scope is clear enough before pressing Save across DHCW.",
+            ],
+            [
+              "Start on an item",
+              "Choose between a private replacement and an organisation-wide name change. Is this too much power beside an everyday edit?",
+            ],
+          ],
+        ],
+        [
+          "Resolve duplicates",
+          0,
+          "Compare “Patient safety work” with “Patient safety”. Check the item carrying both.",
+          [
+            [
+              "Retire only",
+              "Prevents new uses while keeping existing labels. The vocabulary stays split on existing items.",
+            ],
+            [
+              "By roadmap",
+              "See each proposed change and decide which drafts to update. More steps, but different meanings can stay distinct.",
+            ],
+            [
+              "Merge drafts",
+              "Experimental. Deduplicate and retire in one operation. Requires new rules for permission, audit and conflicts across products.",
+            ],
+          ],
+        ],
+        [
+          "Unblock a save",
+          1,
+          "Keep the existing “Text messages” tag and your note while resolving two refused additions.",
+          [
+            [
+              "Per item",
+              "Control each affected item, at the cost of repeated changes. This example is a separate DHCW scenario at the 10,000 tag limit.",
+            ],
+            [
+              "Review together",
+              "Choose replacements or remove additions together before saving. The example combines two possible refusals at the tag limit.",
+            ],
+            [
+              "Remove and undo",
+              "Fast when both additions can go. Undo restores both before you save. The example uses a full tag list.",
+            ],
+          ],
+        ],
+      ]
+      function chrome() {
+        const inLists = journey === 0 && variant === 1
+        const onTags =
+          journey !== 4 &&
+          !(journey === 1 && variant === 1) &&
+          !(journey === 2 && variant === 2)
+        const nav = (name, label, active = false) =>
+          `<div class="nav ${active ? "activeNav" : ""}">${icon(name)}${label}</div>`
+        $("aside").innerHTML =
+          `<div class="org"><div style="font-size:14px">Organisation</div><div class="row tight" style="align-items:baseline">${icon("building-complex")}<b class="grow" style="flex-basis:145px">Digital Health and Care Wales</b></div></div>
+ <div class="row tight"><div class="fake grow" style="flex-basis:120px">${icon("search")} Search</div><span class="outline" style="padding:7px">${icon("panel-left-close")}</span></div>
+ ${nav("layout-grid", "All roadmaps", journey === 1 && variant === 1)}
+ <div class="row tight" style="justify-content:end;padding:8px;font-size:14px">${icon("chevrons-down-up")} <b>Close all</b></div>
+ ${[
+   ["Citizen Services", app, msg, "Appointment booking"],
+   ["Medicines & Diagnostics", rx],
+   ["Single Record", record],
+ ]
+   .map(
+     ([group, ...roads]) =>
+       `<div class="family">${icon("chevron-down")}${group}</div>${roads.map((r) => `<div class="nav ${(journey === 4 && r === app) || (journey === 2 && variant === 2 && r === record) ? "activeNav" : ""}"><span class="swatch"></span>${r}</div>`).join("")}`,
+   )
+   .join("")}
+ <div class="separator" style="border-color:var(--sidebar-border);margin-top:12px">${nav("globe", inLists ? "Shared lists" : "Families, categories and organisations", inLists)}
+ ${inLists ? "" : nav("tag", "Tags", onTags)}${nav("users", "Members")}</div>`
+        $("#top").innerHTML = `<header>
+ <span class="narrow outline" style="min-height:32px;padding:6px">${icon("menu")}</span>
+ <img class="desktop" alt="Digital Health and Care Wales" src="../../../apps/editor/src/assets/dhcw/nhsw-logo.svg"><img class="mobile" alt="Digital Health and Care Wales" src="../../../apps/editor/src/assets/dhcw/dhcw-icon-white.svg">
+ <span class="desktop">Roadmap Editor</span><span class="mobile">Roadmaps</span>
+ <div class="right row tight"><span class="outline">${icon("languages")}<span class="desktop">English</span></span><span class="outline">${icon("circle-user-round")}<span class="desktop">${people[role]}</span></span></div></header>
+ <div class="beta"><span class="chip">Beta</span><span>This is a new service. Your feedback will help us improve it.</span>${btn("hide-beta", icon("x"), "plain").replace("<button ", '<button aria-label="Dismiss" ')}</div>`
+      }
+      function study() {
+        const [, defaultRole, task, choices] = journeys[journey]
+        $("#steps").innerHTML = journeys
+          .map(([name], i) =>
+            toggle(
+              "journey",
+              '<span class="number">0' + (i + 1) + "</span>" + name,
+              i,
+              i === journey,
+            ),
+          )
+          .join("")
+        $("#pick").innerHTML = journeys
+          .map(
+            ([name], i) =>
+              `<option value="${i}" ${journey === i ? "selected" : ""}>${i + 1}. ${name}</option>`,
+          )
+          .join("")
+        $("#choices").innerHTML = choices
+          .map(([label], i) =>
+            toggle("approach", "ABC"[i] + " · " + label, i, i === variant),
+          )
+          .join("")
+        $("#tools").innerHTML =
+          toggle(
+            "phone",
+            "Phone",
+            "",
+            $("#frame").classList.contains("phone"),
+          ) +
+          toggle("dark", "Dark", "", $("#frame").classList.contains("dark")) +
+          btn("again", "Reset", "small")
+        $("#actor").innerHTML =
+          journey === 0
+            ? `<select aria-label="Try as" id="role">${people.map((name, i) => `<option value="${i}" ${role === i ? "selected" : ""}>${name} · ${roles[i]}</option>`).join("")}</select>`
+            : people[defaultRole] + " · " + roles[defaultRole]
+        $("#exercise").textContent =
+          journey === 0 && role !== 0
+            ? "Find “Paper records” and check where people still see it."
+            : task
+        $("#tradeoff").textContent = choices[variant][1]
+      }
+      function draw() {
+        $("main").innerHTML = [
+          directory,
+          discovery,
+          renameJourney,
+          duplicateJourney,
+          saveJourney,
+        ][journey]()
+      }
+      function start(j, v, r = journeys[j][1]) {
+        dismiss()
+        journey = j
+        variant = v
+        role = r
+        tags = examples()
+        state = {}
+        study()
+        chrome()
+        draw()
+        $("#page").scrollTop = 0
+        try {
+          history.replaceState(null, "", "#" + (j + 1) + "ABC"[v])
+        } catch {}
+      }
+      // Keep the simulated page scrollable with the comparison controls in view.
+      function sizeFrame() {
+        if (window.self === window.top)
+          $("#frame").style.height =
+            Math.max(480, innerHeight - $("#study").offsetHeight) + "px"
+      }
+      new ResizeObserver(sizeFrame).observe($("#study"))
+      window.addEventListener("resize", sizeFrame)
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-do]")
+        if (!b) return
+        const { do: a, id } = b.dataset
+        if (a === "journey" || a === "approach") {
+          if (a === "journey") start(+id, 0)
+          else start(journey, +id, role)
+          $(`[data-do="${a}"][data-id="${id}"]`).focus({ preventScroll: true })
+          return
+        }
+
+        if (a === "again") {
+          start(journey, variant, role)
+          return $("#tools [data-do=again]").focus()
+        }
+        if (a === "dark" || a === "phone") {
+          const on = $("#frame").classList.toggle(a)
+          b.setAttribute("aria-pressed", String(on))
+          return
+        }
+        if (a === "hide-beta") return $(".beta").remove()
+        if (a === "close") return dismiss()
+        if (journey === 3) return duplicateAction(a, id)
+        if (journey === 4) return saveAction(a, id)
+        if (journey === 1) return discoverAction(a, id)
+        directoryAction(a, id)
+        editAction(a, id)
+      })
+      document.addEventListener("change", (e) => {
+        const { id, value } = e.target
+        if (id === "pick") return start(+value, 0)
+        if (id === "role") {
+          start(0, variant, +value)
+          return $("#role").focus()
+        }
+        if (id === "filter") state.filter = value
+        else if (id === "sort") state.byUse = value === "Most used"
+        else if (id === "tag-choice") state.picked = [+value]
+        else if (id === "scope") state.version = value
+        else return
+        draw()
+        $("#" + id).focus({ preventScroll: true })
+      })
+      document.addEventListener("input", (e) => {
+        if (e.target.id === "query") {
+          state.q = e.target.value
+          $("#results").innerHTML = table()
+        }
+        if (["english", "welsh"].includes(e.target.id)) {
+          const { en, cy } = entered()
+          $("#preview").innerHTML = preview(en, cy)
+          $("#invalid").hidden = true
+        }
+      })
+      document.addEventListener("keydown", (e) => {
+        const dialog = $(".panel")
+        if (!dialog) return
+        if (e.key === "Escape") dismiss()
+        if (e.key === "Tab") {
+          const fields = [...dialog.querySelectorAll("input,select,button")]
+          const index = fields.indexOf(document.activeElement)
+          if (index < 0 || index === (e.shiftKey ? 0 : fields.length - 1)) {
+            e.preventDefault()
+            fields[e.shiftKey ? fields.length - 1 : 0].focus()
+          }
+        }
+      })
+      const route = location.hash.match(/^#([1-5])([ABC])$/)
+      start(
+        route ? Number(route[1]) - 1 : 0,
+        route ? "ABC".indexOf(route[2]) : 0,
+      )
+    </script>
+  </body>
+</html>

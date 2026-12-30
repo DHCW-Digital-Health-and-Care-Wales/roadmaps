@@ -34,6 +34,9 @@ introduced by DEF-087 after the original walkthrough.
   a publication, **Review draft** opens the full saved version.
 - After saving, offer review of that exact save. The later STY-311
   decision retires **Save and publish…** in API mode.
+- [The top of Review changes](review-changes-header-ux-analysis.md#settled-design) sets the
+  order of the controls and what stays on screen. It renames **Full draft** to **Latest
+  draft** and has the confirmation repeat the briefing's summary (STY-303, STY-304).
 - Navigation uses underlined links and visible keyboard focus. Opening a panel
   or confirmation and carrying out an action use buttons.
 
@@ -119,8 +122,8 @@ publish the shared draft.” Keep **Save to shared draft** in its existing bar.
 
 **View full draft** opens the precise save under review, including unchanged items in
 their final order. Keep the existing read-only frame and shareable address. It shows
-saved content in the editor, so avoid calling it a public-site preview. Explain the
-stamp if needed with “To make changes, go back to the shared draft.” **Back to changes**
+saved content in the editor, so avoid calling it a public-site preview. Explain
+**Read only** if needed with “To make changes, go back to the shared draft.” **Back to changes**
 restores the pair, view, expanded sections, scroll position and keyboard focus.
 The full draft offers the same confirmation as the comparison. The currently published
 version offers a way back and no publish action.

@@ -117,6 +117,16 @@ part it delivers.
    from `STY-289`. It adds side-by-side cards where they fit. `STY-290` builds on it to
    add cards that turn over on narrower screens.
 
+After those, the owner chose a new layout for the top of a comparison (30 December 2026,
+[settled design](../../analysis/review-changes-header-ux-analysis.md#settled-design)).
+It comes in three. `STY-303` adds the tabs and puts publishing beside the versions, and needs
+`STY-304` (EPC-027) first, so that a phone can offer publishing before the briefing. `STY-307`
+makes the reading controls one bar. `STY-308` needs both, moves that bar under the briefing and
+pins less. Shared scenarios keep their numbers and wording here too.
+
+With EPC-027's part of the same layout, the preferred order is `STY-304`, `STY-305`, `STY-303`,
+`STY-307`, `STY-308`, then `STY-306`.
+
 `STY-283` (the names lists had at the time) and `STY-284` (when each version was public) are
 placeholders that nothing else waits for.
 

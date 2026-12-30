@@ -193,7 +193,11 @@ describe("Compare with… on a saved version (STY-286)", () => {
     await expectComparison("5 March 2027, 10:00", "6 March 2027, 10:00")
     expect(path()).toBe(`${DRAFT_PATH}/snapshots/${id(6)}/compare/${id(5)}`)
 
-    await user.click(main().getByRole("link", { name: "Stop comparing" }))
+    const comparing = await openMenu(user)
+    expect(itemsOf(comparing).at(-1)).toBe("Stop comparing")
+    await user.click(
+      comparing.getByRole("menuitem", { name: "Stop comparing" }),
+    )
     await main().findByRole("region", { name: "Earlier version" })
     expect(path()).toBe(`${DRAFT_PATH}/snapshots/${id(6)}`)
   })
@@ -482,7 +486,11 @@ describe("Compare with… on a comparison (STY-286)", () => {
       await expectComparison(older, newer)
       expect(path()).toBe(to)
 
-      await user.click(main().getByRole("link", { name: "Stop comparing" }))
+      await user.click(
+        (await openMenu(user)).getByRole("menuitem", {
+          name: "Stop comparing",
+        }),
+      )
       await waitFor(() => {
         expect(path()).toBe(left)
       })
@@ -520,16 +528,64 @@ describe("Compare with… on a comparison (STY-286)", () => {
     expect(main().queryByText("Latest draft")).toBeNull()
   })
 
+  it.each([
+    {
+      label: "isn't offered on a review started from the shared draft",
+      path: `${DRAFT_PATH}/compare/${id(12)}/${id(9)}`,
+      offered: false,
+    },
+    {
+      label: "is offered on a review started from a saved version",
+      path: `${DRAFT_PATH}/snapshots/${id(9)}/compare/${id(12)}`,
+      offered: true,
+    },
+  ])(
+    "Stop comparing $label, on any of its pages (STY-303 S7)",
+    async ({ path, offered }) => {
+      const user = userEvent.setup()
+      await renderPage(path)
+      await main().findByRole("region", { name: "Review changes" })
+      for (const page of ["Changes", "Latest draft"]) {
+        await user.click(main().getByRole("tab", { name: page }))
+        const menu = await openMenu(user)
+        expect(itemsOf(menu).includes("Stop comparing")).toBe(offered)
+        await user.keyboard("{Escape}")
+        await waitFor(() => {
+          expect(screen.queryByRole("menu")).toBeNull()
+        })
+      }
+    },
+  )
+
+  it("offers Stop comparing while the versions load, and when they can't (STY-303 S7)", async () => {
+    const user = userEvent.setup()
+    const { listSnapshots } = await renderPage(
+      `${DRAFT_PATH}/snapshots/${id(6)}/compare/${id(9)}`,
+    )
+    const pending = deferred<never>()
+    listSnapshots.mockReturnValue(pending.promise)
+    await user.click(await findTrigger())
+    const menu = within(await screen.findByRole("menu"))
+    expect(itemsOf(menu)).toEqual(["Loading versions…", "Stop comparing"])
+    act(() => {
+      pending.reject(new AppError("unknown"))
+    })
+    await menu.findByRole("menuitem", { name: "Another version…" })
+    expect(itemsOf(menu)).toEqual([
+      "Couldn't load the versions to compare with.",
+      "Another version…",
+      "Stop comparing",
+    ])
+  })
+
   it("changes a version that couldn't be opened, but not beside one that couldn't be kept (S8)", async () => {
     const user = userEvent.setup()
     const { router } = await renderPage(
       `${DRAFT_PATH}/snapshots/${id(6)}/compare/${id(99)}`,
     )
-    await user.click(
-      (await openMenu(user)).getByRole("menuitem", {
-        name: /version before it/,
-      }),
-    )
+    const menu = await openMenu(user)
+    expect(itemsOf(menu).at(-1)).toBe("Stop comparing")
+    await user.click(menu.getByRole("menuitem", { name: /version before it/ }))
     await expectComparison("5 March 2027, 10:00", "6 March 2027, 10:00")
 
     await act(() =>

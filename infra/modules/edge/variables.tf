@@ -9,7 +9,7 @@ variable "project_id" {
 }
 
 variable "region" {
-  description = "The region of the Cloud Run services and the request logs (ADR-021)."
+  description = "The region of the Cloud Run services (ADR-021)."
   type        = string
   nullable    = false
 }
@@ -81,18 +81,6 @@ variable "virtual_patches" {
   validation {
     condition     = length(var.virtual_patches) <= 1000
     error_message = "At most 1000, so that each comes before the rate limits."
-  }
-}
-
-variable "request_log_readers" {
-  description = "Who may always read the request logs, which hold addresses and sign-in codes: `user:` or `group:` members. Empty where people take a time-bound grant instead."
-  type        = set(string)
-  default     = []
-  nullable    = false
-
-  validation {
-    condition     = alltrue([for member in var.request_log_readers : can(regex("^(user|group):[^@]+@[^@]+$", member))])
-    error_message = "Name people or groups, never a whole domain, a basic role's holders or everyone."
   }
 }
 

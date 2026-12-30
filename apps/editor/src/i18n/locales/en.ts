@@ -1146,8 +1146,8 @@ export const en = {
       linkCopied: "Link copied to clipboard.",
       linkCopyFailed:
         "Couldn't copy the link automatically. Copy it from your browser's address bar instead.",
-      /** Tilted stamp on framed-paper read-only snapshots (`1F1`–`1F4`, `STY-250` D1, D4). */
-      readOnlyStamp: "Read only",
+      /** On a saved version beside Copy link, or after the save time on a phone (`STY-305`). */
+      readOnly: "Read only",
       kind: {
         published: "Published version",
         latestDraft: "Latest draft",
@@ -1254,10 +1254,11 @@ export const en = {
       title: "Review changes",
       view: "Review view",
       changes: "Changes",
-      full: "Full draft",
       publish: "Publish this draft…",
       question: "Publish this draft?",
       confirm: "Publish draft",
+      /** Heads the briefing's summary, repeated in the confirmation (`STY-304`). */
+      changesToPublish: "Changes to publish",
       removed: "Removed from {{place}} · <name />",
       private:
         "Your private edits are not included in these saved versions or in publication.",

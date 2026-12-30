@@ -93,6 +93,9 @@ latest draft and changes the other version.
 - **D1** (owner, 2026-12-28, EPC-032 sizing): take S1 and S10 from `STY-278`
   and complete the shared scenarios here. Its D2, D4, D6 and D7 apply. Keep one comparison
   page whichever way the member arrived.
+- **D2** (owner, 2026-12-30, recorded as `STY-303` D6): **Stop comparing** moves into **Compare
+  with…**, and stays a link where the version that menu belongs to can't be read. When it is
+  offered, and where it goes, are unchanged.
 
 ## Starting point
 

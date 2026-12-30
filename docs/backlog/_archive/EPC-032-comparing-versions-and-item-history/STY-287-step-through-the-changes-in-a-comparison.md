@@ -53,6 +53,8 @@ two buttons
 
 - **D1** (owner, 2026-12-28, EPC-032 sizing): take S4 and S5 from `STY-279`
   and share S6. Its D1 sets when the header pins.
+- **D2** (owner, 2026-12-30, recorded as `STY-303` D4): the two dates may scroll away. The count
+  and the two buttons still pin, under the briefing. Changes S5.
 
 ## Delivery
 

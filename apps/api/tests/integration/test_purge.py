@@ -62,6 +62,7 @@ def test_purge_clis_reject_arguments_missing_url_and_unexpected_roadmaps_env_var
             MIGRATION_DATABASE_URL: f"postgresql+psycopg://m:{PLANTED}@127.0.0.1:1/roadmaps",
             ENV: PLANTED,
             "ROADMAPS_UNEXPECTED": PLANTED,
+            f"ROADMAPS_{PLANTED}@bad": PLANTED,
         }
         assert module.main([], environ=unexpected_env) == 1
         [unexpected_line] = lines.read()
@@ -70,6 +71,7 @@ def test_purge_clis_reject_arguments_missing_url_and_unexpected_roadmaps_env_var
             MIGRATION_DATABASE_URL,
             ENV,
             "ROADMAPS_UNEXPECTED",
+            "environment",
         }
 
 

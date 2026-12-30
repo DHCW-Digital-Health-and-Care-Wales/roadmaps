@@ -93,6 +93,10 @@ of a long review. Keep the pinned controls for reading.
   in-page view selection. Keep the exact-version write contract and Sheets unchanged.
 - **D3** (agent, 2026-12-29): use the verified version identities over column order.
   Comparisons sort by save revision even when an earlier version will replace a later one.
+- **D4** (owner, 2026-12-30, recorded in `STY-303` D1, D2 and D5 and `STY-304` D1): **Full draft**
+  becomes **Latest draft**, tabs replace the segmented control for the page (D2), publishing comes before the briefing on a phone, and the confirmation
+  repeats the briefing's summary, starting focus on its heading where **Cancel** would be out of
+  sight (`STY-304` D3, agent). Changes S2, S3 and S6.
 
 ## Delivery
 

@@ -1,5 +1,11 @@
 import { useNavigate } from "@tanstack/react-router"
-import { CheckIcon, ChevronDownIcon, GitCompareIcon } from "lucide-react"
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  GitCompareIcon,
+  HistoryIcon,
+  XIcon,
+} from "lucide-react"
 import { type ReactNode, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -26,7 +32,10 @@ import {
 } from "../format-snapshot-time"
 import type { RefetchRoadmap } from "../hooks/roadmap-queries"
 import { useSnapshotHistoryPanel } from "../hooks/use-snapshot-history-panel"
-import type { ComparisonLinkTo } from "../navigation/workspace-links"
+import type {
+  ComparisonLinkTo,
+  ComparisonStop,
+} from "../navigation/workspace-links"
 import { useComparisonOffers } from "./use-comparison-offers"
 
 export interface CompareWithProps {
@@ -43,16 +52,22 @@ export interface CompareWithProps {
   /** The version it is compared with already, if it is. */
   shownId?: string | undefined
   comparisonLinkTo: ComparisonLinkTo
+  /** Where **Stop comparing** goes, on a comparison that offers it. */
+  stop?: ComparisonStop | undefined
 }
 
 /** **Another version…**, among the IDs of the versions offered. */
 const ANOTHER = Symbol("another version")
 
+/** A version by its ID, **Another version…**, or the page to go back to. */
+type Chosen = string | typeof ANOTHER | ComparisonStop
+
 /**
  * **Compare with…**, on a saved version and on a comparison: a menu of the most useful
  * versions to compare `kept` with (STY-286 S1), then **Another version…**, which chooses
- * from Version history (S10). A choice waits for the menu to close, so what it opens can
- * take focus and give it back here.
+ * from Version history (S10), and **Stop comparing** where `stop` is given (STY-303 S7).
+ * A choice waits for the menu to close, so what it opens can take focus and give it back
+ * here.
  */
 export function CompareWith({
   tenantSlug,
@@ -62,24 +77,24 @@ export function CompareWith({
   kept,
   shownId,
   comparisonLinkTo,
+  stop,
 }: CompareWithProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const picker = useSnapshotHistoryPanel(tenantSlug, roadmap.id, true)
-  const { choose, onOpenChangeComplete } = useMenuChoice(
-    (chosen: string | typeof ANOTHER) => {
-      if (chosen === ANOTHER) picker.open(triggerRef.current)
-      else void navigate(comparisonLinkTo(chosen))
-    },
-  )
+  const { choose, onOpenChangeComplete } = useMenuChoice((chosen: Chosen) => {
+    if (chosen === ANOTHER) picker.open(triggerRef.current)
+    else if (typeof chosen === "string") void navigate(comparisonLinkTo(chosen))
+    else void navigate(chosen)
+  })
 
   return (
     <>
       <DropdownMenu onOpenChangeComplete={onOpenChangeComplete}>
         <DropdownMenuTrigger
           ref={triggerRef}
-          render={<Button variant="secondary" size="sm" />}
+          render={<Button variant="secondary" size="sm" wrap />}
         >
           <GitCompareIcon data-icon="inline-start" aria-hidden="true" />
           {t("roadmaps.comparison.compareWith.trigger")}
@@ -96,6 +111,19 @@ export function CompareWith({
             refetchRoadmap={refetchRoadmap}
             onChoose={choose}
           />
+          {stop && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => {
+                  choose(stop)
+                }}
+              >
+                <XIcon aria-hidden="true" />
+                {t("roadmaps.comparison.stop")}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {picker.shown && (
@@ -132,7 +160,7 @@ function Choices({
   refetchRoadmap,
   onChoose,
 }: Pick<CompareWithProps, "roadmap" | "kept" | "shownId" | "refetchRoadmap"> & {
-  onChoose: (chosen: string | typeof ANOTHER) => void
+  onChoose: (chosen: Chosen) => void
 }) {
   const { t } = useTranslation()
   const read = useComparisonOffers(roadmap, kept, refetchRoadmap)
@@ -207,6 +235,7 @@ function Choices({
               onChoose(ANOTHER)
             }}
           >
+            <HistoryIcon aria-hidden="true" />
             {t("roadmaps.comparison.compareWith.another")}
           </DropdownMenuItem>
         </>

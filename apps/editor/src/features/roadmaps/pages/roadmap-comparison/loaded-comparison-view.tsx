@@ -15,11 +15,7 @@ import type { VersionComparison } from "@/domain/roadmap/compare-versions"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useLanguage } from "@/i18n"
 import type { AppError } from "@/lib/errors"
-import {
-  TABLET_WIDTH,
-  WIDER_THAN_A_PHONE,
-  useMediaQuery,
-} from "@/lib/use-media-query"
+import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { beforeAndAfterPage } from "../../comparison/before-and-after"
 import { ChangeSteps } from "../../comparison/change-steps"
@@ -38,7 +34,7 @@ import {
   useSamePanels,
 } from "../../comparison/use-same-panels"
 import { useTurnedCards } from "../../comparison/use-turned-cards"
-import { FramedPaper } from "../../components/framed-paper"
+import { FramedPaper, type ReviewTabs } from "../../components/framed-paper"
 import type { GatedRoadmap } from "../../components/saved-version-gate"
 import { SegmentedSwitch } from "../../components/segmented-switch"
 import { HistoryPanel } from "../../history/history-panel"
@@ -46,9 +42,8 @@ import { useHistoryPanel } from "../../history/use-history-panel"
 import { RefreshProblems, type LoadedVersion } from "./refresh-problems"
 
 export interface LoadedComparisonViewProps {
-  readonly stop?: ReactNode
-  readonly reviewing?: boolean
-  readonly reviewSwitch?: ReactNode
+  /** On a verified review of the draft alone. */
+  readonly tabs?: ReviewTabs
   readonly publish?: ReactElement | false
   readonly notice?: ReactNode
   readonly comparison: VersionComparison
@@ -67,17 +62,15 @@ export function LoadedComparisonView({
   roadmapQuery,
   listProblem,
   actions,
-  stop,
-  reviewing = false,
-  reviewSwitch,
+  tabs,
   publish,
   notice,
   comparison,
   versions,
 }: LoadedComparisonViewProps) {
   const { t } = useTranslation()
+  const reviewing = tabs !== undefined
   const language = useLanguage()
-  const wide = useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
   const bannerRef = useRef<HTMLDivElement>(null)
   const [one, other] = versions
@@ -115,6 +108,7 @@ export function LoadedComparisonView({
           reviewing ? "roadmaps.review.title" : "roadmaps.comparison.title",
         )}
         bannerRef={bannerRef}
+        tabs={tabs}
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
         slimContent={[
           from.savedDay,
@@ -131,14 +125,12 @@ export function LoadedComparisonView({
             to={to}
             stuck={stuck}
             actions={
-              <div className="flex flex-wrap items-center gap-2">
+              <>
+                {differs && publish}
                 {actions}
-                {stop}
-              </div>
+              </>
             }
             reviewing={reviewing}
-            reviewSwitch={reviewSwitch}
-            publish={differs ? publish : null}
             toolbar={
               differs && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
@@ -187,7 +179,6 @@ export function LoadedComparisonView({
               goTo={jump.goTo}
             />
           )}
-          {differs && !wide && publish && <div>{publish}</div>}
           {!tablet && toggle}
           {!differs ? (
             <>

@@ -69,6 +69,7 @@ const TEXT_PAIRS: readonly (readonly [
   ["snapshot-frame", "card"],
   ["snapshot-frame", "background"],
   ["snapshot-frame", "muted"],
+  ["snapshot-frame", "popover"],
   ["link-hover", "status-info-bg"],
 ]
 
@@ -179,7 +180,7 @@ describe("contrast", () => {
 
     // Framed-paper read-only snapshot chrome (STY-188 D7, STY-229 S2): frame border on
     // the paper sheet, button border on the frame bar, and focus indicator on the frame.
-    it("the snapshot frame's stamp, button border and focus indicator are at least 3:1", () => {
+    it("the snapshot frame, its button border and focus indicator are at least 3:1", () => {
       expect(ratio("snapshot-frame", "card")).toBeGreaterThanOrEqual(
         NON_TEXT_MINIMUM,
       )

@@ -5,7 +5,7 @@ import { actionLinkClasses } from "@/components/layout/text-link-classes"
 import type { AppError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 
-import { CompareWith } from "../comparison/compare-with"
+import { CompareWith, type CompareWithProps } from "../comparison/compare-with"
 import {
   type GatedRoadmap,
   SavedVersionGate,
@@ -74,29 +74,20 @@ function ComparisonDetail({
   }
 
   const links = comparisonLinks(tenantSlug, roadmap.id, snapshotId, startedFrom)
-  const actions = outcome.status === "loaded" && (
-    <CompareWith
-      tenantSlug={tenantSlug}
-      roadmap={roadmap}
-      roadmapUpdatedAt={roadmapQuery.dataUpdatedAt}
-      refetchRoadmap={() => roadmapQuery.refetch(JOIN_READ)}
-      kept={outcome.snapshot}
-      shownId={otherSnapshotId}
-      comparisonLinkTo={links.comparisonLinkTo}
-    />
-  )
-  const stop = (
-    <Link
-      {...links.stop}
-      // Its address starts this page's, which doesn't make it the current one.
-      activeOptions={{ exact: true }}
-      className={cn(actionLinkClasses, "text-link hover:text-link-hover")}
-    >
-      {t("roadmaps.comparison.stop")}
-    </Link>
-  )
+  const compareWith: CompareWithProps | null =
+    outcome.status === "loaded"
+      ? {
+          tenantSlug,
+          roadmap,
+          roadmapUpdatedAt: roadmapQuery.dataUpdatedAt,
+          refetchRoadmap: () => roadmapQuery.refetch(JOIN_READ),
+          kept: outcome.snapshot,
+          shownId: otherSnapshotId,
+          ...links,
+        }
+      : null
 
-  if (outcome.status !== "loaded" || otherOutcome.status !== "loaded") {
+  if (!compareWith || otherOutcome.status !== "loaded") {
     return (
       <ComparisonFailure
         tenantSlug={tenantSlug}
@@ -104,10 +95,23 @@ function ComparisonDetail({
         roadmapQuery={roadmapQuery}
         listProblem={listProblem}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {actions}
-            {stop}
-          </div>
+          compareWith ? (
+            <div>
+              <CompareWith {...compareWith} />
+            </div>
+          ) : (
+            <Link
+              {...links.stop}
+              // Its address starts this page's, which doesn't make it the current one.
+              activeOptions={{ exact: true }}
+              className={cn(
+                actionLinkClasses,
+                "text-link hover:text-link-hover",
+              )}
+            >
+              {t("roadmaps.comparison.stop")}
+            </Link>
+          )
         }
         versions={[
           { snapshotId, outcome, query },
@@ -124,15 +128,14 @@ function ComparisonDetail({
   return (
     <ComparedPair
       startedFrom={startedFrom}
-      stop={stop}
       key={`${tenantSlug}/${roadmap.id}/${snapshotId}/${otherSnapshotId}`}
       tenantSlug={tenantSlug}
       roadmap={roadmap}
       roadmapQuery={roadmapQuery}
       listProblem={listProblem}
-      actions={actions}
+      compareWith={compareWith}
       versions={[
-        { snapshot: outcome.snapshot, query, problem },
+        { snapshot: compareWith.kept, query, problem },
         {
           snapshot: otherOutcome.snapshot,
           query: otherQuery,

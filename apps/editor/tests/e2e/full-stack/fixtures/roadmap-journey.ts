@@ -171,7 +171,7 @@ export async function publishSavedChanges(
   await expect(main(page).getByRole("heading", { level: 1 })).toBeFocused()
 }
 
-/** Review and publish the full draft from the header or the save notice. */
+/** Review and publish the latest draft from the header or the save notice. */
 export async function publishRoadmap(
   page: Page,
   title: string,

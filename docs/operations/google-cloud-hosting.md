@@ -621,11 +621,16 @@ here.
 ## Bootstrap `pre-prod` or `prod`
 
 [`infra/bootstrap-env/`](../../infra/bootstrap-env/) sets up each project that is not
-`dev`: its APIs, state and config buckets, image repository and runtime accounts. It
-makes no IAP, GitHub connection, build trigger or service account key, and grants no one
-access. An operator applies it, never a pipeline, on a host and from an account that no
-agent session can reach (`STY-121` D2), from a clean checkout of `main`. `$ENV` is
-`pre-prod` or `prod`; start every command block with `$PROJECT_ID` set to that project.
+`dev`: its APIs (including Cloud Scheduler), state and config buckets, image repository,
+runtime, scheduler and unread-output clean-up service accounts, the
+`roadmapsPlatformOutputCleaner` custom role, the Data Access audit configurations, and the
+restricted `audit-logs` and `request-logs` buckets, sinks, `_Default` exclusions and view
+bindings (plus the project deletion lien once `lock_audit_logs = true`). It makes no IAP,
+GitHub connection, build trigger or service account key, and grants no one standing access
+beyond any `audit_log_readers` or `request_log_readers` named in `bootstrap.tfvars.json`.
+An operator applies it, never a pipeline, on a host and from an account that no agent
+session can reach (`STY-121` D2), from a clean checkout of `main`. `$ENV` is `pre-prod`
+or `prod`; start every command block with `$PROJECT_ID` set to that project.
 
 ### Check the organisation policies first
 
@@ -692,9 +697,12 @@ governance record. Only that the check was done, and when, may be public.
    stays in the same bucket under its own prefix, `dns`.
 2. **Grant the operator**, after the policy check's baseline and each expiring within two
    hours, `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin`,
-   `roles/iam.serviceAccountAdmin` and `roles/artifactregistry.admin`. The audit
-   configuration also needs `roles/resourcemanager.projectIamAdmin`; grant it the same way
-   if the operator does not already hold it. Never grant `roles/owner`.
+   `roles/iam.serviceAccountAdmin`, `roles/iam.roleAdmin`, `roles/artifactregistry.admin`
+   and `roles/logging.admin`. The audit configuration also needs
+   `roles/resourcemanager.projectIamAdmin`; grant it the same way if the operator does not
+   already hold it. When flipping `lock_audit_logs = true` to create the project deletion
+   lien, also grant `roles/resourcemanager.lienModifier` with the same expiry. Never grant
+   `roles/owner`.
 3. **Review and apply one saved plan.** Sign in with `gcloud auth login` and
    `gcloud auth application-default login`. Write `bootstrap.tfvars.json` with `project_id`
    and `environment` (`$ENV`). In a Bash session at the checkout's root:
@@ -728,11 +736,15 @@ governance record. Only that the check was done, and when, may be public.
    ```
 
    Before typing `apply`, check that every name carries this project's ID and `$ENV`. A
-   first plan creates the APIs, `$PROJECT_ID-$ENV-state`, `$PROJECT_ID-config`, three
-   service accounts, one image repository, and Cloud Storage's and Artifact Registry's
-   audit configurations. It updates `$PROJECT_ID-bootstrap-state` in place at most. Refuse
-   a deletion, a replacement, any IAM member or binding, a key or anything else. The
-   import changes Terraform's state alone, so stopping here leaves the project as it was.
+   first plan creates the APIs, `$PROJECT_ID-$ENV-state`, `$PROJECT_ID-config`, five
+   service accounts (`editor-runtime`, `public-runtime`, `migrate`, `scheduler`,
+   `output-cleanup`), the `roadmapsPlatformOutputCleaner` custom role, one image
+   repository, five Data Access audit configurations, and the `audit-logs` (unlocked,
+   30 days while `lock_audit_logs = false`) and `request-logs` (unlocked, 30 days)
+   buckets, sinks, `_Default` exclusions and `_AllLogs` view bindings. It updates
+   `$PROJECT_ID-bootstrap-state` in place at most. Refuse a deletion, a replacement, any
+   unexpected IAM member or binding, a key or anything else. The import changes
+   Terraform's state alone, so stopping here leaves the project as it was.
 
    If the block stops at any point after the import, run it again without the import:
    Terraform goes on from its state. If it could not write that state, secure any local
@@ -751,6 +763,93 @@ governance record. Only that the check was done, and when, may be public.
    `roles/owner`, inherited ones included) into each new bucket, so report any such holder
    to the owner privately. Then revoke both credentials, as [the DNS
    steps](#delegate-cloud-dns-for-pre-prod-and-prod-sty-240) do.
+
+### Move `audit-logs` and `request-logs` into `infra/bootstrap-env/` (`STY-267`)
+
+On a `pre-prod` project bootstrapped before `STY-267`, `audit-logs`, `request-logs` and
+the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already live in
+`infra/envs/pre-prod/`'s state. Move them into `infra/bootstrap-env/` **before** locking
+`audit-logs` so nothing is destroyed or recreated:
+
+1. **Copy any existing `audit_log_readers` or `request_log_readers`** from
+   `pre-prod.tfvars.json` into `bootstrap.tfvars.json` (keeping `"lock_audit_logs": false`),
+   then **import into `infra/bootstrap-env/` first**, holding the bootstrap apply grants
+   above. The block skips any address already in state, so it can be rerun cleanly after a
+   partial failure:
+
+   ```bash
+   (
+     set -eu
+     umask 077
+     git fetch origin main
+     test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+     test -z "$(git status --porcelain)"
+     work=$(mktemp -d)
+     trap 'rm -r -- "$work"' EXIT
+     export TF_DATA_DIR="$work/data"
+     vars="$work/bootstrap.tfvars.json"
+     printf 'Copy the private bootstrap variables to %s, then press Enter.\n' "$vars"
+     read -r
+     terraform -chdir=infra/bootstrap-env init -input=false -lockfile=readonly \
+       -backend-config="bucket=$PROJECT_ID-bootstrap-state"
+     existing=$(terraform -chdir=infra/bootstrap-env state list)
+     import_if_missing() {
+       local addr="$1" id="$2"
+       if grep -Fxq -- "$addr" <<< "$existing"; then
+         return 0
+       fi
+       terraform -chdir=infra/bootstrap-env import -input=false -var-file="$vars" "$addr" "$id"
+     }
+     for svc in cloudsql.googleapis.com secretmanager.googleapis.com; do
+       import_if_missing "google_project_iam_audit_config.this[\"$svc\"]" "$PROJECT_ID $svc"
+     done
+     import_if_missing google_project_iam_audit_config.job_starts "$PROJECT_ID run.googleapis.com"
+     import_if_missing google_logging_project_bucket_config.audit \
+       "projects/$PROJECT_ID/locations/$REGION/buckets/audit-logs"
+     import_if_missing google_logging_project_sink.audit "projects/$PROJECT_ID/sinks/audit-logs"
+     import_if_missing google_logging_project_exclusion.audit \
+       "projects/$PROJECT_ID/exclusions/audit-logs"
+     import_if_missing google_logging_project_bucket_config.requests \
+       "projects/$PROJECT_ID/locations/$REGION/buckets/request-logs"
+     import_if_missing google_logging_project_sink.requests \
+       "projects/$PROJECT_ID/sinks/request-logs"
+     import_if_missing google_logging_project_exclusion.requests \
+       "projects/$PROJECT_ID/exclusions/request-logs"
+     # Import each view binding only when an unconditional roles/logging.viewAccessor
+     # binding already exists on _AllLogs; never silence auth or parse errors.
+     for pair in "audit-logs audit_readers" "request-logs request_readers"; do
+       read -r bucket resource <<< "$pair"
+       policy=$(gcloud logging views get-iam-policy _AllLogs --bucket="$bucket" \
+         --location="$REGION" --project="$PROJECT_ID" --format=json)
+       has_binding=$(python3 -c 'import json, sys; p = json.load(sys.stdin); print("yes" if any(b.get("role") == "roles/logging.viewAccessor" and not b.get("condition") for b in p.get("bindings", [])) else "no")' <<< "$policy")
+       if [ "$has_binding" = yes ]; then
+         import_if_missing "google_logging_log_view_iam_binding.$resource" \
+           "projects/$PROJECT_ID/locations/$REGION/buckets/$bucket/views/_AllLogs roles/logging.viewAccessor"
+       fi
+     done
+   )
+   ```
+
+   Review and apply `infra/bootstrap-env/`'s saved plan. Confirm zero deletions or
+   replacements — expect only:
+   - creation of `cloudscheduler.googleapis.com`, the `scheduler` and `output-cleanup`
+     service accounts and the `roadmapsPlatformOutputCleaner` custom role;
+   - an in-place `description` update on `google_logging_project_bucket_config.audit`
+     (remaining unlocked at 30 days);
+   - an in-place widened filter on `google_logging_project_sink.audit`;
+   - creation of any `google_logging_log_view_iam_binding` (`audit_readers` /
+     `request_readers`) whose bucket view had no existing standing binding.
+
+2. **Forget the moved addresses from `infra/envs/pre-prod/`'s state** (never destroys live
+   resources). `infra/envs/pre-prod/removed-logs.tf` and
+   `infra/modules/edge/removed-request-logs.tf` declare `removed` blocks with
+   `destroy = false` for all eleven moved addresses, so even an out-of-order plan cannot
+   destroy the live audit configs or log buckets. Drop `request_log_readers` and
+   `audit_log_readers` from `pre-prod.tfvars.json`, then plan and apply
+   `infra/envs/pre-prod/` (now **without** `roles/logging.admin`) and confirm Terraform
+   reports only "will no longer be managed by Terraform, but will not be destroyed" for
+   the moved addresses, an in-place update adding `pre-prod-purge` to
+   `cloud-sql-server-ca`'s readers (`secrets.tf`), and zero destroys.
 
 ### Copy a verified image into the project
 
@@ -840,22 +939,26 @@ first deployment still waits for Phase 1 sign-off.
 ## Set up `pre-prod`'s network, database and services
 
 [`infra/envs/pre-prod/`](../../infra/envs/pre-prod/) holds the network, PostgreSQL, the
-secrets, the audit logs, the migration's job, the two services, the load balancer in front
-of them and the platform operator jobs. An operator applies it by hand, under the host,
-account and checkout rules of [the bootstrap](#bootstrap-pre-prod-or-prod), whose policy
-check and stack come first. It goes in five stages, each finished before the next:
+secrets, the migration's job, the two services, the load balancer in front of them, the
+platform operator jobs and the scheduled purge and unread-output clean-up jobs. The
+restricted `audit-logs` and `request-logs` buckets live in `infra/bootstrap-env/`. An
+operator applies it by hand, under the host, account and checkout rules of
+[the bootstrap](#bootstrap-pre-prod-or-prod), whose policy check and stack come first. It
+goes in six stages, each finished before the next:
 
-| Stage                                                                          | Private variables it adds                                                                                                         | Waits for                    |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| 1. Apply the network, database, secrets and [audit logs](#read-the-audit-logs) | `project_id`                                                                                                                      | The bootstrap                |
-| 2. [Set up the database](#set-up-the-database)                                 | None                                                                                                                              | Phase 1 sign-off             |
-| 3. Apply the migration's job, then run it                                      | `migration_image`                                                                                                                 | A verified copy of the image |
-| 4. Apply the services and [the edge](#the-edge)                                | `service_image`, `editor_host`, `public_host`, the three `google_` settings, `rate_limits` and optionally `temporary_iap_members` | A migration that succeeded   |
-| 5. Apply [the platform operator jobs](#apply-the-platform-operator-jobs)       | `platform_image`                                                                                                                  | A migration that succeeded   |
+| Stage                                                                                  | Private variables it adds                                                                                                         | Waits for                                               |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 1. Apply the network, database and secrets                                             | `project_id`                                                                                                                      | The bootstrap                                           |
+| 2. [Set up the database](#set-up-the-database)                                         | None                                                                                                                              | Phase 1 sign-off                                        |
+| 3. Apply the migration's job, then run it                                              | `migration_image`                                                                                                                 | A verified copy of the image                            |
+| 4. Apply the services and [the edge](#the-edge)                                        | `service_image`, `editor_host`, `public_host`, the three `google_` settings, `rate_limits` and optionally `temporary_iap_members` | A migration that succeeded                              |
+| 5. Apply [the platform operator jobs](#apply-the-platform-operator-jobs)               | `platform_image`                                                                                                                  | A migration that succeeded                              |
+| 6. Apply [the scheduled purges and clean-up](#apply-the-scheduled-purges-and-clean-up) | `purge_image`                                                                                                                     | Stage 5 and `infra/bootstrap-env/`'s scheduler/clean-up |
 
-Terraform refuses `service_image` and `platform_image` without `migration_image`, but cannot
-tell whether the migration ran, so check that yourself. It also refuses any image outside
-this project's own repository, and any run while an organisation policy is not enforced.
+Terraform refuses `service_image` and `platform_image` without `migration_image`, and
+refuses `purge_image` without both `migration_image` and `platform_image`, but cannot tell
+whether the migration ran, so check that yourself. It also refuses any image outside this
+project's own repository, and any run while an organisation policy is not enforced.
 
 ### Apply `infra/envs/pre-prod/`
 
@@ -874,9 +977,10 @@ this project's own repository, and any run while an organisation policy is not e
    `(resource.name == "projects/_/buckets/$PROJECT_ID-<bucket>" || resource.name.startsWith("projects/_/buckets/$PROJECT_ID-<bucket>/objects/")) && request.time < timestamp("…")`
    — proven live in `STY-258`; Cloud Storage and IAP IAM propagation can take 60 to 90
    seconds), `roles/compute.networkAdmin`, `roles/compute.securityAdmin`,
-   `roles/cloudsql.admin`, `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`,
-   `roles/resourcemanager.projectIamAdmin` and `roles/logging.admin`. A plan reads all that
-   earlier stages made, so each stage's own roles are needed in every later apply too.
+   `roles/cloudsql.admin`, `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`
+   and `roles/resourcemanager.projectIamAdmin` (never `roles/logging.admin`, which stays
+   with `infra/bootstrap-env/` after `STY-267` D8). A plan reads all that earlier stages
+   made, so each stage's own roles are needed in every later apply too.
    **Before the owner uploads the OAuth secret**, remove any operator grants and
    revoke credentials on agent hosts. From then on, use only an isolated operator
    account and host for every privileged step, including planning and recovery.
@@ -889,6 +993,8 @@ this project's own repository, and any run while an organisation policy is not e
    `roles/certificatemanager.owner` and `roles/dns.admin`. For [temporary IAP](#temporary-iap-on-the-two-pre-prod-hosts),
    take the extra roles and prepare its service agent before planning. Stage 5 adds
    `roles/iam.roleAdmin`, and `roles/iam.serviceAccountUser` on the `platform` account.
+   Stage 6 adds `roles/cloudscheduler.admin`, and `roles/iam.serviceAccountUser` on the
+   `purge`, `output-cleanup` and `scheduler` accounts.
 2. **Review and apply one saved plan**:
 
    ```bash
@@ -928,12 +1034,11 @@ this project's own repository, and any run while an organisation policy is not e
    failing on destroy (`STY-258`).
    Stage 1 makes one network with two subnets, two firewall rules and Cloud SQL's private
    range; one database server with one database and five logins; two service accounts; five
-   `roles/cloudsql.instanceUser` grants; two secrets, each with its readers, and one
-   version, the database's certificate authority; the audit configuration of Secret Manager,
-   Cloud SQL and Cloud Run; and one log bucket, one sink, one exclusion and the list of the
-   bucket's standing readers, which may be empty. It makes no Cloud Run service or job.
+   `roles/cloudsql.instanceUser` grants; and two secrets, each with its readers, and one
+   version, the database's certificate authority. It makes no Cloud Run service or job.
    Stage 3 adds `api-migrate` alone, stage 4 `roadmaps`, `roadmaps-public` and
-   [the edge](#the-edge), and stage 5 the platform operator jobs.
+   [the edge](#the-edge), stage 5 the platform operator jobs, and stage 6 the four
+   scheduled purge and clean-up jobs.
 
 3. **Check that the network has no way to the internet**, after stage 1 and before stage 5.
    This lists nothing:
@@ -970,10 +1075,10 @@ API, which reaches a private server from outside, is on.
 
 **The administrator is that one operator**, named with the time and reason in DHCW's
 private governance record. Cloud SQL's Admin Activity audit logs, which are always on,
-record who turned the Data API on and off. Its Data Access audit logs, which stage 1
-turns on and sends to [a bucket of their own](#read-the-audit-logs), record who made and
-removed the login and each request to the Data API. The SQL itself is the file at the commit
-the session ran from, and the output is kept privately.
+record who turned the Data API on and off. Its Data Access audit logs, which
+`infra/bootstrap-env/` turns on and sends to [a bucket of their own](#read-the-audit-logs),
+record who made and removed the login and each request to the Data API. The SQL itself is
+the file at the commit the session ran from, and the output is kept privately.
 
 1. **Grant the operator** `roles/cloudsql.admin`, `roles/cloudsql.instanceUser` and
    `roles/logging.privateLogViewer`, each expiring within two hours.
@@ -1241,7 +1346,8 @@ redirect URI is `https://<editor host>/api/v1/auth/callback/google`.
 **If a secret may have leaked**, turn it off on the client first. New sign-ins fail until
 step 4 finishes, while people already signed in stay signed in. Then read
 [the audit logs](#read-the-audit-logs) for any reader but the editor's account, and tell the
-owner privately. They go back 30 days:
+owner privately. They go back 30 days while unlocked, and build up to 730 days once locked
+(raise `--freshness` up to `730d` after locking):
 
 ```sh
 gcloud logging read --project="$PROJECT_ID" --freshness=30d \
@@ -1326,18 +1432,123 @@ updates all seven jobs to name it. This is the one replacement to accept, and on
 themselves, the project and above it. Setting `platform_image` back to null fails, since the
 jobs are protected from deletion.
 
+### Apply the scheduled purges and clean-up
+
+[`infra/modules/scheduled-job/`](../../infra/modules/scheduled-job/) wires four scheduled
+Cloud Run v2 Jobs with Cloud Scheduler (`STY-267` D5, D6):
+
+| Job                               | Schedule (UTC) | Service account           | Subnet     | Access                                                                    |
+| --------------------------------- | -------------- | ------------------------- | ---------- | ------------------------------------------------------------------------- |
+| `roadmaps-purge-transactions`     | Every 6 hours  | `pre-prod-purge`          | `isolated` | `cloud-sql-server-ca` + PostgreSQL `roadmaps_purge` (> 1 day expired)     |
+| `roadmaps-purge-sessions`         | Every 6 hours  | `pre-prod-purge`          | `isolated` | `cloud-sql-server-ca` + PostgreSQL `roadmaps_purge` (> 30 days ended)     |
+| `roadmaps-purge-invitations`      | Every 6 hours  | `pre-prod-purge`          | `isolated` | `cloud-sql-server-ca` + PostgreSQL `roadmaps_purge` (> 90 days terminal)  |
+| `roadmaps-purge-operator-outputs` | Every 12 hours | `pre-prod-output-cleanup` | `platform` | `roadmapsPlatformOutputCleaner` (`list`/`get`/`destroy` alone, > 12h old) |
+
+`pre-prod-scheduler` holds `roles/run.invoker` on those four jobs alone (zero
+`run.jobs.runWithOverrides` and zero grant on `api-migrate` or any platform operator job).
+`pre-prod-output-cleanup` holds zero Cloud SQL or database login rights and can neither
+read (`versions.access`) nor forge (`versions.add`) secret versions.
+
+A first stage 6 plan makes:
+
+- an in-place update to `cloud-sql-server-ca`'s readers adding `pre-prod-purge` (if not
+  already applied during the state move or an earlier apply);
+- one `roadmapsPlatformOutputCleaner` binding on `platform-operator-output` for
+  `pre-prod-output-cleanup`;
+- four Cloud Run v2 Jobs, four per-job `roles/run.invoker` bindings for
+  `pre-prod-scheduler` and four Cloud Scheduler jobs.
+
+**To pause the schedules**, pause each Cloud Scheduler job rather than setting `purge_image`
+back to `null` (which destroys the Cloud Scheduler jobs and invoker bindings before Cloud
+Run's job deletion protection stops the apply):
+
+```sh
+for job in transactions sessions invitations operator-outputs; do
+  gcloud scheduler jobs pause "roadmaps-purge-$job" --location="$REGION" --project="$PROJECT_ID"
+done
+```
+
+> [!IMPORTANT]
+> **Destroying an unread `platform-operator-output` version does not revoke the database
+> invitation.** A platform-issued Admin invitation stays valid in PostgreSQL for up to
+> 7 days after `roadmaps-purge-operator-outputs` destroys its unread Secret Manager
+> version. Before reissuing an invitation whose link expired unread, an operator must run
+> `roadmaps-revoke-invitation` for that tenant and email address first.
+
+#### Prove purges and audit export on synthetic data, then lock `audit-logs` (`STY-267` S5)
+
+Run this two-step proof on `pre-prod` holding synthetic data only (after `STY-261`'s clean
+baseline reset), under `STY-121` D2 host isolation. Locking a Cloud Logging bucket is
+irreversible, so finish every check in step 1 before flipping `lock_audit_logs = true`.
+
+1. **Step 1 — unlocked proof at 30 days (`lock_audit_logs = false`)**:
+   - Confirm `infra/bootstrap-env/` owns `audit-logs` (unlocked, 30 days, widened sink
+     filter) and `request-logs` (unlocked, 30 days) after completing
+     [the state moves](#move-audit-logs-and-request-logs-into-infrabootstrap-env-sty-267),
+     and apply `infra/envs/pre-prod/` stage 6 with a provenance-verified `purge_image`.
+   - **Database purges:** in a brief Data API session (returning immediately to
+     `DISALLOW_DATA_API`, deleting the temporary database login, confirming
+     `gcloud sql users list` matches the six baseline users and logging the session under
+     [Changes made by hand](#changes-made-by-hand)), seed aged synthetic rows past 1 day
+     (`sign_in_transactions`), 30 days (`sessions`) and 90 days (`invitations`) alongside
+     **inert** fresh rows — already-expired transactions, already-revoked sessions and
+     already-revoked invitations built from discarded random values, never a live session
+     or redeemable invitation. Run each scheduled DB purge job once
+     (`gcloud scheduler jobs run` or `gcloud run jobs execute`) and confirm only rows past
+     each window were deleted and `purge.done` logged the exact counts.
+   - **Unread-output clean-up:** create synthetic `ENABLED` and `DISABLED` versions of
+     `platform-operator-output` past 12 hours (or wait past 12 hours) alongside a fresh
+     version, run `roadmaps-purge-operator-outputs`, and confirm only the two stale
+     versions are `DESTROYED` while the fresh version remains `ENABLED`, with
+     `purge.operator_output_destroyed` naming each destroyed version and `purge.done`
+     (`table = "platform_operator_output"`, `deleted_count = 2`). Destroy the fresh
+     synthetic version afterwards.
+   - **Audit-export coverage:** verify every required log class arrived in `audit-logs`
+     (`data_access`, `activity`, `system_event`, `policy`, API `auth.*`, `authz.refused`,
+     `platform.person_created`, purge/clean-up JSON `stdout`, and a synthetic platform
+     job's `platform.*` and `platform.refused` joining `execution_id` to Cloud Run's
+     `RunJob` Data Access entry) while `stderr` and request logs did **not** enter
+     `audit-logs`.
+   - **Post-reset persistence:** complete `STY-261`'s clean-empty baseline restore before
+     any real sign-in enters `pre-prod`, and confirm the synthetic platform job's
+     `audit-logs` `execution_id` → `RunJob` join remains readable.
+2. **Step 2 — irreversible 730-day lock and project lien (`lock_audit_logs = true`)**:
+   - Review `STY-261`'s `RunJob` `--email` capture finding (`STY-267` D5 accepts retaining
+     first-Admin `--email` for 730 days ahead of `CHO-149`'s `prod` DPIA).
+   - Set `"lock_audit_logs": true` in `bootstrap.tfvars.json`, grant the bootstrap apply
+     roles including `roles/resourcemanager.lienModifier`, review the saved plan (updating
+     `audit-logs` in place to `retention_days = 730`, `locked = true`, and creating
+     `google_resource_manager_lien.audit_logs`), and apply `infra/bootstrap-env/`.
+   - Confirm the live lock and lien, remove all temporary grants and record evidence
+     privately:
+
+     ```sh
+     gcloud logging buckets describe audit-logs --project="$PROJECT_ID" \
+       --location="$REGION" --format='json(locked,retentionDays)'
+     gcloud alpha resource-manager liens list --project="$PROJECT_ID"
+     ```
+
 ### Read the audit logs
 
-Data Access audit logs, which say who read a secret, sent the database SQL through the Data
-API, started a Cloud Run job, changed temporary IAP settings, used the state and
-config buckets or pushed an image, go to the `audit-logs` bucket in `europe-west2`
-for 30 days, and never to `_Default`. An entry for a started job may hold the arguments
-typed, an email address among them. Admin Activity audit
-logs, such as a change to a grant, stay in Google's own `_Required` bucket.
+`infra/bootstrap-env/` owns the `audit-logs` bucket in `europe-west2` (`STY-267` D4, D5,
+D7, D8). It starts unlocked at 30 days for synthetic proof (`lock_audit_logs = false`) and
+locks irreversibly at **730 days** (`lock_audit_logs = true`) with a
+`resourcemanager.projects.delete` project lien. It copies:
 
-`audit_log_readers` names whoever may always read them, and is empty by default. Grant anyone
-else time-limited access as for [the request logs](#read-the-request-logs), with
-`--bucket=audit-logs`. This shows who started which job:
+- Cloud Audit Logs (`data_access`, `activity`, `system_event` and `policy`), excluding
+  `data_access` alone from `_Default`;
+- API structured security events from `roadmaps` (`auth.*`, `authz.*` including
+  `authz.refused`, and `platform.person_created`);
+- JSON `stdout` alone (never `stderr`) from all seven platform operator jobs and all four
+  scheduled purge and clean-up jobs.
+
+An entry for a started job may hold the arguments typed, an email address among them.
+Admin Activity audit logs also stay in Google's own `_Required` bucket.
+
+`audit_log_readers` (in `bootstrap.tfvars.json`) names whoever may always read them, and
+is empty by default. Grant anyone else time-limited access as for
+[the request logs](#read-the-request-logs), with `--bucket=audit-logs`. This shows who
+started which job:
 
 ```sh
 gcloud logging read --project="$PROJECT_ID" --freshness=1d \
@@ -1346,7 +1557,7 @@ gcloud logging read --project="$PROJECT_ID" --freshness=1d \
   'protoPayload.methodName:"Jobs.RunJob"'
 ```
 
-**Check who could read them** after stage 1 and in each access review. List the view's own
+**Check who could read them** after the bootstrap and in each access review. List the view's own
 readers, then look for any role that holds `logging.views.access` on the project or above it,
 as for the request logs, which the same roles read:
 
@@ -1361,8 +1572,9 @@ After a session by hand or a break-glass one, somebody other than its operator c
 the logs hold of it, on a clean host that no agent session can reach (`STY-121` D2), with
 [`infra/scripts/review_operator_audit_logs.py`](../../infra/scripts/review_operator_audit_logs.py).
 It needs Python 3.11 or later and a signed-in `gcloud`, and changes nothing in Google Cloud.
-Do it within 30 days of the session: most Data Access and Policy Denied entries are gone
-after that.
+Do it within 30 days of the session: in `dev`, above projects (folders and organisation),
+and before `audit-logs` is locked, most Data Access and Policy Denied entries expire after
+30 days (once `audit-logs` locks at 730 days, its project-level copy stays for two years).
 
 1. **Grant the reviewer** `roles/logging.privateLogViewer` and
    `resourcemanager.projects.get` (which `roles/browser` holds), to expire within two hours,
@@ -1408,17 +1620,33 @@ after that.
 ## The edge
 
 [`infra/modules/edge/`](../../infra/modules/edge/) is the only way in to a project's two
-services: one IPv4 address, a certificate and an `A` record for each host, the rate limits,
-the public read's cache and the bucket its request logs go to. In `pre-prod` it comes with
-`service_image`, in stage 4 above. A first plan makes, beside the services:
+services: one IPv4 address, a certificate and an `A` record for each host, the rate limits
+and the public read's cache (`infra/bootstrap-env/` owns the restricted `request-logs`
+bucket, sink and `_Default` exclusion). Before stage 4 serves traffic on a fresh project,
+confirm `request-logs` is active — either at the end of
+[the bootstrap apply](#apply-infrabootstrap-env) while still holding `roles/logging.admin`,
+or with a time-bound `roles/logging.viewer` grant:
+
+```sh
+gcloud logging sinks describe request-logs --project="$PROJECT_ID" \
+  --format='json(destination,filter,disabled)'
+gcloud logging sinks describe _Default --project="$PROJECT_ID" \
+  --format='json(exclusions)'
+```
+
+Confirm that `request-logs` is enabled (`disabled` unset or `false`), routes to
+`logging.googleapis.com/projects/$PROJECT_ID/locations/$REGION/buckets/request-logs`, and
+that `_Default` carries an enabled `request-logs` exclusion matching both
+`http_load_balancer` and `run.googleapis.com/requests`.
+
+In `pre-prod` the edge comes with `service_image`, in stage 4 above. A first plan makes,
+beside the services:
 
 - one global address; two `A` and two `_acme-challenge` `CNAME` records in the delegated
   zone, and nothing at its apex;
 - two certificates with their DNS authorisations, and one certificate map with two entries;
 - three Cloud Armor policies, two endpoint groups, three backend services, two URL maps, one
-  TLS policy, two proxies and two forwarding rules;
-- one log bucket, one sink, one exclusion and the list of the bucket's standing readers,
-  which may be empty.
+  TLS policy, two proxies and two forwarding rules.
 
 Each host becomes public with the first apply: its DNS record can be looked up, and
 certificates are listed in public logs. A host loads no page until its own certificate is
@@ -1571,8 +1799,8 @@ are in place if Path B needs another grant. This stack never grants `allUsers`.
    normalised form's Cloud Armor rule in `request-logs` (priority `100` `404` deny, or
    priority `2000` `429` under a burst for `//api/v1/auth/sign-in`) or returns the
    application's `404`. If any probe bypasses its rule to reach an unintended route,
-   restore the temporary IAP bridge and raise a defect. Complete the cache-hit and reset
-   checks with `STY-261`'s test tenant.
+   restore the temporary IAP bridge and raise a defect. Complete the live `200` cache-hit,
+   `?x=1`/`?x=2` normalisation and wipe/invalidation checks in `STY-310` (`STY-261` D4).
 
 ### Set the rate limits
 
@@ -1590,10 +1818,11 @@ is banned.
 ### Read the request logs
 
 The load balancer's and Cloud Run's request logs hold callers' addresses and the sign-in
-callback's `code` and `state`, so they go to the `request-logs` bucket in `europe-west2`,
-for 30 days, and never to `_Default`. `request_log_readers` names whoever may always read
-them, and is empty by default. Anyone else is granted `roles/logging.viewAccessor` on the
-bucket's one view, expiring within two hours, by someone who holds `roles/logging.admin`:
+callback's `code` and `state`, so `infra/bootstrap-env/` routes them to the `request-logs`
+bucket in `europe-west2`, unlocked for 30 days, and excludes them from `_Default`.
+`request_log_readers` (in `bootstrap.tfvars.json`) names whoever may always read them, and
+is empty by default. Anyone else is granted `roles/logging.viewAccessor` on the bucket's
+one view, expiring within two hours, by someone who holds `roles/logging.admin`:
 
 ```sh
 gcloud logging views add-iam-policy-binding _AllLogs --bucket=request-logs \
@@ -1732,8 +1961,8 @@ infra/scripts/run_platform_job.py --project "$PROJECT_ID" --prompt-email \
 
 `--prompt-email` asks for the job's `--email`, which keeps the email address out of the
 shell's history and the list of running processes. It still reaches Cloud Run with the other
-arguments, and [the audit logs](#read-the-audit-logs) may keep it for 30 days. The region is
-`europe-west2` unless `--region` names another.
+arguments, and [the audit logs](#read-the-audit-logs) keep it for 30 days while unlocked
+and 730 days once locked. The region is `europe-west2` unless `--region` names another.
 
 The script prints the execution's name, waits about 15 minutes for it to finish, and prints
 its output to the terminal once. It destroys the output's secret version straight after, so
@@ -1802,7 +2031,9 @@ A failed run still exits `3` after that. What to do next depends on the job:
 
 - **`roadmaps-create-tenant` and `roadmaps-invite-admin`** hand their link over before they
   commit, so a link from a failed run may open nothing. Open it to see, without signing in,
-  before you pass it on or run the job again. If it opens nothing, or the output is lost, run
+  before you pass it on or run the job again. If it opens nothing, or the output is lost
+  (including when `roadmaps-purge-operator-outputs` destroys an unread version after 12
+  hours — which does **not** revoke the database invitation), run
   `roadmaps-revoke-invitation` for that tenant and email address, which may answer
   `invitation.none_open`, then `roadmaps-invite-admin`. If either answers `tenant.not_found`,
   the tenant was never made, so create it again.
@@ -2319,6 +2550,16 @@ enabling an API, or a resource Terraform will adopt or remove. Strike an entry t
 once Terraform has. An IAM grant made by hand in any project, a policy change or a
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
+
+- **2026-12-30, `dev`**, an agent, with the owner's permission (`STY-261` grilling R2 #3a,
+  ahead of `STY-309`): granted the active operator account time-bound `roles/logging.admin`
+  (15-minute expiry, zero IAM grants added to any log view) to verify Cloud Logging's
+  custom log-view filter rules on `_Default`. Confirmed `_Default` lives at `global` (30d),
+  that a parenthesised `AND (... OR ...)` filter is refused (`INVALID_ARGUMENT: Filter
+exceeds the view filter nesting depth limit of 1`), and that a flat anchored RE2 filter
+  matching the seven platform jobs' `run.googleapis.com/stdout` is accepted; deleted the
+  throwaway view immediately, removed the temporary binding, and confirmed `dev`'s project
+  IAM policy matched before and after.
 
 - **2026-12-25 & 2026-12-29, `pre-prod` (and `dev` read-only image copy)**, the owner and
   an agent (`STY-258` D11, D12, D14):

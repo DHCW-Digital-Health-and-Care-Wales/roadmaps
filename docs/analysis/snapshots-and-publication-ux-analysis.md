@@ -40,7 +40,8 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   recent publication) for the filter and **Load older versions** for pagination,
   keeping `snapshot` as the internal code, API and route term.
 - Review the version before confirming publication, including first publication.
-  Keep **Unpublish roadmap** in **More** on the draft. STY-311 retires **Save and publish**.
+  Keep **Unpublish roadmap** in **More** (**Manage** from STY-306) on the draft.
+  STY-311 retires **Save and publish**.
   [STY-293 and STY-294](review-before-publishing-ux-analysis.md#settled-design)
   change publication review and the post-save shortcut.
 - Private edits stay private. Offer a route to save them to the shared draft first.
@@ -52,10 +53,11 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   publication only, **Latest draft** for an unpublished newest save, or
   **Earlier version**), and omit **Latest draft** on published snapshots in
   both the banner and the **Version history** panel. Keep the plum frame, stacked sheets,
-  folded corner, single-row **Read only** stamp, save time, **Back to shared
-  draft** and **Copy link** pinned while scrolling; author text, inline notices
-  and everything below the banner's dotted line scroll out of view on all
-  widths.
+  folded corner, save time, **Back to shared draft** and **Copy link** pinned
+  while scrolling; author text, inline notices and everything below the
+  banner's dotted line scroll out of view on all widths. **Read only**
+  is plain words beside **Copy link**, or after the save time on a phone (STY-305,
+  replacing a tilted stamp). In a review, STY-308 pins less.
 
 ## Readers and where they are
 
@@ -287,6 +289,7 @@ B's frame surrounds only the saved roadmap. **Back to shared draft** and
 a tilted **Read only** stamp with an eye icon. The frame, stamp and date stay
 visible as Carys reads. The save note and publication actions scroll away.
 On a phone the author's name scrolls away too (extended to all widths in STY-250).
+STY-305 has since replaced the stamp with plain words, as the settled design says.
 
 The border distinguishes the whole view. The stamp spells out what the border
 means even without colour. On the 375 × 794 px phone, F leaves 564 px below

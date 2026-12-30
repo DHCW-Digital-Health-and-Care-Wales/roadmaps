@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { ArrowLeftIcon } from "lucide-react"
-import type { ReactNode, RefObject } from "react"
+import type { ReactNode, Ref, RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -12,6 +12,7 @@ import {
   STICKY_HEADER_FIXED_CLASSES,
   usePinnedHeader,
 } from "@/components/layout/use-pinned-header"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useLanguage } from "@/i18n"
 import { cn } from "@/lib/utils"
 
@@ -22,6 +23,20 @@ import {
   CopySnapshotLinkStatus,
 } from "./copy-snapshot-link"
 
+/** What a review of a draft can be read as: its changes, or either version in full. */
+export type ReviewPage = "changes" | "draft" | "baseline"
+
+/** The pages of a review, as tabs along the top of the paper of the one `open`. */
+export interface ReviewTabs {
+  readonly open: ReviewPage
+  readonly labels: Readonly<Record<ReviewPage, string>>
+  readonly onChoose: (page: ReviewPage) => void
+  /** The open page's tab, which takes focus as the page chosen opens. */
+  readonly openTabRef: Ref<HTMLButtonElement>
+}
+
+const REVIEW_PAGES = ["changes", "draft", "baseline"] as const
+
 export interface FramedPaperProps {
   roadmapId: string
   /** The banner's accessible name: what the paper shows. */
@@ -30,6 +45,10 @@ export interface FramedPaperProps {
   /** Copy link's accessible name, starting with its visible label. */
   copyLinkName: string
   copyPath?: string | undefined
+  /** Words about the whole paper, beside Copy link. */
+  besideCopyLink?: ReactNode
+  /** On a review alone. They stay in the pinned header. */
+  tabs?: ReviewTabs | undefined
   /**
    * Given, the header pins as soon as its slim form fits, so that the controls it keeps
    * never leave the screen: what in that form can change its height, bar the plum
@@ -46,7 +65,8 @@ export interface FramedPaperProps {
  * (`FramedPaperSnapshot`) or two compared (`LoadedComparisonView`): **Back to shared draft**
  * and **Copy link** along its top edge, then stacked sheets, a dog-ear corner and the
  * `banner`, which pin to the top of the screen together and end at the dotted line.
- * `children` is the rest of the paper, which scrolls away.
+ * `children` is the rest of the paper, which scrolls away. A review's `tabs` come first in
+ * the `banner`'s part, and the rest of the paper is their panel.
  */
 export function FramedPaper({
   roadmapId,
@@ -54,6 +74,8 @@ export function FramedPaper({
   bannerRef,
   copyLinkName,
   copyPath,
+  besideCopyLink,
+  tabs,
   slimContent,
   banner,
   children,
@@ -65,10 +87,20 @@ export function FramedPaper({
   const { placeRef, headerRef, stuck, flowHeight, onFocus } = usePinnedHeader(
     slimContent === undefined
       ? undefined
-      : [language, copyLink.message, slimContent].join(" "),
+      : [
+          language,
+          copyLink.message,
+          tabs && Object.values(tabs.labels),
+          slimContent,
+        ].join(" "),
   )
 
-  return (
+  const sheet = (
+    <div className="relative flex flex-1 flex-col bg-card px-4 pt-4 pb-8 text-card-foreground shadow-popup sm:px-7">
+      {children}
+    </div>
+  )
+  const paper = (
     <div
       data-slot="framed-paper-snapshot"
       className={cn(
@@ -102,11 +134,14 @@ export function FramedPaper({
                 <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
                 {t("roadmaps.snapshots.backToDraft")}
               </Link>
-              <CopySnapshotLinkButton
-                copied={copyLink.feedback?.kind === "copied"}
-                name={copyLinkName}
-                onCopy={copyLink.copy}
-              />
+              <div className="flex items-center gap-4">
+                {besideCopyLink}
+                <CopySnapshotLinkButton
+                  copied={copyLink.feedback?.kind === "copied"}
+                  name={copyLinkName}
+                  onCopy={copyLink.copy}
+                />
+              </div>
               <CopySnapshotLinkStatus
                 feedback={copyLink.feedback}
                 message={copyLink.message}
@@ -148,8 +183,28 @@ export function FramedPaper({
                 className={cn(
                   "flex flex-col gap-2.5 border-b-2 border-dotted border-input px-4 outline-none focus-visible:focus-ring sm:px-7",
                   stuck ? "py-2.5 sm:py-3" : "py-3.5 sm:py-4",
+                  tabs && "pt-1.5 sm:pt-2",
                 )}
               >
+                {tabs && (
+                  // Clear of the folded corner.
+                  <div className="pr-2 sm:pr-1">
+                    <TabsList
+                      layout="equal"
+                      aria-label={t("roadmaps.review.view")}
+                    >
+                      {REVIEW_PAGES.map((page) => (
+                        <TabsTrigger
+                          key={page}
+                          value={page}
+                          ref={page === tabs.open ? tabs.openTabRef : null}
+                        >
+                          {tabs.labels[page]}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </div>
+                )}
                 {banner(stuck)}
               </div>
             </div>
@@ -158,9 +213,26 @@ export function FramedPaper({
       </div>
 
       {/* Continuation of the folded paper sheet. */}
-      <div className="relative flex flex-1 flex-col bg-card px-4 pt-4 pb-8 text-card-foreground shadow-popup sm:px-7">
-        {children}
-      </div>
+      {tabs ? (
+        <TabsContent
+          value={tabs.open}
+          // Its own controls take the keyboard into it.
+          tabIndex={undefined}
+          className="flex flex-1 flex-col"
+        >
+          {sheet}
+        </TabsContent>
+      ) : (
+        sheet
+      )}
     </div>
+  )
+  // Each page of a review is its own paper, whose tabs only ever have that page open.
+  return tabs ? (
+    <Tabs value={tabs.open} onValueChange={tabs.onChoose} className="flex-1">
+      {paper}
+    </Tabs>
+  ) : (
+    paper
   )
 }

@@ -121,10 +121,13 @@ export function comparisonLinks(
       }
 }
 
+type ComparisonLinks = ReturnType<typeof comparisonLinks>
+
+/** The page a comparison was started from. */
+export type ComparisonStop = ComparisonLinks["stop"]
+
 /** The address of a comparison of one version with the version whose ID it is given. */
-export type ComparisonLinkTo = ReturnType<
-  typeof comparisonLinks
->["comparisonLinkTo"]
+export type ComparisonLinkTo = ComparisonLinks["comparisonLinkTo"]
 
 export type WorkspaceLinks = typeof sheetsLinks | ReturnType<typeof tenantLinks>
 

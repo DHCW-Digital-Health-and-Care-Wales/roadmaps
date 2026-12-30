@@ -75,6 +75,9 @@ Follow `apps/editor/AGENTS.md` seams:
 - **D3** (owner, 2026-12-19, grilling R2 #2a): Also omit the **`Latest draft`** badge on `SnapshotHistoryRow` in the **Snapshots** panel whenever `effective.isPublished` is true, so **`Latest draft`** marks only an unpublished draft ahead of or without a publication across both the banner and history list.
 - **D4** (owner, 2026-12-19, grilling R1 #7a): Keep the plum bar (**Back to shared draft** + **Copy link**), stacked sheets, folded corner and one compact banner row (**heading**, **save time**, non-wrapping **`Read only`** stamp) pinned while scrolling, and move **`Saved by {{author}}`** into the scroll-away summary below the top row on all widths.
 - **D5** (owner, 2026-12-19, grilling R1 #8a–#9a): Move inline notices (`3R3`, `PublishVersionNotice`, refresh alerts) and everything below the banner's dotted line (roadmap `<h1>`, `RefreshButton`, `ProductDetails`, `AssignedLeads`, `PlacementJumpRow`) physically out of `snapshot-sticky-header` into the scrolling paper continuation below `placeRef`, end the scrolled pinned header directly at the dotted line with `shadow-popup` (dropping `border-b-4 border-border pb-3`), and omit any fixed Menu button (`NavigationMenuButton`) on `< 1024 px` (recorded in [ADR-010](../../../adr/ADR-010-align-the-ui-with-the-dhcw-design-system.md#sty-250-amendments)).
+- **D6** (owner, 2026-12-30, recorded as `STY-305` D1): the tilted **Read only** stamp goes, and
+  plain words take its place. Inside a review, the heading and save time scroll away (`STY-303`
+  D4). Changes S3 and D4 for those only.
 
 ## Starting point
 

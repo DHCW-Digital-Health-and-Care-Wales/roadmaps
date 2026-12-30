@@ -45,6 +45,7 @@ export function PublishVersionButton({
       variant={quiet ? "secondary" : "default"}
       ref={buttonRef}
       size="sm"
+      wrap
       disabled={pending}
       focusableWhenDisabled
       aria-busy={pending}

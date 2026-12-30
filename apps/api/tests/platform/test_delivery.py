@@ -4,6 +4,7 @@ import base64
 import json
 import traceback
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import pytest
 
@@ -12,9 +13,12 @@ from roadmaps_api.google_metadata import MetadataError, project_id
 from roadmaps_api.platform import delivery
 from roadmaps_api.platform.delivery import (
     MAX_OUTPUT_BYTES,
+    OUTPUT_SECRET_ID,
     DeliveryError,
     OutputTooLargeError,
     add_output_version,
+    destroy_secret_version,
+    list_secret_versions,
 )
 from tests.google_stub import StubServer, serving_stub
 from tests.platform.support import OUTPUT_SECRET, PROJECT
@@ -117,3 +121,59 @@ def test_the_project_is_the_metadata_server_s(metadata: StubServer) -> None:
     with pytest.raises(MetadataError) as raised:
         project_id()
     assert PLANTED not in str(raised.value)
+
+
+def _version_entry(
+    number: str,
+    state: str,
+    create_time: str = "2026-12-30T00:00:00Z",
+    *,
+    target: str = OUTPUT_SECRET_ID,
+) -> dict[str, str]:
+    return {
+        "name": f"projects/123/secrets/{target}/versions/{number}",
+        "state": state,
+        "createTime": create_time,
+    }
+
+
+BAD_LIST_ANSWERS = {
+    "wrong secret id": json.dumps(
+        {"versions": [_version_entry("1", "ENABLED", target="other-secret")]}
+    ).encode(),
+    "unknown state": json.dumps({"versions": [_version_entry("1", "STATE_UNSPECIFIED")]}).encode(),
+    "bad createTime": json.dumps(
+        {"versions": [_version_entry("1", "ENABLED", create_time=PLANTED)]}
+    ).encode(),
+    "naive createTime": json.dumps(
+        {"versions": [_version_entry("1", "ENABLED", create_time="2026-12-30T00:00:00")]}
+    ).encode(),
+    "repeated nextPageToken": json.dumps({"versions": [], "nextPageToken": "loop-token"}).encode(),
+}
+
+
+@pytest.mark.usefixtures("metadata")
+@pytest.mark.parametrize("body", BAD_LIST_ANSWERS.values(), ids=BAD_LIST_ANSWERS)
+def test_list_secret_versions_fails_closed_without_leaking_response(
+    secrets: StubServer, body: bytes
+) -> None:
+    secrets.body = body
+
+    with pytest.raises(DeliveryError) as raised:
+        list_secret_versions(OUTPUT_SECRET)
+
+    assert PLANTED not in "".join(traceback.format_exception(raised.value))
+
+
+@pytest.mark.usefixtures("metadata")
+def test_destroy_secret_version_refuses_bad_version_and_unconfirmed_answers(
+    secrets: StubServer,
+) -> None:
+    with pytest.raises(DeliveryError):
+        destroy_secret_version(OUTPUT_SECRET, "latest")
+
+    secrets.body = json.dumps(
+        _version_entry("7", "ENABLED", datetime.now(UTC).isoformat().replace("+00:00", "Z"))
+    ).encode()
+    with pytest.raises(DeliveryError):
+        destroy_secret_version(OUTPUT_SECRET, "7")

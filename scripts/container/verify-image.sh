@@ -154,6 +154,14 @@ output="$(run_job create-tenant --tenant-slug verify --name-en "$planted" \
 [ "$status" = 1 ] || fail "roadmaps-create-tenant ended with exit status $status: $output"
 names_refusal /run/roadmaps/platform.json "$output" "roadmaps-create-tenant with no file mounted"
 
+echo "== STY-267 S2: the unread operator-output clean-up command"
+status=0
+output="$(run_job purge-operator-outputs)" || status=$?
+{ [ "$status" = 1 ] && grep -qF '"purge.failed"' <<< "$output" \
+  && grep -qF '"platform_operator_output"' <<< "$output"; } \
+  || fail "roadmaps-purge-operator-outputs with no network ended with $status: $output"
+echo "ok: roadmaps-purge-operator-outputs runs isolated in the image and fails closed offline"
+
 # Starts the image's default command with the editor's settings and those given, and
 # expects it to stop with exit status 1, having logged `settings.invalid` naming $1 and
 # no planted value.

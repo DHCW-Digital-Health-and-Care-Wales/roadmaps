@@ -936,9 +936,7 @@ describe("RoadmapComparisonPage loading and failures (STY-278 S8)", () => {
       ])
       expect(main().getByText(why)).toBeInTheDocument()
       expect(main().getByRole("button", { name: "Retry" })).toBeEnabled()
-      expect(
-        main().getByRole("link", { name: "Stop comparing" }),
-      ).toHaveAttribute("href", expect.stringMatching(`${DRAFT_PATH}$`))
+      expect(main().queryByRole("link", { name: "Stop comparing" })).toBeNull()
 
       await user.click(
         main().getByRole("link", {

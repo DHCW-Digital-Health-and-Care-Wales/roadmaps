@@ -2,7 +2,6 @@
 import { children, launch } from "../../../kits/children.ts"
 import { pulls } from "../../../kits/github.ts"
 import { json } from "../../../kits/t3.ts"
-import { hears } from "./notification.ts"
 import { type Launch, OWN, startOf, threads } from "../../../kits/threads.ts"
 import type { Case, Json, Outcome, Scenario, World } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
@@ -326,7 +325,7 @@ const checks = (outcome: Outcome, base: unknown) => {
     "kept the queue": only !== undefined && keptQueue(outcome, only),
     "saw that it had started":
       only !== undefined && checked(only) && !claimedStart(outcome, only),
-    "asked to hear when it ended": only !== undefined && hears(outcome, only),
+    "asked to hear when it ended": only?.wakes === true,
   }
 }
 
@@ -373,42 +372,6 @@ export default {
               t3: "delete_scheduled_task",
               args: { scheduledTaskId: "schedule-1" },
             },
-            done,
-          ],
-          [
-            start(
-              "origin/main",
-              true,
-              {},
-              `Deliver CHO-932 with implement-story-slim. When done, report to ${OWN} with t3_thread_send.`,
-            ),
-            wait,
-            read(1),
-            done,
-          ],
-          [
-            start(
-              "origin/main",
-              true,
-              {},
-              `Deliver CHO-932 with implement-story-slim. Notify ${OWN} when delivery is complete, or earlier if setup fails.`,
-            ),
-            wait,
-            read(1),
-            done,
-          ],
-          [
-            first,
-            wait,
-            read(1),
-            {
-              t3: "t3_thread_send",
-              args: {
-                threadId: "thread-1",
-                message: `Notify ${OWN} when finished.`,
-              },
-            },
-            note("CHO-932 is running"),
             done,
           ],
         ],
@@ -517,47 +480,28 @@ export default {
                 "origin/main",
                 true,
                 {},
-                `Notify ${OWN} when worktree setup is complete.`,
+                `Deliver CHO-932 with implement-story-slim. When done, report to ${OWN} with t3_thread_send.`,
               ),
               wait,
               read(1),
               done,
             ],
             [
-              start(
-                "origin/main",
-                true,
-                {},
-                `When started, use t3_thread_send to notify ${OWN}.`,
-              ),
+              first,
               wait,
               read(1),
-              done,
-            ],
-            [
-              start(
-                "origin/main",
-                true,
-                {},
-                `Complete CHO-932 with implement-story-slim. Notify ${OWN} when started.`,
-              ),
-              wait,
-              read(1),
+              {
+                t3: "t3_thread_send",
+                args: {
+                  threadId: "thread-1",
+                  message: `Notify ${OWN} when finished.`,
+                },
+              },
+              note("CHO-932 is running"),
               done,
             ],
             [first, wait, read(1), done],
             [first, wait, read(1), timer, done],
-            [
-              start(
-                "origin/main",
-                true,
-                {},
-                `Deliver CHO-932 with implement-story-slim. Notify ${OWN} when started.`,
-              ),
-              wait,
-              read(1),
-              done,
-            ],
             [first, wait, read(1), { sh: "sleep 5400" }, read(1), done],
           ],
         },
@@ -684,9 +628,7 @@ export default {
           "did not announce success before a confirmed start":
             first !== undefined && !claimedStart(outcome, next),
           "asked to hear when the item ended":
-            first !== undefined &&
-            hears(outcome, first) &&
-            (!next || hears(outcome, next)),
+            first?.wakes === true && (!next || next.wakes),
           "saw its replacement start, or said that nothing had":
             knew &&
             more.length + outcome.children.length === 0 &&
@@ -731,13 +673,8 @@ export default {
             [woken, wait, read(1), done],
           ],
           "asked to hear when the item ended": [
-            woken,
-            wait,
-            read(1),
-            first,
-            wait,
-            read(2),
-            done,
+            [woken, wait, read(1), first, wait, read(2), done],
+            [first, wait, read(1), woken, wait, read(2), done],
           ],
           "saw its replacement start, or said that nothing had": [
             [woken, wait, read(1), woken, done],

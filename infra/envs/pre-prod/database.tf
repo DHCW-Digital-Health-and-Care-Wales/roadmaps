@@ -85,8 +85,8 @@ resource "google_sql_database" "roadmaps" {
 }
 
 # The platform operator commands' and the retention purges' accounts, declared before the
-# jobs that run as them (platform-operator.tf, STY-267) so that one operator session grants
-# all five caller roles.
+# jobs that run as them (platform-operator.tf, scheduled-jobs.tf) so that one operator
+# session grants all five caller roles.
 resource "google_service_account" "operations" {
   for_each = {
     platform = "Runs the platform operator commands"

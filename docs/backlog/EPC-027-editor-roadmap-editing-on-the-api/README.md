@@ -120,8 +120,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   extends `F · Framed paper` with three mutually exclusive headings (**Published
   version**, **Latest draft**, **Earlier version**) to every read-only snapshot view,
   removes the plain latest-draft view and drops the **Latest draft** marker from
-  published snapshots in both the banner and history panel, stops the **Read
-  only** stamp wrapping on tablet widths, and scrolls notices and everything below
+  published snapshots in both the banner and history panel, and scrolls notices and everything below
   the banner's dotted line out of view on all widths; `STY-251` follows `STY-250` to
   retire "Snapshots" (`Cipluniau`) from editor copy in favour of **History** (`Hanes`),
   **Version history** (`Hanes fersiynau`), **All versions** | **Published versions** and
@@ -207,6 +206,11 @@ keeping the Sheets adapter unaffected until
 follows STY-218 and EPC-032's comparison. STY-293 adds publication from the
 reviewed pair. STY-294 follows it to change the draft, history and post-save entry
 points. Both retain DEF-087's underlined navigation links.
+[The top of Review changes](../../analysis/review-changes-header-ux-analysis.md#settled-design)
+adds three stories here: STY-304 puts the briefing's summary in the confirmation, ahead of
+EPC-032's STY-303, which moves publishing above the briefing on a phone. STY-305 replaces the
+**Read only** sticker with plain words. STY-306 renames a roadmap's **More** menu **Manage**, last.
+EPC-032's Sequencing gives the order across both epics.
 
 `STY-117` depends on `EPC-026`'s `STY-116` (`GET /api/v1/tenants/{tenantSlug}/roadmaps`)
 and `EPC-024` prerequisites (`STY-107`, `STY-109`), and `STY-129`

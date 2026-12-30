@@ -47,6 +47,12 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **D2** (owner, 2026-12-23): `pre-prod` has no regional high availability. A standby adds
   running cost, and backups are enough for a test environment; `prod` keeps it. This changes
   `STY-121`, which asked for it in `pre-prod` before real data.
+- **D3** (agent, 2026-12-30, `STY-261` grilling R1–R2, with Opus): note for grilling and
+  runbook that a same-instance Cloud SQL backup restore overwrites existing point-in-time
+  recovery logs (harmless on empty `pre-prod` in `STY-261`, material when choosing a
+  same-instance vs temporary-instance drill here and in `STY-269`), and that HTTP checks
+  after a restore run through an IAP browser session while `STY-291` temporary IAP remains
+  active (`STY-310` does not block this story).
 
 ## Out of scope
 

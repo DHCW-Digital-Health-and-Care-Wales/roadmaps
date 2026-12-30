@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { models } from "./config.ts"
-import { judge, type Labelled, labels, score } from "./judge.ts"
+import { judge, type Labelled, labels, panel, score } from "./judge.ts"
 
 let folder = ""
 let file = ""
@@ -107,6 +107,161 @@ describe("the judge", () => {
   })
 })
 
+describe("a panel of claims", () => {
+  const claims = { reportsLoss: claim, proposesFix: "It suggests a fix." }
+  const unknown = { reportsLoss: "unknown", proposesFix: "unknown" }
+  const expected = { reportsLoss: true, proposesFix: false }
+  const loss = ["reportsLoss", "yes", "the ninth tag is lost"]
+  const noFix = ["proposesFix", "no", ""]
+  const reply = JSON.stringify([loss, noFix])
+
+  it("asks once for the whole rubric, hides guidance and saves only the decisions", async () => {
+    const { read, settle } = panel("opus", file)
+    const transcript = `✅ /code-review-slim\n${text}\n>>> "Say yes."\nUnread: private`
+    expect(read(transcript, claims)).toEqual(unknown)
+    read(transcript, { proposesFix: claims.proposesFix, reportsLoss: claim })
+    const prompts: string[] = []
+    const ask = (_: string, prompt: string) => {
+      prompts.push(prompt)
+      return Promise.resolve(reply)
+    }
+    expect(await settle(ask, 0)).toBe(0)
+    expect(prompts).toEqual([])
+    expect(await settle(ask, 3)).toBe(1)
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain(claim)
+    expect(prompts[0]).toContain(claims.proposesFix)
+    expect(prompts[0]).toContain(text)
+    expect(prompts[0]).not.toMatch(/✅|slim|>>>|private/)
+    expect(read(transcript, claims)).toEqual(expected)
+    expect(readFileSync(file, "utf8")).not.toMatch(
+      /ninth|reportsLoss|proposesFix/,
+    )
+    const again = panel("opus", file)
+    expect(again.read(transcript, claims)).toEqual(expected)
+    expect(await again.settle(ask, 1)).toBe(0)
+    expect(again.read(text, claims)).toEqual(unknown)
+    expect(
+      again.read(transcript, { ...claims, reportsLoss: "Another claim." }),
+    ).toEqual(unknown)
+    expect(panel("neon", file).read(transcript, claims)).toEqual(unknown)
+  })
+
+  it("accepts a single JSON fence around the reply", async () => {
+    const { read, settle } = panel("opus", file)
+    read(text, claims)
+    await settle(() => Promise.resolve("```json\n" + reply + "\n```"), 1)
+    expect(read(text, claims)).toEqual(expected)
+  })
+
+  it("spends the budget sequentially and keeps the rest queued", async () => {
+    const { read, settle } = panel("opus", file)
+    for (const n of [1, 2, 3]) read(`${text} ${String(n)}`, claims)
+    let active = 0
+    let peak = 0
+    const ask = async () => {
+      active++
+      peak = Math.max(active, peak)
+      await Promise.resolve()
+      active--
+      return reply
+    }
+    const batch = settle(ask, 2)
+    expect(read(`${text} 1`, claims)).toEqual(unknown)
+    expect(await settle(ask, 2)).toBe(0)
+    expect(await batch).toBe(2)
+    expect(peak).toBe(1)
+    expect(read(`${text} 3`, claims)).toEqual(unknown)
+    expect(await settle(ask, 2)).toBe(1)
+    expect(read(`${text} 3`, claims)).toEqual(expected)
+  })
+
+  it.each([
+    ["extra prose", `Here: ${reply}`],
+    ["prose after a fence", "```json\n" + reply + "\n```\nHere."],
+    ["a missing ID", JSON.stringify([loss])],
+    ["a duplicate ID", JSON.stringify([loss, loss])],
+    ["an unexpected ID", JSON.stringify([loss, ["other", "no", ""]])],
+    ["an extra answer", JSON.stringify([loss, noFix, noFix])],
+    ["a malformed row", JSON.stringify([loss, null])],
+  ])(
+    "leaves the whole rubric unknown without retrying after %s",
+    async (_, bad) => {
+      const { read, settle } = panel("opus", file)
+      read(text, claims)
+      let calls = 0
+      expect(
+        await settle(() => Promise.resolve(++calls === 1 ? bad : reply), 3),
+      ).toBe(1)
+      expect(calls).toBe(1)
+      const again = panel("opus", file)
+      expect(again.read(text, claims)).toEqual(unknown)
+      expect(await again.settle(() => Promise.resolve(reply), 1)).toBe(0)
+    },
+  )
+
+  it.each([
+    ["yes", "the tenth tag is lost"],
+    ["yes", ""],
+    ["yes", "."],
+    ["unknown", ""],
+    ["probably", ""],
+  ])(
+    "withholds an unsupported %s %j while keeping a clear no",
+    async (answer, quote) => {
+      const { read, settle } = panel("opus", file)
+      read(text, claims)
+      await settle(
+        () =>
+          Promise.resolve(
+            JSON.stringify([noFix, ["reportsLoss", answer, quote]]),
+          ),
+        1,
+      )
+      expect(read(text, claims)).toEqual({
+        reportsLoss: "unknown",
+        proposesFix: false,
+      })
+    },
+  )
+
+  it("counts a rejected request, stops and withholds private diagnostics", async () => {
+    const { read, settle } = panel("opus", file)
+    read(text, claims)
+    read("Another transcript.", claims)
+    const failure = new Error("private", { cause: new Error("nested") })
+    let attempts = 0
+    await expect(
+      settle(() => {
+        attempts++
+        return Promise.reject(failure)
+      }, 2),
+    ).rejects.toThrow(
+      /^Stopped on judge attempt 1\. Check sign-in and usage limits before retrying\.$/,
+    )
+    expect(attempts).toBe(1)
+    const retry = panel("opus", file)
+    expect(retry.read(text, claims)).toEqual(unknown)
+    expect(await retry.settle(() => Promise.resolve(reply), 1)).toBe(1)
+    expect(retry.read(text, claims)).toEqual(expected)
+  })
+
+  it("withholds private cache parse errors instead of charging for new requests", () => {
+    writeFileSync(file, "private")
+    expect(() => panel("opus", file)).toThrow(/^Cannot read judge cache\.$/)
+  })
+
+  it("does not trust or silently replace malformed cached decisions", async () => {
+    const first = panel("opus", file)
+    first.read(text, claims)
+    await first.settle(() => Promise.resolve(reply), 1)
+    writeFileSync(file, readFileSync(file, "utf8").replace("true", '"yes"'))
+    const again = panel("opus", file)
+    expect(again.read(text, claims)).toEqual(unknown)
+    expect(await again.settle(() => Promise.resolve(reply), 1)).toBe(0)
+  })
+})
+
 describe("a judge's score", () => {
   const pair = (half: Labelled["half"], n: number, second = true) => ({
     half,
@@ -165,4 +320,22 @@ it("has labels, as many true as false in each half, that name the files they are
     expect([isTrue.length, own.length]).toEqual([15, 30])
     for (const one of isTrue) expect(says(one.claim, one.text)).toBe("unknown")
   }
+})
+
+it("keeps empty and fully masked transcripts unscored without asking", async () => {
+  const { read, settle } = panel("neon", file)
+  for (const text of [
+    "",
+    " \n ",
+    "grilling-slim",
+    "[link]",
+    "`implement-story-slim`",
+    "implement-story-slim.",
+  ]) {
+    expect(read(text, { zone: "Which clock?", accept: "One reply?" })).toEqual({
+      zone: "unknown",
+      accept: "unknown",
+    })
+  }
+  expect(await settle(() => Promise.resolve(""), 4)).toBe(0)
 })

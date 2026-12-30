@@ -9,7 +9,9 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import { AppError } from "@/lib/errors"
 import { withPublished, type Roadmap } from "@/domain/roadmap/roadmap"
+import { WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
+import { matchMediaQueries } from "@/test/media-query"
 import { refreshHold } from "../testing/write-hold"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
@@ -70,7 +72,111 @@ async function review(options: Parameters<typeof renderPage>[0] = {}) {
   return { ...page, user, scratch, trigger, open }
 }
 
+const SUMMARY = { name: "Changes to publish" }
+
+describe("The summary in the confirmation (STY-304)", () => {
+  it("repeats the briefing's count and named removals, on the latest draft too (S1)", async () => {
+    const { user, open } = await review()
+    const briefing = main().getByRole("region", { name: "Briefing" })
+    const count = within(briefing).getByText(/1 removed/).textContent
+    await user.click(main().getByRole("tab", { name: "Latest draft" }))
+    const { dialog } = await open()
+    const summary = dialog.getByRole("region", SUMMARY)
+    expect(summary.textContent).toContain(count)
+    expect(summary).toHaveTextContent("Removed from Now · Letters")
+  })
+
+  it("reads in Welsh as the briefing does there (S1)", async () => {
+    const user = userEvent.setup()
+    await renderPage({
+      language: "cy",
+      scratch: createControlledScratchRepository().repository,
+    })
+    const briefing = await main().findByRole("region", { name: "Crynodeb" })
+    const count = within(briefing).getByText(/tynnwyd 1/).textContent
+    const [publishDraft] = main().getAllByRole("button", {
+      name: "Cyhoeddi'r drafft hwn…",
+    })
+    if (!publishDraft) throw new Error("Missing publish trigger")
+    await user.click(publishDraft)
+    const summary = await screen.findByRole("region", {
+      name: "Newidiadau i'w cyhoeddi",
+    })
+    expect(summary.textContent).toContain(count)
+    expect(summary).toHaveTextContent("Tynnwyd o Nawr · Letters")
+  })
+
+  it("claims no changes where only Last updated changed (S3)", async () => {
+    const { open } = await review({
+      draft: loaded({
+        ...DRAFT,
+        items: PUBLISHED.items,
+        roadmap: { ...PUBLISHED.roadmap, lastUpdated: "2027-03-18" },
+      }),
+    })
+    const { dialog } = await open()
+    expect(dialog.queryByRole("region", SUMMARY)).toBeNull()
+  })
+})
+
+/** What acts on the versions, at the top of the paper called `name`. */
+const versionActions = (name: string) =>
+  within(main().getByRole("region", { name }))
+    .getAllByRole("button", { name: /^(Publish this draft|Compare with)…$/ })
+    .map(({ textContent }) => textContent)
+
+describe("The top of a review (STY-303)", () => {
+  it("switches its pages by the keyboard, on tabs that keep focus (S1)", async () => {
+    const { user } = await review()
+    const tabs = () => within(main().getByRole("tablist"))
+    expect(
+      tabs()
+        .getAllByRole("tab")
+        .map(({ textContent }) => textContent),
+    ).toEqual(["Changes", "Latest draft", "Published version"])
+
+    act(() => {
+      tabs().getByRole("tab", { selected: true }).focus()
+    })
+    for (const page of ["Latest draft", "Published version"]) {
+      await user.keyboard("{ArrowRight}{Enter}")
+      expect(main().getByRole("tab", { selected: true })).toHaveFocus()
+      expect(main().getByRole("tabpanel", { name: page })).toBeVisible()
+      expect(main().getByRole("region", { name: page })).toBeVisible()
+    }
+    await user.keyboard("{Home}{Enter}")
+    expect(main().getByRole("tab", { selected: true })).toHaveFocus()
+    expect(main().getByRole("tabpanel", { name: "Changes" })).toBeVisible()
+  })
+
+  it("publishes before it compares, above the briefing (S2)", async () => {
+    const { user } = await review()
+    const both = ["Publish this draft…", "Compare with…"]
+    expect(versionActions("Review changes")).toEqual(both)
+    await user.click(main().getByRole("tab", { name: "Latest draft" }))
+    expect(versionActions("Latest draft")).toEqual(both)
+    await user.click(main().getByRole("tab", { name: "Published version" }))
+    expect(versionActions("Published version")).toEqual(["Compare with…"])
+  })
+
+  it("keeps publishing after the words that say why where nothing differs (S2)", async () => {
+    await review({ draft: loaded({ ...DRAFT, items: PUBLISHED.items }) })
+    expect(versionActions("Review changes")).toEqual(["Compare with…"])
+    expect(main().getByRole("button", publish)).toBeVisible()
+  })
+})
+
 describe("Review changes (STY-293)", () => {
+  it("says Read only beside Copy link on a full version, and nothing on Changes (STY-305 S1, D3)", async () => {
+    matchMediaQueries(WIDER_THAN_A_PHONE)
+    const { user } = await review()
+    expect(main().queryByText("Read only")).toBeNull()
+    await user.click(main().getByRole("tab", { name: "Latest draft" }))
+    const banner = main().getByRole("region", { name: "Latest draft" })
+    expect(main().getByText("Read only")).toBeVisible()
+    expect(within(banner).queryByText("Read only")).toBeNull()
+  })
+
   it("copies the displayed save, keeps the comparison open and publishes only its reviewed pair, even with the IDs reversed", async () => {
     const { user, repository, scratch, open } = await review({
       path: DRAFT_PATH + "/compare/" + PUBLISHED_ID + "/" + DRAFT_ID,
@@ -82,7 +188,7 @@ describe("Review changes (STY-293)", () => {
     })
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
     await user.click(main().getByRole("button", { name: "Show full briefing" }))
-    await user.click(main().getByRole("button", { name: "Published version" }))
+    await user.click(main().getByRole("tab", { name: "Published version" }))
     expect(main().queryByRole("button", publish)).toBeNull()
     await user.click(
       main().getByRole("button", { name: "Copy link to this saved version" }),
@@ -90,11 +196,11 @@ describe("Review changes (STY-293)", () => {
     expect(copy).toHaveBeenCalledWith(
       expect.stringContaining("#" + DRAFT_PATH + "/snapshots/" + PUBLISHED_ID),
     )
-    await user.click(main().getByRole("button", { name: "Changes" }))
+    await user.click(main().getByRole("tab", { name: "Changes" }))
     expect(
       main().getByRole("button", { name: "Hide full briefing" }),
     ).toBeVisible()
-    await user.click(main().getByRole("button", { name: "Full draft" }))
+    await user.click(main().getByRole("tab", { name: "Latest draft" }))
     const { dialog, confirm } = await open()
     expect(dialog.getByText("Agreed at the meeting")).toBeVisible()
     expect(
@@ -158,7 +264,7 @@ describe("Review changes (STY-293)", () => {
       expect(await main().findByText(message)).toBeVisible()
       if (roadmap.draftStatus?.publication?.snapshotId === DRAFT_ID) {
         await user.click(
-          main().getByRole("button", { name: "Original publication" }),
+          main().getByRole("tab", { name: "Original publication" }),
         )
         expect(main().getByText(message)).toBeVisible()
         expect(
@@ -192,7 +298,7 @@ describe("Review changes (STY-293)", () => {
         name: "Open the reviewed draft as an earlier version",
       }),
     ).toHaveAttribute("href", DRAFT_PATH + "/snapshots/" + DRAFT_ID)
-    await user.click(main().getByRole("button", { name: "Full draft" }))
+    await user.click(main().getByRole("tab", { name: "Latest draft" }))
     expect(
       main().getByRole("region", { name: "Earlier version" }),
     ).toHaveTextContent("Carys Evans")
@@ -243,12 +349,12 @@ describe("Review changes (STY-293)", () => {
       }),
     })
     expect(main().getAllByRole("button", publish)).toHaveLength(2)
-    await user.click(main().getByRole("button", { name: "Full draft" }))
+    await user.click(main().getByRole("tab", { name: "Latest draft" }))
     expect(main().getAllByRole("button", publish)).toHaveLength(2)
   })
   it("keeps ordinary list retries after switching view in a review", async () => {
     const { user, repository, queryClient } = await review()
-    await user.click(main().getByRole("button", { name: "Full draft" }))
+    await user.click(main().getByRole("tab", { name: "Latest draft" }))
     const read = vi
       .spyOn(repository, "listRoadmaps")
       .mockRejectedValueOnce(new AppError("network"))
@@ -440,7 +546,8 @@ describe("Review changes (STY-293)", () => {
       roadmap: { ...ROADMAP, canPublish: false },
     })
     expect(main().queryByRole("button", publish)).toBeNull()
-    await user.click(main().getByRole("button", { name: "Full draft" }))
+    expect(versionActions("Review changes")).toEqual(["Compare with…"])
+    await user.click(main().getByRole("tab", { name: "Latest draft" }))
     expect(main().queryByRole("button", publish)).toBeNull()
     vi.spyOn(repository, "listRoadmaps").mockResolvedValue([
       listed(OTHER, PUBLISHED_ID),

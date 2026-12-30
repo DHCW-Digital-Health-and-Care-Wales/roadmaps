@@ -148,6 +148,8 @@ latest draft and changes the other version.
 - **D8** (owner, 2026-12-28, EPC-032 sizing): use `STY-285` for the differences
   and deliver **Marked up** from the draft first. Move S1 and S10 to `STY-286`, sharing S2,
   S7, S9 and S11 as set out in Scope. This keeps the picker separate from showing changes.
+- **D9** (owner, 2026-12-30, recorded as `STY-303` D6): **Stop comparing** moves into **Compare
+  with…**. When it is offered, and where it goes, are unchanged.
 
 ## Starting point
 

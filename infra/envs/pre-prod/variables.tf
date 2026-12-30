@@ -51,6 +51,17 @@ variable "platform_image" {
   }
 }
 
+variable "purge_image" {
+  description = "The production image, as the runbook's verified copy printed it, that the four scheduled retention purge and unread-output clean-up jobs run; the scheduled-job module holds it to this project's repository. Null until api-migrate and the platform operator module are in place."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.purge_image == null || (var.migration_image != null && var.platform_image != null)
+    error_message = "With purge_image, set migration_image and platform_image too so the database, platform subnet and platform-operator-output secret exist."
+  }
+}
+
 variable "editor_host" {
   description = "The editor's host name, with no scheme or port."
   type        = string
@@ -112,24 +123,6 @@ variable "virtual_patches" {
   description = "Emergency Cloud Armor rules, as the runbook's emergency steps write them."
   type        = list(object({ expression = string, preview = bool }))
   default     = []
-}
-
-variable "request_log_readers" {
-  description = "Who may always read the request logs. Empty while operators take time-bound grants."
-  type        = set(string)
-  default     = []
-}
-
-variable "audit_log_readers" {
-  description = "Who may always read the audit logs: `user:` or `group:` members. Empty while operators take time-bound grants."
-  type        = set(string)
-  default     = []
-  nullable    = false
-
-  validation {
-    condition     = alltrue([for member in var.audit_log_readers : can(regex("^(user|group):[^@]+@[^@]+$", member))])
-    error_message = "Name people or groups, never a whole domain, a basic role's holders or everyone."
-  }
 }
 
 variable "temporary_iap_members" {

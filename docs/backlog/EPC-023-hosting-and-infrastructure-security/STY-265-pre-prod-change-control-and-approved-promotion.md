@@ -149,26 +149,44 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   (replaced by `STY-268`'s module); `envs/pre-prod` drops `logging.admin` in `STY-267` and
   `projectIamAdmin`/`roleAdmin` in `STY-268` once those controls move; accepts `TM-63`
   residual risk of owner standing `projectIamAdmin` through `STY-269` (retired into PAM).
-- **D6** (agent, 2026-12-29; updated 2026-12-30, from `STY-121` D17 and `STY-258` D11,
-  D14, D15): extend D4's pre-real-data gate to `STY-258`'s host exception in strict order
-  — confirm host re-qualification under `STY-121` D2 (verified `gcloud`/ADC revocation,
-  host browser sign-out, private temporary directories and saved plans deleted, and staged
+- **D6** (agent, 2026-12-29; updated 2026-12-30, from `STY-121` D17, `STY-258` D11, D14,
+  D15 & `STY-261` D5): extend D4's pre-real-data gate to `STY-258` and `STY-261`'s
+  empty-project host exception in strict order — confirm host re-qualification under
+  `STY-121` D2 (verified `gcloud`/ADC revocation on pause and at `STY-261` close, host
+  browser sign-out, private temporary directories and saved plans deleted, and staged
   evidence moved off the host and deleted), take a fresh post-revocation `pre-prod`
-  inventory diff, rotate `pre-prod`'s `google-client-secret` from an isolated host after
-  revocation (Stage 4 temporarily held `roles/secretmanager.admin`, so v1 is treated as
-  exposed), and complete an independent `CHO-147` cross-scope audit-log review across the
-  continuous window from `2026-12-25` through verified revocation (initial capture by
-  `2027-01-23` before 30-day retention expires), listing every `AccessSecretVersion` on
-  `google-client-secret` by any principal across the window (reconciled against expected
-  `roadmaps` service starts) and reconciling every Cloud Run job execution's service
-  account and command.
-- **D7** (owner, 2026-12-30, from `STY-258` D15): before any real data enters `pre-prod`,
-  confirm with the platform team that: (a) no unexpected inherited ancestor
-  folder/organisation principals can read `google-client-secret` or hold IAP accessor or
-  Cloud Run invoker rights on `pre-prod`; (b) no ancestor folder/organisation IAP setting
-  enables `allowHttpOptions` while temporary IAP is active; and (c) no ancestor
+  inventory diff, rotate `pre-prod`'s `google-client-secret` once from an isolated host
+  after `STY-261` revocation (Stage 4 and Stage 5 temporarily held
+  `roles/secretmanager.admin`, so v1 is treated as exposed), and complete rolling
+  non-overlapping `CHO-147` cross-scope audit-log captures (`STY-264` by `2027-01-22`;
+  `STY-258` initial capture from `2026-12-25` by `2027-01-23`; each next capture starting
+  where the last ended no later than 29 days after the oldest uncaptured entry through
+  verified post-`STY-261` revocation; hard stop returning to the owner if any retention
+  gap opens), **plus** an explicit all-principal `audit-logs` query across the continuous
+  window (because `review_operator_audit_logs.py` excludes successful Data Access calls by
+  unrelated principals, including service accounts) reconciling every `AccessSecretVersion`
+  on `google-client-secret` and `platform-operator-output` by any principal, every Cloud
+  Run job execution's service account and command, and `STY-261`'s `bootstrap-env`
+  custom-role, log-view and bootstrap-state bucket entries.
+- **D7** (owner, 2026-12-30, from `STY-258` D15 & `STY-261` D6): before any real data
+  enters `pre-prod`, confirm with the platform team that: (a) no unexpected inherited
+  ancestor folder/organisation principals can read or add to `google-client-secret`,
+  `platform-config` or `platform-operator-output`, hold IAP accessor or Cloud Run invoker
+  rights, hold `run.jobs.run`/`run.jobs.runWithOverrides`/`run.jobs.update`, hold
+  `cloudsql.instances.restoreBackup`, hold `logging.views.access`, or (where `STY-261` S4
+  confirms `--email` capture there) hold inherited `run.executions.get`/`list` or
+  `_Required` log-read roles on `pre-prod`; (b) no ancestor folder/organisation IAP
+  setting enables `allowHttpOptions` while temporary IAP is active; and (c) no ancestor
   folder/organisation aggregated log sink copies `pre-prod` request logs out of
   `europe-west2` or to a broader reader set.
+- **D8** (owner, 2026-12-30, `STY-261` grilling R1 #1a & R2 #1a, with Opus): all `pre-prod`
+  editor work proceeds behind `STY-291` temporary IAP without waiting on `STY-310`, so
+  `STY-265` `policy-check` expects IAP enabled on both backends, invoker check on with the
+  exact IAP service-agent invoker, listed IAP accessors and `iap.googleapis.com` audit
+  config while IAP is active, the promotion pipeline preserves the live invoker mode
+  rather than hard-coding `invoker_iam_disabled = true`, and post-deploy verification does
+  not rely on an unauthenticated HTTP probe (automated IAP settings checks remain gated on
+  `STY-121` D7 at `STY-265` grilling).
 
 ## Out of scope
 

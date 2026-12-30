@@ -19,11 +19,7 @@ interface SegmentedChoice<T extends string> {
 export interface SegmentedSwitchProps<T extends string> {
   /** The group's accessible name. */
   label: string
-  choices: readonly [
-    SegmentedChoice<T>,
-    SegmentedChoice<T>,
-    ...SegmentedChoice<T>[],
-  ]
+  choices: readonly [SegmentedChoice<T>, SegmentedChoice<T>]
   /** The choice in use: its button is pressed. */
   value: T
   onChoose: (value: T) => void
@@ -72,11 +68,11 @@ function hasStacked(group: HTMLElement): boolean {
 }
 
 /**
- * A group of joined buttons, the choice in use pressed (`aria-pressed`): the view of
+ * A group of two joined buttons, the choice in use pressed (`aria-pressed`): the view of
  * a roadmap's items (STY-067) and of the roadmap list (STY-196). Each keeps focus as it
  * is pressed. Where the two don't fit side by side, as at 320px in Welsh, the second
  * wraps under the first and both take the full width, joined top to bottom, so the page
- * never scrolls sideways. For three choices, wrap the labels within a single row.
+ * never scrolls sideways.
  */
 export function SegmentedSwitch<T extends string>({
   label,
@@ -94,7 +90,6 @@ export function SegmentedSwitch<T extends string>({
     hasStacked,
     false,
   )
-  const multiple = choices.length > 2
   const layout = stacked ? "stacked" : "row"
   const holderJoinClasses = JOINED_HOLDER_CLASSES[layout]
   const buttonJoin = JOINED_BUTTON_EDGE[layout]
@@ -103,46 +98,31 @@ export function SegmentedSwitch<T extends string>({
       ref={groupRef}
       role="group"
       aria-label={label}
-      className={cn(
-        "flex w-fit max-w-full",
-        !multiple && "flex-wrap",
-        className,
-      )}
+      className={cn("flex w-fit max-w-full flex-wrap", className)}
     >
-      {choices.map((choice, index) => {
-        const end = index === 0 ? 0 : index === choices.length - 1 ? 1 : null
-        return (
-          <span
-            key={choice.value}
-            // Each grows to its line's width, which it fills only once the two stack.
-            className={cn(
-              holderClasses,
-              "grow",
-              multiple && "shrink",
-              end === null
-                ? "-ml-px rounded-none has-aria-pressed:after:rounded-none"
-                : holderJoinClasses[end],
-            )}
+      {choices.map((choice, index) => (
+        <span
+          key={choice.value}
+          // Each grows to its line's width, which it fills only once the two stack.
+          className={cn(holderClasses, "grow", holderJoinClasses[index])}
+        >
+          <Button
+            ref={choice.ref}
+            id={choice.id}
+            variant="toggle"
+            size={size}
+            join={buttonJoin[index]}
+            aria-pressed={value === choice.value}
+            className="w-full"
+            onClick={() => {
+              onChoose(choice.value)
+            }}
           >
-            <Button
-              ref={choice.ref}
-              id={choice.id}
-              variant="toggle"
-              size={size}
-              wrap={multiple}
-              join={end === null ? "both" : buttonJoin[end]}
-              aria-pressed={value === choice.value}
-              className="w-full"
-              onClick={() => {
-                onChoose(choice.value)
-              }}
-            >
-              {choice.icon}
-              {choice.label}
-            </Button>
-          </span>
-        )
-      })}
+            {choice.icon}
+            {choice.label}
+          </Button>
+        </span>
+      ))}
     </div>
   )
 }

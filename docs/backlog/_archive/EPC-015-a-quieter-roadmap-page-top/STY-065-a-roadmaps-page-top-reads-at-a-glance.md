@@ -189,6 +189,8 @@ when it shows, then the placement links, as they are drawn
   narrower than 768px the row of Add an item and "Jump to" gains its button
   ([STY-067](../EPC-016-a-roadmaps-items-at-a-glance/STY-067-a-compact-view-of-a-roadmaps-items.md)
   D5). Changes: S1, S6, S7 and S10, once STY-067 is delivered.
+- **D15** (owner, 2026-12-30, recorded as `STY-306` D2): **More** becomes **Manage**, its word always showing, never
+  "…". Changes S5 and S7 for its name only.
 
 ## Starting point
 

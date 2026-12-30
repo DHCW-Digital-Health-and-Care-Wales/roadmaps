@@ -148,6 +148,8 @@ export class FakeApi {
   private signIns = 0
   /** Extra older snapshots appended to the NHS Wales App's read-only history stub (`STY-188`). */
   private extraSnapshots = 0
+  /** Items the NHS Wales App's shared draft removes besides the seed's one (`STY-304`). */
+  private extraRemovals = 0
   /** Per-slug read-only stub override for `GET …/scratch` (`STY-218` S4, S8). */
   private readonly scratchOverrides = new Map<string, ScratchOverride>()
   /** Tenant-collection read dispatch table, keyed by route segment. */
@@ -318,6 +320,14 @@ export class FakeApi {
    */
   moreSnapshots(count: number): void {
     this.extraSnapshots = Math.max(0, count)
+  }
+
+  /**
+   * Has the NHS Wales App's shared draft remove `count` more of the published version's
+   * items (`STY-304` S2). Read-only stub: nothing is written.
+   */
+  moreRemovals(count: number): void {
+    this.extraRemovals = count
   }
 
   /**
@@ -529,6 +539,7 @@ export class FakeApi {
         readRoadmapSnapshotDetail(
           this.roadmaps,
           this.extraSnapshots,
+          this.extraRemovals,
           roadmapId,
           snapshotId,
         ),

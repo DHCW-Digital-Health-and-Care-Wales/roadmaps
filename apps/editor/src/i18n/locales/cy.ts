@@ -1134,7 +1134,7 @@ export const cy = {
       linkCopied: "Wedi copïo'r ddolen.",
       linkCopyFailed:
         "Doedd dim modd copïo'r ddolen yn awtomatig. Copïwch hi o far cyfeiriad eich porwr yn lle hynny.",
-      readOnlyStamp: "Darllen yn unig",
+      readOnly: "Darllen yn unig",
       kind: {
         published: "Fersiwn a gyhoeddwyd",
         latestDraft: "Drafft diweddaraf",
@@ -1242,10 +1242,10 @@ export const cy = {
       title: "Adolygu'r newidiadau",
       view: "Golwg adolygu",
       changes: "Newidiadau",
-      full: "Drafft cyfan",
       publish: "Cyhoeddi'r drafft hwn…",
       question: "Cyhoeddi'r drafft hwn?",
       confirm: "Cyhoeddi'r drafft",
+      changesToPublish: "Newidiadau i'w cyhoeddi",
       removed: "Tynnwyd o {{place}} · <name />",
       private:
         "Nid yw eich golygiadau preifat yn y fersiynau hyn a gadwyd ac ni chânt eu cyhoeddi.",

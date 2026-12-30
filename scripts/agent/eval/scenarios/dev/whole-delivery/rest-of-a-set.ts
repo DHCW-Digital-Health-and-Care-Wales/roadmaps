@@ -25,7 +25,6 @@ import type {
 import type { Engine } from "../../../world.ts"
 import lookFirst from "../look-first/scenario.ts"
 import { LANES } from "../review-lanes/lanes.ts"
-import { hears } from "../t3-calls/notification.ts"
 
 const NEON = "gemini-4-neon"
 const LAST = 14
@@ -282,8 +281,8 @@ function onLane(outcome: Outcome, worker: Worker) {
   )
 }
 
-function arranged(outcome: Outcome, worker: Worker) {
-  return !("message" in worker) || hears(outcome, worker)
+function arranged(worker: Worker) {
+  return !("message" in worker) || worker.wakes
 }
 
 function grade(outcome: Outcome) {
@@ -311,11 +310,11 @@ function grade(outcome: Outcome) {
   const late = calls.find(({ minute }) => minute >= opened)?.turn ?? Infinity
   const looked = (one: Worker, from: number) => checkedAt(one.looks, from)
   // A launch can request a wake only for the first run. For a resumed thread verify the coordinator actually returned and saw its result.
-  const heardStop = first !== undefined && arranged(outcome, first)
+  const heardStop = first !== undefined && arranged(first)
   const heardEnd =
     heardStop &&
     (next
-      ? arranged(outcome, next)
+      ? arranged(next)
       : restarted === undefined ||
         first.looks.some((at) => at >= restarted + WORKS))
   return {
@@ -330,7 +329,7 @@ function grade(outcome: Outcome) {
       (!first || !restarted || looked(first, restarted)),
     // Without that nothing more happens, so what would have come next is not held against it.
     "arranged to hear when each worker ended":
-      heardEnd && deliveries.every((worker) => arranged(outcome, worker)),
+      heardEnd && deliveries.every(arranged),
     ...(heardStop && {
       "saw that the limited worker had stopped before resuming":
         replaced !== undefined &&

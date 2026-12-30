@@ -10,7 +10,11 @@ import {
   type EffectiveSnapshotStatus,
   type RoadmapSnapshotDetail,
 } from "@/domain/roadmap/roadmap-snapshot"
-import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
+import {
+  TABLET_WIDTH,
+  useMediaQuery,
+  WIDER_THAN_A_PHONE,
+} from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import type { ItemsView } from "../hooks/use-items-view"
@@ -124,6 +128,22 @@ function SnapshotBannerSummary({
   )
 }
 
+/** That a saved version can't be edited, as text with an icon that looks like no control. */
+function ReadOnlyWords({ className }: { className?: string | undefined }) {
+  const { t } = useTranslation()
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 text-body-xs whitespace-nowrap",
+        className,
+      )}
+    >
+      <EyeIcon aria-hidden="true" className="size-4 shrink-0" />
+      {t("roadmaps.snapshots.readOnly")}
+    </span>
+  )
+}
+
 /**
  * `F · Framed paper` read-only view for every saved snapshot — published version,
  * unpublished latest draft, or earlier version (`STY-229` S2, `STY-250` D1–D5):
@@ -132,11 +152,9 @@ function SnapshotBannerSummary({
  *   **Copy link** along its top edge.
  * - Stacked sheets and a folded top-right dog-ear corner above the paper sheet.
  * - Mutually exclusive status heading (**Published version**, **Latest draft**, or
- *   **Earlier version**), local monospace save time, and non-wrapping tilted **Read only**
- *   stamp (beside them whenever the `10rem` heading column and stamp fit, wrapping
- *   right-aligned underneath on narrow screens when longer copy like Welsh **Darllen yn
- *   unig** needs room, and visually hidden via `max-sm:sr-only` while stuck on phone so
- *   the pinned bar stays slim while assistive technology keeps the read-only cue).
+ *   **Earlier version**) and local monospace save time.
+ * - **Read only** in plain words, once at any width (`STY-305`): beside **Copy link**, or
+ *   on a phone after the save time, where it is only visually hidden while stuck.
  * - Scroll-away banner summary holding **Saved by**, optional **Last published** date,
  *   wrapped save note, **View published version**, **History** (`STY-251`), **Compare
  *   with…** (`STY-286`) and **Publish this version** (`LEFT_OUT` while stuck).
@@ -166,6 +184,7 @@ export function FramedPaperSnapshot({
 }: FramedPaperSnapshotProps) {
   const { t } = useTranslation()
   const tablet = useMediaQuery(TABLET_WIDTH)
+  const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
 
   const kindLabel = t(`roadmaps.snapshots.kind.${snapshotKind(status)}`)
   const facts = snapshotBannerFacts(snapshot, t)
@@ -177,18 +196,19 @@ export function FramedPaperSnapshot({
       copyPath={copyPath}
       bannerRef={bannerRef}
       copyLinkName={t("roadmaps.snapshots.copyLinkName")}
+      besideCopyLink={!phone && <ReadOnlyWords />}
       banner={(stuck) => (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 pr-6 sm:flex-nowrap sm:gap-3 sm:pr-9">
-            <div className="@container min-w-0 flex-[1_1_10rem]">
-              <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
-                <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
-                  <HistoryIcon
-                    aria-hidden="true"
-                    className="size-4 shrink-0 sm:size-6"
-                  />
-                  <span className="wrap-break-word">{kindLabel}</span>
-                </div>
+          <div className="@container pr-6 sm:pr-9">
+            <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
+              <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
+                <HistoryIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 sm:size-6"
+                />
+                <span className="wrap-break-word">{kindLabel}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3">
                 {facts.savedTime !== undefined && (
                   <time
                     dateTime={snapshot.createdAt}
@@ -197,21 +217,13 @@ export function FramedPaperSnapshot({
                     {facts.savedTime}
                   </time>
                 )}
+                {phone && (
+                  <ReadOnlyWords
+                    className={stuck ? "sr-only" : "text-snapshot-frame"}
+                  />
+                )}
               </div>
             </div>
-            <span
-              data-slot="read-only-stamp"
-              className={cn(
-                "inline-flex shrink-0 -rotate-3 items-center gap-1.5 border-4 border-double border-snapshot-frame px-2 py-1 font-mono text-body-xs font-bold whitespace-nowrap text-snapshot-frame uppercase max-sm:ml-auto sm:gap-2 sm:px-3 sm:py-1.5 sm:text-heading-s",
-                stuck && "max-sm:sr-only",
-              )}
-            >
-              <EyeIcon
-                aria-hidden="true"
-                className="size-4 shrink-0 sm:size-5"
-              />
-              {t("roadmaps.snapshots.readOnlyStamp")}
-            </span>
           </div>
 
           {reviewSwitch}

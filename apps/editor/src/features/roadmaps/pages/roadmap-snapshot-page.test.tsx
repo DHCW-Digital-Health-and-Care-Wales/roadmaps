@@ -23,7 +23,7 @@ import {
   createTestAssignmentsRepository,
 } from "@/features/assignments/testing/test-assignments"
 import { AppError } from "@/lib/errors"
-import { TABLET_WIDTH } from "@/lib/use-media-query"
+import { TABLET_WIDTH, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
@@ -217,9 +217,6 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
         .getByRole("main")
         .querySelector('[data-slot="framed-paper-snapshot"]'),
     ).not.toBeNull()
-    expect(
-      screen.getByRole("main").querySelector('[data-slot="read-only-stamp"]'),
-    ).toHaveTextContent("Read only")
     expect(main().getByText("18 November 2026, 14:20")).toBeInTheDocument()
     expect(main().getByText("Saved by Rhys Pritchard")).toBeInTheDocument()
     expect(
@@ -384,9 +381,7 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
           .getByRole("main")
           .querySelector('[data-slot="framed-paper-snapshot"]'),
       ).not.toBeNull()
-      expect(
-        screen.getByRole("main").querySelector('[data-slot="read-only-stamp"]'),
-      ).toHaveTextContent("Read only")
+      expect(main().getByText("Read only")).toBeInTheDocument()
       expect(within(banner).queryByText("View only")).toBeNull()
       for (const absent of absentHeadings) {
         expect(within(banner).queryByText(absent)).toBeNull()
@@ -680,6 +675,36 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     ).toBeInTheDocument()
     expect(main().queryByText("Loading saved version…")).toBeNull()
   })
+
+  it.each([
+    { width: "a phone", queries: [], inBanner: true },
+    { width: "a wider screen", queries: [WIDER_THAN_A_PHONE], inBanner: false },
+  ])(
+    "says Read only once on $width, in the banner only on a phone (STY-305 S1–S3)",
+    async ({ queries, inBanner }) => {
+      matchMediaQueries(...queries)
+      await renderWithProviders({
+        path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${SNAP_V1}`,
+        authMode: "api",
+        authState: apiConnected(createTestApiSession()),
+        roadmaps: [ROADMAP],
+        snapshotsRepositoryFor: () =>
+          makeSnapshotsRepo(() =>
+            Promise.resolve({
+              status: "loaded",
+              snapshot: makeSnapshotDetail(),
+            }),
+          ),
+      })
+
+      const banner = await main().findByRole("region", {
+        name: "Published version",
+      })
+      const words = main().getByText("Read only")
+      expect(banner.contains(words)).toBe(inBanner)
+      expect(pinnedHeader()).toContainElement(words)
+    },
+  )
 
   it("renders natural Welsh (cy) copy on framed paper", async () => {
     await renderWithProviders({

@@ -30,6 +30,8 @@ export interface FramedPaperProps {
   /** Copy link's accessible name, starting with its visible label. */
   copyLinkName: string
   copyPath?: string | undefined
+  /** Words about the whole paper, beside Copy link. */
+  besideCopyLink?: ReactNode
   /**
    * Given, the header pins as soon as its slim form fits, so that the controls it keeps
    * never leave the screen: what in that form can change its height, bar the plum
@@ -54,6 +56,7 @@ export function FramedPaper({
   bannerRef,
   copyLinkName,
   copyPath,
+  besideCopyLink,
   slimContent,
   banner,
   children,
@@ -102,11 +105,14 @@ export function FramedPaper({
                 <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
                 {t("roadmaps.snapshots.backToDraft")}
               </Link>
-              <CopySnapshotLinkButton
-                copied={copyLink.feedback?.kind === "copied"}
-                name={copyLinkName}
-                onCopy={copyLink.copy}
-              />
+              <div className="flex items-center gap-4">
+                {besideCopyLink}
+                <CopySnapshotLinkButton
+                  copied={copyLink.feedback?.kind === "copied"}
+                  name={copyLinkName}
+                  onCopy={copyLink.copy}
+                />
+              </div>
               <CopySnapshotLinkStatus
                 feedback={copyLink.feedback}
                 message={copyLink.message}

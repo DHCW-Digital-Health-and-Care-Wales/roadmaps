@@ -54,9 +54,9 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   both the banner and the **Version history** panel. Keep the plum frame, stacked sheets,
   folded corner, save time, **Back to shared draft** and **Copy link** pinned
   while scrolling; author text, inline notices and everything below the
-  banner's dotted line scroll out of view on all widths. STY-305 replaces the
-  tilted **Read only** stamp with plain words beside **Copy link**, or after the
-  save time on a phone. In a review, STY-308 pins less.
+  banner's dotted line scroll out of view on all widths. **Read only**
+  is plain words beside **Copy link**, or after the save time on a phone (STY-305,
+  replacing a tilted stamp). In a review, STY-308 pins less.
 
 ## Readers and where they are
 

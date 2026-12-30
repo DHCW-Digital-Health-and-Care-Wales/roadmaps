@@ -128,8 +128,10 @@ describe("Review changes (STY-293)", () => {
       }),
     })
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+    expect(main().queryByText("Read only")).toBeNull()
     await user.click(main().getByRole("button", { name: "Show full briefing" }))
     await user.click(main().getByRole("button", { name: "Published version" }))
+    expect(main().getByText("Read only")).toBeVisible()
     expect(main().queryByRole("button", publish)).toBeNull()
     await user.click(
       main().getByRole("button", { name: "Copy link to this saved version" }),

@@ -43,8 +43,14 @@ function restOf(target: Element, top: number): number {
 
 /** `rest`, or as far down as the page scrolls where that is short of it. */
 function reachable(rest: number): number {
+  return Math.min(rest, endOfPage())
+}
+
+/** How far down the page scrolls. */
+function endOfPage(): number {
   const { scrollHeight, clientHeight } = document.documentElement
-  return Math.min(rest, scrollHeight - clientHeight)
+  // Unlike `clientHeight`, `innerHeight` grows as a phone's browser puts its bars away.
+  return Math.max(0, scrollHeight - Math.max(clientHeight, window.innerHeight))
 }
 
 /**
@@ -157,10 +163,7 @@ export function lookAfter(last: Look): Look {
 
 /** Whether the page is at its end by being scrolled: one that fits the window never is. */
 function scrolledToEnd(): boolean {
-  const { scrollHeight } = document.documentElement
-  // Unlike `clientHeight`, it grows as a phone's browser puts its own bars away.
-  const foot = window.scrollY + window.innerHeight
-  return window.scrollY > 0 && foot + LEEWAY >= scrollHeight
+  return window.scrollY > 0 && window.scrollY + LEEWAY >= endOfPage()
 }
 
 /** Whether any of the element with `id` shows below the pinned header. */

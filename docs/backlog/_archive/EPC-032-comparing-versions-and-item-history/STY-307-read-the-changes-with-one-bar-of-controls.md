@@ -129,7 +129,7 @@ For STY-308, under `apps/editor/src/features/roadmaps/comparison/`:
 | --- | --- |
 | S3 | `roadmap-comparison-page.test.tsx` (one bar in the header, none where the versions are the same or differ only in **Last updated**, and no **Show what's the same** where nothing is). Its place under the briefing is STY-308's |
 | S4 | `roadmap-comparison-page.test.tsx` (what **View** holds and is called, what was chosen as the bar opens out, and focus from one form to the other), `review-header.spec.ts` (one row at 320 px, and the full bar, pinned at its own height, as the navigation narrows), `accessibility.spec.ts` (by the keyboard, and the open menu in both themes) |
-| S6 | `roadmap-comparison-page.test.tsx` (the end of the page, a step there, a page that fits the window, an end that comes to the reader, and one reached as the window settles at a new height or a phone's browser hides its bar), `review-header.spec.ts` (the end of a real page, at 320 × 940 px, where the last change can't reach the header), `accessibility.spec.ts` (the same place in the other view) |
+| S6 | `roadmap-comparison-page.test.tsx` (the end of the page, a step there, a page that fits the window, an end that comes to the reader, and one reached as the window settles at a new height or a phone's browser hides its bar, where a step keeps its count too), `review-header.spec.ts` (the end of a real page, at 320 × 940 px, where the last change can't reach the header), `accessibility.spec.ts` (the same place in the other view) |
 | S8 | `review-header.spec.ts` and `accessibility.spec.ts` (Welsh at 320 px); observed run: eight widths from 320 to 1280 px in both languages, pinned and not, and the navigation dragged from 256 to 400 px and back |
 
 ### Observations
@@ -137,4 +137,6 @@ For STY-308, under `apps/editor/src/features/roadmaps/comparison/`:
 - **Twice the text size no longer scrolls the page sideways** at 768 or 1024 px, which STY-303 noted.
   At 320 px it still does, by up to 33 px, as other pages do (the roadmap list by 178 in Welsh). It
   has no defect of its own: WCAG asks for each size alone (1.4.4, 1.4.10), not for both at once.
+- **A scroll within a few frames of a resize can be put back** at the change being read, as before this
+  story: `DEF-090`.
 - [experiment:timely-startup-checks] 2026-12-30 STY-307/review-rounds counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's four launched together and were read together a little after three minutes, across a compaction of the session; round 2's two at three minutes | none, every worker had started | STY-307 Delivery

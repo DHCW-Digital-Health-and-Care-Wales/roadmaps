@@ -6,7 +6,8 @@
 // it survives forced colours and never hides `focus-visible:focus-fill`; `data-active:`
 // text or background on the tab itself would sort after the fill and beat it. The panel,
 // a tab stop in Base UI, takes `focus-visible:focus-ring`. An inactive panel is unmounted
-// unless a caller passes `keepMounted`.
+// unless a caller passes `keepMounted`. `TabsList` adds `layout="equal"`: on a phone, tabs
+// of one width on one row, whose labels may take two lines (STY-303).
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cn } from "@/lib/utils"
 
@@ -20,12 +21,17 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
   )
 }
 
-function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
+function TabsList({
+  className,
+  layout = "wrap",
+  ...props
+}: TabsPrimitive.List.Props & { layout?: "wrap" | "equal" }) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
+      data-layout={layout}
       className={cn(
-        "flex flex-wrap border-b border-border sm:gap-1",
+        "group/tabs-list flex flex-wrap border-b border-border data-[layout=equal]:max-sm:flex-nowrap sm:gap-1",
         className,
       )}
       {...props}
@@ -38,7 +44,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-10 shrink-0 items-center justify-center px-1.5 text-body-xs font-bold whitespace-nowrap text-foreground outline-none select-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-4 after:border-primary after:opacity-0 hover:bg-muted focus-visible:focus-fill focus-visible:after:border-focus-foreground sm:px-4 sm:text-body data-active:after:opacity-100",
+        "relative inline-flex h-10 shrink-0 items-center justify-center px-1.5 text-body-xs font-bold whitespace-nowrap text-foreground outline-none select-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-4 after:border-primary after:opacity-0 hover:bg-muted focus-visible:focus-fill focus-visible:after:border-focus-foreground max-sm:group-data-[layout=equal]/tabs-list:h-auto max-sm:group-data-[layout=equal]/tabs-list:min-h-10 max-sm:group-data-[layout=equal]/tabs-list:min-w-0 max-sm:group-data-[layout=equal]/tabs-list:flex-1 max-sm:group-data-[layout=equal]/tabs-list:px-0.5 max-sm:group-data-[layout=equal]/tabs-list:py-1.5 max-sm:group-data-[layout=equal]/tabs-list:whitespace-normal sm:px-4 sm:text-body data-active:after:opacity-100",
         className,
       )}
       {...props}

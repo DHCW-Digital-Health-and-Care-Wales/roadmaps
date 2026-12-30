@@ -41,3 +41,5 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   test's few rows and takes seconds there.
 - **A new read of `change_summaries` widens what a manual redaction must rewrite**: extend
   ADR-015 _STY-281_ and _STY-288 amendments_ to the rows it opens.
+- **The tabs of a review, and what acts on its versions, are described in `STY-303`**, _Contract for
+  dependents_. In a test, reach a page by its `tab`: its name is also a badge's and a heading's.

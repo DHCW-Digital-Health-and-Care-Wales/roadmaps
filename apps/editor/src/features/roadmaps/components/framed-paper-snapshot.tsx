@@ -25,7 +25,7 @@ import {
   type SnapshotBannerFacts,
 } from "../snapshot-banner-facts"
 import { ContentText } from "./content-text"
-import { FramedPaper } from "./framed-paper"
+import { FramedPaper, type ReviewTabs } from "./framed-paper"
 import { PlacementJumpRow } from "./placement-jump-row"
 import { ProductDetails } from "./product-details"
 import { RefreshButton } from "./refresh-button"
@@ -48,10 +48,8 @@ export interface FramedPaperSnapshotProps {
   onOpenHistory?: ((from: HTMLElement | null) => void) | undefined
   /** Actions for this save or reviewed pair. */
   actions: ReactNode
-  /** A review already offers the other version in its view switch. */
-  reviewing?: boolean | undefined
-  /** Changes and the two full views. */
-  reviewSwitch?: ReactNode
+  /** Given on a review, which offers the other version among them. */
+  tabs?: ReviewTabs | undefined
   /** The individual save's address when the page URL points to the pair. */
   copyPath?: string | undefined
   /** Omitted when no placements show (an empty snapshot): hides the whole jump row, including the phone view switch. */
@@ -174,8 +172,7 @@ export function FramedPaperSnapshot({
   onRefresh,
   onOpenHistory,
   actions,
-  reviewing,
-  reviewSwitch,
+  tabs,
   copyPath,
   navigation,
   itemsView,
@@ -194,12 +191,14 @@ export function FramedPaperSnapshot({
       roadmapId={roadmapId}
       label={kindLabel}
       copyPath={copyPath}
+      tabs={tabs}
       bannerRef={bannerRef}
       copyLinkName={t("roadmaps.snapshots.copyLinkName")}
       besideCopyLink={!phone && <ReadOnlyWords />}
       banner={(stuck) => (
         <>
-          <div className="@container pr-6 sm:pr-9">
+          {/* Clear of the folded corner, unless a review's tabs come first. */}
+          <div className="@container first:pr-6 sm:first:pr-9">
             <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
               <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
                 <HistoryIcon
@@ -226,13 +225,12 @@ export function FramedPaperSnapshot({
             </div>
           </div>
 
-          {reviewSwitch}
           <SnapshotBannerSummary
             roadmapId={roadmapId}
             stuck={stuck}
             facts={facts}
             otherPublishedSnapshotId={
-              reviewing ? null : status.otherPublishedSnapshotId
+              tabs ? null : status.otherPublishedSnapshotId
             }
             onOpenHistory={onOpenHistory}
             actions={actions}

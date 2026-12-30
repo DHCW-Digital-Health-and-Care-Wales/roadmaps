@@ -8,10 +8,15 @@ import { compareVersions } from "@/domain/roadmap/compare-versions"
 import { publicationState, type Roadmap } from "@/domain/roadmap/roadmap"
 import { resolveSnapshotStatus } from "@/domain/roadmap/roadmap-snapshot"
 
+import {
+  CompareWith,
+  type CompareWithProps,
+} from "../../comparison/compare-with"
+import { VersionActions } from "../../comparison/comparison-banner"
 import { versionAsRead } from "../../comparison/version-kinds"
 import { comparedVersions } from "../../comparison/compared-versions"
+import type { ReviewPage } from "../../components/framed-paper"
 import { PublishVersionButton } from "../../components/publish-version-button"
-import { SegmentedSwitch } from "../../components/segmented-switch"
 import { countChanges } from "../../editing/pending-changes"
 import { usePendingChanges } from "../../editing/pending-changes-context"
 import { PublishVersionDialog } from "../../editing/publish-version-dialog"
@@ -29,9 +34,11 @@ import {
   type LoadedComparisonViewProps,
 } from "./loaded-comparison-view"
 
-type PairProps = LoadedComparisonViewProps & { startedFrom: ComparisonStart }
+type PairProps = Omit<LoadedComparisonViewProps, "actions"> & {
+  startedFrom: ComparisonStart
+  compareWith: CompareWithProps
+}
 type Version = PairProps["versions"][number]
-type View = "changes" | "draft" | "baseline"
 
 /** The route keys this component by both saves. Once recognised, keep their roles
  * for reading even when the live publication or the latest draft moves on. */
@@ -62,6 +69,7 @@ export function ComparedPair(props: Omit<PairProps, "comparison">) {
       <LoadedComparisonView
         {...props}
         comparison={comparison}
+        actions={<CompareWith {...props.compareWith} />}
         notice={startedFrom === "draft" && <LinkedPairRecovery {...props} />}
       />
     )
@@ -127,14 +135,13 @@ function DraftReview({
     roadmapQuery,
     listProblem,
     startedFrom,
-    actions,
-    stop,
+    compareWith,
   } = props
   const { t } = useTranslation()
   const router = useRouter()
   const [refreshCount, setRefreshCount] = useState(0)
   const [publishedHere, setPublishedHere] = useState(false)
-  const [view, setView] = useState<View>("changes")
+  const [view, setView] = useState<ReviewPage>("changes")
   const positionRef = useRef(0)
   const switchedRef = useRef(false)
   const selectedRef = useRef<HTMLButtonElement>(null)
@@ -188,7 +195,7 @@ function DraftReview({
     })
     void baseline.query.refetch()
   }
-  const choose = (next: View) => {
+  const choose = (next: ReviewPage) => {
     if (next === view) return
     if (view === "changes") positionRef.current = window.scrollY
     switchedRef.current = true
@@ -202,35 +209,19 @@ function DraftReview({
     })
     selectedRef.current?.focus({ preventScroll: true })
   }, [view])
-  const controls = (
-    <SegmentedSwitch<View>
-      size="sm"
-      label={t("roadmaps.review.view")}
-      value={view}
-      onChoose={choose}
-      choices={[
-        {
-          value: "changes",
-          label: t("roadmaps.review.changes"),
-          ref: view === "changes" ? selectedRef : null,
-        },
-        {
-          value: "draft",
-          label: t("roadmaps.review.full"),
-          ref: view === "draft" ? selectedRef : null,
-        },
-        {
-          value: "baseline",
-          label: t(
-            current?.publication?.snapshotId === baseline.snapshot.id
-              ? "roadmaps.snapshots.kind.published"
-              : "roadmaps.review.original",
-          ),
-          ref: view === "baseline" ? selectedRef : null,
-        },
-      ]}
-    />
-  )
+  const tabs = {
+    labels: {
+      changes: t("roadmaps.review.changes"),
+      draft: t("roadmaps.snapshots.kind.latestDraft"),
+      baseline: t(
+        current?.publication?.snapshotId === baseline.snapshot.id
+          ? "roadmaps.snapshots.kind.published"
+          : "roadmaps.review.original",
+      ),
+    },
+    onChoose: choose,
+    openTabRef: selectedRef,
+  }
   const identical = props.comparison.lastUpdated?.kind === "same"
   const publish = state.canOpen && view !== "baseline" && (
     <PublishVersionButton
@@ -238,6 +229,13 @@ function DraftReview({
       quiet={identical}
       pending={state.pending}
       onPublish={state.ask}
+    />
+  )
+  const actions = (
+    <CompareWith
+      {...compareWith}
+      // Back to shared draft goes to the same place.
+      stop={startedFrom === "draft" ? undefined : compareWith.stop}
     />
   )
   const links = tenantLinks(tenantSlug)
@@ -297,9 +295,8 @@ function DraftReview({
       <Activity mode={view === "changes" ? "visible" : "hidden"}>
         <LoadedComparisonView
           {...props}
-          stop={startedFrom === "draft" ? null : stop}
-          reviewing
-          reviewSwitch={view === "changes" ? controls : null}
+          tabs={{ ...tabs, open: "changes" }}
+          actions={actions}
           publish={publish}
           notice={view === "changes" ? notice : null}
         />
@@ -316,14 +313,12 @@ function DraftReview({
             fetching={roadmapQuery.isFetching || full.query.isFetching}
             onRefresh={refresh}
             bannerRef={bannerRef}
-            reviewing
-            reviewSwitch={controls}
+            tabs={{ ...tabs, open: view }}
             actions={
-              <>
-                {actions}
-                {startedFrom === "savedVersion" && stop}
+              <VersionActions>
                 {publish}
-              </>
+                {actions}
+              </VersionActions>
             }
             copyPath={
               router.buildLocation(links.snapshot(roadmap.id, full.snapshot.id))

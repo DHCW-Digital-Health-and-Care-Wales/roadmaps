@@ -1254,7 +1254,6 @@ export const en = {
       title: "Review changes",
       view: "Review view",
       changes: "Changes",
-      full: "Full draft",
       publish: "Publish this draft…",
       question: "Publish this draft?",
       confirm: "Publish draft",

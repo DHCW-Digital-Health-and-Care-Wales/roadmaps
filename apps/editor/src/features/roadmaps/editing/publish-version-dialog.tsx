@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router"
 import { InfoIcon, RotateCwIcon, TriangleAlertIcon } from "lucide-react"
-import { use, useRef } from "react"
+import { use, useId, useRef } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { actionLinkClasses } from "@/components/layout/text-link-classes"
@@ -14,17 +14,20 @@ import {
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
-  DialogBody,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
+  DialogTextBody,
   DialogTitle,
 } from "@/components/ui/dialog"
+import type { VersionComparison } from "@/domain/roadmap/compare-versions"
 import type { RoadmapSnapshotDetail } from "@/domain/roadmap/roadmap-snapshot"
 import { formatCalendarDate } from "@/i18n"
 import { cn } from "@/lib/utils"
 
+import { briefingOf } from "../comparison/briefing"
+import { BriefingSummary } from "../comparison/briefing-summary"
 import { ContentText } from "../components/content-text"
 import { SnapshotSavedLine } from "../components/snapshot-saved-line"
 import { formatTimestampDate } from "../format-timestamp-date"
@@ -36,13 +39,18 @@ import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { snapshotBannerFacts } from "../snapshot-banner-facts"
 import { PublicationSessionRecheck } from "./publication-session-recheck"
+import { useFocusInSight } from "./use-focus-in-sight"
 import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
 import { useRecordReturnToSave } from "./use-snapshot-return"
 import type { SnapshotPublicationReviewState } from "./use-snapshot-publication-review"
 
 export interface PublishVersionDialogProps {
   roadmapId: string
-  baseline?: RoadmapSnapshotDetail
+  /** The reviewed pair, where the draft is published from its review. */
+  review?: {
+    readonly baseline: RoadmapSnapshotDetail
+    readonly comparison: VersionComparison
+  }
   snapshot: RoadmapSnapshotDetail
   state: SnapshotPublicationReviewState
   notice: () => HTMLElement | null
@@ -63,16 +71,18 @@ export interface PublishVersionDialogProps {
  *   **Return to draft to save** / **Return to draft to retry** with no publish intent
  *   focusing the draft's split button (`D8`), or `S8` **Retry** while still permitting
  *   publication of this saved version.
- * - For a reviewed pair, closes on a changed baseline so the page can offer fresh review.
+ * - For a reviewed pair, starts with the briefing's summary and named removals
+ *   (`STY-304`) and closes on a changed baseline so the page can offer fresh review.
  *   On an individual save, handles co-lead conflicts in place.
  * - Both recheck an expired session without auto-submitting (`3R3`).
- * - Scrolls its body cleanly with pinned header/footer on desktop and 375 px phone,
- *   starts keyboard focus on **Cancel**, and restores focus to the trigger (or banner
+ * - Scrolls its body between the header and footer on a wider screen and as one piece on
+ *   a phone, starts keyboard focus on **Cancel** (or, too long to show it with a summary
+ *   of changes, on the heading: `STY-304` D3), and restores focus to the trigger (or banner
  *   fallback if the trigger unmounted) on dismissal.
  */
 export function PublishVersionDialog({
   roadmapId,
-  baseline,
+  review,
   snapshot,
   state,
   notice,
@@ -83,7 +93,11 @@ export function PublishVersionDialog({
   const links = useWorkspaceLinks()
   const tenantSlug = use(RoadmapScopeContext)
   const recordReturnToSave = useRecordReturnToSave(tenantSlug, roadmapId)
+  const titleId = useId()
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const focus = useFocusInSight(titleRef, cancelRef)
   const outcome = useFocusNoticeOnClose(state.open, notice)
 
   const {
@@ -103,6 +117,10 @@ export function PublishVersionDialog({
     hasActiveWriteHold,
   } = state
 
+  const baseline = review?.baseline
+  // Without a change to name there is nothing to summarise, as in the briefing.
+  const summarised =
+    review !== undefined && review.comparison.changes.length > 0
   const precision = baseline && snapshotTimePrecisions([snapshot, baseline])
   const savedTime = formatSnapshotTime(
     snapshot.createdAt,
@@ -209,14 +227,22 @@ export function PublishVersionDialog({
       <DialogContent
         closeLabel={t("common.close")}
         closeDisabled={pending}
-        initialFocus={cancelRef}
+        ref={summarised ? focus.watch : undefined}
+        initialFocus={summarised ? focus.initialFocus : cancelRef}
         finalFocus={restoreFocus}
       >
         <DialogHeader>
-          <DialogTitle>{question}</DialogTitle>
+          <DialogTitle ref={titleRef} id={titleId} tabIndex={-1}>
+            {question}
+          </DialogTitle>
         </DialogHeader>
 
-        <DialogBody>
+        <DialogTextBody ref={bodyRef} aria-labelledby={titleId}>
+          {/* First, since a long save note would push it off a small screen (`STY-304` S2). */}
+          {summarised && !isAlreadyPublished && (
+            <ChangesGoingLive comparison={review.comparison} />
+          )}
+
           <ChosenSave
             snapshot={snapshot}
             baseline={baseline}
@@ -387,7 +413,7 @@ export function PublishVersionDialog({
             recheck={baseline && recheck === "rechecked" ? "idle" : recheck}
             onRetryRecheck={state.retryRecheck}
           />
-        </DialogBody>
+        </DialogTextBody>
 
         <DialogFooter>
           {isAlreadyPublished ? (
@@ -419,6 +445,23 @@ export function PublishVersionDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** The briefing's count of changes and named removals, repeated (`STY-304` S1). */
+function ChangesGoingLive({ comparison }: { comparison: VersionComparison }) {
+  const { t } = useTranslation()
+  const headingId = useId()
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="flex flex-col gap-1.5 text-body text-foreground"
+    >
+      <h3 id={headingId} className="font-bold text-snapshot-frame">
+        {t("roadmaps.review.goingLive")}
+      </h3>
+      <BriefingSummary briefing={briefingOf(comparison)} showRemovals />
+    </section>
   )
 }
 

@@ -70,6 +70,59 @@ async function review(options: Parameters<typeof renderPage>[0] = {}) {
   return { ...page, user, scratch, trigger, open }
 }
 
+const SUMMARY = { name: "Changes going live" }
+
+describe("The summary in the confirmation (STY-304)", () => {
+  it.each(["Changes", "Full draft"])(
+    "repeats the briefing's count and named removals, opened from %s (S1)",
+    async (view) => {
+      const { user, open } = await review()
+      const briefing = main().getByRole("region", { name: "Briefing" })
+      const count = within(briefing).getByText(/1 removed/).textContent
+      await user.click(main().getByRole("button", { name: view }))
+      const { dialog } = await open()
+      const summary = dialog.getByRole("region", SUMMARY)
+      expect(summary.textContent).toContain(count)
+      expect(summary).toHaveTextContent("Removed from Now · Letters")
+    },
+  )
+
+  it("reads in Welsh as the briefing does there (S1)", async () => {
+    const user = userEvent.setup()
+    await renderPage({
+      language: "cy",
+      scratch: createControlledScratchRepository().repository,
+    })
+    const briefing = await main().findByRole("region", { name: "Crynodeb" })
+    const count = within(briefing).getByText(/tynnwyd 1/).textContent
+    const [publishDraft] = main().getAllByRole("button", {
+      name: "Cyhoeddi'r drafft hwn…",
+    })
+    if (!publishDraft) throw new Error("Missing publish trigger")
+    await user.click(publishDraft)
+    const summary = await screen.findByRole("region", {
+      name: "Newidiadau sy'n mynd yn fyw",
+    })
+    expect(summary.textContent).toContain(count)
+    expect(summary).toHaveTextContent("Tynnwyd o Nawr · Letters")
+  })
+
+  it.each([
+    ["the versions are the same", PUBLISHED.roadmap.lastUpdated],
+    ["only Last updated changed", "2027-03-18"],
+  ])("claims no changes where %s (S3)", async (_, lastUpdated) => {
+    const { open } = await review({
+      draft: loaded({
+        ...DRAFT,
+        items: PUBLISHED.items,
+        roadmap: { ...PUBLISHED.roadmap, lastUpdated },
+      }),
+    })
+    const { dialog } = await open()
+    expect(dialog.queryByRole("region", SUMMARY)).toBeNull()
+  })
+})
+
 describe("Review changes (STY-293)", () => {
   it("copies the displayed save, keeps the comparison open and publishes only its reviewed pair, even with the IDs reversed", async () => {
     const { user, repository, scratch, open } = await review({

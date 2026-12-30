@@ -1,9 +1,9 @@
 # STY-304: See what publishing would change before confirming it
 
-- **Status**: Proposed — the owner agreed it on 30 December 2026
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: EPC-027-editor-roadmap-editing-on-the-api
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §Publication, ADR-019
 - **Delivered**: _(PR link in merge history)_
@@ -54,7 +54,7 @@ same, or only a changed **Last updated** date
 ## Decisions
 
 - **D1** (owner, 2026-12-30,
-  [question 6](../../analysis/review-changes-header-ux-analysis.md#outcome)): the confirmation
+  [question 6](../../../analysis/review-changes-header-ux-analysis.md#outcome)): the confirmation
   repeats the briefing's summary and named removals.
 - **D2** (agent, 2026-12-30): a delivery of its own, ahead of STY-303, over a part of it, so
   that publishing never sits above the briefing on a phone without the removals in the
@@ -63,6 +63,9 @@ same, or only a changed **Last updated** date
   exception to STY-293 S3. Focusing **Cancel** either scrolls past the removals or leaves focus out
   of sight, against STY-293 S6. Pinning the buttons on a phone was rejected, since every dialog
   shares that part.
+- **D4** (agent, 2026-12-30): the summary comes first in the confirmation. The prototype puts it
+  last, under the save and what it replaces, where a long save note or a short window pushes it out
+  of sight, against S2.
 
 ## Starting point
 
@@ -76,3 +79,31 @@ Audited at `b2965dd5e`.
 ## Out of scope
 
 - **The full briefing in the confirmation**: it is one step back, on **Changes**.
+
+## Delivery
+
+### Departures
+
+None. A warning that arrives later can push **Cancel** out of sight after focus has started there.
+Focus then goes to the heading (S2, D3), unless the person has moved it or scrolled.
+
+### Contract for dependents
+
+- `BriefingSummary` (`features/roadmaps/comparison/`) is the count and the named removals, on
+  **Changes** and in the confirmation. A change to the briefing's words reaches both.
+- `PublishVersionDialog` takes the reviewed pair as `review`. Without it, or with no change to name,
+  there is no summary and focus starts on **Cancel** as before (S3).
+- Its text is now a named stop for the keyboard wherever it scrolls on its own, for every version
+  it confirms, since a long summary or note may hold nothing else to focus.
+- The API-mode fake's `moreRemovals(count)` has the draft remove more items.
+- New Welsh to review: _Newidiadau sy'n mynd yn fyw_, from the prototype.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `roadmap-comparison-review.test.tsx` (the summary from either view, and in Welsh) |
+| S2 | `publish-confirmation.spec.ts` (phone, wider screen and a late warning) |
+| S3 | `roadmap-comparison-review.test.tsx` (no change, or only the date), `roadmap-snapshot-page-publishing.test.tsx` (one version, with no pair to compare) |
+| S4 | `roadmap-comparison-review.test.tsx` (withholds publication after the opening check finds a change) |

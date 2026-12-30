@@ -14,6 +14,7 @@ import {
   DEFAULT_PUBLISHED_AT,
   DHCW_ORGANISATIONS,
   GARETH,
+  moreRemovedItems,
   NHS_WALES_APP,
   NHS_WALES_APP_DRAFT_SNAPSHOT,
   NHS_WALES_APP_EARLIER_SNAPSHOT,
@@ -481,11 +482,13 @@ export function readProductDetailsHistory(
 /**
  * Single-snapshot read stub (`GET …/snapshots/{snapshotId}`, STY-184, STY-229): serves
  * schema-validated older, published, latest-draft, unreadable (`409`) and not-found
- * (`404`) responses for accessibility and screenshot runs. Read-only: zero writes.
+ * (`404`) responses for accessibility and screenshot runs. The shared draft removes
+ * `extraRemovals` items besides the seed's one. Read-only: zero writes.
  */
 export function readRoadmapSnapshotDetail(
   roadmaps: readonly RoadmapResponse[],
   extraSnapshots: number,
+  extraRemovals: number,
   roadmapId: string,
   snapshotId: string,
 ): unknown {
@@ -503,7 +506,7 @@ export function readRoadmapSnapshotDetail(
   const beforeDraft =
     snapshotId === NHS_WALES_APP_PUBLISHED_SNAPSHOT && !meta.isLatestDraft
   const nhsWalesAppItems = beforeDraft
-    ? NHS_WALES_APP_PUBLISHED_ITEMS
+    ? [...NHS_WALES_APP_PUBLISHED_ITEMS, ...moreRemovedItems(extraRemovals)]
     : NHS_WALES_APP_ITEMS
   const rawItems = roadmapId === NHS_WALES_APP ? nhsWalesAppItems : []
   const snapshotItems = rawItems.map(asSaved)

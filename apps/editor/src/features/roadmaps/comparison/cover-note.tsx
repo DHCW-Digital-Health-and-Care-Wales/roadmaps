@@ -12,7 +12,7 @@ import { ContentText } from "../components/content-text"
 import { usePageHref } from "../navigation/use-page-href"
 import { jumpTargetName } from "../placement-navigation/jump-targets"
 import { type Briefing, briefingOf } from "./briefing"
-import { briefingLine } from "./briefing-line"
+import { BriefingSummary } from "./briefing-summary"
 import { EditedFields } from "./edited-fields"
 import type { ChangeJump } from "./use-change-jump"
 
@@ -24,7 +24,7 @@ type GoTo = ChangeJump["goTo"]
  */
 export function CoverNote({
   comparison,
-  showRemovals,
+  showRemovals = false,
   goTo,
 }: {
   showRemovals?: boolean
@@ -55,24 +55,10 @@ export function CoverNote({
             </DisclosureTrigger>
           </div>
         </div>
-        <p className="max-w-120">{briefingLine(briefing, t)}</p>
-        {showRemovals &&
-          !open &&
-          briefing.removed.map(({ item }) => (
-            <p key={item.id} className="max-w-120 wrap-anywhere">
-              <Trans
-                i18nKey="roadmaps.review.removed"
-                values={{ place: jumpTargetName(item.placement, t) }}
-                components={{
-                  name: (
-                    <strong>
-                      <ContentText value={item.title} />
-                    </strong>
-                  ),
-                }}
-              />
-            </p>
-          ))}
+        <BriefingSummary
+          briefing={briefing}
+          showRemovals={showRemovals && !open}
+        />
         <CollapsibleContent>
           <FullBriefing briefing={briefing} goTo={goTo} />
         </CollapsibleContent>

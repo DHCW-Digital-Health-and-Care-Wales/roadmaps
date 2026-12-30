@@ -655,7 +655,11 @@ describe("stepping through the changes (STY-287)", () => {
   /** Gives the page a layout, which jsdom has none of, in a window `height` tall. */
   function layOut({ height = 768 } = {}) {
     let scrollY = 0
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(height)
+    let tall = height
+    let browserBar = 0
+    vi.spyOn(window, "innerHeight", "get").mockImplementation(
+      () => tall - browserBar,
+    )
     vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY)
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
       function (this: Element) {
@@ -666,7 +670,9 @@ describe("stepping through the changes (STY-287)", () => {
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
       () => foot + document.documentElement.clientHeight,
     )
-    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(height)
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(
+      () => tall,
+    )
     const nextFrames = () =>
       act(async () => {
         await new Promise((drawn) => requestAnimationFrame(drawn))
@@ -700,12 +706,28 @@ describe("stepping through the changes (STY-287)", () => {
       fireEvent(window, new Event("resize"))
       await nextFrames()
     }
+    /** Grows it as far, and scrolls to the end before the page settles at that height. */
+    const growAndScroll = async (by: number) => {
+      tall += by
+      fireEvent(window, new Event("resize"))
+      await nextFrames()
+      foot -= by
+      await scrollThrough(foot)
+    }
     /** Makes the page `by` shorter, as folding part of it away does. */
     const shortenPage = async (by: number) => {
       foot -= by
       await scrollThrough(scrollY)
     }
+    /** Shows a phone browser's own bar, or hides it, which leaves the layout alone. */
+    const setBrowserBar = async (tall: number) => {
+      browserBar = tall
+      fireEvent(window, new Event("resize"))
+      await nextFrames()
+    }
     return {
+      setBrowserBar,
+      growAndScroll,
       growWindow,
       shortenPage,
       nextFrames,
@@ -846,6 +868,29 @@ describe("stepping through the changes (STY-287)", () => {
     expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
   })
 
+  it("counts the last change where a phone's browser says its bar has gone only after the scroll to the end (STY-307 S6)", async () => {
+    const { scrollThrough, setBrowserBar } = layOut({ height: 1600 })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await setBrowserBar(56)
+    await scrollThrough(FOOT - 100, FOOT)
+    expect(main().getByText("Change 5 of 7")).toBeInTheDocument()
+    await setBrowserBar(0)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+  })
+
+  it("counts the last change the reader scrolls to as the window is still settling at a new height (STY-307 S6)", async () => {
+    const { growAndScroll, nextFrames, scrollThrough } = layOut({
+      height: 1600,
+    })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT - 100)
+    await growAndScroll(10)
+    await nextFrames()
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+  })
+
   it("starts above the first change where the whole page shows at once (STY-307 S6)", async () => {
     const { growWindow } = layOut({ height: 8000 })
     await renderPage({ draft: loaded(EDITED) })
@@ -855,18 +900,21 @@ describe("stepping through the changes (STY-287)", () => {
     expect(button("Next change")).toHaveAttribute("aria-disabled", "false")
   })
 
-  it.each(["growWindow", "shortenPage"] as const)(
-    "counts no change the reader hasn't scrolled to as the page's end comes to them: %s (STY-307 S6)",
-    async (bringEnd) => {
+  it.each([
+    { bringEnd: "growWindow", where: "where they are", end: 300 },
+    { bringEnd: "shortenPage", where: "above where they were", end: 200 },
+  ] as const)(
+    "counts no change the reader hasn't scrolled to as the page's end comes $where: $bringEnd (STY-307 S6)",
+    async ({ bringEnd, end }) => {
       const page = layOut({ height: 8000 })
       await renderPage({ draft: loaded(EDITED) })
       await findBanner()
       await page.scrollThrough(300)
-      await page[bringEnd](FOOT - 200)
-      expect(window.scrollY).toBe(200)
+      await page[bringEnd](FOOT - end)
+      expect(window.scrollY).toBe(end)
       expect(main().getByText("7 changes")).toBeInTheDocument()
 
-      await page.scrollThrough(100, 200)
+      await page.scrollThrough(100, end)
       expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
     },
   )

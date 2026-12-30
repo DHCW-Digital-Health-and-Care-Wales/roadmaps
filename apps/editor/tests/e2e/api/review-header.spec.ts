@@ -42,7 +42,8 @@ test("on the narrowest phone, its tabs are equal and on one row, its buttons sha
 }) => {
   api.signIn()
   api.draftAhead("nhs-wales-app")
-  await page.setViewportSize({ width: 320, height: 812 })
+  // Tall enough that the last change can't reach the pinned header.
+  await page.setViewportSize({ width: 320, height: 940 })
   const { main, top, tabs, publish, compare } = await openReview(page)
 
   const [first, ...others] = await boxesOf(...tabs)

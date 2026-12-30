@@ -19,6 +19,8 @@ import {
   drawnAs,
   keepInView,
   LEEWAY,
+  type Look,
+  lookAfter,
   restWithinReach,
 } from "./change-positions"
 import { useFocusAcrossLayouts } from "./use-focus-across-layouts"
@@ -138,8 +140,7 @@ export function useChangeJump(
     drawnRef.current = drawnAs(place.id, 0)
   }, [layout, place.id])
   const settlingRef = useRef<Settling | null>(null)
-  /** Where the page was when last looked at. */
-  const lookedAtRef = useRef(0)
+  const lookRef = useRef<Look>({ scrollY: 0, length: 0, goingDown: false })
   // Before the effects that move the page: they read what this one gives focus back to.
   const { inViewRef, contentProps } = useFocusAcrossLayouts(
     layout,
@@ -194,8 +195,7 @@ export function useChangeJump(
       return true
     }
     const follow = (queue: () => void) => {
-      const movedDown = window.scrollY > lookedAtRef.current
-      lookedAtRef.current = window.scrollY
+      const { goingDown } = (lookRef.current = lookAfter(lookRef.current))
       if (settle()) {
         queue()
         return
@@ -224,7 +224,7 @@ export function useChangeJump(
         }
       }
       heldRef.current = null
-      const id = changeReadAt(changes, top, place.id, movedDown)
+      const id = changeReadAt(changes, top, place.id, goingDown)
       setPlace((current) =>
         current.id === id ? current : { id, by: "reading" },
       )

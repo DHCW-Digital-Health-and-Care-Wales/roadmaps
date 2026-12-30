@@ -136,7 +136,7 @@ and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
     [STY-190](../../EPC-026-roadmaps-lists-and-versioned-api/STY-190-restore-shared-draft-to-a-previous-snapshot.md)
     (`Placeholder`).
   - Background polling and live co-lead draft-update awareness while idle:
-    [STY-191](../../EPC-027-editor-roadmap-editing-on-the-api/STY-191-background-polling-and-live-co-lead-draft-update-awareness.md)
+    [STY-191](../../EPC-033-automatic-editor-refresh/STY-191-keep-the-open-roadmap-current.md)
     (`Placeholder`).
   - Side-by-side snapshot/change comparisons and `change_summaries` history drill-down:
     [STY-192](../../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md)

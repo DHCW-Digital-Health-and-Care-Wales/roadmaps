@@ -57,23 +57,52 @@
         container: editor / inline-size;
         margin: auto;
       }
+      #preview {
+        overflow-x: auto;
+        width: 100%;
+      }
+      #demo {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
       #demo.phone {
         max-width: 390px;
       }
-      #demo.phone #sidebar,
+      #demo.desktop {
+        width: 1360px;
+      }
+      #simulation {
+        margin-bottom: 12px;
+      }
+      #simulation [hidden],
+      #study [hidden] {
+        display: none;
+      }
+      #simulation button {
+        cursor: pointer;
+      }
+      #study #zoom-label {
+        flex: 0 1 130px;
+      }
+      #study #size-label {
+        flex-basis: 150px;
+      }
+      #study {
+        column-gap: 12px;
+      }
       #demo:not(.editing) #app-entry [data-cue="private"],
       #demo.editing #app-entry [data-cue="unpublishedDraft"],
       #demo.published #app-entry [data-cue="unpublishedDraft"] {
         display: none;
       }
-      #demo:not(.phone) [data-slot="sheet-trigger"] {
+      #demo [data-slot="sheet-trigger"] {
         display: none;
       }
-      @media (max-width: 1023px) {
+      @container editor (width < 64rem) {
         #sidebar {
           display: none;
         }
-        #demo:not(.phone) [data-slot="sheet-trigger"] {
+        #demo [data-slot="sheet-trigger"] {
           display: inline-flex;
         }
       }
@@ -95,17 +124,8 @@
         background: transparent;
       }
 
-      @media (max-width: 480px) {
-        #size {
-          display: none;
-        }
-      }
       #scene {
         min-width: 0;
-      }
-      #study button[aria-pressed="true"] {
-        background: var(--primary);
-        color: var(--primary-foreground);
       }
       #study select,
       #study button {
@@ -138,10 +158,31 @@
         </select></label
       >
       <label>Approach<select id="approach"></select></label>
-      <button type="button" id="size" aria-pressed="false">Phone view</button>
+      <label id="size-label"
+        >Viewport<select id="size">
+          <option value="auto">This device</option>
+          <option value="desktop">Desktop · 1360 px</option>
+          <option value="phone">Phone · 390 px</option>
+        </select></label
+      >
+      <label id="zoom-label" hidden
+        >Zoom<select id="zoom">
+          <option value="fit">Fit to width</option>
+          <option value="0.5">50%</option>
+          <option value="0.75">75%</option>
+          <option value="1">100%</option>
+        </select></label
+      >
       <button type="button" id="reset">Start again</button>
       <p id="note"></p>
     </div>
+    <div id="simulation"></div>
+    <div
+      id="preview"
+      role="region"
+      aria-label="Editor preview"
+      tabindex="0"
+    ></div>
     <div id="demo">
       <div
         class="flex"
@@ -1173,7 +1214,8 @@
         <div data-cards></div>
       </div>
     </section>`
-        const find = (selector) => root.querySelector(selector)
+        const find = (selector) =>
+          root.querySelector(selector) ?? simulation.querySelector(selector)
         const timeline = find("[data-timeline]")
         const time = find("#recovery-time")
         const play = find("[data-play]")
@@ -1295,12 +1337,12 @@
           if (step === 3) showStep(0)
           play.textContent = "Pause"
           timer = setInterval(() => {
-            if (!timeline.isConnected || !root.contains(timeline))
-              return pause()
+            if (!timeline.isConnected) return pause()
             if (step === 2) pause()
             showStep(step + 1)
           }, 3500)
         }
+        simulation.replaceChildren(timeline)
         showView(true)
         showStep(0)
         return pause
@@ -1319,7 +1361,12 @@
           "Send SMS and app notifications 7 days and 24 hours before outpatient appointments."
         const newer =
           "Send SMS and app notifications 5 days and 24 hours before outpatient appointments."
-        const el = (key) => root.querySelector('[data-edit="' + key + '"]')
+        const el = (key) => {
+          const selector = '[data-edit="' + key + '"]'
+          return (
+            root.querySelector(selector) ?? simulation.querySelector(selector)
+          )
+        }
         const input =
           "w-full min-w-0 rounded-none border-2 border-input bg-background p-2 text-body text-foreground outline-none focus-visible:focus-ring"
         const button = (id, label, primary = false, small = false) =>
@@ -1411,6 +1458,7 @@
           panel = el("panel"),
           board = el("board"),
           demo = el("demo")
+        simulation.replaceChildren(demo)
         const scenario = el("scenario")
         let arrived = false,
           clash = false,
@@ -1616,6 +1664,7 @@
         demo.classList.toggle("editing", !!j)
         document.querySelector("#note").textContent = choices[j][i][1]
         count(false)
+        simulation.replaceChildren()
         scene.replaceChildren()
         cleanup = (j ? mountEditing : mountRecovery)(scene, i)
       }
@@ -1628,12 +1677,30 @@
         approach.selectedIndex = journey.selectedIndex ? 2 : 0
         run()
       }
+      const preview = document.querySelector("#preview")
+      const simulation = document.querySelector("#simulation")
       const size = document.querySelector("#size")
-      size.onclick = () =>
-        size.setAttribute(
-          "aria-pressed",
-          String(demo.classList.toggle("phone")),
-        )
+      const zoom = document.querySelector("#zoom")
+      preview.append(demo)
+      function fit() {
+        const desktop = size.value === "desktop"
+        demo.classList.toggle("desktop", desktop)
+        demo.classList.toggle("phone", size.value === "phone")
+        document.querySelector("#zoom-label").hidden = !desktop
+        const scale =
+          zoom.value === "fit"
+            ? Math.min(1, preview.clientWidth / 1360)
+            : Number(zoom.value)
+        demo.style.zoom = desktop ? scale : 1
+      }
+      size.onchange = () => {
+        zoom.value = "fit"
+        fit()
+        preview.scrollLeft = 0
+      }
+      zoom.onchange = fit
+      new ResizeObserver(fit).observe(preview)
+      fit()
       journey.onchange = choose
       approach.onchange = run
       document.querySelector("#reset").onclick = run

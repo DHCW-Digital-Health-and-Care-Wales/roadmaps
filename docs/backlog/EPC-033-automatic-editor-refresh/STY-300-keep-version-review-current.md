@@ -5,7 +5,7 @@
 - **Area**: Features/UI + i18n (en + cy)
 - **Epic**: [EPC-033-automatic-editor-refresh](README.md)
 - **Depends on**: STY-296 (hard)
-- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-019
+- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
 
 ## Summary
 

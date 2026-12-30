@@ -267,7 +267,7 @@ and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
     [STY-189](../EPC-027-editor-roadmap-editing-on-the-api/STY-189-editor-roadmap-list-and-sidebar-draft-and-scratch-cues.md),
     [STY-219](../EPC-027-editor-roadmap-editing-on-the-api/STY-219-find-private-edits-and-unpublished-drafts-in-navigation.md)),
     drafting `Placeholder`s
-    ([STY-191](../../EPC-027-editor-roadmap-editing-on-the-api/STY-191-background-polling-and-live-co-lead-draft-update-awareness.md),
+    ([STY-191](../../EPC-033-automatic-editor-refresh/STY-191-keep-the-open-roadmap-current.md),
     [STY-192](../../EPC-027-editor-roadmap-editing-on-the-api/STY-192-side-by-side-snapshot-comparison-and-change-summary-history.md),
     [STY-195](../../EPC-027-editor-roadmap-editing-on-the-api/STY-195-cross-roadmap-save-all-with-batch-reference.md))
     and

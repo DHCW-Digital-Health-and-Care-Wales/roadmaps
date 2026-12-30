@@ -14,9 +14,11 @@ are open for discussion. No change to Sheets, the public site or stored data.
 
 ## Try the two decisions
 
-Open the standalone page locally. Each scenario has three approaches. **Phone
-view** narrows the example on a larger screen. The grey controls simulate
-events. The surrounding editor and unrelated actions are static. The examples
+Open the standalone page locally. Each scenario has three approaches. On a phone,
+choose **Viewport → Desktop** to fit the full desktop layout. Increase
+**Zoom** and swipe across the preview for a closer look. On a wider screen,
+choose **Phone** to see the narrow layout. The grey controls simulate events.
+The surrounding editor and unrelated actions are static. The examples
 use English and the [drafting sample](roadmap-drafting-and-publishing-ux-sample-world.md)
 at two separate moments. They run in memory and contact no server.
 
@@ -70,7 +72,9 @@ to the **shared draft**. It does not merge two private copies.
 
 - [GitLab](https://docs.gitlab.com/administration/polling/) checks changing
   resources on different schedules. Its [frontend guidance](https://docs.gitlab.com/development/fe_guide/performance/)
-  restricts polling to active tabs. Its [ETag design](https://docs.gitlab.com/development/polling/)
+  restricts polling to active tabs. GitLab uses a regular interval set by its
+  server. Our API does not set a polling interval, so the proposal below
+  spaces out client attempts after failures. [GitLab’s ETag design](https://docs.gitlab.com/development/polling/)
   illustrates why the cost of an unchanged answer matters.
 - [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)
   and [SWR](https://swr.vercel.app/docs/revalidation) keep cached results visible
@@ -101,7 +105,8 @@ Propose an owner-approved exception for passive checks. Carry their purpose
 through query, repository and HTTP client to the API, for example with a
 GET-only header that can only **suppress** activity. Include retries, dependent
 reads and session rechecks caused by a poll. Preserve authentication, tenant
-policy and expiry. Keep the editor clock in step. Decide explicitly how to treat user-initiated navigation sharing an
+policy and expiry. Keep the editor clock in step. Decide explicitly how
+to treat user-initiated navigation sharing an
 in-flight passive read. A dedicated non-touching probe alone still leaves the
 follow-up GETs. Record the ADR decision and review the session threat model
 before enabling periodic requests.

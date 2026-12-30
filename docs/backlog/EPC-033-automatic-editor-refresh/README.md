@@ -87,7 +87,11 @@ each check. Retire each manual path with its safe replacement.
 ## Sequencing
 
 Start with STY-295 and prove the shared behaviour on Roadmaps in STY-296.
-Then STY-297, STY-298, STY-300 and STY-301 can proceed independently.
+Limit the first automatic checks to the Roadmaps route, including its
+navigation. Ignore late answers after leaving it. Each later slice
+enables navigation checks on its routes only once every consumer of the
+shared list there can safely handle an update. STY-302 covers remaining routes.
+After STY-296, STY-297, STY-298, STY-300 and STY-301 can proceed independently.
 Shape STY-191 and STY-299 together before enabling automatic changes on a
 writable roadmap. STY-302 can start its audit early and closes the remaining
 paths after the other slices. Split further at grilling if needed.

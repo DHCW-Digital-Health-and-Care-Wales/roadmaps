@@ -16,7 +16,7 @@ import { fitsOnStrip } from "./strip-room"
  * What of a `TwoBarPaper` pins as the page scrolls: the strip, and never more than one row
  * under it.
  */
-export interface TwoBars {
+interface TwoBars {
   readonly strip: PinnedBand
   /** What `fitsOnStrip` measures. */
   readonly stripRowRef: RefObject<HTMLDivElement | null>
@@ -68,7 +68,7 @@ export function useTwoBars({
     tabsBand,
     readingBar: {
       band: bar,
-      roomForFullBar: !tabs || !pinning || stripHoldsTabs,
+      mayBeFull: !tabs || !pinning || stripHoldsTabs,
       tabs,
       offersPages: tabs !== undefined && !stripHoldsTabs && bar.stuck,
     },

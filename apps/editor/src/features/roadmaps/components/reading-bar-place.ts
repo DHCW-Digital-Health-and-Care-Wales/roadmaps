@@ -6,8 +6,12 @@ import type { ReviewTabs } from "./review-tabs"
 
 export interface ReadingBarPlace {
   readonly band: PinnedBand
-  /** Whether the bar may take its full form, where that fits. */
-  readonly roomForFullBar: boolean
+  /**
+   * Whether the bar may take its full form, where that fits: not where its menu is, once
+   * it pins, what offers the pages.
+   */
+  readonly mayBeFull: boolean
+  /** Given whether or not the bar offers them, as one chosen from it may open later. */
   readonly tabs: ReviewTabs | undefined
   /** Whether the bar is what offers the review's pages, while its `tabs` are off screen. */
   readonly offersPages: boolean

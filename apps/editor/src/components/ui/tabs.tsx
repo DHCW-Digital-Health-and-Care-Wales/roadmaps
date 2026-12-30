@@ -9,7 +9,9 @@
 // unless a caller passes `keepMounted`. `TabsList` adds `layout="equal"`: on a phone, tabs
 // of one width on one row, whose labels may take two lines (STY-303). `layout="frame"` is
 // for the framed paper's plum strip, as `Button`'s `frame` variant is: in its colours, with
-// no hairline, and no taller than the buttons beside them (STY-308).
+// no hairline, and no taller than the buttons beside them (STY-308). `UnseenTabs`
+// (two-bar-paper.tsx) measures a copy of its labels, so keep the padding, gap and type there
+// the same as here.
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cn } from "@/lib/utils"
 

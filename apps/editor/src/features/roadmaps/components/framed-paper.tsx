@@ -32,7 +32,7 @@ export interface FramedPaperProps extends PaperStripProps {
  * (`FramedPaperSnapshot`): the strip, then stacked sheets, a dog-ear corner and the
  * `banner`, which pin to the top of the screen as one block and end at the dotted line.
  * `children` is the rest of the paper, which scrolls away. A comparison, and either of
- * its versions in full, is on `TwoBarPaper`.
+ * a review's versions in full, is on `TwoBarPaper`.
  */
 export function FramedPaper({
   label,

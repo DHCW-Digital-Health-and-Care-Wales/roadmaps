@@ -9,8 +9,9 @@ import {
 import { expect, test } from "./fixtures/test"
 
 // Where a review puts its tabs, buttons and reading bar, and what of them stays as the page
-// scrolls, which jsdom cannot lay out (STY-303, STY-307, STY-308). What they do is held by roadmap-comparison-review.test.tsx,
-// compare-with.test.tsx and roadmap-comparison-page.test.tsx.
+// scrolls, which jsdom cannot lay out (STY-303, STY-307, STY-308). What they do is held by
+// roadmap-comparison-review.test.tsx, compare-with.test.tsx and
+// roadmap-comparison-page.test.tsx, but for the pages in View, offered only once it pins.
 
 const PAGES = [
   "Newidiadau",
@@ -42,7 +43,7 @@ test("on the narrowest phone, its tabs are equal and on one row, its buttons sha
 }) => {
   api.signIn()
   api.draftAhead("nhs-wales-app")
-  // Tall enough that the last change can't reach the pinned header.
+  // Tall enough that the last change can't reach the pinned bars.
   await page.setViewportSize({ width: 320, height: 940 })
   const { main, tabs, publish, compare } = await openReview(page)
 
@@ -156,15 +157,14 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
 }) => {
   api.signIn()
   api.draftAhead("nhs-wales-app")
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 1280, height: 700 })
   const { main } = await openReview(page)
   const slot = (name: string) => main.locator(`[data-slot="${name}"]`)
+  const pinned = main.locator('[data-stuck="true"]').filter({ visible: true })
   /** What is pinned: the strip and `row` alone, meeting, in just the room kept clear. */
   const expectPinned = (row: string) =>
     expect(async () => {
-      const pinned = main
-        .locator('[data-stuck="true"]')
-        .filter({ visible: true })
       await expect(pinned).toHaveCount(2)
       const [strip, under] = await boxesOf(
         pinned.and(slot("paper-strip")),
@@ -198,7 +198,22 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
   const view = main.getByRole("button", { name: "Golwg: Wedi'u marcio" })
   await expect(view).toBeFocused()
   await expectPinned("reading-bar")
+
+  // From there the keyboard goes on up the page, though that lets the bar go.
+  const briefing = main.getByRole("button", { name: "Dangos y crynodeb llawn" })
+  await page.keyboard.press("Shift+Tab")
+  await expect(pinned.and(slot("reading-bar"))).toHaveCount(0)
+  await expect(briefing).toBeFocused()
+
+  // The bar pins after one jump past it from well above, and lets go after one back.
+  await page.keyboard.press("Enter")
   await scrollTo(0)
+  await expect(slot("reading-bar")).not.toBeInViewport()
+  await scrollTo(2500)
+  await expectPinned("reading-bar")
+  await scrollTo(0)
+  await expect(pinned).toHaveCount(0)
+
   const next = main.getByRole("button", { name: "Y newid nesaf" })
   await next.click()
   await next.click()
@@ -214,6 +229,17 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
       await expectPinned("reading-bar")
     }).toPass()
   await expectAtSecond()
+
+  // The strip grows to say what became of the link, and the change stays clear of it.
+  const [short] = await boxesOf(slot("paper-strip"))
+  await main
+    .getByRole("button", { name: "Copïo'r ddolen i'r gymhariaeth hon" })
+    .click()
+  await expect
+    .poll(async () => (await boxesOf(slot("paper-strip")))[0].height)
+    .toBeGreaterThan(short.height)
+  await expectAtSecond()
+
   await view.press("Enter")
   await page.getByRole("menuitem", { name: PAGES[2] }).press("Enter")
 
@@ -225,7 +251,9 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
   await expectPinned("paper-tabs")
   await expect(published).toBeFocused()
 
-  // Back at the change they were at, on what chooses the page there.
+  // Back at the change they were at, on what chooses the page there, though the window has
+  // changed since.
+  await page.setViewportSize({ width: 320, height: 700 })
   await changes.press("Enter")
   await expect(view).toBeFocused()
   await expectAtSecond()

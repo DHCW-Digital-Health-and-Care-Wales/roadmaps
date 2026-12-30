@@ -29,6 +29,9 @@ export function usePageFocus(
           `[data-page="${focusedRef.current}"]`,
         )
     next?.focus({ preventScroll: true })
+    // A tab that left the strip never said it lost focus, and the reader moves on from the
+    // menu unseen from here.
+    if (inBar) focusedRef.current = null
   }, [onStrip, inBar, controlRef])
   useLayoutEffect(
     () => () => {

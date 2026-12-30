@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 
 import { PAGE_CONTAINER_WIDTH_CLASSES } from "@/components/layout/page-container"
 import type { PinnedBand } from "@/components/layout/use-pinned-band"
+import { PINNED_BAND_CLASSES } from "@/components/layout/use-pinned-header"
 import { cn } from "@/lib/utils"
 
 import { FRAME_SIDES_CLASSES } from "./paper-parts"
@@ -32,9 +33,7 @@ export function FrameBand({
           ref={bandRef}
           data-slot={slot}
           data-stuck={stuck || undefined}
-          className={cn(
-            stuck && "fixed right-0 left-(--navigation-width) z-40",
-          )}
+          className={cn(stuck && PINNED_BAND_CLASSES)}
           style={stuck ? { top } : undefined}
         >
           <div

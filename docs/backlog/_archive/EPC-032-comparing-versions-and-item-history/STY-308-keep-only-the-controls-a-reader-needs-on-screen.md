@@ -110,8 +110,8 @@ None. Choices the scenarios leave open:
   offers the pages only once it pins, as the page's own tabs are above it until then.
 - **Focus that went from a tab to View stays there** if the reader scrolls back up. Taking it back to
   the tab would move the keyboard out from under them.
-- **Copy link**'s message adds a line to the strip, 26 px, while it shows, and the page keeps clear of
-  it.
+- **Copy link**'s message makes the strip taller while it shows, by 26 px on a desktop and 46 on a
+  phone. A change the page is at rest on moves clear of it.
 
 ### Contract for dependents
 
@@ -126,6 +126,8 @@ Under `apps/editor/src/features/roadmaps/components/` unless it says otherwise:
 - **`usePinnedBand` (`components/layout/`) pins one of several bands.** A band is as tall pinned as in
   the page, so the one top inset that `scrollBetweenBars` and `useChangeJump` read is right from the
   start. `usePinnedHeader` still pins a single block that slims, and has lost `slimContent`.
+- **`useChangeJump` keeps the change at rest under the bars** as they change height, and through a new
+  window size while the comparison is hidden behind a full version, which used to lose the place.
 - **Anything that shares the strip's row is marked `STRIP_PART`**, or `fitsOnStrip` doesn't count it.
 - **`ReviewTabs.controlRef` is the control that chooses the page where the reader is**: the open tab,
   on the page or in the strip, or **View** while that offers the pages. A page just opened focuses it.
@@ -141,11 +143,14 @@ Under `apps/editor/src/features/roadmaps/components/` unless it says otherwise:
 | Scenario | Held by |
 | --- | --- |
 | S3 | `review-header.spec.ts` (the bar between the briefing and the first change), `roadmap-comparison-page.test.tsx` (none where the versions are the same or differ only in **Last updated**, and no **Show what's the same** where nothing is) |
-| S5 | `review-header.spec.ts` (the strip and one row in each form, touching and as tall as the room kept clear, **View**'s pages, a full version's tabs, and focus from tab to strip to **View** and back), `accessibility.spec.ts` (at 320 px in Welsh, when the bar pins, and every stop back up the page uncovered); observed run: Tab and Shift+Tab through both pages at six sizes, with and without motion, and the navigation dragged with focus on a tab in the strip |
-| S6 | `review-header.spec.ts` (a full version and back to the same change, from **View**), `accessibility.spec.ts` (steps, briefing links, the other view, and new sizes, each landing under the bar), `roadmap-comparison-page.test.tsx` (the count, the outline and the end of the page) |
+| S5 | `review-header.spec.ts` (the strip and one row in each form, touching and as tall as the room kept clear, **View**'s pages, a full version's tabs, one jump past the bar from well above it, and focus from tab to strip to **View**, where it stays), `accessibility.spec.ts` (at 320 px in Welsh, when the bar pins, and every stop back up the page uncovered); observed run: Tab and Shift+Tab through both pages at six sizes, with and without motion, and the navigation dragged with focus on a tab in the strip |
+| S6 | `review-header.spec.ts` (the change clear of **Copy link**'s message, and a full version and back to it, from **View**, in a window narrowed meanwhile), `accessibility.spec.ts` (steps, briefing links, the other view, and new sizes, each landing under the bar), `roadmap-comparison-page.test.tsx` (the count, the outline, the end of the page, and bars that grow and shrink) |
 | S8 | `review-header.spec.ts` and `accessibility.spec.ts` (Welsh at 320, 375 and 1280 px, and both themes); observed run: every 20 px from 320 to 1300 in both languages, on **Changes** and a full version, at the top and scrolled, with nothing sideways or cut off |
 
 ### Observations
 
+- **For about 500 px of scrolling on a phone nothing on screen switches the page**: the page's tabs have
+  gone, and the bar, whose **View** offers the others, hasn't reached the top. S5 asks for them only
+  while the bar is pinned, and the prototype does the same.
 - **At 320 px in Welsh 147 px stay pinned**, as in the prototype, since **Back to shared draft** and
   **Copy link** take a line each. That is for DEF-089, which this eases and leaves open.

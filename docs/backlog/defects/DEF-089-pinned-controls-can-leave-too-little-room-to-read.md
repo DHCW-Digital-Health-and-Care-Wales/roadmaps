@@ -11,9 +11,10 @@
 ## Summary
 
 A reader zooming in or turning a phone sideways can have little room left
-between controls that stay on screen. In a Welsh comparison at 320 × 500,
-the header alone takes 312 pixels. Making the window one pixel shorter lets
-the whole card fit. Decide when fixed controls should scroll away across the
+between controls that stay on screen. When this was raised, the header of a
+Welsh comparison at 320 × 500 took 312 pixels by itself, and making the window
+one pixel shorter let the whole card fit. STY-308 has since brought that header
+to 147. Decide when fixed controls should scroll away across the
 editor and public site, taking account of all the space they use together.
 
 ## Reproduce

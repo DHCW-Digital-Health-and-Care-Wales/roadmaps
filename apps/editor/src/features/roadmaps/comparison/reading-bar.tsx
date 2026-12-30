@@ -55,12 +55,12 @@ export interface ReadingBarProps extends ShownProps {
  * form to the other.
  */
 export function ReadingBar({ changes, jump, ...shown }: ReadingBarProps) {
-  const { band, roomForFullBar, tabs, offersPages } = useReadingBarPlace()
+  const { band, mayBeFull, tabs, offersPages } = useReadingBarPlace()
   const { sizeRef, full: fits } = useReadingBarRoom({
     hasSame: shown.same !== null,
     total: changes.length,
   })
-  const full = fits && roomForFullBar
+  const full = fits && mayBeFull
   const inUseRef = useRef<HTMLButtonElement>(null)
   const focusedRef = useRef(false)
   const menu = useMenuChoice((chosen: ViewChoice) => {

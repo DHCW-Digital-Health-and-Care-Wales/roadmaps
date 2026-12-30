@@ -964,6 +964,33 @@ describe("stepping through the changes (STY-287)", () => {
     })
   })
 
+  it("keeps the start of a change clear of bars that grow, then shrink, over it (STY-308 S6)", async () => {
+    const user = userEvent.setup()
+    const { scrollThrough, nextFrames } = layOut()
+    const { rerender } = renderHook(
+      ({ height }) => {
+        usePinnedInset("top", height, true)
+      },
+      { initialProps: { height: 105 } },
+    )
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await user.click(button("Next change"))
+    await user.click(button("Next change"))
+    await scrollThrough(startOf("change-order-now") - 105)
+    const scrollTo = vi.spyOn(window, "scrollTo")
+    // As **Copy link** saying it has copied does.
+    for (const height of [131, 105]) {
+      rerender({ height })
+      await nextFrames()
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: startOf("change-order-now") - height,
+        behavior: "instant",
+      })
+    }
+    expect(main().getByText("Change 2 of 7")).toBeInTheDocument()
+  })
+
   it("stays at the last change when the header grows and shrinks again (S4)", async () => {
     const user = userEvent.setup()
     const { nextFrames, scrollThrough } = layOut()

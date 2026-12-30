@@ -8,9 +8,12 @@ import {
   useScrolledPast,
 } from "./pinning"
 
-/** Fixed top-band positioning shared by pinned headers beside the shell navigation. */
-export const STICKY_HEADER_FIXED_CLASSES =
-  "fixed top-0 right-0 left-(--navigation-width) z-40"
+/** A band pinned across the page beside the shell navigation, wherever its `top` is. */
+export const PINNED_BAND_CLASSES =
+  "fixed right-0 left-(--navigation-width) z-40"
+
+/** A header pinned there, at the top. */
+export const STICKY_HEADER_FIXED_CLASSES = `${PINNED_BAND_CLASSES} top-0`
 
 /**
  * Shared pinning contract for a page header that sticks to the top of the viewport once

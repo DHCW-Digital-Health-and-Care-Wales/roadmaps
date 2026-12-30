@@ -40,7 +40,7 @@ export function useFocusAcrossLayouts(
   }, [top])
   return {
     inViewRef,
-    /** What the element that holds the content takes. */
+    /** What each element that holds the content takes. */
     contentProps: {
       onFocus: ({ target }: FocusEvent<HTMLElement>) => {
         idsRef.current = [target.id, changeHolding(target) ?? ""]

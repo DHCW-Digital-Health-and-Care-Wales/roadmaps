@@ -137,8 +137,13 @@ export function useChangeJump(
 
   /** The change the reader is at, if any, as the page last drew it. */
   const drawnRef = useRef<Drawn>(null)
+  const drawnForRef = useRef<string>(null)
   useLayoutEffect(() => {
-    // Not again as the bars' height changes, which a new size of window can bring: the
+    // Not again as a page hidden behind another shows once more, perhaps at a new size.
+    const drawing = `${layout} ${String(place.id)}`
+    if (drawnForRef.current === drawing) return
+    drawnForRef.current = drawing
+    // Nor as the bars' height changes, which a new size of window can bring: the
     // size it was last drawn in would be lost. `settle` measures against the bars.
     drawnRef.current = drawnAs(place.id, 0)
   }, [layout, place.id])
@@ -242,8 +247,12 @@ export function useChangeJump(
   useLayoutEffect(() => {
     const relaid = laidOutRef.current !== layout
     laidOutRef.current = layout
+    const held = heldRef.current
+    // The page is at rest there, but its bars grew over the change's start, as they do when
+    // **Copy link** says it has copied, or shrank away from it.
+    const barsResized = held?.arrived && held.top !== top
     // A new layout's bars are measured after this, so their new height comes later.
-    if (!relaid && !heldRef.current?.relaid) return
+    if (!relaid && !held?.relaid && !barsResized) return
     const target = place.id === null ? null : document.getElementById(place.id)
     const focused = inViewRef.current
     let to: number | null = null

@@ -1259,7 +1259,7 @@ export const en = {
       question: "Publish this draft?",
       confirm: "Publish draft",
       /** Heads the briefing's summary, repeated in the confirmation (`STY-304`). */
-      goingLive: "Changes going live",
+      changesToPublish: "Changes to publish",
       removed: "Removed from {{place}} · <name />",
       private:
         "Your private edits are not included in these saved versions or in publication.",

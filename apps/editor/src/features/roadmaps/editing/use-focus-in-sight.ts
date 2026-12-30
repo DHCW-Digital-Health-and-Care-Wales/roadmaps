@@ -3,9 +3,8 @@ import { type RefObject, useRef } from "react"
 /**
  * Starts a confirmation's focus on Cancel, or on its heading where the confirmation is too
  * long for the screen to show Cancel from its top: focusing Cancel there would scroll past
- * what the confirmation says (STY-304 D3). A warning that arrives later, or a window made
- * smaller, can push Cancel out of sight too, so focus still on it goes to the heading then,
- * unless the person has scrolled.
+ * what the confirmation says (STY-304 D3). A notice that comes or goes as it opens changes
+ * which of them that is, so focus follows it until the person moves it or scrolls.
  */
 export function useFocusInSight(
   headingRef: RefObject<HTMLElement | null>,
@@ -13,14 +12,16 @@ export function useFocusInSight(
 ) {
   const popupRef = useRef<HTMLElement>(null)
 
-  const inSight = () => {
+  const focusInSight = () => {
     const popup = popupRef.current
     const cancel = cancelRef.current
-    if (!popup || !cancel) return cancel
-    return cancel.getBoundingClientRect().bottom >
+    if (!popup || !cancel) return
+    const cut =
+      cancel.getBoundingClientRect().bottom >
       popup.getBoundingClientRect().bottom
-      ? headingRef.current
-      : cancel
+    const target = cut ? headingRef.current : cancel
+    if (target !== document.activeElement)
+      target?.focus({ preventScroll: true })
   }
 
   /** The popup's `ref`. */
@@ -28,8 +29,10 @@ export function useFocusInSight(
     popupRef.current = popup
     if (!popup || typeof ResizeObserver === "undefined") return
     const sizes = new ResizeObserver(() => {
-      if (popup.scrollTop === 0 && document.activeElement === cancelRef.current)
-        inSight()?.focus({ preventScroll: true })
+      const focused = document.activeElement
+      const unmoved =
+        focused === cancelRef.current || focused === headingRef.current
+      if (unmoved && popup.scrollTop === 0) focusInSight()
     })
     // At its greatest height, the popup keeps its size as its parts grow.
     for (const box of [popup, ...popup.children]) sizes.observe(box)
@@ -38,5 +41,11 @@ export function useFocusInSight(
     }
   }
 
-  return { watch, initialFocus: inSight }
+  /** Focuses at once: Base UI would a frame later, scrolling to what a notice has moved. */
+  const initialFocus = () => {
+    focusInSight()
+    return false
+  }
+
+  return { watch, initialFocus }
 }

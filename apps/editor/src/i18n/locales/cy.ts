@@ -1246,7 +1246,7 @@ export const cy = {
       publish: "Cyhoeddi'r drafft hwn…",
       question: "Cyhoeddi'r drafft hwn?",
       confirm: "Cyhoeddi'r drafft",
-      goingLive: "Newidiadau sy'n mynd yn fyw",
+      changesToPublish: "Newidiadau i'w cyhoeddi",
       removed: "Tynnwyd o {{place}} · <name />",
       private:
         "Nid yw eich golygiadau preifat yn y fersiynau hyn a gadwyd ac ni chânt eu cyhoeddi.",

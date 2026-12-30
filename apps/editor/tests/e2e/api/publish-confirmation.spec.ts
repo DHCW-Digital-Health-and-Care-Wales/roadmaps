@@ -24,7 +24,7 @@ async function openConfirmation(page: Page) {
   return {
     dialog,
     heading: dialog.getByRole("heading", { name: "Publish this draft?" }),
-    summary: dialog.getByRole("heading", { name: "Changes going live" }),
+    summary: dialog.getByRole("heading", { name: "Changes to publish" }),
     lastRemoval: dialog.getByText("Older service 24"),
     publish: dialog.getByRole("button", { name: "Publish draft" }),
     cancel: dialog.getByRole("button", { name: "Cancel" }),
@@ -81,12 +81,13 @@ test("keeps its buttons in view with focus on Cancel on a wider screen, where on
   await expect(cancel).toBeInViewport({ ratio: 1 })
 })
 
-test("moves focus from Cancel to the heading when a late warning pushes Cancel out of sight (STY-304 S2)", async ({
+test("keeps focus in sight as notices come and go while it opens (STY-304 S2)", async ({
   page,
   api,
 }) => {
   api.signIn()
   api.draftAhead("nhs-wales-app")
+  api.moreRemovals(2)
   api.failScratchRead("nhs-wales-app")
   await page.setViewportSize({ width: 375, height: 667 })
   let answer: (() => void) | undefined
@@ -98,6 +99,7 @@ test("moves focus from Cancel to the heading when a late warning pushes Cancel o
     await route.fallback()
   })
   const { dialog, heading, summary, cancel } = await openConfirmation(page)
+  // The check of the publication pushes Cancel out of sight, and is over by now.
   await expect(
     dialog.getByText("Checking whether you have private edits…"),
   ).toBeVisible()

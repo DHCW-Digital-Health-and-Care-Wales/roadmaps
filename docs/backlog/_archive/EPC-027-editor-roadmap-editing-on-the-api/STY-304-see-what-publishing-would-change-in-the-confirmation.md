@@ -84,8 +84,11 @@ Audited at `b2965dd5e`.
 
 ### Departures
 
-None. A warning that arrives later can push **Cancel** out of sight after focus has started there.
-Focus then goes to the heading (S2, D3), unless the person has moved it or scrolled.
+- **S3** (agent): a confirmation without the summary changes in one way. Where its text scrolls on
+  its own, that text is now a named stop for the keyboard with a visible focus, as in the other
+  dialogs. Browsers that make such text a stop by themselves gave it neither.
+- **The prototype's heading** (agent): it said _Changes going live_ (_Newidiadau sy'n mynd yn fyw_).
+  The glossary avoids "go live" for **Publish**, and the public site changes only at its next update.
 
 ### Contract for dependents
 
@@ -93,17 +96,17 @@ Focus then goes to the heading (S2, D3), unless the person has moved it or scrol
   **Changes** and in the confirmation. A change to the briefing's words reaches both.
 - `PublishVersionDialog` takes the reviewed pair as `review`. Without it, or with no change to name,
   there is no summary and focus starts on **Cancel** as before (S3).
-- Its text is now a named stop for the keyboard wherever it scrolls on its own, for every version
-  it confirms, since a long summary or note may hold nothing else to focus.
+- `useFocusInSight` (`features/roadmaps/editing/`) chooses between the heading and **Cancel**, and
+  again as notices come and go, until the person moves focus or scrolls (S2, D3).
 - The API-mode fake's `moreRemovals(count)` has the draft remove more items.
-- New Welsh to review: _Newidiadau sy'n mynd yn fyw_, from the prototype.
+- New Welsh to review: _Newidiadau i'w cyhoeddi_.
 
 ### Scenario evidence
 
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `roadmap-comparison-review.test.tsx` (the summary from either view, and in Welsh) |
-| S2 | `publish-confirmation.spec.ts` (phone, wider screen and a late warning) |
-| S3 | `roadmap-comparison-review.test.tsx` (no change, or only the date), `roadmap-snapshot-page-publishing.test.tsx` (one version, with no pair to compare) |
-| S4 | `roadmap-comparison-review.test.tsx` (withholds publication after the opening check finds a change) |
+| S1 | `roadmap-comparison-review.test.tsx` (the summary on the full draft, and on **Changes** in Welsh) |
+| S2 | `publish-confirmation.spec.ts` (phone, wider screen and passing notices), `use-focus-in-sight.test.tsx` |
+| S3 | `roadmap-comparison-review.test.tsx` (only the date changed), `roadmap-snapshot-page-publishing.test.tsx` (one version, with no pair to compare) |
+| S4 | `roadmap-comparison-review.test.tsx` (withholds publication after the opening check finds a change, where the page says why) |

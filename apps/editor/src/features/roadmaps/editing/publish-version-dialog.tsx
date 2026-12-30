@@ -75,10 +75,11 @@ export interface PublishVersionDialogProps {
  *   (`STY-304`) and closes on a changed baseline so the page can offer fresh review.
  *   On an individual save, handles co-lead conflicts in place.
  * - Both recheck an expired session without auto-submitting (`3R3`).
- * - Scrolls its body between the header and footer on a wider screen and as one piece on
- *   a phone, starts keyboard focus on **Cancel** (or, too long to show it with a summary
- *   of changes, on the heading: `STY-304` D3), and restores focus to the trigger (or banner
- *   fallback if the trigger unmounted) on dismissal.
+ * - Scrolls its body between the header and footer on a wider screen, and as one piece on
+ *   a phone.
+ * - Starts keyboard focus on **Cancel**, or on the heading where a summary of changes makes
+ *   it too long to show **Cancel** (`STY-304` D3), and restores focus to the trigger (or
+ *   banner fallback if the trigger unmounted) on dismissal.
  */
 export function PublishVersionDialog({
   roadmapId,
@@ -237,11 +238,10 @@ export function PublishVersionDialog({
           </DialogTitle>
         </DialogHeader>
 
+        {/* A stop for the keyboard while it scrolls, since it may hold nothing to focus. */}
         <DialogTextBody ref={bodyRef} aria-labelledby={titleId}>
           {/* First, since a long save note would push it off a small screen (`STY-304` S2). */}
-          {summarised && !isAlreadyPublished && (
-            <ChangesGoingLive comparison={review.comparison} />
-          )}
+          {summarised && <ChangesToPublish comparison={review.comparison} />}
 
           <ChosenSave
             snapshot={snapshot}
@@ -449,7 +449,7 @@ export function PublishVersionDialog({
 }
 
 /** The briefing's count of changes and named removals, repeated (`STY-304` S1). */
-function ChangesGoingLive({ comparison }: { comparison: VersionComparison }) {
+function ChangesToPublish({ comparison }: { comparison: VersionComparison }) {
   const { t } = useTranslation()
   const headingId = useId()
   return (
@@ -458,7 +458,7 @@ function ChangesGoingLive({ comparison }: { comparison: VersionComparison }) {
       className="flex flex-col gap-1.5 text-body text-foreground"
     >
       <h3 id={headingId} className="font-bold text-snapshot-frame">
-        {t("roadmaps.review.goingLive")}
+        {t("roadmaps.review.changesToPublish")}
       </h3>
       <BriefingSummary briefing={briefingOf(comparison)} showRemovals />
     </section>

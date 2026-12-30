@@ -1423,6 +1423,8 @@ export const cy = {
         label: "Dangos y newidiadau",
         "marked-up": "Wedi'u marcio",
         "before-and-after": "Cyn ac ar ôl",
+        menu: "Golwg",
+        menuInUse: "Golwg: {{view}}",
       },
       // No place name changes its first letter after "i" or "o dan".
       sides: {

@@ -1,42 +1,29 @@
-import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react"
-import {
-  type ReactNode,
-  type ReactElement,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-} from "react"
+import { type ReactNode, type ReactElement, useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
-import { Button } from "@/components/ui/button"
 import type { VersionComparison } from "@/domain/roadmap/compare-versions"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useLanguage } from "@/i18n"
 import type { AppError } from "@/lib/errors"
-import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { beforeAndAfterPage } from "../../comparison/before-and-after"
-import { ChangeSteps } from "../../comparison/change-steps"
 import { comparedVersions } from "../../comparison/compared-versions"
 import { ComparisonBanner } from "../../comparison/comparison-banner"
 import { CoverNote } from "../../comparison/cover-note"
 import { markedUpPage } from "../../comparison/marked-up"
 import { MarkedUpComparison } from "../../comparison/marked-up-comparison"
+import { ReadingBar } from "../../comparison/reading-bar"
 import { SameVersionsMessage } from "../../comparison/same-versions-message"
 import { SideBySideComparison } from "../../comparison/side-by-side-comparison"
 import { TurningCardsComparison } from "../../comparison/turning-cards-comparison"
 import { useChangeJump } from "../../comparison/use-change-jump"
 import { useComparisonView } from "../../comparison/use-comparison-view"
-import {
-  type SamePanels,
-  useSamePanels,
-} from "../../comparison/use-same-panels"
+import { useReadingBarRoom } from "../../comparison/use-reading-bar-room"
+import { useSamePanels } from "../../comparison/use-same-panels"
 import { useTurnedCards } from "../../comparison/use-turned-cards"
 import { FramedPaper, type ReviewTabs } from "../../components/framed-paper"
 import type { GatedRoadmap } from "../../components/saved-version-gate"
-import { SegmentedSwitch } from "../../components/segmented-switch"
 import { HistoryPanel } from "../../history/history-panel"
 import { useHistoryPanel } from "../../history/use-history-panel"
 import { RefreshProblems, type LoadedVersion } from "./refresh-problems"
@@ -71,7 +58,6 @@ export function LoadedComparisonView({
   const { t } = useTranslation()
   const reviewing = tabs !== undefined
   const language = useLanguage()
-  const tablet = useMediaQuery(TABLET_WIDTH)
   const bannerRef = useRef<HTMLDivElement>(null)
   const [one, other] = versions
   const contentRef = useRef<HTMLDivElement>(null)
@@ -93,9 +79,9 @@ export function LoadedComparisonView({
   }, [])
 
   const differs = comparison.lastUpdated === null
-  const toggleHadFocusRef = useRef(false)
-  const toggle = differs && panelIds.length > 0 && (
-    <SameToggle panels={panels} hadFocusRef={toggleHadFocusRef} />
+  const hasSame = panelIds.length > 0
+  const room = useReadingBarRoom(
+    [differs, hasSame, comparison.changes.length].join(" "),
   )
 
   const shown = { from, to, panels, jump, onOpenHistory: history.open }
@@ -110,14 +96,7 @@ export function LoadedComparisonView({
         bannerRef={bannerRef}
         tabs={tabs}
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
-        slimContent={[
-          from.savedDay,
-          to.savedDay,
-          panels.allOpen,
-          // The total is shorter than the count, whose own numbers change nothing.
-          jump.at < 0,
-          panelIds.length > 0,
-        ].join(" ")}
+        slimContent={[from.savedDay, to.savedDay, room.full].join(" ")}
         banner={(stuck) => (
           <ComparisonBanner
             title={newer.snapshot.roadmap.title}
@@ -133,26 +112,15 @@ export function LoadedComparisonView({
             reviewing={reviewing}
             toolbar={
               differs && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-                  <SegmentedSwitch
-                    label={t("roadmaps.comparison.view.label")}
-                    choices={[
-                      {
-                        value: "marked-up",
-                        label: t("roadmaps.comparison.view.marked-up"),
-                      },
-                      {
-                        value: "before-and-after",
-                        label: t("roadmaps.comparison.view.before-and-after"),
-                      },
-                    ]}
-                    value={view}
-                    onChoose={choose}
-                    size="sm"
-                  />
-                  {tablet && toggle}
-                  <ChangeSteps changes={comparison.changes} jump={jump} />
-                </div>
+                <ReadingBar
+                  sizeRef={room.sizeRef}
+                  full={room.full}
+                  view={view}
+                  onChooseView={choose}
+                  same={hasSame ? panels : null}
+                  changes={comparison.changes}
+                  jump={jump}
+                />
               )
             }
           />
@@ -179,7 +147,6 @@ export function LoadedComparisonView({
               goTo={jump.goTo}
             />
           )}
-          {!tablet && toggle}
           {!differs ? (
             <>
               <SameVersionsMessage lastUpdated={comparison.lastUpdated} />
@@ -231,44 +198,3 @@ const shownVersion = ({ snapshot, query }: LoadedVersion) => ({
   snapshot,
   readAt: query.dataUpdatedAt,
 })
-
-/**
- * Opens every panel of what is the same, or closes them all (STY-278 S5). It is drawn in
- * the header or under it, by the window's width, and focus on it goes with it (STY-290 S6).
- */
-function SameToggle({
-  panels,
-  hadFocusRef,
-}: {
-  panels: SamePanels
-  /** Whether the one drawn elsewhere had focus as it went. */
-  hadFocusRef: RefObject<boolean>
-}) {
-  const { t } = useTranslation()
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  useLayoutEffect(() => {
-    const button = buttonRef.current
-    if (hadFocusRef.current) button?.focus({ preventScroll: true })
-    hadFocusRef.current = false
-    return () => {
-      hadFocusRef.current = document.activeElement === button
-    }
-  }, [hadFocusRef])
-  const Icon = panels.allOpen ? ChevronsDownUpIcon : ChevronsUpDownIcon
-  return (
-    <Button
-      ref={buttonRef}
-      variant="secondary"
-      size="sm"
-      className="w-fit"
-      onClick={panels.toggleAll}
-    >
-      <Icon data-icon="inline-start" aria-hidden="true" />
-      {t(
-        panels.allOpen
-          ? "roadmaps.comparison.hideSame"
-          : "roadmaps.comparison.showSame",
-      )}
-    </Button>
-  )
-}

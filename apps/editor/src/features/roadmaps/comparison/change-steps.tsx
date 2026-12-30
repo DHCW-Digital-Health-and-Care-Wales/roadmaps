@@ -4,7 +4,6 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import type { VersionChange } from "@/domain/roadmap/compare-versions"
-import { useMediaQuery, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import { ContentText } from "../components/content-text"
@@ -18,40 +17,38 @@ import type { ChangeJump } from "./use-change-jump"
 export function ChangeSteps({
   changes,
   jump: { at, steppedTo, step, stepsProps },
+  named,
 }: {
   changes: readonly VersionChange[]
   jump: ChangeJump
+  /** Whether the buttons show their names, or their arrows alone. */
+  named: boolean
 }) {
   const { t } = useTranslation()
   const position = { at: at + 1, total: changes.length }
   return (
+    // As narrow as its longest word before the row it is in wraps.
     <div
-      className="flex grow items-center justify-between gap-3 md:justify-end"
+      className="flex grow basis-[min-content] items-center gap-3"
       {...stepsProps}
     >
-      <span className="text-body-xs tabular-nums">
+      <span
+        className={cn(
+          COUNT_CLASSES,
+          "grow",
+          named ? "text-right" : "text-center",
+        )}
+      >
         {at < 0
           ? t("roadmaps.comparison.steps.total", { count: changes.length })
           : t("roadmaps.comparison.steps.at", position)}
       </span>
-      <div className="flex shrink-0 gap-2">
-        <StepButton
-          label={t("roadmaps.comparison.steps.previous")}
-          icon={<ArrowUpIcon aria-hidden="true" />}
-          end={at <= 0}
-          onStep={() => {
-            step(-1)
-          }}
-        />
-        <StepButton
-          label={t("roadmaps.comparison.steps.next")}
-          icon={<ArrowDownIcon aria-hidden="true" />}
-          end={at === changes.length - 1}
-          onStep={() => {
-            step(1)
-          }}
-        />
-      </div>
+      <StepButtons
+        named={named}
+        atStart={at <= 0}
+        atEnd={at === changes.length - 1}
+        onStep={step}
+      />
       <p role="status" className="sr-only">
         {steppedTo && (
           <Trans
@@ -65,31 +62,85 @@ export function ChangeSteps({
   )
 }
 
+const COUNT_CLASSES = "text-body-xs tabular-nums"
+
+/** As wide as `ChangeSteps` with its buttons named gets at any of `total` changes. */
+export function WidestChangeSteps({ total }: { total: number }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        className={cn(COUNT_CLASSES, "before:content-[attr(data-count)]")}
+        // Drawn from here, so that the page never holds the words of a count twice.
+        data-count={t("roadmaps.comparison.steps.at", { at: total, total })}
+      />
+      <StepButtons named />
+    </div>
+  )
+}
+
+function StepButtons({
+  named,
+  atStart = false,
+  atEnd = false,
+  onStep,
+}: {
+  named: boolean
+  atStart?: boolean
+  atEnd?: boolean
+  onStep?: ChangeJump["step"]
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex shrink-0 gap-2">
+      <StepButton
+        label={t("roadmaps.comparison.steps.previous")}
+        icon={<ArrowUpIcon aria-hidden="true" />}
+        named={named}
+        end={atStart}
+        onStep={() => {
+          onStep?.(-1)
+        }}
+      />
+      <StepButton
+        label={t("roadmaps.comparison.steps.next")}
+        icon={<ArrowDownIcon aria-hidden="true" />}
+        named={named}
+        end={atEnd}
+        onStep={() => {
+          onStep?.(1)
+        }}
+      />
+    </div>
+  )
+}
+
 function StepButton({
   label,
   icon,
+  named,
   end,
   onStep,
 }: {
   label: string
   icon: ReactNode
+  named: boolean
   /** Whether there is nowhere further to go: it does nothing, and keeps focus. */
   end: boolean
   onStep: () => void
 }) {
-  const wide = useMediaQuery(WIDER_THAN_A_PHONE)
   return (
     <Button
       variant="secondary"
-      size={wide ? "sm" : "icon"}
-      title={wide ? undefined : label}
+      size={named ? "sm" : "icon"}
+      title={named ? undefined : label}
       aria-disabled={end}
       onClick={onStep}
     >
       {/* Faded inside, so the button's own focus indicator stays whole. */}
       <span className="inline-flex items-center gap-1.5 group-aria-disabled/button:opacity-50">
         {icon}
-        <span className={cn(!wide && "sr-only")}>{label}</span>
+        <span className={cn(!named && "sr-only")}>{label}</span>
       </span>
     </Button>
   )

@@ -4,7 +4,9 @@ import { hasRoomFor, useMeasure } from "@/lib/use-measure"
 import { useRememberedChoice } from "@/lib/use-remembered-choice"
 
 /** How a comparison shows its changes. A reader starts with the first. */
-const COMPARISON_VIEWS = ["marked-up", "before-and-after"] as const
+export const COMPARISON_VIEWS = ["marked-up", "before-and-after"] as const
+
+export type ComparisonView = (typeof COMPARISON_VIEWS)[number]
 
 export const COMPARISON_VIEW_STORAGE_KEY = "roadmaps.comparison.view"
 

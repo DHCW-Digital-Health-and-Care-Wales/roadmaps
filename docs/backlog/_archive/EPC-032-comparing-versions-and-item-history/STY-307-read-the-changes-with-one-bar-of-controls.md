@@ -1,9 +1,9 @@
 # STY-307: Read the changes with one bar of controls at every width
 
-- **Status**: Proposed — the second of three deliveries of the layout the owner chose
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
+- **Epic**: EPC-032-comparing-versions-and-item-history
 - **Depends on**: STY-303 (preferred order)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
@@ -72,10 +72,60 @@ Audited at `b2965dd5e`.
 
 - **The count lags at the end of a page** (STY-287, _Observations_). S6's rule is for scrolling by
   hand: two changes near the end can share one scroll position, so a step must not be overruled.
-- The [prototype](../../analysis/review-changes-header-ux-analysis/options.html), set to B, shows the
+- The [prototype](../../../analysis/review-changes-header-ux-analysis/options.html), set to B, shows the
   bar where STY-308 will put it.
 
 ## Out of scope
 
 - **Moving the bar under the briefing, and what stays on screen**: STY-308.
 - **What changes when a co-lead saves or publishes during a review**: STY-303 D5.
+
+## Delivery
+
+### Departures
+
+None. Three choices the scenarios leave open:
+
+- **What fits is measured, not read from the window's width.** The full bar needs 819 px in English
+  and 850 in Welsh with five changes, so it shows from a window of about 1160 or 1190 px beside the
+  navigation at its starting width. It is measured at its widest, so neither the count nor
+  **Hide what's the same** ever folds it.
+- **The sliders icon shows from a phone about 350 px wide.** At 320 px a count with two digits on
+  both sides takes two lines beside its buttons, on the same row.
+- **The end of the page counts only once the page has scrolled**, so a comparison that fits the
+  window whole still starts above its first change.
+
+### Contract for dependents
+
+For STY-308, under `apps/editor/src/features/roadmaps/comparison/`:
+
+- **`ReadingBar` is the whole bar**, handed to `ComparisonBanner` as its `toolbar`. It can be drawn
+  elsewhere: it needs only the width of what holds it.
+- **`useReadingBarRoom` says which form it takes**, from the unseen copy of the full bar that
+  `ReadingBar` gives `sizeRef`. A control added to the full bar goes in that copy too.
+  `LoadedComparisonView` calls it because the pinned header's height goes by the form
+  (`slimContent`): 32 px for the full bar and 40 for the other.
+- **`ViewMenu` holds its choices until the menu has closed**, since they lay the page out afresh.
+  STY-308 adds the pages there.
+- **Focus on the view, the toggle or the menu goes with them** when the form changes. The steps are
+  the same two buttons in both.
+- **`changeReadAt` decides which change the reader is at.** Its rule for the end of the page uses the
+  window's `innerHeight`, which grows as a phone's browser hides its own bars.
+- **Height pinned**, before and after, on **Changes** at 1280, 1024, 375 and 320 px: 208 to 208,
+  250 to 216, 253 to 211 and 273 to 231 in English. In Welsh a phone's goes from 253 to 211, and
+  from 311 to 269.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S3 | `roadmap-comparison-page.test.tsx` (one bar in the header, and none where the versions are the same). Its place under the briefing is STY-308's |
+| S4 | `roadmap-comparison-page.test.tsx` (what **View** holds and is called, and focus from one form to the other), `review-header.spec.ts` (one row at 320 px, and the full bar as the navigation narrows), `accessibility.spec.ts` (by the keyboard, and the open menu in both themes) |
+| S6 | `roadmap-comparison-page.test.tsx` (the end of the page, a step there, and a page that fits the window), `review-header.spec.ts` (the end of a real page), `accessibility.spec.ts` (the same place in the other view) |
+| S8 | `review-header.spec.ts` and `accessibility.spec.ts` (Welsh at 320 px); observed run: eight widths from 320 to 1280 px in both languages, pinned and not, and the navigation dragged from 256 to 400 px and back |
+
+### Observations
+
+- **Twice the text size no longer scrolls the page sideways** at 768 or 1024 px, which STY-303 noted.
+  At 320 px it still does.

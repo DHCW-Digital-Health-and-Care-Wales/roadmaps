@@ -2,6 +2,7 @@ import {
   act,
   fireEvent,
   renderHook,
+  screen,
   waitFor,
   within,
 } from "@testing-library/react"
@@ -13,11 +14,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { ReadSnapshotOutcome } from "@/domain/roadmap/roadmap-snapshots-repository"
 import { AppError } from "@/lib/errors"
-import {
-  REDUCED_MOTION,
-  TABLET_WIDTH,
-  WIDER_THAN_A_PHONE,
-} from "@/lib/use-media-query"
+import { REDUCED_MOTION, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { giveRoom } from "@/test/stub-layout"
@@ -58,6 +55,7 @@ const UP_TO_DATE = {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 describe("Review changes on the shared draft (STY-278 S11, S7)", () => {
@@ -240,19 +238,60 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     expect(main().queryByRole("heading", { name: "Reminders" })).toBeNull()
   })
 
-  it.each([WIDER_THAN_A_PHONE, TABLET_WIDTH])(
-    "keeps Show what's the same in the banner only from a tablet's width (%s)",
-    async (query) => {
-      matchMediaQueries(query)
-      await renderPage()
-      const banner = await findBanner()
-      expect(
-        banner.contains(
-          main().getByRole("button", { name: "Show what's the same" }),
-        ),
-      ).toBe(query === TABLET_WIDTH)
-    },
-  )
+  it("holds how the changes are shown in View where the bar has no room for it, and takes focus with it (STY-307 S3, S4)", async () => {
+    const user = userEvent.setup()
+    const makeRoom = giveRoom(400)
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800)
+    await renderPage()
+    const banner = within(await findBanner())
+    const button = (name: string) => banner.getByRole("button", { name })
+    expect(banner.queryByRole("button", { name: "Marked up" })).toBeNull()
+    expect(button("Next change")).toBeInTheDocument()
+
+    const open = async (trigger: HTMLElement) => {
+      await user.click(trigger)
+      return within(await screen.findByRole("menu"))
+    }
+    const menu = await open(button("View: Marked up"))
+    expect(
+      menu
+        .getAllByRole("menuitemradio")
+        .map((each) => [each.textContent, each.getAttribute("aria-checked")]),
+    ).toEqual([
+      ["Marked up", "true"],
+      ["Before and after", "false"],
+    ])
+    await user.click(
+      menu.getByRole("menuitemradio", { name: "Before and after" }),
+    )
+    await waitFor(() => {
+      expect(button("View: Before and after")).toHaveFocus()
+    })
+    await user.click(
+      (await open(button("View: Before and after"))).getByRole("menuitem", {
+        name: "Show what's the same",
+      }),
+    )
+    expect(
+      await main().findByRole("heading", { name: "Reminders" }),
+    ).toBeVisible()
+
+    // As the navigation beside it is dragged narrower, then wider.
+    makeRoom(900)
+    expect(button("Before and after")).toHaveFocus()
+    act(() => {
+      button("Hide what's the same").focus()
+    })
+    makeRoom(400)
+    expect(button("View: Before and after")).toHaveFocus()
+
+    // With the menu open, too.
+    await open(button("View: Before and after"))
+    makeRoom(900)
+    await waitFor(() => {
+      expect(button("Before and after")).toHaveFocus()
+    })
+  })
 
   it("says so when the two hold the same, with nothing to open or close (S6)", async () => {
     await renderPage({ draft: loaded({ ...DRAFT, items: PUBLISHED.items }) })
@@ -521,9 +560,10 @@ describe("stepping through the changes (STY-287)", () => {
   /** As far as the page scrolls: the last two changes can't reach its top. */
   const FOOT = 5500
 
-  /** Gives the page a layout, which jsdom has none of. */
-  function layOut() {
+  /** Gives the page a layout, which jsdom has none of, in a window `height` tall. */
+  function layOut({ height = 768 } = {}) {
     let scrollY = 0
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(height)
     vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY)
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
       function (this: Element) {
@@ -532,8 +572,9 @@ describe("stepping through the changes (STY-287)", () => {
     )
     let foot = FOOT
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
-      () => foot,
+      () => foot + document.documentElement.clientHeight,
     )
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(height)
     const nextFrames = () =>
       act(async () => {
         await new Promise((drawn) => requestAnimationFrame(drawn))
@@ -679,6 +720,35 @@ describe("stepping through the changes (STY-287)", () => {
 
     await scrollThrough(1000)
     expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
+  })
+
+  it("counts the last change once the reader scrolls to the end with it in view, but one stepped to there until they scroll (STY-307 S6)", async () => {
+    const user = userEvent.setup()
+    // The last change starts 1,500 px down the window at the end of the page.
+    const { nextFrames, scrollThrough } = layOut({ height: 1600 })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT - 100)
+    expect(main().getByText("Change 5 of 7")).toBeInTheDocument()
+    await scrollThrough(FOOT)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([])
+
+    // The one before it shares its place on the page.
+    await user.click(button("Previous change"))
+    await nextFrames()
+    expect(main().getByText("Change 6 of 7")).toBeInTheDocument()
+    await scrollThrough(FOOT - 100, FOOT)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+  })
+
+  it("starts above the first change where the whole page shows at once (STY-307 S6)", async () => {
+    const { growWindow } = layOut({ height: 8000 })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await growWindow(FOOT)
+    expect(main().getByText("7 changes")).toBeInTheDocument()
+    expect(button("Next change")).toHaveAttribute("aria-disabled", "false")
   })
 
   it("keeps the change below a taller header when another resize arrives during reflow (DEF-088)", async () => {

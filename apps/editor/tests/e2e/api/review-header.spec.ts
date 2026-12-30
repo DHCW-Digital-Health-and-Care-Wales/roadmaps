@@ -8,9 +8,9 @@ import {
 } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
-// Where the top of a review puts its tabs and buttons, which jsdom cannot lay out
-// (STY-303). What they do is held by roadmap-comparison-review.test.tsx and
-// compare-with.test.tsx.
+// Where the top of a review puts its tabs, buttons and reading bar, which jsdom cannot lay
+// out (STY-303, STY-307). What they do is held by roadmap-comparison-review.test.tsx,
+// compare-with.test.tsx and roadmap-comparison-page.test.tsx.
 
 const PAGES = [
   "Newidiadau",
@@ -36,14 +36,14 @@ async function openReview(page: Page) {
   }
 }
 
-test("on the narrowest phone, its tabs are equal and on one row, and its buttons share a row above the briefing (cy, STY-303 S1, S2, S8)", async ({
+test("on the narrowest phone, its tabs are equal and on one row, its buttons share a row above the briefing, and its reading bar is one row, which counts the last change at the end of the page (cy, STY-303 S1, S2, S8, STY-307 S4, S6)", async ({
   page,
   api,
 }) => {
   api.signIn()
   api.draftAhead("nhs-wales-app")
   await page.setViewportSize({ width: 320, height: 812 })
-  const { main, tabs, publish, compare } = await openReview(page)
+  const { main, top, tabs, publish, compare } = await openReview(page)
 
   const [first, ...others] = await boxesOf(...tabs)
   if (!first) throw new Error("No tabs")
@@ -69,13 +69,33 @@ test("on the narrowest phone, its tabs are equal and on one row, and its buttons
   expect(publishBox.bottom).toBeLessThanOrEqual(note.y)
   expect(await scrollsSideways(page)).toBe(false)
 
+  const view = top.getByRole("button", { name: "Golwg: Wedi'u marcio" })
+  await expect(view.locator("svg").first()).toBeHidden()
+  const [viewBox, count, previous, next] = await boxesOf(
+    view,
+    top.getByText("5 newid", { exact: true }),
+    top.getByRole("button", { name: "Y newid blaenorol" }),
+    top.getByRole("button", { name: "Y newid nesaf" }),
+  )
+  expect(viewBox.right).toBeLessThanOrEqual(count.x)
+  expect(count.right).toBeLessThanOrEqual(previous.x)
+  expect(previous.right).toBeLessThanOrEqual(next.x)
+  for (const box of [viewBox, count, previous]) {
+    expect(box.y).toBeLessThan(next.bottom)
+    expect(box.bottom).toBeGreaterThan(next.y)
+  }
+
+  await page.mouse.move(160, 600)
+  await page.mouse.wheel(0, 20_000)
+  await expect(top.getByText("Newid 5 o 5", { exact: true })).toBeVisible()
+
   // A full version's top is another paper, with the same buttons.
   await tabs[1]?.click()
   await expect(main.getByRole("region", { name: PAGES[1] })).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("beside the widest navigation, its tabs keep to one row and its buttons go under the versions, then in a column beside them as the window widens, where the keyboard stops comparing from the foot of the menu (cy, STY-303 S2, S7, S8)", async ({
+test("beside the widest navigation, its tabs keep to one row and its buttons go under the versions, then in a column beside them as the window widens, its reading bar opens out as the navigation narrows, and the keyboard stops comparing from the foot of the menu (cy, STY-303 S2, S7, S8, STY-307 S4)", async ({
   page,
   api,
 }) => {
@@ -108,6 +128,18 @@ test("beside the widest navigation, its tabs keep to one row and its buttons go 
       )
     })
     .toBe(true)
+
+  const view = top.getByRole("button", { name: "Golwg: Wedi'u marcio" })
+  await expect(view.locator("svg").first()).toBeVisible()
+  await page.getByRole("separator").press("Home")
+  await expect(view).toHaveCount(0)
+  const [viewSwitch, same, nextStep] = await boxesOf(
+    top.getByRole("button", { name: "Wedi'u marcio" }),
+    top.getByRole("button", { name: "Dangos beth sydd yr un fath" }),
+    top.getByRole("button", { name: "Y newid nesaf" }),
+  )
+  expect(same.y).toBe(viewSwitch.y)
+  expect(nextStep.y).toBe(viewSwitch.y)
 
   await compare.press("Enter")
   await expect(page.getByRole("menuitem").first()).toBeFocused()

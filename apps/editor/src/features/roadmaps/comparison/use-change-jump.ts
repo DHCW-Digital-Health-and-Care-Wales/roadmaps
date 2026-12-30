@@ -13,7 +13,7 @@ import type { VersionChange } from "@/domain/roadmap/compare-versions"
 import { cn } from "@/lib/utils"
 
 import {
-  changeAtTop,
+  changeReadAt,
   changeTargetId,
   type Drawn,
   drawnAs,
@@ -105,8 +105,8 @@ const SETTLING_FRAMES = 3
  * button. The outline goes once the reader does, by scrolling to another change, or by
  * moving focus from the change, or from the steps, to something else.
  *
- * The reader is at the last of `changes` to have reached the pinned header. The one gone
- * to counts as that until the page scrolls away from it, however many it glides past on
+ * The reader is at the last of `changes` to have reached the pinned header, or the last of
+ * all once they scroll to the end of the page with it in view. The one gone to counts as that until the page scrolls away from it, however many it glides past on
  * the way, or where the page ends before its start can reach the header.
  *
  * Where the page draws the changes in another `layout`, or a new size moves the one the
@@ -177,7 +177,7 @@ export function useChangeJump(
           ? // The reader hasn't left it, or a glide to it won't get there now.
             heldRef.current !== null ||
             (shown && !drawn.shown) ||
-            changeAtTop(changes, top) !== place.id
+            changeReadAt(changes, top) !== place.id
           : Math.abs(window.scrollY - to) > LEEWAY
       if (!target) focused?.scrollIntoView(NEAREST)
       else if (strayed) {
@@ -219,7 +219,7 @@ export function useChangeJump(
         }
       }
       heldRef.current = null
-      const id = changeAtTop(changes, top)
+      const id = changeReadAt(changes, top)
       setPlace((current) =>
         current.id === id ? current : { id, by: "reading" },
       )
@@ -287,7 +287,7 @@ export function useChangeJump(
     ) {
       halt()
       heldRef.current = null
-      setPlace({ id: changeAtTop(changes, top), by: "reading" })
+      setPlace({ id: changeReadAt(changes, top), by: "reading" })
       return
     }
     stopScrollRef.current?.()

@@ -101,14 +101,36 @@ export function drawnAs(id: string | null, top: number): Drawn {
   }
 }
 
-/** The id of the last of `changes` to have reached the pinned header, if any has. */
-export function changeAtTop(
+/**
+ * The id of the change the reader is at: the last of `changes` to have reached the pinned
+ * header, if any has, or the last of all once it shows at the end of a page scrolled that
+ * far, where it may never reach the header (STY-307 S6).
+ */
+export function changeReadAt(
   changes: readonly VersionChange[],
   top: number,
 ): string | null {
-  const reached = changes.map(changeTargetId).findLast((id) => {
+  const ids = changes.map(changeTargetId)
+  const last = ids.at(-1)
+  if (last !== undefined && scrolledToEnd() && showsUnder(last, top))
+    return last
+  const reached = ids.findLast((id) => {
     const target = document.getElementById(id)
     return target !== null && restOf(target, top) <= window.scrollY + LEEWAY
   })
   return reached ?? null
+}
+
+/** Whether the page is at its end by being scrolled: one that fits the window never is. */
+function scrolledToEnd(): boolean {
+  const { scrollHeight } = document.documentElement
+  // Unlike `clientHeight`, it grows as a phone's browser puts its own bars away.
+  const foot = window.scrollY + window.innerHeight
+  return window.scrollY > 0 && foot + LEEWAY >= scrollHeight
+}
+
+/** Whether any of the element with `id` shows below the pinned header. */
+function showsUnder(id: string, top: number): boolean {
+  const box = document.getElementById(id)?.getBoundingClientRect()
+  return box !== undefined && box.bottom > top && box.top < window.innerHeight
 }

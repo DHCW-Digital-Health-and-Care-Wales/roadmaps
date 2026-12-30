@@ -16,6 +16,7 @@ import {
   useTheme,
   type Theme,
 } from "../fixtures/look"
+import { escapeFrom } from "../fixtures/keyboard"
 import { openMenu } from "../fixtures/menus"
 import {
   BETHAN,
@@ -743,7 +744,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, side by side, on cards that turn, then with a version missing (STY-278, STY-279, STY-280, STY-286, STY-287, STY-290)", async ({
+    test("a comparison from the shared draft, arrived at, opened out with its full briefing, with Compare with… and its picker open, stepped through, side by side, on cards that turn, with View open, then with a version missing (STY-278, STY-279, STY-280, STY-286, STY-287, STY-290, STY-307)", async ({
       page,
       api,
     }) => {
@@ -839,6 +840,11 @@ for (const theme of THEMES) {
       await card.getByRole("button", { name: /^Show older/ }).click()
       await expect(card.getByText("Older version").first()).toBeVisible()
       await expectNoAxeViolations(page, theme)
+      const view = await openMenu(
+        main.getByRole("button", { name: "View: Before and after" }),
+      )
+      await expectNoAxeViolations(page, theme)
+      await escapeFrom(view)
       await page.setViewportSize({ width, height })
 
       await page.goto(
@@ -1476,16 +1482,19 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
   await main.getByRole("button", { name: "Pwy a'u cadwodd a pham" }).focus()
   await page.keyboard.press("Enter")
   await expect(main.getByText("O: Carys Evans")).toBeVisible()
-  await main
-    .getByRole("button", { name: "Dangos beth sydd yr un fath" })
-    .focus()
-  await page.keyboard.press("Enter")
+  await chooseFromView(page, "Dangos beth sydd yr un fath")
+  const note = page.getByRole("region", { name: "Crynodeb" })
+  const showBriefing = note.getByRole("button", {
+    name: "Dangos y crynodeb llawn",
+  })
+  await showBriefing.focus()
 
   const header = page.locator('[data-slot="snapshot-sticky-header"]')
   // Tabbing on, each panel opened and each card's History comes out from under the
   // pinned header.
   const stops = main.getByRole("button", { name: /yr un fath$|^Hanes / })
-  for (let at = 1; at < (await stops.count()); at += 1) {
+  await expect(stops).not.toHaveCount(0)
+  for (let at = 0; at < (await stops.count()); at += 1) {
     await page.keyboard.press("Tab")
     await expect(stops.nth(at)).toBeFocused()
     await expect(stops.nth(at)).toBeInViewport({ ratio: 1 })
@@ -1504,8 +1513,7 @@ test("a Welsh comparison fits a 320px screen, its panels opened and the changes 
   )
 
   // Each name in the briefing goes to its change, clear of that header.
-  const note = page.getByRole("region", { name: "Crynodeb" })
-  await note.getByRole("button", { name: "Dangos y crynodeb llawn" }).focus()
+  await showBriefing.focus()
   await page.keyboard.press("Enter")
   await expect(note.getByRole("heading", { name: "Golygwyd" })).toBeVisible()
 
@@ -1649,8 +1657,7 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   const reached = page.locator(":focus")
   for (const name of [
     "Y newid blaenorol",
-    "Cyn ac ar ôl",
-    "Wedi'u marcio",
+    "Golwg: Wedi'u marcio",
     "Cymharu â…",
     "Cyhoeddi'r drafft hwn…",
     "Pwy a'u cadwodd a pham",
@@ -1677,7 +1684,33 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
   await expect(reached).toBeInViewport({ ratio: 1 })
 })
 
-test("a Welsh comparison keeps its change in view, and the keyboard's place, as it goes side by side and back, by its switch or the window's width (STY-280 S1, S2, S6, S8)", async ({
+/** Opens the NHS Wales App's comparison in **Before and after**, at `size`. */
+async function openBeforeAndAfter(
+  page: Page,
+  size: { width: number; height: number },
+) {
+  await page.addInitScript(() => {
+    localStorage.setItem("roadmaps.comparison.view", "before-and-after")
+  })
+  await page.setViewportSize(size)
+  await page.goto(
+    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
+  )
+}
+
+/** Chooses `name` from the comparison's **View** menu, in Welsh, by keyboard. */
+async function chooseFromView(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Golwg: / }).press("Enter")
+  const menu = page.getByRole("menu")
+  await expect(menu.getByRole("menuitemradio").first()).toBeFocused()
+  const choice = menu
+    .getByRole("menuitemradio", { name })
+    .or(menu.getByRole("menuitem", { name }))
+  await choice.press("Enter")
+  await expect(menu).toBeHidden()
+}
+
+test("a Welsh comparison keeps its change in view, and the keyboard's place, as it goes side by side and back, by the View menu or the window's width (STY-280 S1, S2, S6, S8)", async ({
   page,
   api,
 }) => {
@@ -1717,11 +1750,12 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
   await next.click()
   await expectAtThird()
 
-  const sideBySide = pinned.getByRole("button", { name: "Cyn ac ar ôl" })
-  await sideBySide.click()
+  await chooseFromView(page, "Cyn ac ar ôl")
   await expect(older).toBeVisible()
   await expectAtThird()
-  await expect(sideBySide).toBeFocused()
+  await expect(
+    pinned.getByRole("button", { name: "Golwg: Cyn ac ar ôl" }),
+  ).toBeFocused()
   const [before, after] = await boxesOf(
     older,
     third.getByRole("group", { name: "Fersiwn fwy newydd" }),
@@ -1735,7 +1769,7 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
     "Dangos beth sydd yr un fath",
     "Cuddio beth sydd yr un fath",
   ]) {
-    await pinned.getByRole("button", { name }).click()
+    await chooseFromView(page, name)
     await expectAtThird()
   }
 
@@ -1807,7 +1841,7 @@ test("a Welsh comparison keeps its change in view, and the keyboard's place, as 
   await page.setViewportSize(wide)
   await expect(older).toBeVisible()
 
-  await pinned.getByRole("button", { name: "Wedi'u marcio" }).click()
+  await chooseFromView(page, "Wedi'u marcio")
   await expect(older).toHaveCount(0)
   await expectAtThird()
   // A new width can move it far without changing the layout.
@@ -1824,12 +1858,8 @@ test.describe("with motion", () => {
   }) => {
     api.signIn()
     api.draftAhead("nhs-wales-app")
-    await page.setViewportSize({ width: 820, height: 640 })
-    await page.goto(
-      `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
-    )
+    await openBeforeAndAfter(page, { width: 820, height: 640 })
     const main = page.getByRole("main")
-    await main.getByRole("button", { name: "Before and after" }).click()
     const pinned = page.locator(
       '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
     )
@@ -1875,20 +1905,6 @@ test.describe("with motion", () => {
   })
 })
 
-/** Opens the NHS Wales App's comparison in **Before and after**, at `size`. */
-async function openBeforeAndAfter(
-  page: Page,
-  size: { width: number; height: number },
-) {
-  await page.addInitScript(() => {
-    localStorage.setItem("roadmaps.comparison.view", "before-and-after")
-  })
-  await page.setViewportSize(size)
-  await page.goto(
-    `./#/dhcw/roadmaps/nhs-wales-app/compare/${NHS_WALES_APP_DRAFT_SNAPSHOT}/${NHS_WALES_APP_PUBLISHED_SNAPSHOT}`,
-  )
-}
-
 test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by mouse, with nothing on them moving (STY-290 S4 to S6, S8)", async ({
   page,
   api,
@@ -1907,9 +1923,7 @@ test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by m
   const newer = card.getByRole("button", { name: /^Dangos yr un fwy newydd/ })
 
   // Every stop is clear of the header, and each card has two: turning it, and History.
-  await main
-    .getByRole("button", { name: "Dangos beth sydd yr un fath" })
-    .focus()
+  await main.getByRole("button", { name: "Dangos y crynodeb llawn" }).focus()
   const reached = page.locator(":focus")
   for (const name of [
     /^Dangos yr un hŷn o fanylion y cynnyrch$/,
@@ -1983,18 +1997,6 @@ test("on a 320px screen in Welsh, a comparison's cards turn by keyboard and by m
   await expectNotTurned()
   await card.getByRole("heading").click()
   await expect(older).toBeVisible()
-
-  // Drawn in the header on a wider screen, and under it here, it keeps focus either way.
-  const showSame = { name: "Dangos beth sydd yr un fath" }
-  await main.getByRole("button", showSame).focus()
-  for (const [width, inHeader] of [
-    [768, 1],
-    [320, 0],
-  ] as const) {
-    await page.setViewportSize({ width, height: 640 })
-    await expect(header.getByRole("button", showSame)).toHaveCount(inHeader)
-    await expect(main.getByRole("button", showSame)).toBeFocused()
-  }
 })
 
 test.describe("on a touch screen", () => {

@@ -5,12 +5,12 @@ import { deferred } from "./deferred"
 
 /** jsdom watches no sizes and loads no fonts: stand-ins the test drives, until it ends. */
 export function stubLayout() {
-  const resized: (() => void)[] = []
+  const resized: ((entries: []) => void)[] = []
   const disconnect = vi.fn()
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      constructor(onResize: () => void) {
+      constructor(onResize: (entries: []) => void) {
         resized.push(onResize)
       }
       observe() {
@@ -30,7 +30,7 @@ export function stubLayout() {
   })
   return {
     resize: () => {
-      for (const onResize of resized) onResize()
+      for (const onResize of resized) onResize([])
     },
     fontsReady: async () => {
       resolve(undefined)

@@ -28,8 +28,8 @@ export interface PinnedBand {
 
 /**
  * Follows a band to `top` pixels down the window, under the bands before it, while the
- * window is tall enough for `pinning`: it pins there where it `pins`, and is away once
- * wholly above there where it `leaves`.
+ * window is tall enough for `pinning`. From there it pins, where it `pins`, or is away,
+ * where it `leaves`, so that no part of it is ever under the bands before it.
  */
 export function usePinnedBand(
   top: number,
@@ -41,12 +41,13 @@ export function usePinnedBand(
 ): PinnedBand {
   const placeRef = useRef<HTMLDivElement>(null)
   const bandRef = useRef<HTMLDivElement>(null)
-  // Followed whether or not it leaves, to know as soon as it does.
-  const away = useScrolledPast(placeRef, pinning, top) && leaves
-  const height = useMeasuredHeight(bandRef, pinning && !away)
   const pinsHere = pinning && pins
-  const stuck = useScrolledPast(placeRef, pinsHere, top + (height ?? 0))
-  const flowHeight = useMeasuredHeight(bandRef, pinning && !away && !stuck)
+  const flowHeight = useMeasuredHeight(placeRef, pinning)
+  // Followed whether or not it pins or leaves, to know as soon as it does.
+  const there = useScrolledPast(placeRef, pinning, top + (flowHeight ?? 0))
+  const stuck = there && pinsHere
+  const away = there && leaves
+  const height = useMeasuredHeight(bandRef, pinning && !away)
   return {
     placeRef,
     bandRef,

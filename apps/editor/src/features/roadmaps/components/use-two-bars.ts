@@ -22,8 +22,6 @@ interface TwoBars {
   readonly stripRowRef: RefObject<HTMLDivElement | null>
   /** `away` while the strip holds the tabs. */
   readonly tabsBand: PinnedBand
-  /** Whether the strip takes the tabs once the page's own go under it. */
-  readonly stripTakesTabs: boolean
   readonly readingBar: ReadingBarPlace
 }
 
@@ -68,7 +66,6 @@ export function useTwoBars({
     strip,
     stripRowRef,
     tabsBand,
-    stripTakesTabs: pinning && stripHoldsTabs,
     readingBar: {
       band: bar,
       mayBeFull: !tabs || !pinning || stripHoldsTabs,

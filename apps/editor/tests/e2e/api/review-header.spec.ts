@@ -215,7 +215,21 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
   await expect(view).toBeFocused()
   await page.setViewportSize({ width: 1280, height: 700 })
   await expect(changes).toBeFocused()
-  // Short of the bar, the tabs are only on the paper, which comes to them.
+  // The strip takes the tabs as they reach it, before it covers any of the one with focus.
+  await scrollTo(0)
+  await expect(pinned).toHaveCount(0)
+  const [strip, tab] = await boxesOf(slot("paper-strip"), changes)
+  await scrollTo(tab.y - strip.height + 1)
+  await expect(slot("paper-strip").getByRole("tab")).toHaveCount(3)
+  await expect(changes).toBeFocused()
+  // Where it can't, and the bar isn't there yet, the page comes to them: just behind it,
+  await scrollTo(tab.bottom - strip.height + 8)
+  await page.setViewportSize({ width: 768, height: 700 })
+  await expect(slot("paper-strip").getByRole("tab")).toHaveCount(0)
+  await expect(changes).toBeFocused()
+  await expectClearOfStrip(changes)
+  // or well above the window.
+  await page.setViewportSize({ width: 1280, height: 700 })
   await scrollTo(420)
   await expect(pinned).toHaveCount(1)
   await expect(slot("paper-strip").getByRole("tab")).toHaveCount(3)
@@ -282,6 +296,7 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
   await page.setViewportSize({ width: 1280, height: 700 })
   await expect(pinned).toHaveCount(1)
   await expect(published).toBeFocused()
+  await expect(published).toBeInViewport({ ratio: 1 })
   await page.setViewportSize(phone)
   await expectPinned("paper-tabs")
   await expect(published).toBeFocused()

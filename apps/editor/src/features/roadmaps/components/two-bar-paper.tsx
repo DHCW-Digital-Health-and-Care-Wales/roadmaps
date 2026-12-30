@@ -37,7 +37,7 @@ export interface TwoBarPaperProps extends PaperStripProps {
  * The plum frame and folded paper of a comparison, and of either of a review's versions in
  * full. As the page scrolls, only the strip and one row under it pin (STY-308 S5): the
  * reading bar, or the tabs where there is none and the strip can't hold them. The strip
- * takes the tabs in as the page's own go under it, where one row of it has the room.
+ * takes the tabs in as the page's own reach it, where one row of it has the room.
  * Where it hasn't, the reading bar offers the pages (`useReadingBarPlace`). Nothing pins
  * in a window too short for it (`usePinning`).
  *
@@ -53,18 +53,13 @@ export function TwoBarPaper({
   children,
   ...stripProps
 }: TwoBarPaperProps) {
-  const { stripRowRef, strip, tabsBand, stripTakesTabs, readingBar } =
-    useTwoBars({
-      tabs,
-      hasReadingBar,
-      wordsOnStrip: Boolean(stripProps.besideCopyLink),
-    })
+  const { stripRowRef, strip, tabsBand, readingBar } = useTwoBars({
+    tabs,
+    hasReadingBar,
+    wordsOnStrip: Boolean(stripProps.besideCopyLink),
+  })
   const { tabsProps, onContentBlur } = usePageFocus(
-    {
-      stripTakesTabs,
-      onStrip: tabsBand.away,
-      inBar: readingBar.offersPages,
-    },
+    { onStrip: tabsBand.away, inBar: readingBar.offersPages },
     tabs?.controlRef,
   )
   const pageTabs = tabs && (

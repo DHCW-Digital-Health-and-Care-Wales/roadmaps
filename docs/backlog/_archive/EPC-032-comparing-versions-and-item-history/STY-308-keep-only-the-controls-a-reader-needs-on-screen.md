@@ -105,6 +105,8 @@ None. Choices the scenarios leave open:
   width it holds them on **Changes** from a window about 700 px wide in English and 860 in Welsh,
   except from 1024 to about 1100 px in Welsh, where the navigation takes its place beside the page. A
   full version, with **Read only** in the strip too, needs 100 to 140 px more.
+- **The strip takes the tabs as they reach it**, not once it has covered them, so that it never hides
+  one with focus. Their empty row then scrolls away.
 - **The bar has one form at any one size, pinned or not.** Where the strip can't hold the tabs it is
   in its phone form from the start, so nothing changes shape under the reader as it pins. **View**
   offers the pages only once it pins, as the page's own tabs are above it until then.

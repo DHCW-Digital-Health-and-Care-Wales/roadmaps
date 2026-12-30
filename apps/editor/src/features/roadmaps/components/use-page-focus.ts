@@ -13,15 +13,9 @@ export interface PageTabsFocusProps {
  * Keeps focus on what chooses the page as it moves between the paper, the strip (`onStrip`)
  * and the reading bar's menu (`inBar`): on the same tab, or on the menu. The menu gives it
  * back only to the strip. As the reader scrolls up to the paper's tabs it stays where it is.
- * The page moves to show a tab only where the strip no longer takes them (`stripTakesTabs`):
- * otherwise the reader's own scrolling is bringing them back.
  */
 export function usePageFocus(
-  {
-    stripTakesTabs,
-    onStrip,
-    inBar,
-  }: { stripTakesTabs: boolean; onStrip: boolean; inBar: boolean },
+  { onStrip, inBar }: { onStrip: boolean; inBar: boolean },
   controlRef: ReviewTabs["controlRef"] | undefined,
 ): {
   tabsProps: PageTabsFocusProps
@@ -51,12 +45,10 @@ export function usePageFocus(
       focusedRef.current = null
       return
     }
-    const tab = listRef.current?.querySelector<HTMLElement>(
-      `[data-page="${page}"]`,
+    focusPageControl(
+      listRef.current?.querySelector<HTMLElement>(`[data-page="${page}"]`),
     )
-    if (stripTakesTabs) tab?.focus({ preventScroll: true })
-    else focusPageControl(tab)
-  }, [stripTakesTabs, onStrip, inBar, controlRef])
+  }, [onStrip, inBar, controlRef])
   useLayoutEffect(
     () => () => {
       // Hidden with its page, a tab loses focus without a word.

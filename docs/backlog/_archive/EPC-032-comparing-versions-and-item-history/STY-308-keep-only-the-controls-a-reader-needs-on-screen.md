@@ -108,10 +108,14 @@ None. Choices the scenarios leave open:
 - **The bar has one form at any one size, pinned or not.** Where the strip can't hold the tabs it is
   in its phone form from the start, so nothing changes shape under the reader as it pins. **View**
   offers the pages only once it pins, as the page's own tabs are above it until then.
-- **Focus that went from a tab to View stays there** if the reader scrolls back up. Taking it back to
-  the tab would move the keyboard out from under them.
-- **Copy link**'s message makes the strip taller while it shows, by 26 px on a desktop and 46 on a
-  phone. A change the page is at rest on moves clear of it.
+- **Focus that went from a tab to View goes back to the tab only in the strip**, if it finds room again.
+  If the reader scrolls back up instead it stays on **View**, as taking it back to the paper would move
+  the keyboard out from under them.
+- **A tab left with focus above the window by a window made narrower brings the page up to it**, as
+  between the strip and the bar pinning nothing else offers the pages.
+- **Copy link**'s message makes the strip taller while it shows: by 26 px when it has copied, and by 46
+  on a phone when it couldn't, which stays until the next try. A change the page is at rest on moves
+  clear of it.
 
 ### Contract for dependents
 

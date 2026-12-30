@@ -48,4 +48,6 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   its room (`giveRoom`).
 - **What stays on screen as a comparison or a full version scrolls is described in `STY-308`**,
   _Contract for dependents_. Nothing pins in jsdom, so check it in a browser: `[data-stuck]` marks
-  what is pinned, and more than two is a fault.
+  what is pinned, and more than two is a fault. It replaces what `STY-278`, `STY-303` and `STY-307`
+  say of `ComparisonBanner`'s `toolbar`, `FramedPaper`'s `tabs`, `slimContent` and who calls
+  `useReadingBarRoom`.

@@ -24,7 +24,10 @@ import { type MenuChoice, useMenuChoice } from "@/lib/use-menu-choice"
 import { cn } from "@/lib/utils"
 
 import { FrameBand } from "../components/frame-band"
-import { PAPER_MARGIN_CLASSES } from "../components/paper-parts"
+import {
+  PAPER_BLEED_CLASSES,
+  PAPER_MARGIN_CLASSES,
+} from "../components/paper-parts"
 import { useReadingBarPlace } from "../components/reading-bar-place"
 import type { ReviewTabs } from "../components/review-tabs"
 import { SegmentedSwitch } from "../components/segmented-switch"
@@ -91,7 +94,7 @@ export function ReadingBar({ changes, jump, ...shown }: ReadingBarProps) {
       band={band}
       shadow
       // Out to the paper's edges, and nearer the briefing than the changes.
-      className="-mx-4 -mt-3 sm:-mx-7"
+      className={cn(PAPER_BLEED_CLASSES, "-mt-3")}
     >
       <div
         className={cn(

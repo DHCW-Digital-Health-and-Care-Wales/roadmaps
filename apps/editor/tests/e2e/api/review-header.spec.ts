@@ -11,7 +11,8 @@ import { expect, test } from "./fixtures/test"
 // Where a review puts its tabs, buttons and reading bar, and what of them stays as the page
 // scrolls, which jsdom cannot lay out (STY-303, STY-307, STY-308). What they do is held by
 // roadmap-comparison-review.test.tsx, compare-with.test.tsx and
-// roadmap-comparison-page.test.tsx, but for the pages in View, offered only once it pins.
+// roadmap-comparison-page.test.tsx, but for the pages in View, offered only once the bar
+// pins.
 
 const PAGES = [
   "Newidiadau",
@@ -193,9 +194,21 @@ test("as it scrolls, only the strip and one row under it stay: the reading bar, 
   await expect(slot("paper-strip").getByRole("tab")).toHaveText([...PAGES])
   await expect(changes).toBeFocused()
 
-  // Where one row of the strip can't hold them, View offers the other two.
-  await page.setViewportSize({ width: 375, height: 700 })
+  // Where one row of the strip can't hold them, View offers the other two, and gives focus
+  // back once there is room again.
+  const phone = { width: 375, height: 700 }
+  await page.setViewportSize(phone)
   const view = main.getByRole("button", { name: "Golwg: Wedi'u marcio" })
+  await expect(view).toBeFocused()
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await expect(changes).toBeFocused()
+  // Short of the bar, the tabs are only on the paper, which comes to them.
+  await scrollTo(420)
+  await expect(slot("paper-strip").getByRole("tab")).toHaveCount(3)
+  await page.setViewportSize(phone)
+  await expect(changes).toBeFocused()
+  await expect(changes).toBeInViewport({ ratio: 1 })
+  await scrollTo(1300)
   await expect(view).toBeFocused()
   await expectPinned("reading-bar")
 

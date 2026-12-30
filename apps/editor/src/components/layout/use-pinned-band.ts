@@ -39,7 +39,8 @@ export function usePinnedBand(
 ): PinnedBand {
   const placeRef = useRef<HTMLDivElement>(null)
   const bandRef = useRef<HTMLDivElement>(null)
-  const away = useScrolledPast(placeRef, pinning && leaves, top)
+  // Followed whether or not it leaves, to know as soon as it does.
+  const away = useScrolledPast(placeRef, pinning, top) && leaves
   const height = useMeasuredHeight(bandRef, pinning && !away)
   const stuck = useScrolledPast(placeRef, pinning && pins, top + (height ?? 0))
   const flowHeight = useMeasuredHeight(bandRef, pinning && !away && !stuck)

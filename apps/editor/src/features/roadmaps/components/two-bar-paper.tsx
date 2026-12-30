@@ -18,7 +18,7 @@ import {
 import { ReadingBarPlaceContext } from "./reading-bar-place"
 import { REVIEW_PAGES, type ReviewTabs } from "./review-tabs"
 import { STRIP_PART } from "./strip-room"
-import { type PageFocusProps, usePageFocus } from "./use-page-focus"
+import { type PageTabsFocusProps, usePageFocus } from "./use-page-focus"
 import { useTwoBars } from "./use-two-bars"
 
 export interface TwoBarPaperProps extends PaperStripProps {
@@ -58,9 +58,8 @@ export function TwoBarPaper({
     hasReadingBar,
     wordsOnStrip: Boolean(stripProps.besideCopyLink),
   })
-  const focusProps = usePageFocus(
-    tabsBand.away,
-    readingBar.offersPages,
+  const { tabsProps, onContentBlur } = usePageFocus(
+    { onStrip: tabsBand.away, inBar: readingBar.offersPages },
     tabs?.controlRef,
   )
   const pageTabs = tabs && (
@@ -68,7 +67,7 @@ export function TwoBarPaper({
       tabs={tabs}
       onStrip={tabsBand.away}
       isControl={!readingBar.offersPages}
-      {...focusProps}
+      {...tabsProps}
     />
   )
 
@@ -113,6 +112,7 @@ export function TwoBarPaper({
             value={tabs.open}
             // Its own controls take the keyboard into it.
             tabIndex={undefined}
+            onBlur={onContentBlur}
             className="flex flex-1 flex-col"
           >
             <PaperSheet>{children}</PaperSheet>
@@ -139,7 +139,7 @@ function PageTabs({
   isControl,
   listRef,
   ...focusProps
-}: PageFocusProps & {
+}: PageTabsFocusProps & {
   tabs: ReviewTabs
   onStrip: boolean
   /** Whether these, not the reading bar's menu, choose the page where the reader is. */

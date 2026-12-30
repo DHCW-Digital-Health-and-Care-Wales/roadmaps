@@ -16,3 +16,16 @@ export interface ReviewTabs {
 }
 
 export const REVIEW_PAGES = ["changes", "draft", "baseline"] as const
+
+/**
+ * Focuses what chooses the page, wherever it is drawn now. The page keeps its place, unless
+ * a window made narrower has left the paper's tabs above it.
+ */
+export function focusPageControl(
+  control: HTMLElement | null | undefined,
+): void {
+  if (!control) return
+  control.focus({ preventScroll: true })
+  if (control.getBoundingClientRect().bottom <= 0)
+    control.scrollIntoView({ block: "nearest", behavior: "instant" })
+}

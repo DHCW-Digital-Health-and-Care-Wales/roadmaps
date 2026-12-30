@@ -23,6 +23,9 @@ export const FRAME_SIDES_CLASSES = "bg-snapshot-frame px-2 sm:px-2.5"
 /** From the paper's edge to its words. */
 export const PAPER_MARGIN_CLASSES = "px-4 sm:px-7"
 
+/** Takes what is inside those margins out to the paper's edges. */
+export const PAPER_BLEED_CLASSES = "-mx-4 sm:-mx-7"
+
 export function PaperFrame({ children }: { children: ReactNode }) {
   return (
     <div

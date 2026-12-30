@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router"
-import { Activity, useLayoutEffect, useRef, useState } from "react"
+import { Activity, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { textLinkClasses } from "@/components/layout/text-link-classes"
@@ -15,7 +15,7 @@ import {
 import { VersionActions } from "../../comparison/comparison-banner"
 import { versionAsRead } from "../../comparison/version-kinds"
 import { comparedVersions } from "../../comparison/compared-versions"
-import type { ReviewPage } from "../../components/review-tabs"
+import { focusPageControl, type ReviewPage } from "../../components/review-tabs"
 import { PublishVersionButton } from "../../components/publish-version-button"
 import { countChanges } from "../../editing/pending-changes"
 import { usePendingChanges } from "../../editing/pending-changes-context"
@@ -144,6 +144,7 @@ function DraftReview({
   const [view, setView] = useState<ReviewPage>("changes")
   const positionRef = useRef(0)
   const switchedRef = useRef(false)
+  const [arrivals, arrive] = useReducer((count: number) => count + 1, 0)
   const selectedRef = useRef<HTMLButtonElement>(null)
   const bannerRef = useRef<HTMLDivElement>(null)
   const messageRef = useRef<HTMLDivElement>(null)
@@ -207,8 +208,12 @@ function DraftReview({
       top: view === "changes" ? positionRef.current : 0,
       behavior: "instant",
     })
-    selectedRef.current?.focus({ preventScroll: true })
+    arrive()
   }, [view])
+  // Once the page shown is drawn for the window as it is now, which can move its control.
+  useLayoutEffect(() => {
+    if (arrivals > 0) focusPageControl(selectedRef.current)
+  }, [arrivals])
   const tabs = {
     labels: {
       changes: t("roadmaps.review.changes"),

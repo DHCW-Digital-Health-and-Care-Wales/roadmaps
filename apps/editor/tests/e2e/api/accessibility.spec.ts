@@ -1663,13 +1663,16 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
       return each.contains(document.elementFromPoint(x + width / 2, y + 2))
     })
   await page.getByRole("contentinfo").getByRole("link").first().focus()
+  // Whether or not the bar is pinned by then.
+  const lastOnBar = readingBar.getByRole("button", { name: "Y newid nesaf" })
   for (let stop = 0; stop < 20; stop += 1) {
     await page.keyboard.press("Shift+Tab")
     await expect(reached).toBeInViewport({ ratio: 1 })
     await expect.poll(uncovered).toBe(true)
-    if (await next.evaluate((each) => each === document.activeElement)) break
+    if (await lastOnBar.evaluate((each) => each === document.activeElement))
+      break
   }
-  await expect(next).toBeFocused()
+  await expect(lastOnBar).toBeFocused()
 
   // Nor through the bar and on up, though what is above it scrolled away.
   for (const name of [

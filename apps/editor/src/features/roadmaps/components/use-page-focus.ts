@@ -1,53 +1,78 @@
 import { type FocusEvent, type RefObject, useLayoutEffect, useRef } from "react"
 
-import type { ReviewTabs } from "./review-tabs"
+import { focusPageControl, type ReviewTabs } from "./review-tabs"
 
-export interface PageFocusProps {
-  /** For the tabs' own element, wherever they are drawn. */
+/** For the tabs' own element, wherever they are drawn. */
+export interface PageTabsFocusProps {
   listRef: RefObject<HTMLDivElement | null>
   onFocus: (event: FocusEvent) => void
   onBlur: (event: FocusEvent) => void
 }
 
 /**
- * Keeps focus on what chooses the page as it moves between the paper, the strip and the
- * reading bar's menu: on the same tab, or on the menu.
+ * Keeps focus on what chooses the page as it moves between the paper, the strip (`onStrip`)
+ * and the reading bar's menu (`inBar`): on the same tab, or on the menu. The menu gives it
+ * back only to the strip. As the reader scrolls up to the paper's tabs it stays where it is.
  */
 export function usePageFocus(
-  onStrip: boolean,
-  inBar: boolean,
+  { onStrip, inBar }: { onStrip: boolean; inBar: boolean },
   controlRef: ReviewTabs["controlRef"] | undefined,
-): PageFocusProps {
+): {
+  tabsProps: PageTabsFocusProps
+  /** For what holds the reading bar. */
+  onContentBlur: (event: FocusEvent) => void
+} {
   const listRef = useRef<HTMLDivElement>(null)
-  /** The page whose tab has focus. */
+  /** The page whose tab has focus, or had it before the menu. */
   const focusedRef = useRef<string | null>(null)
+  /** The menu's button, from when a tab gives it focus until the reader moves on. */
+  const menuRef = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
-    if (focusedRef.current === null) return
-    const next = inBar
-      ? controlRef?.current
-      : listRef.current?.querySelector<HTMLElement>(
-          `[data-page="${focusedRef.current}"]`,
-        )
-    next?.focus({ preventScroll: true })
-    // A tab that left the strip never said it lost focus, and the reader moves on from the
-    // menu unseen from here.
-    if (inBar) focusedRef.current = null
+    const page = focusedRef.current
+    if (page === null) return
+    if (inBar) {
+      const menu = controlRef?.current
+      if (!menu || menu === menuRef.current) return
+      focusPageControl(menu)
+      // After the tab, if it is still there, has said that it lost focus.
+      focusedRef.current = page
+      menuRef.current = menu
+      return
+    }
+    const fromMenu = menuRef.current !== null
+    menuRef.current = null
+    if (fromMenu && !onStrip) {
+      focusedRef.current = null
+      return
+    }
+    focusPageControl(
+      listRef.current?.querySelector<HTMLElement>(`[data-page="${page}"]`),
+    )
   }, [onStrip, inBar, controlRef])
   useLayoutEffect(
     () => () => {
       // Hidden with its page, a tab loses focus without a word.
       focusedRef.current = null
+      menuRef.current = null
     },
     [],
   )
+  // React says nothing of what it removes, and a window that loses focus gives it back.
+  const movedOnFrom = (target: Element) => document.activeElement !== target
   return {
-    listRef,
-    onFocus: ({ target }) => {
-      focusedRef.current = target.getAttribute("data-page")
+    tabsProps: {
+      listRef,
+      onFocus: ({ target }) => {
+        focusedRef.current = target.getAttribute("data-page")
+      },
+      onBlur: ({ target }) => {
+        if (movedOnFrom(target)) focusedRef.current = null
+      },
     },
-    // React says nothing of what it removes, and a window that loses focus gives it back.
-    onBlur: ({ target }) => {
-      if (document.activeElement !== target) focusedRef.current = null
+    onContentBlur: ({ target }) => {
+      if (target !== menuRef.current || !movedOnFrom(target)) return
+      focusedRef.current = null
+      menuRef.current = null
     },
   }
 }

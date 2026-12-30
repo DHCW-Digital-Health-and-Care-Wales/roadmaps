@@ -27,8 +27,9 @@ stays working until
 
 ## Owner decisions waiting
 
-- Story split for tag management, whose design is settled
-  ([analysis](../../analysis/tag-management-ux-analysis.md))
+- An epic for tag management, whose design is settled
+  ([analysis](../../analysis/tag-management-ux-analysis.md)). Combining and old names need an
+  ADR-015 amendment first
 - UX prototypes and story split for the scope no record holds yet: family retire/reinstate,
   the retired roadmaps view, content redaction and Welsh content editing
 
@@ -188,7 +189,7 @@ _Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CH
 
 _Reserved for later `EPC-027` stories:_
 
-- Tag management and family retire/reinstate,
+- Tag management, until its own epic takes it, family retire/reinstate,
   retired roadmaps view (`STY-048`), Admin content redaction UI, and Welsh content
   editing UI.
 

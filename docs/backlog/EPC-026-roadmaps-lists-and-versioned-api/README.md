@@ -19,8 +19,9 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 ## Owner decisions waiting
 
 - Story split and order for the scope no record holds yet: scratch deletion on roadmap
-  retirement, tag rename and family/tag retire/reinstate, roadmap retire/reinstate, and
-  audited redaction
+  retirement, tag management, family retire/reinstate, roadmap retire/reinstate, and audited
+  redaction. Tag management's design is settled
+  ([analysis](../../analysis/tag-management-ux-analysis.md)) and is to have its own epic
 
 ## Findings
 
@@ -164,8 +165,11 @@ _Reserved for later `EPC-026` stories:_
 
 - Deleting scratches when a roadmap is retired (reusing `STY-166`'s
   `roadmaps_scratch_definer`).
-- Tag rename, family and tag retire/reinstate (`lists:edit`), and roadmap retire/reinstate
-  (`POST /retire`, `POST /reinstate`, `STY-048`).
+- Family retire/reinstate (`lists:edit`), and roadmap retire/reinstate (`POST /retire`,
+  `POST /reinstate`, `STY-048`).
+- Until the tag management epic takes them: reading every tag with its usage, tag rename,
+  retire/reinstate and combining, and old names that lead to the current tag. The last two
+  need an ADR-015 amendment.
 - Batched cross-roadmap `batch_ref` support (paired with `STY-195`). `EPC-032` holds the
   change-summary history reads.
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`; covering

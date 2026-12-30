@@ -1,14 +1,13 @@
 # Tag management — UX analysis
 
 - **Date**: 2026-12-30 · **Base**: `b2965dd5e`
-- **Question**: how should members of an organisation see, tidy and look after the tags all
-  its roadmaps share?
+- **Question**: how should members see, tidy and look after the tags all their roadmaps share?
+  "Organisation" here means everyone who shares the editor, such as DHCW. The shared list of the
+  same name holds the bodies that work is for.
 - **Scope**: API mode only. Explores
   [IDA-005](../ideas/IDA-005-rename-retire-and-reinstate-tags.md), with the edges it shares
   with [IDA-009](../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md) and
-  [IDA-010](../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md). No epic or
-  story exists yet: `EPC-026` and `EPC-027` name tag management only as unsplit scope. This
-  adds one document and one prototype page, and no application code.
+  [IDA-010](../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md). `EPC-026` and `EPC-027` name tag management only as unsplit scope.
 - **Prototypes**: [`tag-management-ux-prototypes.html`](tag-management-ux-analysis/tag-management-ux-prototypes.html).
   Open it in a browser. Every design works, on desktop (1280px) and phone (390px), in light
   and dark, as an Admin, a Product Lead or a Viewer.
@@ -21,25 +20,28 @@ On 30 December 2026 the owner chose **7A** and every recommendation under _Decis
   with each roadmap and item that has it on the other. On a phone, the list and then the tag.
   The heading has no introduction under it.
 - **Finding a tag**: **Active | Retired**, search, **Show** (all, look alike, no Welsh name, not
-  used) and **Sort by**. The two lists line up with each other and end where the search box
-  does. Viewers don't get **Show**.
+  used) and **Sort by** (most used, least used, A to Z). The **Show** and **Sort by** boxes line
+  up with each other and end where the search box does. Viewers don't get **Show**. A tag left
+  only in published versions says so in place of its count.
 - **Change** uses the form and confirm step of the other shared lists. Any lead may change any
   tag (ADR-019), and is told which other leads it affects.
 - **Combine** is in the first release, for admins only. It starts from a tag, or from changing a
   tag's name to one already in use. Leads who try that are told an admin can combine them.
-- **Retire** and **Reinstate** work as in the other lists, with no replacement asked for. Tags
-  are never deleted.
+- **Retire** and **Reinstate** are for admins only and work as in the other lists, with no
+  replacement asked for. Tags are never deleted.
 - **A renamed tag's old name leads to the renamed tag**, so private edits and typed names can't
   bring it back.
-- **After the Tags page**, the item form asks "Is this the same as…?" about a near match, and
-  loses its **Rename** button.
+- **After the Tags page**, the item form asks "Is this the same as…?" about a near match, on **Add**
+  and on **Done**, and loses its **Rename** button. It must stop offering retired tags sooner, when
+  **Retire** ships.
 
-Combining, and what an old name does, need an ADR-015 amendment before their stories.
+Combining, and what an old name does, need an ADR-015 amendment before their stories. _Open
+questions for the epic_ lists what is still to settle.
 
 ## The short version
 
 Nobody can manage tags today. A lead can add one by typing it, and it then stays for good:
-no one can fix its spelling everywhere, give it a Welsh name, or stop it being offered.
+no one can fix its spelling everywhere, give it a Welsh name, or stop it being added again.
 
 The choice is a **Tags page of its own** that shows where each tag is used, with the
 change and retire steps the other shared lists already have, and a way to combine two tags
@@ -64,12 +66,12 @@ These come from the accepted personas. None has been checked with real leads or 
 
 ## What makes tags different from the other lists
 
-- **Anyone who edits can add one**, so the list grows by accident. Categories and
-  organisations grow only when an admin decides.
-- **There are more of them.** The other lists hold 6 to 14 entries here, and at most 200.
-  Tags may reach 10,000 (`CHO-082`), so the page needs search from the start.
-- **The usual fault is two tags for one idea**, which renaming can't fix, because two tags
-  can't share a name.
+- **Anyone who edits can add one**, so the list grows by accident. The other lists grow only when an admin decides.
+- **There can be far more of them**: up to 10,000 (`CHO-082`), against 200 in each other list.
+  The page needs search from the start.
+- **The fault to expect is two tags for one idea**, since anyone can type a new one. Renaming
+  can't fix it, because two tags can't share a name. IDA-005 raised it; nobody has yet counted
+  how often it happens.
 - **They sit on items, not roadmaps**, so "used on 4 roadmaps" isn't enough to judge by.
 
 ## Journeys and designs
@@ -117,43 +119,42 @@ two things. 5A asks which; 5B and 5C drop the button, as removing and adding doe
 
 Checked in the code at the base commit, not by building it.
 
-| Need                             | Today                                                                                                                                                              | Gap                                                                                               |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| List every tag                   | `GET /tags` gives active tags on a shared draft, without counts                                                                                                    | A read with counts that includes unused, retired and published-only tags                          |
-| Where a tag is used              | Usage reads exist for families, categories and organisations                                                                                                       | One for tags. Showing items (1B) also needs their titles, which organisation usage doesn't return |
-| Rename, add Welsh                | The database allows it, and a renamed tag changes on every item and published roadmap without republishing (ADR-015)                                               | A route, with the shipped conflict check                                                          |
-| Retire, reinstate                | The column, its history and the refusal to add a retired tag exist                                                                                                 | Two routes, as `STY-244` has                                                                      |
-| Combine                          | Nothing                                                                                                                                                            | See below                                                                                         |
-| Delete                           | Ruled out: tags are "never deleted" (ADR-015), and the API's database role can't                                                                                   | An ADR-015 change, for 4C only                                                                    |
-| Near matches (1C, 3C, 5B)        | Names match on capitals and outer spaces only                                                                                                                      | A rule for "looks alike", in the editor. The prototype's is a sketch                              |
-| Follow a rename in private edits | A tag the item already had is kept by its ID. One newly added is held by name until Save (`STY-253`), so a rename in between brings the old name back as a new tag | See below                                                                                         |
+| Need                             | Today                                                                                                                                                              | Gap                                                                                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| List every tag                   | `GET /tags` gives active tags on a shared draft, without counts                                                                                                    | A read with counts that includes unused, retired and published-only tags, open to every member                                                                                                                                                           |
+| Where a tag is used              | Usage reads exist for families, categories and organisations                                                                                                       | One for tags. The others need `lists:edit` and leave out retired roadmaps. This one must be open to every member, and only some may see a retired roadmap (ADR-019). Showing items (1B) also needs their titles, which organisation usage doesn't return |
+| Rename, add Welsh                | The database allows it, and a renamed tag changes on every item and published roadmap without republishing (ADR-015)                                               | A route, with the shipped conflict check                                                                                                                                                                                                                 |
+| Retire, reinstate                | The column, its history and the refusal to add a retired tag exist                                                                                                 | Two routes, as `STY-244` has, and a change to the item form: see below                                                                                                                                                                                   |
+| Combine                          | Nothing                                                                                                                                                            | See below                                                                                                                                                                                                                                                |
+| Delete                           | Ruled out: tags are "never deleted" (ADR-015), and the API's database role can't                                                                                   | An ADR-015 change, for 4C only                                                                                                                                                                                                                           |
+| Near matches (1C, 3C, 5B)        | Names match whatever their capitals or extra spaces, and in no other way                                                                                           | A rule for "looks alike", in the editor. The prototype's is a sketch                                                                                                                                                                                     |
+| Follow a rename in private edits | A tag the item already had is kept by its ID. One newly added is held by name until Save (`STY-253`), so a rename in between brings the old name back as a new tag | See below                                                                                                                                                                                                                                                |
 
-**Renaming under someone's private edits.** `STY-253` leaves this to be settled before a rename
-ships. Either a private edit remembers which tag was chosen, not only its name, or a renamed
-tag's old name keeps leading to it. The second also covers a name typed from memory, and
-combining needs the same thing. Usage counts leave out private edits too, and the shipped lists
-already say so.
+**Renaming under someone's private edits.** `STY-253` left this to be settled before a rename
+ships. The owner chose that a renamed tag's old name keeps leading to it, over having private
+edits remember which tag was chosen. That also covers a name typed from memory. Usage counts
+leave out private edits too, and the shipped lists already say so.
+
+**Retiring under someone's private edits.** If a lead has added a tag but not saved, and an admin
+retires it, the lead's Save is refused and names the tag. The lead must then open each item to
+take it off. No one can retire a tag today, so this page makes that possible for the first time.
+IDA-009 would remove them in one click.
+
+**Retired tags in the item form.** The form suggests tags from the roadmap's other items by name,
+and an item's tags don't say whether they are retired. So once a tag is retired, a lead could
+still pick it from those suggestions and learn of it only when Save is refused. The form must
+stop offering retired tags, while items that have one keep it, **before** or with **Retire**. It
+can't wait for 5B.
 
 **Combining.** Items in shared drafts can be moved to the kept tag. Published versions can't:
 they are saved snapshots that hold each tag's ID and must not be rewritten. So the old tag has
 to stay, hidden, and point to the one that replaced it, and everything that reads a tag has to
-follow that pointer: the public site, version history, comparisons and private edits. Three
-questions follow, for a design record before any story:
-
-- Does combining change the shared drafts, giving each roadmap a new version, or only add the
-  pointer and leave the items alone? The second is one write and could be undone.
-- Does typing the old name give the kept tag? The owner chose that for a rename, and the same
-  rule here would stop the duplicate coming back.
-- Does an old version show the old name or the new one?
-
-One question follows from old names leading somewhere: can a new tag, or another rename, ever
-take a name that already leads to a different tag?
+follow that pointer: the public site, version history, comparisons and private edits.
 
 **Search.** The [global search design](global-search-ux-analysis.md) was settled the same day. It
 filters items by tag too, so the two overlap: search answers "which items have this?" with other
 filters, and the Tags page answers it before a change. The item links on the Tags page need the
-address for each item that search will add. Search links hold IDs, so a renamed tag keeps them
-working, but a combined tag's links must follow it to the kept one.
+address for each item that search will add.
 
 ## Decisions needed
 
@@ -161,14 +162,42 @@ working, but a combined tag's links must follow it to the kept one.
 | --- | ------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | 1   | Where do tags live?                               | 1A, 1B or 1C                                       | 1B, with 1C's counts as a filter (7A)                                                                    |
 | 2   | How is a name changed?                            | 2A, 2B or 2C                                       | 2A                                                                                                       |
-| 3   | Is combining in the first release?                | Yes; or rename and retire first, then combine      | Yes. Without it, the most common fault has no fix. If it must wait, ship 3A's message without its button |
+| 3   | Is combining in the first release?                | Yes; or rename and retire first, then combine      | Yes. Without it, two tags for one idea has no fix. If it must wait, ship 3A's message without its button |
 | 4   | How do people combine?                            | 3A, 3B, 3C or from the tag (7A)                    | From the tag, plus 3A                                                                                    |
 | 5   | Who may combine?                                  | Admins; or anyone who may rename                   | Admins, as it takes a tag away like retiring does. The prototypes work this way                          |
 | 6   | How are tags retired?                             | 4A or 4B                                           | 4A                                                                                                       |
 | 7   | Can a tag nothing uses be deleted?                | No, retire it; or yes (4C)                         | No, for now                                                                                              |
-| 8   | What changes in the item form?                    | 5A, 5B, 5C, or nothing yet                         | 5B, after the Tags page. Decide the Rename button's fate at the same time                                |
+| 8   | What changes in the item form?                    | 5A, 5B, 5C, or nothing yet                         | 5B, after the Tags page. It drops the item's **Rename** button                                           |
 | 9   | What may a lead change?                           | 6A, 6B or 6C                                       | 6A                                                                                                       |
 | 10  | When a tag is renamed, what does its old name do? | Leads to the renamed tag; or is free for a new one | Leads to it, so a private edit or a habit can't bring the old name back                                  |
+
+## Open questions for the epic
+
+Combining and old names, for the ADR-015 amendment:
+
+- Does combining change the shared drafts, giving each roadmap a new version, or only add the
+  pointer and leave the items alone? The second is one write and could be undone.
+- Does typing a combined tag's old name give the kept tag, as the owner chose for a rename? That
+  would stop the duplicate coming back.
+- Can another tag be renamed to a name that already leads somewhere? Can a tag take its own old
+  name back?
+- Saved versions show today's names (`STY-192` D8), and `STY-283` holds the work to show the old
+  ones. Does a combined tag follow the same rule? If so, `STY-283` must be able to replay it.
+- A search link that holds a combined tag's ID should follow it to the kept tag.
+
+The page:
+
+- Should IDA-009 ship with retiring?
+- What does the page say about a tag that only a retired roadmap has? The shipped usage reads
+  leave retired roadmaps out, which would show it as **Not used**. That is the safe default, as
+  most members can't see those roadmaps, but an admin may want to know before retiring it.
+- Can someone say two look-alikes are different? 1C and 3C allow it, but 7A doesn't, so such a
+  pair stays under **Look alike** for good.
+- Should each tag have its own address, so that a colleague can be sent to it?
+- Can an admin add a tag here, with its Welsh name, before any item uses it? Today a tag nothing
+  uses isn't suggested on items.
+- When the kept tag has no Welsh name and the other does, should the Welsh name carry over? The
+  prototype warns that it goes.
 
 ## Not yet drawn
 
@@ -176,9 +205,8 @@ working, but a combined tag's links must follow it to the kept one.
 - Loading, failure, expired session and two people changing one tag, all of which follow the
   shipped lists.
 - An organisation with hundreds of tags. The sample has 46, and 1B's list scrolls in a box.
-- A way to say two look-alikes are different. 1C and 3C have one, but 7A doesn't, so such a pair
-  stays under **Look alike** for good. The epic should decide whether that matters.
 - What a changed or combined tag's old name does. The prototype forgets it.
+
 - Two tags with the same Welsh name, which `CHO-141` is still to rule on.
 - Links from 1B into an item. They're drawn but go nowhere.
 - The frames' header and navigation, which are captured from the real app and don't open.
@@ -187,17 +215,17 @@ working, but a combined tag's links must follow it to the kept one.
 
 The page is built from the editor's own components and compiled styles, inside chrome captured
 from the running app in API mode, and compared with the real categories, organisations and item
-screens. A script completed 21 tasks on desktop and phone, covering every
-design but 1A, whose table the tasks for 2A, 3A and 4A use. Every design loads
-without errors, scrolls sideways nowhere and passes axe in both themes. No one outside this
-session has tried it.
+screens. A script completed 25 tasks on desktop and phone, covering every design but 1A,
+whose table the tasks for 2A, 3A and 4A use. Another checked that each design offers each role
+only what it may do. Every design loads without errors, scrolls sideways nowhere and passes axe
+in both themes. No lead, admin or viewer has tried it.
 
 ## Outcome
 
 On 30 December 2026 the owner accepted 7A and the recommended answer to all ten questions, and
 asked for the introduction under the heading to go and for the **Show** and **Sort by** lists to
 line up and fill the width of the search box. The prototype shows both. Since then it has also
-told a lead in 7A which other leads a change affects, which the first version left to 6A.
+told a lead in 7A which other leads a change affects, which the first version left to 6A, and kept a tag typed in 5B when **Done** is pressed.
 
 No epic or story exists yet. The epic will record these answers as its decisions, and an ADR-015
 amendment will cover combining and old names.

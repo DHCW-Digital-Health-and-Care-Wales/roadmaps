@@ -35,7 +35,7 @@ const COPY = {
     compact: "Compact",
     compactView: "Compact view",
     addItem: "Add an item",
-    more: "More",
+    manage: "Manage",
     show: "Show the rest of",
     later: "Later",
     unplaced: "Not on the public roadmap",
@@ -47,7 +47,7 @@ const COPY = {
     compact: "Cryno",
     compactView: "Golwg gryno",
     addItem: "Ychwanegu eitem",
-    more: "Mwy",
+    manage: "Rheoli",
     show: "Dangos gweddill",
     later: "Hwyrach",
     unplaced: "Ddim ar y map trywydd cyhoeddus",
@@ -377,25 +377,25 @@ for (const [width, height] of [
   })
 }
 
-/** Chooses `view` from the stuck strip's More, once the menu has closed. */
-async function chooseFromStuckMore(page: Page, view: string) {
-  const more = page
+/** Chooses `view` from the stuck strip's Manage, once the menu has closed. */
+async function chooseFromStuckManage(page: Page, view: string) {
+  const manage = page
     .locator("[data-stuck]")
-    .getByRole("button", { name: "More", exact: true })
-  const menu = await openMenu(more)
+    .getByRole("button", { name: "Manage", exact: true })
+  const menu = await openMenu(manage)
   await menu.getByRole("menuitemradio", { name: view }).click()
   await expect(menu).toBeHidden()
-  return more
+  return manage
 }
 
-test("keeps the placement the page was in at the top as the view changes from the stuck strip's More, focus back on More (S3)", async ({
+test("keeps the placement the page was in at the top as the view changes from the stuck strip's Manage, focus back on Manage (S3)", async ({
   page,
   sheets,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-  // At the top More has no choice of view: the switch is in the page.
-  await button(page, "More").click()
+  // At the top Manage has no choice of view: the switch is in the page.
+  await button(page, "Manage").click()
   await expect(page.getByRole("menuitem", { name: "Refresh" })).toBeVisible()
   await expect(page.getByRole("menuitemradio")).toHaveCount(0)
   await escapeFrom(page.getByRole("menu"))
@@ -413,9 +413,9 @@ test("keeps the placement the page was in at the top as the view changes from th
   ).toHaveAttribute("aria-current", "location")
 
   const strip = page.locator("[data-stuck]")
-  const more = await chooseFromStuckMore(page, "Compact")
+  const manage = await chooseFromStuckManage(page, "Compact")
 
-  await expect(more).toBeFocused()
+  await expect(manage).toBeFocused()
   await expect(
     main(page).getByRole("button", { name: `${COPY.en.show} Last` }),
   ).toBeAttached()
@@ -423,7 +423,7 @@ test("keeps the placement the page was in at the top as the view changes from th
   const top = (await boxOf(strip)).bottom
   expect(Math.abs((await boxOf(later)).y - top)).toBeLessThan(4)
 
-  await chooseFromStuckMore(page, "Cards")
+  await chooseFromStuckManage(page, "Cards")
   await expect(later).toBeInViewport()
   expect(Math.abs((await boxOf(later)).y - top)).toBeLessThan(4)
 })
@@ -441,7 +441,7 @@ test("leaves the page where it is when the view in use is pressed, as the stuck 
   })
   const strip = page.locator("[data-stuck]")
   await expect(strip).toBeVisible()
-  await chooseFromStuckMore(page, "Cards")
+  await chooseFromStuckManage(page, "Cards")
 
   // Back up the page, the strip still stuck.
   await page.evaluate(() => {
@@ -466,7 +466,7 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
   // The row takes one branch below 768px and another from it, and 640px is where a stuck
   // strip stops showing icons; 1024px has 768px's room beside the navigation and 1280px
   // takes its branch. From 768px the switch ends the first section's heading row, and
-  // once stuck More holds the choice of view. 640px and 768px run in Welsh alone, whose
+  // once stuck Manage holds the choice of view. 640px and 768px run in Welsh alone, whose
   // longer copy has the least room there; 375px in English, since
   // `roadmap-header.spec.ts` holds the top of the page at 375px in Welsh and
   // `roadmap-controls.spec.ts` the stuck strip's Jump to there.
@@ -477,7 +477,7 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
   ] as const) {
     const copy = COPY[language]
     const tablet = width >= 768
-    test(`sits ${tablet ? "at the end of the first section's heading row, More holding it once stuck," : "after Jump to"} at ${String(width)}px in ${language}`, async ({
+    test(`sits ${tablet ? "at the end of the first section's heading row, Manage holding it once stuck," : "after Jump to"} at ${String(width)}px in ${language}`, async ({
       page,
       sheets,
     }) => {
@@ -497,12 +497,12 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
             name: copy.addItem,
             exact: true,
           })
-          const more = within.getByRole("button", {
-            name: copy.more,
+          const manage = within.getByRole("button", {
+            name: copy.manage,
             exact: true,
           })
           await expect(add).toBeInViewport({ ratio: 1 })
-          await expect(more).toBeInViewport({ ratio: 1 })
+          await expect(manage).toBeInViewport({ ratio: 1 })
           const group = within.getByRole("group", { name: copy.view })
           if (stuck) {
             await expect(group).toHaveCount(0)
@@ -556,7 +556,7 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
 })
 
 test.describe("the keyboard (S13)", () => {
-  test("reaches the switch after Add an item, More and the placement links from 768px, and a row's chevron, Move and Edit in order", async ({
+  test("reaches the switch after Add an item, Manage and the placement links from 768px, and a row's chevron, Move and Edit in order", async ({
     page,
     sheets,
   }) => {

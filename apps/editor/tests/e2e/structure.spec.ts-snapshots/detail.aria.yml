@@ -1,7 +1,7 @@
 - main:
   - heading "Product A roadmap" [level=1]
   - button "Add an item"
-  - button "More"
+  - button "Manage"
   - region "Product details":
     - list "Roadmap details":
       - listitem: "Status: Beta"

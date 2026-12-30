@@ -1176,9 +1176,9 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
       ),
     ).toBeInTheDocument()
 
-    // The draft can be taken off the public site from More even with changes awaiting review.
-    // 3. Unpublish via More -> API-mode 2B5 dialog -> immediately returns to 3A4 Not published.
-    await user.click(main().getByRole("button", { name: "More" }))
+    // The draft can be taken off the public site from Manage even with changes awaiting review.
+    // 3. Unpublish via Manage -> API-mode 2B5 dialog -> immediately returns to 3A4 Not published.
+    await user.click(main().getByRole("button", { name: "Manage" }))
     await user.click(
       within(await screen.findByRole("menu")).getByRole("menuitem", {
         name: "Unpublish roadmap",

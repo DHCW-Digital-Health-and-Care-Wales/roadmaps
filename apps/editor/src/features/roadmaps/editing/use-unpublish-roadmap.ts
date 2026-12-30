@@ -39,13 +39,13 @@ import {
 } from "./use-scratch-sync"
 
 export interface UnpublishRoadmapState {
-  /** Header trigger wired into `More -> Unpublish roadmap` (`STY-218` D5). */
+  /** Header trigger wired into `Manage -> Unpublish roadmap` (`STY-218` D5). */
   readonly headerTrigger: PublishedStateTrigger
   readonly open: boolean
   readonly pending: boolean
   /** Single source of truth for enabling and executing Confirm (`STY-218` D5, D7). */
   readonly canConfirm: boolean
-  /** Trigger element that opened the confirmation (e.g. `More`), where Cancel returns focus. */
+  /** Trigger element that opened the confirmation (e.g. `Manage`), where Cancel returns focus. */
   readonly trigger: HTMLElement | null
   /** Roadmap snapshot refreshed right before opening confirmation. */
   readonly target: Roadmap | null
@@ -65,7 +65,7 @@ export interface UnpublishRoadmapState {
 }
 
 /**
- * API-mode `More -> Unpublish roadmap` flow (`STY-218` S3, S7, D5–D7):
+ * API-mode `Manage -> Unpublish roadmap` flow (`STY-218` S3, S7, D5–D7):
  *
  * 1. Refreshes the roadmap's current publication status before opening confirmation,
  *    handling already-unpublished or lost access cleanly without opening the dialog.

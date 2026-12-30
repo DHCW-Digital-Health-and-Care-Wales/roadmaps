@@ -386,7 +386,7 @@ for (const [edge, key] of [
   })
 }
 
-test("moves Publish roadmap into More once the row sticks, at every width, where on a phone Add an item and More are icons (D18, STY-059 S6, D7, STY-060 D2)", async ({
+test("moves Publish roadmap into Manage once the row sticks, at every width, where on a phone Add an item is an icon and Manage keeps its word (D18, STY-059 S6, D7, STY-060 D2, STY-306 S1)", async ({
   page,
   sheets,
 }) => {
@@ -395,10 +395,10 @@ test("moves Publish roadmap into More once the row sticks, at every width, where
   const main = page.getByRole("main")
   const publishRoadmap = main.getByRole("button", { name: "Publish roadmap" })
   const addItem = main.getByRole("button", { name: "Add an item", exact: true })
-  const more = main.getByRole("button", { name: "More", exact: true })
+  const manage = main.getByRole("button", { name: "Manage", exact: true })
   const menuItems = page.getByRole("menu").getByRole("menuitem")
   await expect(publishRoadmap).toBeVisible()
-  await more.click()
+  await manage.click()
   // The Not published notice holds Publish roadmap at the top (STY-065 S4).
   await expect(menuItems).toHaveText(["Edit product details", "Refresh"])
   await escapeFrom(page.getByRole("menu"))
@@ -407,11 +407,10 @@ test("moves Publish roadmap into More once the row sticks, at every width, where
 
   expect(await namesShownInStuckRow(page)).not.toContain("Publish roadmap")
   await expect(addItem).toBeInViewport()
-  // Add an item a plus, and More an ellipsis, their labels hidden
-  // (STY-060 D2, D5; CHO-110).
+  // Add an item a plus, its label hidden (STY-060 D2), and Manage its word.
   expect((await boxOf(addItem)).width).toBeLessThan(70)
-  expect((await boxOf(more)).width).toBeLessThan(70)
-  await more.click()
+  expect((await boxOf(manage)).width).toBeGreaterThan(70)
+  await manage.click()
   await expect(menuItems).toHaveText([
     "Edit product details",
     "Refresh",
@@ -424,8 +423,8 @@ test("moves Publish roadmap into More once the row sticks, at every width, where
   await expect(page.locator("[data-stuck]")).toBeVisible()
   expect(await namesShownInStuckRow(page)).not.toContain("Publish roadmap")
   await expect(addItem).toHaveText("Add an item")
-  expect((await boxOf(more)).width).toBeGreaterThan(70)
-  await more.click()
+  expect((await boxOf(manage)).width).toBeGreaterThan(70)
+  await manage.click()
   await expect(menuItems).toHaveText([
     "Edit product details",
     "Refresh",
@@ -540,7 +539,7 @@ test("fits the pinned controls in Cymraeg on a 375px phone, cutting no label, th
   const publish = main.getByRole("button", { name: "Cyhoeddi'r newidiadau" })
   const discard = main.getByRole("button", { name: "Gwaredu pob newid" })
   const controls = [
-    main.getByRole("button", { name: "Mwy", exact: true }),
+    main.getByRole("button", { name: "Rheoli", exact: true }),
     main.getByRole("button", { name: "Ychwanegu eitem", exact: true }),
     publish,
     discard,
@@ -640,7 +639,7 @@ test("keeps a 360px phone's top to the screen's width in Cymraeg, Jump to naming
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("shapes a phone's stuck strip as two rows: the menu button and the title cut after two lines, then +, …, Jump to and Compact view (STY-060 S3, STY-067 S2)", async ({
+test("shapes a phone's stuck strip as two rows: the menu button and the title cut after two lines, then +, Manage, Jump to and Compact view (STY-060 S3, STY-067 S2, STY-306 S1)", async ({
   page,
   sheets,
 }) => {
@@ -660,12 +659,15 @@ test("shapes a phone's stuck strip as two rows: the menu button and the title cu
   const strip = page.locator("[data-stuck]")
   const titleHeading = strip.getByRole("heading", { level: 1 })
   await expect(titleHeading).toHaveAccessibleName(LONG_TITLE)
-  const moreButton = strip.getByRole("button", { name: "More", exact: true })
-  const [menuButton, title, add, more, jump, toggle] = await boxesOf(
+  const manageButton = strip.getByRole("button", {
+    name: "Manage",
+    exact: true,
+  })
+  const [menuButton, title, add, manage, jump, toggle] = await boxesOf(
     strip.getByRole("button", { name: /^Menu/ }),
     titleHeading,
     strip.getByRole("button", { name: "Add an item" }),
-    moreButton,
+    manageButton,
     strip.getByRole("button", { name: "Jump to: Next" }),
     strip.getByRole("button", { name: "Compact view" }),
   )
@@ -680,23 +682,23 @@ test("shapes a phone's stuck strip as two rows: the menu button and the title cu
   expect(lines.cut).toBe(true)
   expect(Math.round(lines.lines)).toBe(2)
 
-  // Row two, in order: +, …, "Jump to: Next", then Compact view.
+  // Row two, in order: +, Manage, "Jump to: Next", then Compact view.
   expect(add.y).toBeGreaterThanOrEqual(
     Math.max(title.bottom, menuButton.bottom),
   )
-  for (const box of [more, jump, toggle]) expect(box.y).toBe(add.y)
-  // Icons alone: no visible label, a plus, then an ellipsis (CHO-110).
+  for (const box of [manage, jump, toggle]) expect(box.y).toBe(add.y)
+  // A plus alone, no visible label, then the word.
   expect(add.width).toBeLessThan(70)
-  await expect(moreButton.locator("svg")).toHaveCount(1)
-  expect(more.x).toBeGreaterThan(add.right)
-  expect(jump.x).toBeGreaterThan(more.right)
+  expect(manage.width).toBeGreaterThan(70)
+  expect(manage.x).toBeGreaterThan(add.right)
+  expect(jump.x).toBeGreaterThan(manage.right)
   expect(toggle.x).toBeGreaterThan(jump.right)
   expect(await scrollsSideways(page)).toBe(false)
 })
 
 // At 820px, the narrowest that takes the tablet's strip: 1280px takes its branch with
 // more room.
-test("shapes the stuck strip from 768px as the title with Add an item and More on its right, then the links (STY-060 S4, D4, STY-065 S6, D7)", async ({
+test("shapes the stuck strip from 768px as the title with Add an item and Manage on its right, then the links (STY-060 S4, D4, STY-065 S6, D7)", async ({
   page,
   sheets,
 }) => {
@@ -707,19 +709,22 @@ test("shapes the stuck strip from 768px as the title with Add an item and More o
 
   const strip = page.locator("[data-stuck]")
   const addButton = strip.getByRole("button", { name: "Add an item" })
-  const moreButton = strip.getByRole("button", { name: "More", exact: true })
-  const [title, add, more, row] = await boxesOf(
+  const manageButton = strip.getByRole("button", {
+    name: "Manage",
+    exact: true,
+  })
+  const [title, add, manage, row] = await boxesOf(
     strip.getByRole("heading", { level: 1 }),
     addButton,
-    moreButton,
+    manageButton,
     strip.getByRole("navigation", { name: "Horizons and sections" }),
   )
   await expect(addButton).toHaveText("Add an item")
-  await expect(moreButton).toHaveText("More")
+  await expect(manageButton).toHaveText("Manage")
   // One row: the buttons after the title, then the links under them.
   expect(add.x).toBeGreaterThan(title.right)
   expect(add.y).toBeLessThan(title.bottom)
-  expect(more.x).toBeGreaterThan(add.right)
+  expect(manage.x).toBeGreaterThan(add.right)
   expect(row.y).toBeGreaterThanOrEqual(Math.max(title.bottom, add.bottom))
   await expect(strip.getByRole("link", { name: /^Next,/ })).toHaveAttribute(
     "aria-current",

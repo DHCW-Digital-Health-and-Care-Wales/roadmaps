@@ -562,11 +562,11 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
     expect(document.body.textContent).not.toMatch(/\bscratch\b/i)
   })
 
-  it("checks GET .../scratch on More -> Refresh and adopts a newer scratch when clean (D12)", async () => {
+  it("checks GET .../scratch on Manage -> Refresh and adopts a newer scratch when clean (D12)", async () => {
     const user = userEvent.setup()
     const { scratchDouble } = await openApiRoadmap()
 
-    await user.click(main().getByRole("button", { name: "More" }))
+    await user.click(main().getByRole("button", { name: "Manage" }))
     await user.click(await screen.findByRole("menuitem", { name: "Refresh" }))
 
     await waitFor(() => {
@@ -607,7 +607,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
         target.canPublish = true
       }
     })
-    // Read-only header shows Refresh directly rather than a More menu.
+    // Read-only header shows Refresh directly rather than a Manage menu.
     await user.click(main().getByRole("button", { name: "Refresh" }))
 
     await waitFor(() => {
@@ -780,7 +780,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
     const user = userEvent.setup()
     const { scratchDouble } = await openApiRoadmap()
 
-    await user.click(main().getByRole("button", { name: "More" }))
+    await user.click(main().getByRole("button", { name: "Manage" }))
     await user.click(
       await screen.findByRole("menuitem", { name: "Edit product details" }),
     )
@@ -956,7 +956,7 @@ describe("RoadmapDetailPage live private edits, recovery and discard (STY-186)",
     })
     expect(scratchDouble.reads).toHaveLength(0)
 
-    // Grant edit access via a list update without calling More -> Refresh.
+    // Grant edit access via a list update without calling Manage -> Refresh.
     repository.coLead((roadmaps) => {
       const target = roadmaps.find((each) => each.id === readOnlyRoadmap.id)
       if (target) {

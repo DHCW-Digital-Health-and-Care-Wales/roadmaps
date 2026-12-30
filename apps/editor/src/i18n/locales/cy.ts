@@ -431,7 +431,7 @@ export const cy = {
     assignedRoadmaps: {
       title: "Mapiau trywydd a neilltuwyd",
       titleCount: "Mapiau trywydd a neilltuwyd ({{total, number}})",
-      hint: "I ychwanegu cyd-arweinydd neu ddad-neilltuo eich hun, agorwch fap trywydd a dewiswch Arweinwyr penodedig o'i ddewislen Mwy, neu gofynnwch i weinyddwr.",
+      hint: "I ychwanegu cyd-arweinydd neu ddad-neilltuo eich hun, agorwch fap trywydd a dewiswch Arweinwyr penodedig o'i ddewislen Rheoli, neu gofynnwch i weinyddwr.",
       noneHintAdd:
         "Gofynnwch i weinyddwr neu arweinydd penodedig eich ychwanegu at fap trywydd, neu ychwanegwch fap trywydd o'r rhestr mapiau trywydd.",
       noneHint:
@@ -828,7 +828,7 @@ export const cy = {
     title: "Eich mapiau trywydd",
     titleApi: "Mapiau trywydd",
     refresh: "Adnewyddu",
-    more: "Mwy",
+    manage: "Rheoli",
     editDetails: "Golygu manylion y cynnyrch",
     loading: "Wrthi'n llwytho mapiau trywydd…",
     // Small numerals take a singular noun, and "dau" (2) softens "map" to "fap";

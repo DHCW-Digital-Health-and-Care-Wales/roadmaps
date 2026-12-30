@@ -284,7 +284,7 @@ describe("Its field (S2–S6)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     try {
       act(() => {
-        main().getByRole("button", { name: "More" }).focus()
+        main().getByRole("button", { name: "Manage" }).focus()
       })
       await act(() => vi.runOnlyPendingTimersAsync())
     } finally {

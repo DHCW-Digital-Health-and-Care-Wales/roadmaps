@@ -25,13 +25,13 @@ import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { editRoadmapText } from "../testing/roadmap-dialog"
 import {
-  chooseFromMore,
+  chooseFromManage,
   closeConflictReview,
   findRefusal,
   main,
-  moreButton,
+  manageButton,
   openConflictReview,
-  openMore,
+  openManage,
 } from "../testing/roadmap-page"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import { expectWriteHold } from "../testing/write-hold"
@@ -126,7 +126,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     })
 
     expect(main().queryByText("Not published")).toBeNull()
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).getByRole("menuitem", { name: "Unpublish roadmap" }),
     ).toBeVisible()
@@ -217,25 +217,25 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     expect(published).toBeVisible()
     await expectOpeningFocus(() => noticeOf(published))
     expect(main().queryByText("Not published")).toBeNull()
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).getByRole("menuitem", { name: "Unpublish roadmap" }),
     ).toBeVisible()
     expect((await repository.listRoadmaps())[0]?.published).toBe(true)
   })
 
-  it("returns focus to More when Unpublish roadmap, chosen from it, is cancelled (STY-052 D6)", async () => {
+  it("returns focus to Manage when Unpublish roadmap, chosen from it, is cancelled (STY-052 D6)", async () => {
     const { user, repository } = await renderPage({
       roadmaps: [{ ...draft, published: true }],
     })
 
-    await chooseFromMore(user, "Unpublish roadmap")
+    await chooseFromManage(user, "Unpublish roadmap")
     const dialog = await screen.findByRole("alertdialog", {
       name: "Unpublish Product A roadmap?",
     })
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
 
-    await expectOpeningFocus(() => moreButton())
+    await expectOpeningFocus(() => manageButton())
     expect((await repository.listRoadmaps())[0]?.published).toBe(true)
   })
 
@@ -245,7 +245,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
       syncFaults: { producta: ["short-colour"] },
     })
 
-    await chooseFromMore(user, "Unpublish roadmap")
+    await chooseFromManage(user, "Unpublish roadmap")
     expect(
       within(
         await screen.findByRole("alertdialog", {
@@ -365,7 +365,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     await editStatus(user)
     expect(main().getByText("1 unpublished change")).toBeVisible()
 
-    await chooseFromMore(user, "Unpublish roadmap")
+    await chooseFromManage(user, "Unpublish roadmap")
     const dialog = within(await screen.findByRole("alertdialog"))
     expect(
       dialog.getByText(/Your unpublished change stays, to save later\./),
@@ -469,7 +469,7 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
     action = "Publish roadmap",
   ) {
     if (action === "Unpublish roadmap") {
-      await chooseFromMore(user, action)
+      await chooseFromManage(user, action)
     } else {
       await user.click(screen.getByRole("button", { name: action }))
     }

@@ -159,7 +159,7 @@ test("the structure of a Product Lead's account, their roadmaps beside their rol
         - listitem:
           - link "Clinical service 3"
       - button "Show all 5 roadmaps assigned to you": Show all 5
-      - paragraph: To add a co-lead or unassign yourself, open a roadmap and choose Assigned leads from its More menu, or ask an admin.
+      - paragraph: To add a co-lead or unassign yourself, open a roadmap and choose Assigned leads from its Manage menu, or ask an admin.
     `)
 })
 

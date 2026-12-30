@@ -33,7 +33,7 @@ export async function holdRefresh(
     })
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "More", hidden: true }),
+        screen.getByRole("button", { name: "Manage", hidden: true }),
       ).not.toHaveAttribute("aria-busy", "true")
     })
   }

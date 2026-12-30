@@ -70,7 +70,7 @@ export function ItemsViewSwitch({
   )
 }
 
-/** A view's icon, on the switch and in More: a grid for Cards, rows for Compact. */
+/** A view's icon, on the switch and in Manage: a grid for Cards, rows for Compact. */
 export function ViewIcon({
   view,
   ...props

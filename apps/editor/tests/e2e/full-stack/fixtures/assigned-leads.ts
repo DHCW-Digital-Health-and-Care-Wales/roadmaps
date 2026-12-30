@@ -6,11 +6,11 @@ import { expect } from "./test"
 
 // The roadmap page's `Assigned leads` panel (STY-168), driven as a person would.
 
-/** Opens the panel from More's "Assigned leads", once focus is inside it. */
+/** Opens the panel from Manage's "Assigned leads", once focus is inside it. */
 export async function openAssignedLeads(page: Page): Promise<Locator> {
   await expect(main(page).getByText(/Assigned leads:/)).toBeVisible()
   const menu = await openMenu(
-    main(page).getByRole("button", { name: "More", exact: true }),
+    main(page).getByRole("button", { name: "Manage", exact: true }),
   )
   await menu.getByRole("menuitem", { name: /^Assigned leads/ }).click()
   const panel = page.getByRole("dialog", { name: "Assigned leads" })

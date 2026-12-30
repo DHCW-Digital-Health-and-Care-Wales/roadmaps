@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { createRef, type ReactNode } from "react"
 import { describe, expect, it } from "vitest"
 
@@ -11,7 +12,8 @@ import { connected } from "@/test/connected-state"
 import { renderWithI18n } from "@/test/render-with-i18n"
 
 import type { PublishedStateTrigger } from "../editing/published-state-action"
-import { RoadmapHeader } from "./roadmap-header"
+import { expectOpeningFocus } from "../testing/opening-focus"
+import { RoadmapHeader, type RoadmapHeaderProps } from "./roadmap-header"
 
 const SNAP_1 = "0190f1c2-0000-7000-8000-000000000001"
 const SNAP_2 = "0190f1c2-0000-7000-8000-000000000002"
@@ -28,6 +30,7 @@ interface HeaderRenderOptions {
   readonly publicationActions?: ReactNode
   readonly hasPrivateEdits?: boolean | undefined
   readonly publishedState?: PublishedStateTrigger
+  readonly assignedLeads?: RoadmapHeaderProps["assignedLeads"]
 }
 
 function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
@@ -35,6 +38,7 @@ function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
     publicationActions,
     hasPrivateEdits,
     publishedState = TRIGGER,
+    assignedLeads,
   } = options
   return (
     <AuthContext value={createFakeAuthClient(connected)}>
@@ -49,6 +53,7 @@ function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
           access={<p>Assigned leads line</p>}
           hasPrivateEdits={hasPrivateEdits}
           publicationActions={publicationActions}
+          assignedLeads={assignedLeads}
           fetching={false}
           onRefresh={() => undefined}
           onEditRoadmap={() => undefined}
@@ -57,6 +62,7 @@ function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
           onAddItem={() => undefined}
           itemsView="cards"
           onChooseView={() => undefined}
+          pageViewSwitch={createRef<HTMLElement>()}
         />
       </ReconnectRequestContext>
     </AuthContext>
@@ -260,5 +266,84 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
     })
     expect(disabledButton).toHaveAttribute("aria-disabled", "true")
     expect(disabledButton).not.toBeDisabled()
+  })
+})
+
+describe("Focus as the member's access changes (STY-306 S3, D4)", () => {
+  const LEADS = { count: 1, onShow: () => undefined }
+  const NONE = { canEdit: false, canPublish: false }
+  const treeFor = (
+    rights: { canEdit: boolean; canPublish: boolean },
+    assignedLeads?: typeof LEADS,
+  ) =>
+    headerTree(createTestRoadmap("ndr", "National Data Resource", rights), {
+      assignedLeads,
+    })
+  const button = (name: string) => screen.getByRole("button", { name })
+
+  it.each([
+    { right: "edit", rights: { canEdit: true, canPublish: false } },
+    { right: "publish", rights: { canEdit: false, canPublish: true } },
+    { right: "manage the leads of", rights: NONE, leads: LEADS },
+  ])(
+    "goes between Refresh and Manage as they gain and lose only the right to $right it",
+    ({ rights, leads }) => {
+      const { rerender } = renderWithI18n(treeFor(NONE))
+      button("Refresh").focus()
+
+      rerender(treeFor(rights, leads))
+      expect(button("Manage")).toHaveFocus()
+
+      rerender(treeFor(NONE))
+      expect(button("Refresh")).toHaveFocus()
+    },
+  )
+
+  it("goes from the open menu to Refresh", async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderWithI18n(treeFor(NONE, LEADS))
+    await user.click(button("Manage"))
+    await expectOpeningFocus(() => screen.getByRole("menu"))
+
+    rerender(treeFor(NONE))
+
+    expect(screen.queryByRole("menu")).toBeNull()
+    expect(button("Refresh")).toHaveFocus()
+  })
+
+  it("stays in the open menu while the member may still manage something", async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderWithI18n(
+      treeFor({ canEdit: true, canPublish: true }),
+    )
+    button("Manage").focus()
+    await user.keyboard("{Enter}")
+    await expectOpeningFocus(() =>
+      screen.getByRole("menuitem", { name: "Edit product details" }),
+    )
+
+    rerender(treeFor({ canEdit: false, canPublish: true }))
+
+    expect(
+      screen.queryByRole("menuitem", { name: "Edit product details" }),
+    ).toBeNull()
+    await waitFor(() => {
+      expect(screen.getByRole("menu")).toContainElement(
+        document.activeElement as HTMLElement,
+      )
+    })
+  })
+
+  it("goes from Add an item to Manage or Refresh, and leaves focus elsewhere alone", () => {
+    const { rerender } = renderWithI18n(
+      treeFor({ canEdit: true, canPublish: true }),
+    )
+    button("Add an item").focus()
+    rerender(treeFor({ canEdit: false, canPublish: true }))
+    expect(button("Manage")).toHaveFocus()
+
+    button("Compact view").focus()
+    rerender(treeFor(NONE))
+    expect(button("Compact view")).toHaveFocus()
   })
 })

@@ -24,7 +24,7 @@ import { CARYS, IWAN, expect, signInAs, test } from "./fixtures/test"
 // S5, S6, D1, D9): scratch hydration across reload, save v1 -> publish v1 -> save v2
 // (public stays v1, Viewer sees 3A2 and v1 read-only with zero publish/unpublish
 // controls) -> publish v2 via Review changes -> revert to v1 (draft stays v2, both
-// history filters reconcile with v1 first in Published versions) -> unpublish via More
+// history filters reconcile with v1 first in Published versions) -> unpublish via Manage
 // (public omits roadmap, saved versions & draft remain intact) -> mid-edit 403 access
 // loss recovery (3W3) and 375px Welsh dialog reflow.
 
@@ -43,7 +43,7 @@ async function openSnapshotsPanel(page: Page) {
   return panel
 }
 
-test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), publishes v2 via Review changes, reverts to v1 keeping v2 draft, and unpublishes via More — checking GET /api/v1/public/cwm-aur/roadmaps at every step (STY-218 S5, D1, D9)", async ({
+test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), publishes v2 via Review changes, reverts to v1 keeping v2 draft, and unpublishes via Manage — checking GET /api/v1/public/cwm-aur/roadmaps at every step (STY-218 S5, D1, D9)", async ({
   page,
   otherPage,
 }) => {
@@ -220,7 +220,7 @@ test("publishes v1, keeps v1 public while v2 is drafted (verified by a Viewer), 
     main(page).getByText("Unpublished draft changes", { exact: true }),
   ).toBeVisible()
 
-  // 5. Unpublish via More -> Unpublish roadmap: public read omits the roadmap while
+  // 5. Unpublish via Manage -> Unpublish roadmap: public read omits the roadmap while
   //    shared draft and all saved versions stay intact.
   await unpublishRoadmap(page, title)
   await expect(
@@ -270,7 +270,7 @@ test("recovers cleanly from mid-edit 403 access loss on publish (3W3) and passes
   })
   const sticky = page.locator('[data-slot="sticky-header"][data-stuck]')
   const menu = await openMenu(
-    sticky.getByRole("button", { name: "More", exact: true }),
+    sticky.getByRole("button", { name: "Manage", exact: true }),
   )
   const item = menu.getByRole("menuitem", { name: "Review draft" })
   await expect(item).toHaveAttribute("href", destination ?? "")
@@ -341,10 +341,10 @@ test("recovers cleanly from mid-edit 403 access loss on publish (3W3) and passes
     .click()
 
   await backToTop(otherPage)
-  const cyMore = await openMenu(
-    main(otherPage).getByRole("button", { name: "Mwy", exact: true }),
+  const cyManage = await openMenu(
+    main(otherPage).getByRole("button", { name: "Rheoli", exact: true }),
   )
-  await cyMore
+  await cyManage
     .getByRole("menuitem", { name: "Dad-gyhoeddi'r map trywydd" })
     .click()
   const cyUnpublishDialog = otherPage.getByRole("dialog", {

@@ -43,7 +43,7 @@ import {
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
   productDetailsField,
-  chooseFromMore,
+  chooseFromManage,
   goToList,
   openProductDetails,
   refreshRoadmap,
@@ -558,7 +558,7 @@ describe("adding a roadmap from the list (STY-041)", () => {
           name: "Publish roadmap",
         }),
       )
-      await chooseFromMore(user, "Unpublish roadmap")
+      await chooseFromManage(user, "Unpublish roadmap")
       await user.click(
         within(screen.getByRole("alertdialog")).getByRole("button", {
           name: "Unpublish roadmap",

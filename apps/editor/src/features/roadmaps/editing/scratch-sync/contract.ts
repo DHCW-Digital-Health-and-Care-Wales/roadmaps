@@ -116,7 +116,7 @@ export interface ScratchSyncController {
     roadmap: Roadmap,
     items: readonly RoadmapItem[],
   ) => Promise<void>
-  /** `More → Refresh` entry point: shares `hydrate`'s single-flight version check (D14). */
+  /** `Manage → Refresh` entry point: shares `hydrate`'s single-flight version check (D14). */
   readonly refresh: (
     roadmap: Roadmap,
     items: readonly RoadmapItem[],

@@ -120,7 +120,7 @@ export function hydrate(
     state.handleAccessLost()
     return Promise.resolve()
   }
-  // Hydrate once per tab on first mount; remounts and More -> Refresh compare versions (D14).
+  // Hydrate once per tab on first mount; remounts and Manage -> Refresh compare versions (D14).
   if (!state.hydrated) {
     return enqueueHydrate(state, roadmap, items)
   }

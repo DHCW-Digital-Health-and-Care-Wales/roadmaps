@@ -1,11 +1,10 @@
 import {
   ChevronDownIcon,
-  EllipsisIcon,
   PencilIcon,
   RefreshCwIcon,
   UsersIcon,
 } from "lucide-react"
-import { type ReactElement, useRef } from "react"
+import { type ReactElement, type RefObject, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -34,55 +33,52 @@ import { ITEMS_VIEWS, type ItemsView } from "../hooks/use-items-view"
 import { ViewIcon } from "./items-view-switch"
 
 /**
- * More's "Assigned leads", with how many once read, which opens the roadmap's leads, with
- * More, where focus returns (STY-180, STY-168 D4, D9).
+ * Manage's "Assigned leads", with how many once read, which opens the roadmap's leads, with
+ * Manage, where focus returns (STY-180, STY-168 D4, D9).
  */
 export interface AssignedLeadsEntry {
   count: number | undefined
   onShow: (from: HTMLElement | null) => void
 }
 
-export interface RoadmapMoreMenuProps {
-  /** A read is in flight: Refresh is busy, and More spins. */
+export interface RoadmapManageMenuProps {
+  /** A read is in flight: Refresh is busy, and Manage spins. */
   fetching: boolean
   onRefresh: () => void
   /**
-   * "Edit product details" was chosen, with More, where focus returns; none for a member
-   * who may not change the roadmap, whose More leaves it out (STY-139 S2).
+   * "Edit product details" was chosen, with Manage, where focus returns; none for a member
+   * who may not change the roadmap, whose Manage leaves it out (STY-139 S2).
    */
   onEdit?: ((from: HTMLElement | null) => void) | undefined
-  /** Publishing or unpublishing the roadmap, when More offers it. */
+  /** Publishing or unpublishing the roadmap, when Manage offers it. */
   publishedState: PublishedStateTrigger | null
   reviewDraftMenuLink?: ReactElement | undefined
   /**
-   * The view the items show in and the choice of the other, when More offers it: from a
+   * The view the items show in and the choice of the other, when Manage offers it: from a
    * tablet's width once the header has stuck, where the switch beside the first
    * section's heading has scrolled away.
    */
   viewChoice?:
     { current: ItemsView; onChoose: (view: ItemsView) => void } | undefined
-  /** "Assigned leads", when More offers it. */
+  /** "Assigned leads", when Manage offers it. */
   assignedLeads?: AssignedLeadsEntry | undefined
-  /**
-   * An ellipsis alone, still named "More", as in a phone's header and stuck strip
-   * (STY-060 D2, D5; CHO-110).
-   */
-  compact?: boolean
+  /** The open menu, which is drawn outside what holds its button. */
+  popupRef?: RefObject<HTMLDivElement | null> | undefined
 }
 
 /**
- * "More", in a roadmap's header: "Edit product details", which opens the roadmap
+ * "Manage", in a roadmap's header, for a member who may change something about the
+ * roadmap (STY-306); it always shows the word. It holds "Edit product details", which opens the roadmap
  * dialog (STY-065 S5), Refresh, which reads the page's roadmap data again, and
  * "Unpublish roadmap", or "Review draft" ("Publish roadmap" in Sheets) once stuck (STY-052 D6,
  * STY-059 D7), "Assigned leads" for a member who may manage them (STY-180), and, where
- * it is given `viewChoice`, the View group's Cards and Compact, the view in use checked;
- * shown as "…" where `compact`. A member who may not change the
- * roadmap, or not publish it, is offered neither (STY-139 S2). An item's action waits
- * for the menu to close, so focus is back on More, where what it opens returns it.
+ * it is given `viewChoice`, the View group's Cards and Compact, the view in use checked.
+ * A member who may not change the roadmap, or not publish it, is offered neither
+ * (STY-139 S2). An item's action waits for the menu to close, so focus is back on Manage, where what it opens returns it.
  * After the session has expired Refresh and the publishing items ask to reconnect
  * first, then carry on (STY-057).
  */
-export function RoadmapMoreMenu({
+export function RoadmapManageMenu({
   fetching,
   onRefresh,
   onEdit,
@@ -90,8 +86,8 @@ export function RoadmapMoreMenu({
   reviewDraftMenuLink,
   viewChoice,
   assignedLeads,
-  compact = false,
-}: RoadmapMoreMenuProps) {
+  popupRef,
+}: RoadmapManageMenuProps) {
   const { t } = useTranslation()
   const { held: editingHeld } = useEditingHold()
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -128,25 +124,21 @@ export function RoadmapMoreMenu({
       <DropdownMenuTrigger
         ref={triggerRef}
         aria-busy={fetching}
-        render={
-          <Button variant="secondary" size={compact ? "icon" : "default"} />
-        }
+        render={<Button variant="secondary" phone="compact" />}
       >
+        {t("roadmaps.manage")}
+        {/* It spins in the chevron's place, so a read never widens the button. */}
         {fetching ? (
           <RefreshCwIcon
-            data-icon={compact ? undefined : "inline-start"}
+            data-icon="inline-end"
             aria-hidden="true"
             className="animate-spin"
           />
         ) : (
-          compact && <EllipsisIcon aria-hidden="true" />
-        )}
-        <span className={cn(compact && "sr-only")}>{t("roadmaps.more")}</span>
-        {!compact && (
           <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
+      <DropdownMenuContent ref={popupRef} align="end" className="w-auto">
         {onEdit && (
           <DropdownMenuItem
             disabled={editingHeld}

@@ -220,7 +220,7 @@ describe("ScratchSyncController — hydration, Refresh and Load latest", () => {
     expect(ctx.double.discards).toHaveLength(0)
   })
 
-  it("compares versions on More -> Refresh and remount: adopts when clean, enters 1A3 when unsynced edits exist (D12, D14)", async () => {
+  it("compares versions on Manage -> Refresh and remount: adopts when clean, enters 1A3 when unsynced edits exist (D12, D14)", async () => {
     const ctx = setup()
     await hydrateAbsent(ctx)
 
@@ -289,7 +289,7 @@ describe("ScratchSyncController — hydration, Refresh and Load latest", () => {
     })
   })
 
-  it("serialises More -> Refresh behind an in-flight PUT and writes back once when Refresh reconciliation drops all remaining orphan edits (D6, D8, D14)", async () => {
+  it("serialises Manage -> Refresh behind an in-flight PUT and writes back once when Refresh reconciliation drops all remaining orphan edits (D6, D8, D14)", async () => {
     const ctx = setup()
     await hydrateAbsent(ctx)
 

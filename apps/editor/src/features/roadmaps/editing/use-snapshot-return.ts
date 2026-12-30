@@ -236,7 +236,7 @@ export function useDraftSnapshotReturn({
     saveTarget("snapshots")
   }
 
-  // A save notice clears on leave and More closes. Return to the visible title.
+  // A save notice clears on leave and Manage closes. Return to the visible title.
   const recordTransientVisit = (event: MouseEvent) => {
     if (event.defaultPrevented || !isPlainClick(event)) return
     saveTarget("heading")

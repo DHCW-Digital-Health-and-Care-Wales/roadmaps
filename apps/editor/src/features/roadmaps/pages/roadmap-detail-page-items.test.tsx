@@ -26,8 +26,8 @@ import {
   card,
   goToList,
   main,
-  moreButton,
-  openMore,
+  manageButton,
+  openManage,
   openProductDetails,
   productDetailsField,
   refreshRoadmap,
@@ -590,12 +590,12 @@ describe("RoadmapDetailPage items", () => {
         repository: { ...repository, listRoadmapItems },
       })
       await main().findByRole("heading", { level: 2, name: "Now" })
-      expect(moreButton()).toHaveAttribute("aria-busy", "false")
+      expect(manageButton()).toHaveAttribute("aria-busy", "false")
 
       await refreshRoadmap(user)
 
-      expect(moreButton()).toHaveAttribute("aria-busy", "true")
-      const menu = await openMore(user)
+      expect(manageButton()).toHaveAttribute("aria-busy", "true")
+      const menu = await openManage(user)
       expect(
         within(menu).getByRole("menuitem", { name: "Refresh" }),
       ).toHaveAttribute("aria-disabled", "true")
@@ -617,7 +617,7 @@ describe("RoadmapDetailPage items", () => {
       act(() => {
         authClient.setState({ status: "expired" })
       })
-      const menu = await openMore(user)
+      const menu = await openManage(user)
       expect(
         within(menu).getByRole("menuitem", { name: "Refresh" }),
       ).not.toHaveAttribute("aria-disabled", "true")
@@ -629,11 +629,11 @@ describe("RoadmapDetailPage items", () => {
 
       // Reconnecting reads the page again, and Refresh joins that read.
       await vi.waitFor(() => {
-        expect(moreButton()).toHaveAttribute("aria-busy", "false")
+        expect(manageButton()).toHaveAttribute("aria-busy", "false")
       })
       expect(listRoadmaps).toHaveBeenCalledTimes(2)
       expect(listRoadmapItems).toHaveBeenCalledTimes(2)
-      await expectOpeningFocus(() => moreButton())
+      await expectOpeningFocus(() => manageButton())
     })
 
     it("on the home page still reads only the roadmap list", async () => {

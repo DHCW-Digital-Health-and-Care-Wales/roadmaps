@@ -31,7 +31,7 @@ type NamingKey =
   | "roadmaps.publishRoadmap.notice.failed.unpublish"
 
 /**
- * Accessible foot notice for API-mode `More -> Unpublish roadmap` outcomes (`STY-218`
+ * Accessible foot notice for API-mode `Manage -> Unpublish roadmap` outcomes (`STY-218`
  * S3, D5, D7): announces success once (`role="status"` with dwell), already-unpublished
  * state calmly, or failure/access-loss (`role="alert"`) without claiming private edits
  * were deleted when only `canPublish` was lost (`3W3`).

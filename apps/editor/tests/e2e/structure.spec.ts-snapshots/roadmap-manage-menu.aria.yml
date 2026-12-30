@@ -1,4 +1,4 @@
-- menu "More":
+- menu "Manage":
   - menuitem "Edit product details"
   - menuitem "Refresh"
   - menuitem "Unpublish roadmap"

@@ -36,7 +36,7 @@ End-to-end tests of the production build, with Google faked (ADR-006).
   control's text or accessible name, grep `apps/editor/tests/e2e/` for the old text and
   run every spec that reaches it (or the whole suite for shell controls).
 - At 1280 px the navigation rail shares link names with cards: scope page queries to
-  `main`, and pass `exact: true` for `"More"` since Playwright matches role names by
+  `main`, and pass `exact: true` for `"Manage"` since Playwright matches role names by
   substring.
 - Measure border boxes and read compared boxes in one `boxesOf` call
   (`apps/editor/tests/e2e/fixtures/layout.ts`); add a `reducedMotion: "reduce"` run

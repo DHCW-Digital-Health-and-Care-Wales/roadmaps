@@ -1,9 +1,9 @@
 # STY-306: Name a roadmap's More menu for what it holds
 
-- **Status**: Proposed — the owner chose **Manage** on 30 December 2026
+- **Status**: Done
 - **Type**: Feature + Copy
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: EPC-027-editor-roadmap-editing-on-the-api
 - **Depends on**: STY-308 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
@@ -52,7 +52,7 @@ marked
 ## Decisions
 
 - **D1** (owner, 2026-12-30,
-  [question 7](../../analysis/review-changes-header-ux-analysis.md#outcome)): rename this menu in
+  [question 7](../../../analysis/review-changes-header-ux-analysis.md#outcome)): rename this menu in
   a story of its own, apart from the review's **View** menu (STY-307).
 - **D2** (owner, 2026-12-30, chat): **Manage** (_Rheoli_) for people who can change the roadmap,
   and **Refresh** with the Cards and Compact switch for Viewers, over **Roadmap options** for
@@ -76,3 +76,46 @@ Audited at `b2965dd5e`.
 - **Google Sheets mode shows the same menu, and tests in every mode find it by its name**: the Sheets,
   API and full-stack E2E specs, their shared fixtures and the accessibility snapshots, in English and
   Welsh.
+
+## Delivery
+
+### Departures
+
+None. Choices the scenarios leave open:
+
+- **On a phone the header's rows wrap rather than squeeze.** Each part has a least width, and one with
+  no room beside its neighbour takes a line of its own. At 320 px History and **Manage** go under the
+  title, and **Jump to** and **Compact view** under **Add an item**. This also ends a fault on `main`: at
+  320 px in Welsh that row ran 9 px past the page's margin and **Jump to** showed no words.
+- **Pinned on a phone the controls keep one row**, over a third pinned row, so **Jump to**'s words are cut
+  sooner than before, as STY-060 S5 allows. In English "Jump to: Next" is whole from about 396 px, reads
+  "Jump to: …" at 375 and "J…" at 320. Its accessible name and its list are whole.
+- **While the page is read again the spinner takes the chevron's place in Manage**, over a spinner in
+  front of the word, so the button never grows.
+- **A Viewer's pinned controls go under the title where the title would have under 112 px**, as at 1024 px
+  with the navigation dragged to its widest. At the navigation's starting width they share the row.
+- **Focus on a view goes to the page's own switch as the header lets go**, to the same view. Choosing
+  **Compact** can shorten the page enough for that on a tall screen, such as a tablet.
+- **Focus on Add an item goes to Manage or Refresh** when the member may no longer edit, beyond what S3
+  names.
+
+### Contract for dependents
+
+Under `apps/editor/src/features/roadmaps/`:
+
+- **`RoadmapManageMenu` (`components/roadmap-manage-menu.tsx`) was `RoadmapMoreMenu`**, its words are
+  `roadmaps.manage`, and tests open it with `openManage` and `chooseFromManage`.
+- **`useFocusHandOff` (`hooks/use-focus-hand-off.ts`) keeps focus as header controls go.** Wrap a control
+  that can go in a `holderRef`. `takerRef` holds what focus falls back to, now Manage or Refresh, and must
+  stay on the page. STY-191 retires **Refresh**, so there a Viewer's header needs another taker.
+- **`RoadmapHeader` takes `pageViewSwitch`**, what holds the page's own Cards and Compact switch.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `api/read-only-roadmap.spec.ts` (the word at 320 px in each language, at the top and pinned, with every control on screen), `roadmap-controls.spec.ts` and `roadmap-header.spec.ts` (375 px and wider), `roadmap-detail-page-read-only.test.tsx` and `roadmap-detail-page-assigned-leads.test.tsx` (who has it, and what it holds); observed run: 20 widths from 320 to 1600 px in each language, at the top and pinned, and eight more beside the widest navigation |
+| S2 | `api/read-only-roadmap.spec.ts` (Refresh and the switch, whole, in Welsh and beside the widest navigation; focus on the view chosen, and on the page's switch as the header lets go) |
+| S3 | `roadmap-header.test.tsx` (each right gained and lost, the menu open and closed), `api/read-only-roadmap.spec.ts` (pinned, from the button and from the open menu); observed run: 24 changes of access, at the top and pinned, by pointer and keyboard, and while the menu closes |
+| S4 | `account-page-assigned-roadmaps.test.tsx` (both languages), `api/account.spec.ts` |

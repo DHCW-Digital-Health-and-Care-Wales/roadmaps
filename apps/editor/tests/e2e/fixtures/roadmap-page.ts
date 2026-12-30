@@ -7,8 +7,8 @@ import { openMenu } from "./menus"
 import { connect } from "./test"
 
 // A roadmap's page as STY-052, STY-053, STY-059, STY-060 and STY-065 shaped it: the
-// title with Add an item and More, Edit product details, Refresh and "Unpublish
-// roadmap" in More, a publish someone else's changes stopped reviewed in a dialog,
+// title with Add an item and Manage, Edit product details, Refresh and "Unpublish
+// roadmap" in Manage, a publish someone else's changes stopped reviewed in a dialog,
 // opened from its notice at the foot, "Product details" a disclosure ending the facts
 // line, closed until pressed, and one jump control per width: "Jump to" narrower than
 // 768px, the placement links from it. No back link: the header's name leads to the
@@ -20,7 +20,7 @@ const COPY = {
     home: "home",
     jumpTo: "Jump to",
     links: "Horizons and sections",
-    more: "More",
+    manage: "Manage",
     review: "Review the changes",
     refused: "Someone else has changed this roadmap too",
   },
@@ -29,7 +29,7 @@ const COPY = {
     home: "hafan",
     jumpTo: "Neidio i",
     links: "Gorwelion ac adrannau",
-    more: "Mwy",
+    manage: "Rheoli",
     review: "Adolygu'r newidiadau",
     refused: "Mae rhywun arall wedi newid y map trywydd hwn hefyd",
   },
@@ -46,11 +46,11 @@ export async function goToList(
     .click()
 }
 
-/** The header's More, which opens the menu. */
-export function moreButton(page: Page, language: Language = "en"): Locator {
+/** The header's Manage, which opens the menu. */
+export function manageButton(page: Page, language: Language = "en"): Locator {
   return page
     .getByRole("main")
-    .getByRole("button", { name: COPY[language].more, exact: true })
+    .getByRole("button", { name: COPY[language].manage, exact: true })
 }
 
 /** The notice at the foot saying a publish was refused, while a field is undecided. */

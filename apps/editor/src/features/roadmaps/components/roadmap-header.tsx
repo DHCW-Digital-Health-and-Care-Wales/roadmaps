@@ -1,9 +1,4 @@
-import {
-  type ReactElement,
-  type ReactNode,
-  type RefObject,
-  useRef,
-} from "react"
+import type { ReactElement, ReactNode, RefObject } from "react"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"
@@ -19,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { ChangedTag } from "../editing/edit-controls"
 import type { PublishedStateTrigger } from "../editing/published-state-action"
 import { PublishRoadmapButton } from "../editing/published-state-dialog"
+import { useFocusHandOff } from "../hooks/use-focus-hand-off"
 import type { ItemsView } from "../hooks/use-items-view"
 import { JumpToMenu } from "../placement-navigation/jump-to-menu"
 import { PlacementLinks } from "../placement-navigation/placement-links"
@@ -29,7 +25,10 @@ import { ListMismatchBadges } from "./list-mismatch-badges"
 import { PinnedRoadmapTitle } from "./pinned-roadmap-title"
 import { PublicationStatus } from "./publication-status"
 import { RefreshButton } from "./refresh-button"
-import { type AssignedLeadsEntry, RoadmapMoreMenu } from "./roadmap-more-menu"
+import {
+  type AssignedLeadsEntry,
+  RoadmapManageMenu,
+} from "./roadmap-manage-menu"
 import { SnapshotsButton, type SnapshotsButtonProps } from "./snapshots-button"
 
 export interface RoadmapHeaderProps {
@@ -55,15 +54,15 @@ export interface RoadmapHeaderProps {
   reviewDraftMenuLink?: ReactElement | undefined
   history?: SnapshotsButtonProps | undefined
   /**
-   * More's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
-   * D9); none for anyone else. It brings More, even to a member who may neither change
-   * nor publish the roadmap.
+   * Manage's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
+   * D9); none for anyone else. It brings Manage, even to a member who may neither change
+   * nor publish the roadmap (STY-306 D4).
    */
   assignedLeads?: AssignedLeadsEntry | undefined
   /** A read of the page's roadmap data is in flight. */
   fetching: boolean
   onRefresh: () => void
-  /** More's "Edit product details" was chosen, with More, where focus returns. */
+  /** Manage's "Edit product details" was chosen, with Manage, where focus returns. */
   onEditRoadmap: (from: HTMLElement | null) => void
   addItemButton: RefObject<HTMLButtonElement | null>
   /** The roadmap's items are read, so one can be added. */
@@ -77,59 +76,58 @@ export interface RoadmapHeaderProps {
   /**
    * The view the items show in, and the choice of the other: narrower than a tablet the
    * switch's one button (STY-067 S2); from a tablet's width, once stuck and while there
-   * is `navigation`, More's View group, as the page's switch beside the first section's
-   * heading has scrolled away.
+   * is `navigation`, Manage's View group, or the switch itself for a member with no
+   * Manage, as the page's switch beside the first section's heading has scrolled away.
    */
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
+  /** What holds the page's own switch, beside the first section's heading. */
+  pageViewSwitch: RefObject<HTMLElement | null>
 }
 
 /**
  * Where each part of the block sits, by layout: `stuck`, slimmed at the top of the
  * screen; `tablet`, in the page from 768px; `narrow`, in the page below that, where the
- * controls' wrapper gives way so each control takes a cell of the block's grid, More
- * beside the title and the rest under the details.
+ * controls' wrapper gives way so each control takes a place in the block, History and
+ * Manage beside the title and the rest under the details. A part whose basis leaves no
+ * room for its neighbour sends it to a line of its own, so no row passes the screen's
+ * edge, down to 320px.
  */
 const LAYOUT_CLASSES = {
   stuck: {
     // From a tablet: the title, the controls on its right, then the links across.
-    block:
-      "relative grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
-    title: "",
+    block: "relative flex flex-wrap items-center gap-x-4 gap-y-3",
+    title: "basis-full md:flex-[1_1_7rem]",
     // Out of sight but still reachable (`LEFT_OUT`).
     details: "sr-only",
-    controls: "flex min-w-0 items-start gap-3",
+    controls: "flex min-w-0 items-start gap-2 max-md:basis-full sm:gap-3",
     addItem: "",
-    more: "",
+    tools: "",
     history: "max-md:absolute max-md:top-0 max-md:right-0",
     jumpTo: "flex-1",
-    jumpToAlone: "flex-1",
-    links: "border-b-0 md:col-span-2",
+    links: "basis-full border-b-0",
   },
   tablet: {
-    block: "grid-cols-[minmax(0,1fr)_auto] gap-x-4",
+    block: "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4",
     title: "row-start-1 flex-wrap",
     // Clear of the buttons' shadow and of "Product details"' 44px press target.
     details: "col-span-2 row-start-2 mt-3 flex flex-col gap-3",
     controls: "flex min-w-0 items-start gap-3",
     addItem: "",
-    more: "",
+    tools: "",
     history: "",
     jumpTo: "flex-1",
-    jumpToAlone: "flex-1",
     links: "col-span-2 mt-3",
   },
   narrow: {
-    block: "grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3",
-    title: "col-span-2 row-start-1 flex-wrap",
-    details: "col-span-3 row-start-2 mt-1 flex flex-col gap-3",
+    block: "flex flex-wrap gap-2 sm:gap-x-3",
+    title: "flex-[1_1_9rem] flex-wrap",
+    details: "order-2 flex basis-full flex-col gap-3",
     controls: "contents",
-    addItem: "row-start-3 mt-4",
-    more: "col-start-3 row-start-1",
+    addItem: "order-3 mt-2",
+    tools: "order-1",
     history: "",
-    jumpTo: "col-span-2 col-start-2 row-start-3 mt-4",
-    // With no "Add an item" before it, from the row's start (STY-139 S2).
-    jumpToAlone: "col-span-3 row-start-3 mt-4",
+    jumpTo: "order-4 mt-2 flex-[1_1_9rem]",
     links: "",
   },
 } as const
@@ -144,50 +142,49 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
 /**
  * The top of a roadmap's page (STY-065 S1): its title, with a badge when it is out of
  * step with the family or category list (STY-027 S4, S8) and a Changed tag; its
- * actions, "Add an item" (STY-046 S1) and More (STY-052 D6); `details`, one line; the
- * publication status slot under `access` (in Sheets mode, `NotPublishedNotice` with
- * "Publish roadmap" while unpublished, S4; in API mode, Design `3A` — quiet published
- * line, blue unpublished-draft-changes strip or `NotPublishedNotice`, STY-228); then
- * the jump control.
+ * actions, "Add an item" (STY-046 S1) and Manage (STY-052 D6, STY-306); `details`, one
+ * line; the publication status slot under `access` (in Sheets mode, `NotPublishedNotice`
+ * with "Publish roadmap" while unpublished, S4; in API mode, Design `3A` — quiet
+ * published line, blue unpublished-draft-changes strip or `NotPublishedNotice`,
+ * STY-228); then the jump control.
  *
  * From a tablet's width the actions sit at the end of the title's row, where they stay
  * once stuck, and the jump control is the row of placement links, the same at the top
  * and once stuck (S6). The switch between the items' views (STY-067 S1) is not here but
- * beside the first section's heading, and once stuck More holds the choice of view,
+ * beside the first section's heading, and once stuck Manage holds the choice of view,
  * while the items show under their headings.
- * Narrower, More is "…" at the end of the title's row, and "Add an item", "Jump to"
- * and the switch's one button, "Compact view", share the row under the details, "Jump
- * to" growing to fill it (S7, STY-067 S2).
+ * Narrower, Manage is at the end of the title's row, and "Add an item", "Jump to" and
+ * the switch's one button, "Compact view", share the row under the details, "Jump to"
+ * growing to fill it (S7, STY-067 S2). Where a row has no room for them all, as at
+ * 320px, the last of it takes a row of its own (STY-306 S1).
  *
  * It sticks at the top of the screen once the page has scrolled past it (STY-052 S1,
  * D5), slimmed to the title and the controls (STY-060 S3, S4): narrower than a tablet
  * it has two rows. History sits beside the title and menu button so "Jump to"
  * can fill the space before "Compact view" in the controls below. On a phone the
- * title has two lines and Add an item and More are icons (D2). From a tablet
+ * title has two lines and Add an item is an icon (D2). From a tablet
  * the tools sit to the right of the title, with the links underneath.
  * Its full title stays its name. Stuck, the details and the notice are visually
- * hidden, never unmounted, so the product details keep their state, and More holds
+ * hidden, never unmounted, so the product details keep their state, and Manage holds
  * "Review draft" ("Publish roadmap" in Sheets) at every width (STY-059 D7).
  * A control among them reached from after it, by Shift+Tab or a screen reader,
  * scrolls the page back to show it. Tabbing from before skips it (`LEFT_OUT`). Every
  * control keeps its parent as the row sticks and lets go, so focus on it stays
- * (`StickyHeader`), but a read-only member's Refresh and More, which take each other's
- * place and hand focus on (`useFocusHandOff`). The strip starts with the shell's menu
+ * (`StickyHeader`). The strip starts with the shell's menu
  * button, so the navigation is one press away (STY-054 D8).
  *
  * The controls come before the details in the page's order from a tablet's width, as
- * they are drawn, and after them narrower, where History and More are drawn
+ * they are drawn, and after them narrower, where History and Manage are drawn
  * out of that order (STY-065 D8).
  *
  * A member who may not change the roadmap (`roadmap.canEdit`) has no "Add an item" and
  * no "Edit product details", and `access`, under the facts, says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
  * "Unpublish roadmap", and the Not published notice has no action. In API mode
- * History sits with the tools for every member (STY-294). With neither permission,
- * More would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3),
- * except from a tablet's width once stuck, while the items show under their headings,
- * where More holds the choice of view too, and for a member who may manage the roadmap's
- * leads, where it holds "Assigned leads".
+ * History sits with the tools for every member (STY-294). A member with neither
+ * permission, who may not manage the roadmap's leads either, has nothing to manage, so
+ * Refresh stands in Manage's place (STY-139 S2, S3), with the switch between the items'
+ * views beside it where Manage would hold the choice (STY-306 S2).
  */
 export function RoadmapHeader(props: RoadmapHeaderProps) {
   const { roadmap, title, titleChanged, heading, navigation } = props
@@ -211,7 +208,6 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
             key="controls"
             layoutClasses={layoutClasses}
             stuck={stuck}
-            compactMore={stuck ? phone : !tablet}
             compactAdd={stuck && phone}
             tablet={tablet}
             header={props}
@@ -237,7 +233,7 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
           </div>
         )
         return (
-          <div className={cn("grid", layoutClasses.block)}>
+          <div className={layoutClasses.block}>
             <PinnedRoadmapTitle
               title={title}
               stuck={stuck}
@@ -274,17 +270,18 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
 
 /**
  * The action strip of `RoadmapHeader` holds "Add an item", History (visually beside
- * the title on narrow sticky headers), "More" (or standalone "Refresh"
- * for a read-only member when More has nothing else to hold, handing focus across the
- * swap via `useFocusHandOff`), and below a tablet's width the "Jump to" and view-switch
- * controls. Stays mounted under one key across stuck and breakpoint transitions so
- * focused controls keep focus (`StickyHeader`, STY-065 D8).
+ * the title on narrow sticky headers), Manage (or Refresh, with the switch between the
+ * items' views where Manage would hold it, for a member with nothing to manage), and
+ * below a tablet's width the "Jump to" and view-switch controls. Stays mounted under one
+ * key across stuck and breakpoint transitions so focused controls keep focus
+ * (`StickyHeader`, STY-065 D8). Focus on one that goes as the member's access changes
+ * moves to Manage or Refresh, and on a view as the header lets go, to the same view in
+ * the page's switch (`useFocusHandOff`, STY-306 S2, S3).
  */
 function RoadmapHeaderControls({
   header,
   layoutClasses,
   stuck,
-  compactMore,
   compactAdd,
   tablet,
   publishInNotice,
@@ -292,7 +289,6 @@ function RoadmapHeaderControls({
   header: RoadmapHeaderProps
   layoutClasses: (typeof LAYOUT_CLASSES)[HeaderLayoutMode]
   stuck: boolean
-  compactMore: boolean
   compactAdd: boolean
   tablet: boolean
   publishInNotice: boolean
@@ -311,48 +307,31 @@ function RoadmapHeaderControls({
     itemsView,
     onChooseView,
   } = header
-  const handOffFocus = useFocusHandOff()
-  // From a tablet's width, once stuck, the choice of view is More's while the
-  // items show under their headings: the page's switch is beside the first.
-  const viewChoice =
-    stuck && tablet && navigation
-      ? { current: itemsView, onChoose: onChooseView }
-      : undefined
-  const readOnly = !canEdit && !canPublish
-  const offersMore =
-    !readOnly || viewChoice !== undefined || assignedLeads !== undefined
-  const moreOrRefresh = offersMore ? (
-    <RoadmapMoreMenu
-      fetching={fetching}
-      onRefresh={onRefresh}
-      onEdit={canEdit ? onEditRoadmap : undefined}
-      compact={compactMore}
-      reviewDraftMenuLink={stuck ? header.reviewDraftMenuLink : undefined}
-      // At the top the Not published notice owns Publish instead (STY-059 D7).
-      publishedState={
-        canPublish && (stuck || !publishInNotice) ? publishedState : null
-      }
-      viewChoice={viewChoice}
-      assignedLeads={assignedLeads}
-    />
-  ) : (
-    <RefreshButton fetching={fetching} onRefresh={onRefresh} />
+  // As the header lets go, focus on its switch goes to the page's, back in view.
+  const { takerRef, menuRef, holderRef } = useFocusHandOff(
+    stuck ? undefined : header.pageViewSwitch,
   )
-  const swapKey = offersMore ? "more" : "refresh"
-  const jumpClasses = canEdit ? layoutClasses.jumpTo : layoutClasses.jumpToAlone
+  // From a tablet's width, once stuck, the choice of view is here while the items show
+  // under their headings: the page's switch is beside the first.
+  const offersView = stuck && tablet && navigation !== undefined
+  const manages = canEdit || canPublish || assignedLeads !== undefined
 
   return (
     <div className={layoutClasses.controls}>
       {canEdit && (
-        <AddItemButton
-          ref={addItemButton}
-          compact={compactAdd}
-          disabled={!canAddItem}
-          onAdd={onAddItem}
-          className={layoutClasses.addItem}
-        />
+        <span ref={holderRef} className="contents">
+          <AddItemButton
+            ref={addItemButton}
+            compact={compactAdd}
+            disabled={!canAddItem}
+            onAdd={onAddItem}
+            className={layoutClasses.addItem}
+          />
+        </span>
       )}
-      <div className={cn("flex items-start gap-3", layoutClasses.more)}>
+      <div
+        className={cn("flex items-start gap-2 sm:gap-3", layoutClasses.tools)}
+      >
         {header.history && (
           <div className={layoutClasses.history}>
             <SnapshotsButton
@@ -361,45 +340,61 @@ function RoadmapHeaderControls({
             />
           </div>
         )}
-        {readOnly ? (
-          // A read-only member's Refresh and More swap as the header sticks with a
-          // view to choose, or as "Assigned leads" comes or goes: focus on the one
-          // going goes to the one coming.
-          <span key={swapKey} ref={handOffFocus} className="contents">
-            {moreOrRefresh}
+        <span ref={takerRef} className="contents">
+          <span
+            key={manages ? "manage" : "refresh"}
+            ref={holderRef}
+            className="contents"
+          >
+            {manages ? (
+              <RoadmapManageMenu
+                fetching={fetching}
+                onRefresh={onRefresh}
+                onEdit={canEdit ? onEditRoadmap : undefined}
+                reviewDraftMenuLink={
+                  stuck ? header.reviewDraftMenuLink : undefined
+                }
+                // At the top the Not published notice owns Publish instead (STY-059 D7).
+                publishedState={
+                  canPublish && (stuck || !publishInNotice)
+                    ? publishedState
+                    : null
+                }
+                viewChoice={
+                  offersView
+                    ? { current: itemsView, onChoose: onChooseView }
+                    : undefined
+                }
+                assignedLeads={assignedLeads}
+                popupRef={menuRef}
+              />
+            ) : (
+              <RefreshButton fetching={fetching} onRefresh={onRefresh} />
+            )}
           </span>
-        ) : (
-          moreOrRefresh
+        </span>
+        {!manages && offersView && (
+          <span ref={holderRef} className="contents">
+            <ItemsViewSwitch
+              view={itemsView}
+              onChoose={onChooseView}
+              single={false}
+            />
+          </span>
         )}
       </div>
       {!tablet && (
         // "Jump to" fills the room up to "Compact view", at the row's end.
-        <div className={cn("flex min-w-0 justify-end gap-3", jumpClasses)}>
+        <div
+          className={cn(
+            "flex min-w-0 justify-end gap-2 sm:gap-3",
+            layoutClasses.jumpTo,
+          )}
+        >
           {navigation && <JumpToMenu navigation={navigation} />}
           <ItemsViewSwitch view={itemsView} onChoose={onChooseView} single />
         </div>
       )}
     </div>
   )
-}
-
-/**
- * The ref for a holder that another, keyed apart, replaces: focus inside the one going
- * moves to the first button of the one coming, as `StickyHeader` keeps focus on a
- * control that stays. The holder going lets go of its ref before it leaves the page,
- * and the one coming takes it before the page is drawn. For one pair of holders only:
- * a holder that goes with none coming leaves the hand-off for the next one.
- */
-function useFocusHandOff() {
-  const handingOffRef = useRef(false)
-  return (holder: HTMLElement | null) => {
-    if (!holder) return
-    if (handingOffRef.current) {
-      handingOffRef.current = false
-      holder.querySelector("button")?.focus({ preventScroll: true })
-    }
-    return () => {
-      handingOffRef.current = holder.contains(document.activeElement)
-    }
-  }
 }

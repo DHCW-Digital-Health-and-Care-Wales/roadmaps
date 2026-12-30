@@ -9,17 +9,20 @@ import { connected } from "@/test/connected-state"
 import { renderWithI18n } from "@/test/render-with-i18n"
 
 import type { ItemsView } from "../hooks/use-items-view"
-import { RoadmapMoreMenu, type RoadmapMoreMenuProps } from "./roadmap-more-menu"
+import {
+  RoadmapManageMenu,
+  type RoadmapManageMenuProps,
+} from "./roadmap-manage-menu"
 
-// The choice of view in More, which the header gives it from a tablet's width once
+// The choice of view in Manage, which the header gives it from a tablet's width once
 // stuck; that wiring is layout, which jsdom does not do (`roadmap-header.spec.ts`).
 
-function renderMore(props: Partial<RoadmapMoreMenuProps> = {}) {
+function renderManage(props: Partial<RoadmapManageMenuProps> = {}) {
   const user = userEvent.setup()
   renderWithI18n(
     <AuthContext value={createFakeAuthClient(connected)}>
       <ReconnectRequestContext value={() => undefined}>
-        <RoadmapMoreMenu
+        <RoadmapManageMenu
           fetching={false}
           onRefresh={() => undefined}
           publishedState={null}
@@ -31,17 +34,17 @@ function renderMore(props: Partial<RoadmapMoreMenuProps> = {}) {
   return user
 }
 
-async function openMore(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "More" }))
+async function openManage(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Manage" }))
   return within(await screen.findByRole("menu"))
 }
 
-describe("More's choice of view", () => {
-  it("is a group named View after Refresh, the view in use checked, and a view chosen is taken once the menu has closed, focus back on More", async () => {
+describe("Manage's choice of view", () => {
+  it("is a group named View after Refresh, the view in use checked, and a view chosen is taken once the menu has closed, focus back on Manage", async () => {
     const onChoose = vi.fn<(view: ItemsView) => void>()
-    const user = renderMore({ viewChoice: { current: "cards", onChoose } })
+    const user = renderManage({ viewChoice: { current: "cards", onChoose } })
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       Array.from(
         screen
@@ -66,13 +69,13 @@ describe("More's choice of view", () => {
       expect(onChoose).toHaveBeenCalledWith("compact")
     })
     expect(screen.queryByRole("menu")).toBeNull()
-    expect(screen.getByRole("button", { name: "More" })).toHaveFocus()
+    expect(screen.getByRole("button", { name: "Manage" })).toHaveFocus()
   })
 
   it("is not offered without a choice of view", async () => {
-    const user = renderMore()
+    const user = renderManage()
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(menu.queryByRole("group")).toBeNull()
     expect(menu.queryByRole("menuitemradio")).toBeNull()
   })
@@ -81,9 +84,9 @@ describe("More's choice of view", () => {
     { publishing: true, label: "Publish roadmap" },
     { publishing: false, label: "Unpublish roadmap" },
   ])(
-    "keeps a leading decorative icon on More -> $label (STY-249 S2, D4)",
+    "keeps a leading decorative icon on Manage -> $label (STY-249 S2, D4)",
     async ({ publishing, label }) => {
-      const user = renderMore({
+      const user = renderManage({
         publishedState: {
           publishing,
           available: true,
@@ -92,7 +95,7 @@ describe("More's choice of view", () => {
         },
       })
 
-      const menu = await openMore(user)
+      const menu = await openManage(user)
       const item = menu.getByRole("menuitem", { name: label })
       expect(item.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
     },

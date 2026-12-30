@@ -50,7 +50,7 @@ import {
   findRefusal,
   goToList,
   main,
-  moreButton,
+  manageButton,
   openConflictReview,
   openProductDetails,
   publish,
@@ -1573,7 +1573,7 @@ describe("A co-lead's changes (STY-026)", () => {
     changeBoth(repository)
     await refreshRoadmap(user)
     await vi.waitFor(() => {
-      expect(moreButton()).not.toHaveAttribute("aria-busy", "true")
+      expect(manageButton()).not.toHaveAttribute("aria-busy", "true")
     })
     repository.coLead((list, itemsOf) => {
       const roadmap = list.find(({ id }) => id === "producta")

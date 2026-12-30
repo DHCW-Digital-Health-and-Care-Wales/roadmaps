@@ -39,7 +39,7 @@ import {
   conflictReview,
   goToList,
   jumpTo,
-  moreButton,
+  manageButton,
   openLongRoadmap,
   openConflictReview,
   placementLinks,
@@ -138,7 +138,7 @@ for (const theme of THEMES) {
       await expect(
         main.getByRole("heading", { level: 2, name: "Later", exact: true }),
       ).toBeFocused()
-      // The stuck strip, its Add an item and More icons (STY-060 S3).
+      // The stuck strip, its Add an item an icon (STY-060 S3).
       await expect(page.locator("[data-stuck]")).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
@@ -189,7 +189,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("the top of a roadmap not published, at 375px and then 1280px: its notice, Product details open, More open, then the banner dismissed (STY-065 S2, S3, S4, S5, S8)", async ({
+    test("the top of a roadmap not published, at 375px and then 1280px: its notice, Product details open, Manage open, then the banner dismissed (STY-065 S2, S3, S4, S5, S8)", async ({
       page,
       sheets,
     }) => {
@@ -197,7 +197,7 @@ for (const theme of THEMES) {
       await openLongRoadmap(page, sheets, { tab: "ProductC" })
       const main = page.getByRole("main")
       const more = async () => {
-        await moreButton(page).click()
+        await manageButton(page).click()
         await expect(page.getByRole("menu")).toBeVisible()
         await expectNoAxeViolations(page, theme, { menuOpen: true })
         await escapeFrom(page.getByRole("menu"))
@@ -211,7 +211,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
       await more()
 
-      // A desktop's top: its placement links in place of the jump control, and More's
+      // A desktop's top: its placement links in place of the jump control, and Manage's
       // own items.
       await page.setViewportSize({ width: 1280, height: 900 })
       await expect(placementLinks(page)).toBeVisible()
@@ -500,7 +500,7 @@ for (const theme of THEMES) {
       // "Publish roadmap" on a phone, listing the new item that goes with it (STY-047).
       await addItem(page, "Choose a clinic closer to home", "Nawr", "cy")
       // The new card is on screen, so the header is stuck and has moved "Publish
-      // roadmap" into More: back at the top, it is a button again.
+      // roadmap" into Manage: back at the top, it is a button again.
       await page.evaluate(() => {
         window.scrollTo(0, 0)
       })
@@ -989,8 +989,8 @@ for (const theme of THEMES) {
       await expect(
         main.getByRole("heading", { name: "No items yet" }),
       ).toBeVisible()
-      // The roadmap's page has no Refresh button: its More says it is reading.
-      await expect(moreButton(page)).not.toHaveAttribute("aria-busy", "true")
+      // The roadmap's page has no Refresh button: its Manage says it is reading.
+      await expect(manageButton(page)).not.toHaveAttribute("aria-busy", "true")
       await expectNoAxeViolations(page, theme)
     })
 

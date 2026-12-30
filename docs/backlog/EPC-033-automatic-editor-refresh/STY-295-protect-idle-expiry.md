@@ -186,7 +186,13 @@ of the change, the local view allowed by S6 may remain visible.
 
 Prove the stored idle and absolute deadlines against PostgreSQL, including
 repeated automatic reads and writes, a refused person assertion and expiry
-during extension. Use controlled time in the editor for skewed clocks, sleep
+during extension. Update the same-origin `/me` expectations in
+`test_session_idle_absolute_throttled_sliding_and_extend` and
+`test_a_real_session_s_get_writes_only_its_same_origin_bookkeeping`.
+Assert no activity update even outside the throttle window. Keep the
+cross-site checks and test deliberate activity separately.
+
+Use controlled time in the editor for skewed clocks, sleep
 and late answers. Return with 30 seconds left and a stalled check. Verify
 the countdown appears immediately and clears if another tab's extension
 is confirmed. Exercise real browser tabs for shared sign-in, modal focus
@@ -195,7 +201,9 @@ being typed before **Done**. A count of edits waiting to sync misses that
 input. Contrast idle expiry, offline recovery, a missed sign-out in
 another tab and revocation from a second device. For S7 and S13, verify
 that neither the page nor the query cache contains protected server data.
-Verify that Sheets still uses its own renewal flow.
+If a co-lead changes the same title while Carys is signed out, recovering
+her unsynced title must still reveal the conflict. Verify that Sheets
+still uses its own renewal flow.
 
 ## Decisions
 
@@ -276,8 +284,9 @@ Verify that Sheets still uses its own renewal flow.
 - **D18** (agent, 2026-12-30, applying D7, D13 and D14): on sign-out,
   disablement or a missing or unknown session, remove the workspace from
   the page and clear cached server data. Keep only recoverable unsynced
-  input in tab memory. Recheck access and fetch fresh data before restoring
-  work. A failed connection alone still follows S6.
+  edits and the original values needed to detect conflicts hidden in tab
+  memory. Recheck access and fetch fresh data before restoring work.
+  A failed connection alone still follows S6.
 
 ## Starting point
 

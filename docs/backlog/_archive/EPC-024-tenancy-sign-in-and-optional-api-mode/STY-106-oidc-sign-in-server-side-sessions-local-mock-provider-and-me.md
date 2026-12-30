@@ -273,6 +273,11 @@ absolute_expires_at)`) — sharing one thin reusable runner module. Each script 
   check then always runs with a non-empty expected value. Claim refusals log the refused
   claim as their reason (`invalid_nonce`, `invalid_azp`, `invalid_exp` and so on, from a
   closed set; any other claim logs `invalid_claims`), as before D16.
+- **D19** (owner, 2026-12-30, STY-295 D1): when STY-295 ships, replace
+  D12's request-based activity rule with deliberate interaction. Ordinary
+  reads and writes, including same-origin `GET /api/v1/me`, grant no extra
+  time. Keep **Stay signed in**, the 60-minute idle limit and the 10-hour
+  absolute limit.
 
 ## Out of scope
 

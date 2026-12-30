@@ -158,3 +158,4 @@ Under `apps/editor/src/features/roadmaps/components/` unless it says otherwise:
   while the bar is pinned, and the prototype does the same.
 - **At 320 px in Welsh 147 px stay pinned**, as in the prototype, since **Back to shared draft** and
   **Copy link** take a line each. That is for DEF-089, which this eases and leaves open.
+- [experiment:timely-startup-checks] 2026-12-30 STY-308/review-rounds counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's four, round 2's three and the final pass were each read at about three minutes, with short local work in between | none, every worker had started | STY-308 Delivery

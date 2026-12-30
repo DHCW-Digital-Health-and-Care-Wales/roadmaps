@@ -15,16 +15,8 @@ roadmaps, email addresses, commands, and Google Sheets mode.
 
 ## Owner decisions waiting
 
-- When the epic is built, beside the switch-over from Google Sheets (EPC-028)
-- Whether staff try the mock-ups before the results page is built
-- The order of release and the story split (_Sequencing_)
 - What a link to a removed item shows
-- Whether each item has **Copy link**
-- What choosing a person opens
-- Whether **Not doing** and delivered items show without asking
-- Whether every box that finds a name matches alike, in both languages
-- Whether recent searches are offered
-- How use is measured
+- Agreement to the stories in _Sequencing_
 
 ## Findings
 
@@ -67,7 +59,19 @@ _Decisions needed_ and _Recommendation_ hold the design.
 1. Search runs in the browser over one read of the organisation's current items (F1).
 2. **What someone types never reaches a server**, in a request or an address. `CHO-107` keeps
    that when it changes the addresses, as it does for invitation tokens (F4).
-3. **Unchanged:** a search result never publishes, unpublishes, retires or removes anything.
+3. Every box that finds a name does it alike, in either language: search, the sidebar, a
+   member's roadmap checklist and the tag picker (F5; owner, grilling round 1, question 8).
+4. The sidebar's box becomes **Filter roadmaps** in both modes (owner, round 1).
+5. Each item on a roadmap's page has **Copy link**, for Viewers too: a link icon with no visible
+   words, named for a screen reader and with a tooltip (question 5).
+6. Choosing a person opens the Members page at them, and a result links their roadmaps
+   (question 6).
+7. **Not doing** and delivered items show without asking, each labelled (question 7).
+8. The empty box offers the last three searches, kept until the tab closes, then the reader's
+   roadmaps, then the pages to go to (question 9).
+9. Use is measured by counting reads of the organisation's items in the existing request
+   logs, which never hold what was typed (question 10).
+10. **Unchanged:** a search result never publishes, unpublishes, retires or removes anything.
 
 ## Shared assumptions and contracts
 
@@ -97,13 +101,26 @@ words.
 
 ## Sequencing
 
-Proposed, for the owner's agreement:
+The epic is built before the switch-over from Google Sheets (EPC-028) and never delays it.
+Each step ships on its own. Staff do not try the mock-ups first: the first release is the
+test of whether finding out is the need (owner, round 1, questions 1 to 3).
 
-1. Item links; one way of matching names; and the read of every item. None needs another.
-2. The results page, reached from a box in the header. Needs all three.
-3. The filter panel. Needs the results page.
-4. Instant results. Needs the results page.
-5. The public site's version. Needs a read of current publications with the editor's IDs.
+The proposed stories, waiting for the owner's agreement:
+
+1. An item has its own link: its address, going to it, and **Copy link** on the roadmap's page.
+2. Every box that finds a name does it alike, and the sidebar's becomes **Filter roadmaps**.
+3. One read gives every current item of an organisation. Its record says that its reads are
+   the measure of use, so nothing may load it before someone starts a search.
+4. A link to a removed item says what became of it. Needs 1.
+5. The box in the header and the results page. Needs 1, 2 and 3.
+6. A shared search survives signing in, and a person has an address on the Members page.
+   Needs 5.
+7. The filter panel, typed filters, offered filters and the **All Wales** offer. Needs 5.
+8. Instant results, and what the empty box offers. Needs 5.
+9. The public site's version, a placeholder: it needs a read of current publications with the
+   editor's IDs, then the switch.
+
+Stories 1, 2 and 3 need nothing from each other.
 
 ## Out of scope
 

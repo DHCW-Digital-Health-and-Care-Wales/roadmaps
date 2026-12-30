@@ -15,7 +15,7 @@ import {
 import { VersionActions } from "../../comparison/comparison-banner"
 import { versionAsRead } from "../../comparison/version-kinds"
 import { comparedVersions } from "../../comparison/compared-versions"
-import type { ReviewPage } from "../../components/framed-paper"
+import type { ReviewPage } from "../../components/review-tabs"
 import { PublishVersionButton } from "../../components/publish-version-button"
 import { countChanges } from "../../editing/pending-changes"
 import { usePendingChanges } from "../../editing/pending-changes-context"
@@ -220,7 +220,7 @@ function DraftReview({
       ),
     },
     onChoose: choose,
-    openTabRef: selectedRef,
+    controlRef: selectedRef,
   }
   const identical = props.comparison.lastUpdated?.kind === "same"
   const publish = state.canOpen && view !== "baseline" && (

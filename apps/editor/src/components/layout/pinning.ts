@@ -78,7 +78,7 @@ export function useMeasuredHeight(
  * `watching`. Its border box is watched, so the padding and border an element gains as
  * it sticks are measured too.
  */
-export function useWatchedHeight(
+function useWatchedHeight(
   element: RefObject<HTMLElement | null>,
   watching: boolean,
   onHeight: (height: number) => void,

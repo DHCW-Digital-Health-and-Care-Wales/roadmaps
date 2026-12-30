@@ -25,11 +25,13 @@ import {
   type SnapshotBannerFacts,
 } from "../snapshot-banner-facts"
 import { ContentText } from "./content-text"
-import { FramedPaper, type ReviewTabs } from "./framed-paper"
+import { FramedPaper } from "./framed-paper"
 import { PlacementJumpRow } from "./placement-jump-row"
 import { ProductDetails } from "./product-details"
 import { RefreshButton } from "./refresh-button"
+import type { ReviewTabs } from "./review-tabs"
 import { SnapshotsButton } from "./snapshots-button"
+import { TwoBarPaper } from "./two-bar-paper"
 
 export interface FramedPaperSnapshotProps {
   roadmapId: string
@@ -159,6 +161,8 @@ function ReadOnlyWords({ className }: { className?: string | undefined }) {
  * - Pinned fixed header ends directly at the dotted line with `shadow-popup`; inline
  *   notices, roadmap `<h1>`, **Refresh**, product details, assigned leads, and placement
  *   jump controls live in the scrolling paper continuation below `placeRef`.
+ * - As a page of a review, given `tabs`, it is on `TwoBarPaper`, where the heading and save
+ *   time scroll away too (`STY-308` S5).
  */
 export function FramedPaperSnapshot({
   roadmapId,
@@ -186,58 +190,56 @@ export function FramedPaperSnapshot({
   const kindLabel = t(`roadmaps.snapshots.kind.${snapshotKind(status)}`)
   const facts = snapshotBannerFacts(snapshot, t)
 
-  return (
-    <FramedPaper
-      roadmapId={roadmapId}
-      label={kindLabel}
-      copyPath={copyPath}
-      tabs={tabs}
-      bannerRef={bannerRef}
-      copyLinkName={t("roadmaps.snapshots.copyLinkName")}
-      besideCopyLink={!phone && <ReadOnlyWords />}
-      banner={(stuck) => (
-        <>
-          {/* Clear of the folded corner, unless a review's tabs come first. */}
-          <div className="@container first:pr-6 sm:first:pr-9">
-            <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
-              <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
-                <HistoryIcon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 sm:size-6"
-                />
-                <span className="wrap-break-word">{kindLabel}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 @lg:contents">
-                {facts.savedTime !== undefined && (
-                  <time
-                    dateTime={snapshot.createdAt}
-                    className="font-mono text-body-xs font-bold text-snapshot-frame tabular-nums sm:text-body @lg:border-l @lg:border-border @lg:pl-4"
-                  >
-                    {facts.savedTime}
-                  </time>
-                )}
-                {phone && (
-                  <ReadOnlyWords
-                    className={stuck ? "sr-only" : "text-snapshot-frame"}
-                  />
-                )}
-              </div>
-            </div>
+  const banner = (stuck: boolean) => (
+    <>
+      {/* Clear of the folded corner, which a review's tabs meet first. */}
+      <div className={cn("@container", !tabs && "pr-6 sm:pr-9")}>
+        <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
+          <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">
+            <HistoryIcon
+              aria-hidden="true"
+              className="size-4 shrink-0 sm:size-6"
+            />
+            <span className="wrap-break-word">{kindLabel}</span>
           </div>
+          <div className="flex flex-wrap items-center gap-x-3 @lg:contents">
+            {facts.savedTime !== undefined && (
+              <time
+                dateTime={snapshot.createdAt}
+                className="font-mono text-body-xs font-bold text-snapshot-frame tabular-nums sm:text-body @lg:border-l @lg:border-border @lg:pl-4"
+              >
+                {facts.savedTime}
+              </time>
+            )}
+            {phone && (
+              <ReadOnlyWords
+                className={stuck ? "sr-only" : "text-snapshot-frame"}
+              />
+            )}
+          </div>
+        </div>
+      </div>
 
-          <SnapshotBannerSummary
-            roadmapId={roadmapId}
-            stuck={stuck}
-            facts={facts}
-            otherPublishedSnapshotId={
-              tabs ? null : status.otherPublishedSnapshotId
-            }
-            onOpenHistory={onOpenHistory}
-            actions={actions}
-          />
-        </>
-      )}
-    >
+      <SnapshotBannerSummary
+        roadmapId={roadmapId}
+        stuck={stuck}
+        facts={facts}
+        otherPublishedSnapshotId={tabs ? null : status.otherPublishedSnapshotId}
+        onOpenHistory={onOpenHistory}
+        actions={actions}
+      />
+    </>
+  )
+  const paper = {
+    roadmapId,
+    label: kindLabel,
+    copyPath,
+    bannerRef,
+    copyLinkName: t("roadmaps.snapshots.copyLinkName"),
+    besideCopyLink: !phone && <ReadOnlyWords />,
+  }
+  const content = (
+    <>
       {notice !== undefined && notice !== null && (
         <div className="pb-4">{notice}</div>
       )}
@@ -268,6 +270,15 @@ export function FramedPaperSnapshot({
       </div>
 
       <div className="flex flex-1 flex-col pt-6">{children}</div>
+    </>
+  )
+  return tabs ? (
+    <TwoBarPaper {...paper} tabs={tabs} banner={banner(false)}>
+      {content}
+    </TwoBarPaper>
+  ) : (
+    <FramedPaper {...paper} banner={banner}>
+      {content}
     </FramedPaper>
   )
 }

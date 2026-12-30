@@ -11,7 +11,7 @@ export function useFocusAcrossLayouts(
   changeHolding: (element: Element) => string | undefined,
 ) {
   const idsRef = useRef<readonly string[]>([])
-  /** What has focus while any of it shows under the header, `top` down the window. */
+  /** What has focus while any of it shows under the pinned bars, `top` down the window. */
   const inViewRef = useRef<Element | null>(null)
   useLayoutEffect(() => {
     // Focus on something still there, or that has moved on, is left alone.

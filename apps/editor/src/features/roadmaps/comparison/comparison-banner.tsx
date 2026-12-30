@@ -3,7 +3,6 @@ import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { DisclosureTrigger } from "@/components/layout/disclosure-trigger"
-import { LEFT_OUT } from "@/components/layout/left-out"
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { useMediaQuery, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
@@ -23,12 +22,8 @@ export interface ComparisonBannerProps {
   reviewing?: boolean
   from: ComparedVersion
   to: ComparedVersion
-  /** Pinned to the top of the screen, where only the heading, days and `toolbar` show. */
-  stuck: boolean
   /** What acts on the versions, in order: publishes the draft, changes the comparison. */
   actions: ReactNode
-  /** Controls for the changes below. */
-  toolbar?: ReactNode
 }
 
 /**
@@ -40,23 +35,21 @@ export function ComparisonBanner({
   reviewing,
   from,
   to,
-  stuck,
   actions,
-  toolbar,
 }: ComparisonBannerProps) {
   const { t } = useTranslation()
   const wide = useMediaQuery(WIDER_THAN_A_PHONE)
 
   return (
     <>
-      {/* Clear of the folded corner, unless a review's tabs come first. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 first:pr-6 sm:first:pr-9">
-        <div
-          className={cn(
-            "inline-flex min-w-0 items-center gap-1.5 text-snapshot-frame sm:gap-2",
-            stuck && "max-sm:sr-only",
-          )}
-        >
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-4 gap-y-0.5",
+          // Clear of the folded corner, which a review's tabs meet first.
+          !reviewing && "pr-6 sm:pr-9",
+        )}
+      >
+        <div className="inline-flex min-w-0 items-center gap-1.5 text-snapshot-frame sm:gap-2">
           <GitCompareIcon
             aria-hidden="true"
             className="size-4 shrink-0 sm:size-6"
@@ -67,30 +60,12 @@ export function ComparisonBanner({
             )}
           </h1>
         </div>
-        {stuck ? (
-          // The versions are still named below for assistive technology.
-          <span
-            aria-hidden="true"
-            className={cn(
-              STAMP_CLASSES,
-              "inline-flex flex-wrap items-center gap-x-2",
-            )}
-          >
-            {from.savedDay}
-            <ArrowRightIcon className="size-4 shrink-0" />
-            {to.savedDay}
-          </span>
-        ) : (
-          <p className="max-w-104 min-w-0 text-body-xs wrap-break-word text-muted-foreground sm:max-w-120 sm:text-body">
-            <ContentText value={title} />
-          </p>
-        )}
+        <p className="max-w-104 min-w-0 text-body-xs wrap-break-word text-muted-foreground sm:max-w-120 sm:text-body">
+          <ContentText value={title} />
+        </p>
       </div>
 
-      <div
-        className={stuck ? "sr-only" : "@container"}
-        {...(stuck ? LEFT_OUT : {})}
-      >
+      <div className="@container">
         <div className="flex flex-col gap-x-6 gap-y-2.5 @2xl:flex-row @2xl:items-start">
           {wide ? (
             <div className="flex min-w-0 flex-1 items-start gap-x-6">
@@ -113,7 +88,6 @@ export function ComparisonBanner({
           </VersionActions>
         </div>
       </div>
-      {toolbar}
     </>
   )
 }

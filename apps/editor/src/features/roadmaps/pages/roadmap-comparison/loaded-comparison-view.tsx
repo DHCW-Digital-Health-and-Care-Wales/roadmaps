@@ -19,11 +19,11 @@ import { SideBySideComparison } from "../../comparison/side-by-side-comparison"
 import { TurningCardsComparison } from "../../comparison/turning-cards-comparison"
 import { useChangeJump } from "../../comparison/use-change-jump"
 import { useComparisonView } from "../../comparison/use-comparison-view"
-import { useReadingBarRoom } from "../../comparison/use-reading-bar-room"
 import { useSamePanels } from "../../comparison/use-same-panels"
 import { useTurnedCards } from "../../comparison/use-turned-cards"
-import { FramedPaper, type ReviewTabs } from "../../components/framed-paper"
+import type { ReviewTabs } from "../../components/review-tabs"
 import type { GatedRoadmap } from "../../components/saved-version-gate"
+import { TwoBarPaper } from "../../components/two-bar-paper"
 import { HistoryPanel } from "../../history/history-panel"
 import { useHistoryPanel } from "../../history/use-history-panel"
 import { RefreshProblems, type LoadedVersion } from "./refresh-problems"
@@ -58,6 +58,7 @@ export function LoadedComparisonView({
   const { t } = useTranslation()
   const reviewing = tabs !== undefined
   const language = useLanguage()
+  const pageRef = useRef<HTMLElement>(null)
   const bannerRef = useRef<HTMLDivElement>(null)
   const [one, other] = versions
   const contentRef = useRef<HTMLDivElement>(null)
@@ -74,22 +75,18 @@ export function LoadedComparisonView({
   const [from, to] = comparedVersions([older, newer], roadmapQuery, t)
 
   useEffect(() => {
-    if (!bannerRef.current?.contains(document.activeElement))
+    if (!pageRef.current?.contains(document.activeElement))
       focusPageTarget(bannerRef.current, { preventScroll: true })
   }, [])
 
   const differs = comparison.lastUpdated === null
   const hasSame = panelIds.length > 0
-  const room = useReadingBarRoom({
-    hasSame,
-    total: comparison.changes.length,
-  })
 
   const shown = { from, to, panels, jump, onOpenHistory: history.open }
 
   return (
-    <section className="flex flex-1 flex-col">
-      <FramedPaper
+    <section ref={pageRef} className="flex flex-1 flex-col">
+      <TwoBarPaper
         roadmapId={roadmap.id}
         label={t(
           reviewing ? "roadmaps.review.title" : "roadmaps.comparison.title",
@@ -97,13 +94,12 @@ export function LoadedComparisonView({
         bannerRef={bannerRef}
         tabs={tabs}
         copyLinkName={t("roadmaps.comparison.copyLinkName")}
-        slimContent={[from.savedDay, to.savedDay, room.full].join(" ")}
-        banner={(stuck) => (
+        hasReadingBar={differs}
+        banner={
           <ComparisonBanner
             title={newer.snapshot.roadmap.title}
             from={from}
             to={to}
-            stuck={stuck}
             actions={
               <>
                 {differs && publish}
@@ -111,69 +107,65 @@ export function LoadedComparisonView({
               </>
             }
             reviewing={reviewing}
-            toolbar={
-              differs && (
-                <ReadingBar
-                  sizeRef={room.sizeRef}
-                  full={room.full}
-                  view={view}
-                  onChooseView={choose}
-                  same={hasSame ? panels : null}
-                  changes={comparison.changes}
-                  jump={jump}
-                />
-              )
-            }
           />
-        )}
+        }
       >
-        <div
-          ref={contentRef}
-          className="flex flex-col gap-5"
-          {...jump.contentProps}
-        >
-          {notice}
-          <RefreshProblems
-            versions={[
-              { ...older, savedTime: from.savedTime },
-              { ...newer, savedTime: to.savedTime },
-            ]}
-            roadmapQuery={roadmapQuery}
-            listProblem={listProblem}
-          />
+        <div ref={contentRef} className="flex flex-col gap-5">
+          <div className="contents" {...jump.contentProps}>
+            {notice}
+            <RefreshProblems
+              versions={[
+                { ...older, savedTime: from.savedTime },
+                { ...newer, savedTime: to.savedTime },
+              ]}
+              roadmapQuery={roadmapQuery}
+              listProblem={listProblem}
+            />
+            {differs && (
+              <CoverNote
+                showRemovals={reviewing}
+                comparison={comparison}
+                goTo={jump.goTo}
+              />
+            )}
+          </div>
           {differs && (
-            <CoverNote
-              showRemovals={reviewing}
-              comparison={comparison}
-              goTo={jump.goTo}
+            <ReadingBar
+              view={view}
+              onChooseView={choose}
+              same={hasSame ? panels : null}
+              changes={comparison.changes}
+              jump={jump}
             />
           )}
-          {!differs ? (
-            <>
-              <SameVersionsMessage lastUpdated={comparison.lastUpdated} />
-              {publish && comparison.lastUpdated.kind === "same" && (
-                <p>{t("roadmaps.review.identical")}</p>
-              )}
-              {publish && <div>{publish}</div>}
-            </>
-          ) : layout === "marked-up" ? (
-            <MarkedUpComparison page={markedUp} {...shown} />
-          ) : layout === "turning-cards" ? (
-            <TurningCardsComparison
-              page={markedUp}
-              turned={turned}
-              {...shown}
-            />
-          ) : (
-            <SideBySideComparison
-              page={beforeAndAfter}
-              productDetails={markedUp.productDetails}
-              {...shown}
-            />
-          )}
-          {differs && publish && <div>{publish}</div>}
+          <div className="contents" {...jump.contentProps}>
+            {!differs ? (
+              <>
+                <SameVersionsMessage lastUpdated={comparison.lastUpdated} />
+                {publish && comparison.lastUpdated.kind === "same" && (
+                  <p>{t("roadmaps.review.identical")}</p>
+                )}
+                {publish && <div>{publish}</div>}
+              </>
+            ) : layout === "marked-up" ? (
+              <MarkedUpComparison page={markedUp} {...shown} />
+            ) : layout === "turning-cards" ? (
+              <TurningCardsComparison
+                page={markedUp}
+                turned={turned}
+                {...shown}
+              />
+            ) : (
+              <SideBySideComparison
+                page={beforeAndAfter}
+                productDetails={markedUp.productDetails}
+                {...shown}
+              />
+            )}
+            {differs && publish && <div>{publish}</div>}
+          </div>
         </div>
-      </FramedPaper>
+      </TwoBarPaper>
       {history.subject && (
         <HistoryPanel
           tenantSlug={tenantSlug}

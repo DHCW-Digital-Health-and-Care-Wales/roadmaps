@@ -1,9 +1,9 @@
 # STY-308: Keep only the controls a reader needs on screen
 
-- **Status**: Proposed — the last of three deliveries of the layout the owner chose
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
+- **Epic**: EPC-032-comparing-versions-and-item-history
 - **Depends on**: STY-303 (hard), STY-307 (hard)
 - **Binding ADRs**: ADR-005, ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
@@ -76,7 +76,7 @@ name that one. A change they stepped or followed a link to keeps the count until
 ## Starting point
 
 Audited at `b2965dd5e`, with the
-[prototype](../../analysis/review-changes-header-ux-analysis/options.html) set to B.
+[prototype](../../../analysis/review-changes-header-ux-analysis/options.html) set to B.
 
 - **One block pins today** (`usePinnedHeader`), and the page has one top inset. Here two pin with the
   briefing scrolling away between them, and both, with `scrollBetweenBars`, must agree on it.
@@ -93,3 +93,59 @@ Audited at `b2965dd5e`, with the
 
 - **When fixed controls should give way across both apps**: DEF-089.
 - **What changes when a co-lead saves or publishes during a review**: STY-303 D5.
+
+## Delivery
+
+### Departures
+
+None. Choices the scenarios leave open:
+
+- **Whether the strip holds the tabs is measured, not read from the window's width**, so it answers
+  to the language, a dragged navigation and larger text alike. With the navigation at its starting
+  width it holds them on **Changes** from a window about 700 px wide in English and 860 in Welsh,
+  except from 1024 to about 1100 px in Welsh, where the navigation takes its place beside the page. A
+  full version, with **Read only** in the strip too, needs 100 to 140 px more.
+- **The bar has one form at any one size, pinned or not.** Where the strip can't hold the tabs it is
+  in its phone form from the start, so nothing changes shape under the reader as it pins. **View**
+  offers the pages only once it pins, as the page's own tabs are above it until then.
+- **Focus that went from a tab to View stays there** if the reader scrolls back up. Taking it back to
+  the tab would move the keyboard out from under them.
+- **Copy link**'s message adds a line to the strip, 26 px, while it shows, and the page keeps clear of
+  it.
+
+### Contract for dependents
+
+Under `apps/editor/src/features/roadmaps/components/` unless it says otherwise:
+
+- **`TwoBarPaper` draws a comparison and a review's full versions.** `useTwoBars` decides what pins:
+  the strip, and one row under it. A saved version opened by itself is `FramedPaper`, which pins its
+  heading and save time in one block, as before. Both are made from `paper-parts.tsx`.
+- **What `TwoBarPaper` holds draws its reading bar at `useReadingBarPlace`**, inside a `FrameBand`,
+  and says `hasReadingBar`. The bar goes outside the elements that take `useChangeJump`'s
+  `contentProps`: those keep what has focus in view, and a pinned bar is always in view.
+- **`usePinnedBand` (`components/layout/`) pins one of several bands.** A band is as tall pinned as in
+  the page, so the one top inset that `scrollBetweenBars` and `useChangeJump` read is right from the
+  start. `usePinnedHeader` still pins a single block that slims, and has lost `slimContent`.
+- **Anything that shares the strip's row is marked `STRIP_PART`**, or `fitsOnStrip` doesn't count it.
+- **`ReviewTabs.controlRef` is the control that chooses the page where the reader is**: the open tab,
+  on the page or in the strip, or **View** while that offers the pages. A page just opened focuses it.
+- **STY-300's warning is at the foot**, so it takes the bottom inset, which this leaves alone.
+- **Height pinned on Changes** at 1280, 1024, 768, 375 and 320 px: 105, 113, 113, 109 and 109 in
+  English, where STY-307 left 208, 216, 211 and 231 at all but 768. In Welsh the same, but 147 at 320
+  (it was 269). A full version pins 52 at 1280 px, 101 at 1024 and 768, and 107 on a phone (145 at
+  320 px in Welsh).
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S3 | `review-header.spec.ts` (the bar between the briefing and the first change), `roadmap-comparison-page.test.tsx` (none where the versions are the same or differ only in **Last updated**, and no **Show what's the same** where nothing is) |
+| S5 | `review-header.spec.ts` (the strip and one row in each form, touching and as tall as the room kept clear, **View**'s pages, a full version's tabs, and focus from tab to strip to **View** and back), `accessibility.spec.ts` (at 320 px in Welsh, when the bar pins, and every stop back up the page uncovered); observed run: Tab and Shift+Tab through both pages at six sizes, with and without motion, and the navigation dragged with focus on a tab in the strip |
+| S6 | `review-header.spec.ts` (a full version and back to the same change, from **View**), `accessibility.spec.ts` (steps, briefing links, the other view, and new sizes, each landing under the bar), `roadmap-comparison-page.test.tsx` (the count, the outline and the end of the page) |
+| S8 | `review-header.spec.ts` and `accessibility.spec.ts` (Welsh at 320, 375 and 1280 px, and both themes); observed run: every 20 px from 320 to 1300 in both languages, on **Changes** and a full version, at the top and scrolled, with nothing sideways or cut off |
+
+### Observations
+
+- **At 320 px in Welsh 147 px stay pinned**, as in the prototype, since **Back to shared draft** and
+  **Copy link** take a line each. That is for DEF-089, which this eases and leaves open.

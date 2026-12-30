@@ -7,7 +7,7 @@ header shrank from 203 px to 105 px on desktop (1280 px), from 236 px to 109 px
 on a 375 px phone and from 312 px to 147 px at 320 px in Welsh.
 
 - Run key: `2026-12-30-review-changes-header`
-- Captured at (UTC): 2026-12-30 20:01
+- Captured at (UTC): 2026-12-30 20:03
 - Started / stopped (UTC): 2026-12-30 11:39 to 2026-12-30 19:53, roughly 494
   minutes (8 hours 14 minutes) from orchestration start to the sixth merge,
   including CI waits and one CI fix cycle. Excludes the UX analysis, sizing
@@ -19,12 +19,12 @@ on a 375 px phone and from 312 px to 147 px at 320 px in Welsh.
   and Gemini Neon high (from xhigh) the default PR fix worker. Opus delivery
   and Codex Astra reviewer B were therefore owner overrides on the first five
   stories and matched the new defaults on `STY-306`; running the PR #930 fix
-  worker on Claude Opus 5.6 high departed from `.agents/lanes.md` under both
-  revisions on the owner's explicit run brief ("all delivery work, including
-  fixes"). Other merges to `main` during the run were `97624fd9b` (#915),
-  `2a0eb7b1b` (#914), `1982140f9` (#920), `abb5086a4` (#913, EPC-033 planning
-  docs, which added `STY-308` D2 and `STY-306` D5), `50451063b` (#927) and
-  `56b81165b` (#928).
+  worker on Claude Opus 5.6 high used a non-default model explicitly named by
+  the owner ("all delivery work, including fixes"), permitted by the "unless
+  the owner names another" clause in both revisions. Other merges to `main`
+  during the run were `97624fd9b` (#915), `2a0eb7b1b` (#914), `1982140f9`
+  (#920), `abb5086a4` (#913, EPC-033 planning docs, which added `STY-308` D2
+  and `STY-306` D5), `50451063b` (#927) and `56b81165b` (#928).
 - Scope and policy: six sequential stories (`STY-304`, `STY-305`, `STY-303`,
   `STY-307`, `STY-308`, `STY-306`), each as its own PR against `main`, starting
   each only after the previous PR merged. Orchestrator on Gemini Neon high
@@ -244,9 +244,10 @@ API requests or stored data.
   because **Manage** on row 2 of the sticky phone header squeezed **Jump to**
   below its label width at 375 px (`scrollWidth > clientWidth`).
 - Rework: 1 PR fix-worker task (`claudeAgent`, Claude Opus 5.6 high) and 1 fix
-  push (`b4e69e419`), moving the sticky phone **+** (`Add an item`) icon onto
-  row 1 beside **History** (`STY-060` D9) without weakening the STY-294 S2
-  assertion, and updating affected screenshots.
+  push containing two commits — `81e56a3f1` moved the sticky phone **+**
+  (`Add an item`) icon onto row 1 beside **History** (`STY-060` D9) without
+  weakening the STY-294 S2 assertion, and `b4e69e419` applied Astra's Sheets
+  E2E spec and `STY-060` attribution fixes — plus updated screenshots.
 - Recovery: `verify:gate --skip-e2e` planned full-stack E2E because a
   full-stack spec changed, so non-E2E stages ran individually on both the
   initial head and the fix. One markup-coupled `editor:test` failure was fixed
@@ -262,32 +263,46 @@ API requests or stored data.
 
 ### Comparison with comparable runs
 
-| Measure                        | This run (6 items) | [EPC-032 comparing versions, 2026-12-28](2026-12-28-epc-032-comparing-versions-and-item-history.md) (11 items) |
-| ------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Median item time (min)         | ~75.5              | 67.2                                                                                                           |
-| Reviewer tasks per item (mean) | 8.0 (48 total)     | 8.5 (94 total)                                                                                                 |
-| PRs green on the first CI run  | 5 of 6             | 10 of 11                                                                                                       |
-| Items with a CI escape         | 1                  | 1                                                                                                              |
-| Interventions to unblock       | 0                  | 0 (4 policy directives)                                                                                        |
+| Measure                        | This run (6 items) | [Review before publishing, 2026-12-29](2026-12-29-review-before-publishing.md) (2 items) | [EPC-032 comparing versions, 2026-12-28](2026-12-28-epc-032-comparing-versions-and-item-history.md) (11 items) |
+| ------------------------------ | ------------------ | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Median item time (min)         | ~75.5              | ~99.0                                                                                    | 67.2                                                                                                           |
+| Reviewer tasks per item (mean) | 8.0 (48 total)     | unknown                                                                                  | 8.5 (94 total)                                                                                                 |
+| PRs green on the first CI run  | 5 of 6             | 1 of 2 (`#905` with 1 retry; `#906` failed attempt 1)                                    | 10 of 11                                                                                                       |
+| Items with a first-run CI fail | 1 (`#930`)         | 1 (`#906`, later reproduced as `DEF-088`)                                                | 1 (`#890`)                                                                                                     |
+| Interventions to unblock       | 0                  | 0                                                                                        | 0 (4 policy directives)                                                                                        |
 
-This answers the first half of the [28 December comparison](2026-12-28-epc-032-comparing-versions-and-item-history.md#next-comparison):
-with E2E left to CI, first-push CI passes were **5 of 6** (against 10 of 11;
-15 of 17 combined) and mean reviewer tasks fell to **8.0** (48 / 6, against
-8.5). The relay half of that comparison did not apply because this run used
-hub-and-spoke launches rather than sequential relay handoffs.
+- **Against the [28 December comparison](2026-12-28-epc-032-comparing-versions-and-item-history.md#next-comparison)**:
+  first-run CI passes were **5 of 6 (83%)**, missing the 10 of 11 (91%) target,
+  while mean reviewer tasks fell to **8.0** (48 / 6), meeting the below-8.5
+  target. Delivery briefs enumerated story-specific resize, focus and width
+  risks from the sizing review, did not explicitly name
+  `build/react-compiler-coverage.test.ts`, and six items is too small a sample
+  to isolate cause. The relay half of that comparison did not apply because
+  this run used hub-and-spoke launches rather than sequential relay handoffs.
+- **Against the [29 December comparison](2026-12-29-review-before-publishing.md#learnings-and-next-evaluation)**:
+  that run asked whether testing keyboard return after a layout change before
+  review reduces later focus fixes on a similar responsive header change.
+  `STY-307` and `STY-308` were directly comparable responsive header stories;
+  reviewers still found multiple focus P1s on `STY-308` (including in the final
+  fresh pass and its recheck). Because pre-review keyboard-return checks inside
+  each delivery were not measured separately, whether the practice itself
+  reduces focus churn remains `unknown`, but focus regressions on responsive
+  pinning changes remained a primary source of review rework.
 
 ### What helped or caused avoidable cost
 
-- **Leaving E2E to CI paid off on 5 of 6 stories, with a recurring escape
-  shape (moderate evidence across two runs)**: five PRs (`#918`, `#919`,
-  `#921`, `#924`, `#925`) passed all 12 CI checks on the first push in about
-  9–10.5 minutes each. Across this run and the 28 December run, 2 of 17 PRs
-  escaped to CI (`STY-282` #890 and `STY-306` #930). Here, `STY-306`'s escape
-  happened when the delivery agent knowingly accepted a 375 px truncation
-  trade-off without running the existing API E2E suite that forbade it
-  (`STY-294` S2). Grepping existing E2E assertions for a control whenever a
-  delivery accepts a visible layout trade-off is cheap and directly targets
-  this failure mode.
+- **Leaving E2E to CI paid off on 5 of 6 stories, with mixed failure shapes
+  across three runs (moderate evidence)**: five PRs (`#918`, `#919`, `#921`,
+  `#924`, `#925`) passed all 12 CI checks on the first push in about 9–10.5
+  minutes each. Across the three comparable runs (28, 29 and 30 December),
+  **16 of 19 PRs** passed CI on their first run, with three first-run CI
+  failures (`STY-282` #890, `STY-294` #906 / `DEF-088` and `STY-306` #930).
+  Here, `STY-306`'s escape happened when the delivery agent knowingly accepted
+  a 375 px truncation trade-off without running the existing API E2E suite that
+  forbade it (`STY-294` S2). Grepping existing E2E assertions for a control
+  whenever a delivery accepts a visible layout trade-off is cheap, though it
+  would not have prevented a runtime resize/scroll fault like `#906`
+  (`DEF-088`).
 - **`pnpm verify:gate --skip-e2e` vs full-stack test/fixture edits (moderate
   evidence across two runs)**: in three of the six stories (`STY-305` spec
   only; `STY-303` and `STY-306` specs and fixtures), editing full-stack
@@ -351,10 +366,11 @@ hub-and-spoke launches rather than sequential relay handoffs.
 ### Next comparison
 
 On the next multi-story UI queue with E2E left to CI, check whether grepping
-existing E2E specs for any intentionally accepted layout trade-off raises the
-first-push CI pass rate from 5/6 (15/17 across the last two runs) to 100%, and
-whether fixing or clarifying `verify:gate --skip-e2e` on full-stack test and
-fixture edits removes manual per-stage runs. No policy change is implied.
+existing E2E specs for any intentionally accepted layout trade-off eliminates
+that class of first-run CI escape (baseline: 16 of 19 first-run CI passes
+across the last three comparable runs, 5 of 6 here), and whether fixing or
+clarifying `verify:gate --skip-e2e` on full-stack test and fixture edits
+removes manual per-stage runs. No policy change is implied.
 
 ### Relevant observations
 

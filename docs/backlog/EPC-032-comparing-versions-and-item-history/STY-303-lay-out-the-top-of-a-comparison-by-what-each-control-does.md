@@ -11,11 +11,17 @@
 ## Summary
 
 The top of **Review changes** mixes controls that change the page, the versions and how the
-changes are shown. This groups them: tabs above the heading choose the page, publishing and
-**Compare with…** sit beside the versions, and the reading controls move under the briefing.
-On a phone those fold into one row: a **View** menu, "Change 2 of 5" and two arrows. **Full
-draft** becomes **Latest draft**, matching its heading. Less stays on screen while reading.
-What happens when a co-lead saves during a review isn't part of this.
+changes are shown. This starts to part them. Tabs above the heading choose the page, and **Full
+draft** becomes **Latest draft**, matching its heading. **Publish this draft…** and **Compare
+with…** sit beside the versions, and **Stop comparing** moves into that menu. The reading controls
+become one bar in STY-307 and move under the briefing in STY-308. What happens when a co-lead saves
+during a review isn't part of this.
+
+## Scope
+
+The first of three deliveries of one layout. The header stays one block that pins as it does now,
+with the new tabs, both dates and the reading controls in it, until STY-308. S8 applies to the
+controls moved here.
 
 ## Acceptance criteria
 
@@ -41,51 +47,6 @@ keep the same order of buttons
 why
 **And** a member who may not publish sees **Compare with…** alone, with no gap left.
 
-### S3: The reading controls sit on what they change
-
-**Given** two versions with a briefing
-**When** a member reads past it
-**Then** **Marked up** and **Before and after**, **Show what's the same**, the count and the
-previous and next buttons are one bar directly between the briefing and the changes
-**And** where nothing is unchanged, **Show what's the same** is left out, as now
-**And** versions that are the same, or differ only in **Last updated**, have no bar and leave no
-gap.
-
-### S4: On a phone the bar is one row
-
-**Given** a phone, down to 320 px wide, in English or Welsh
-**When** the member reaches the bar
-**Then** it is one row: **View** with a sliders icon at the left, the count in the middle, and
-up and down buttons at the right, named **Previous change** and **Next change**
-**And** at 320 px the icon gives way before the word
-**And** **View** opens **Marked up** and **Before and after**, the one in use checked, and **Show
-what's the same**. Its accessible name says which view is in use
-**And** a wider screen where the full bar doesn't fit on one row gets this one.
-
-### S5: Little stays on screen, and everything stays in reach
-
-**Given** a comparison or full version longer than the screen, tall enough for bars to pin
-**When** the member scrolls
-**Then** the strip with the way back and **Copy link** pins, and the reading bar pins under it.
-The heading, versions, publishing and briefing scroll away
-**And** on a desktop the tabs move into the strip as the page's own go under it
-**And** on a phone, and at any width where one row of the strip can't hold the tabs, in either
-language or beside a wide navigation, the bar on **Changes** takes its phone form, whose **View**
-also offers **Latest draft** and **Published version** while it is pinned
-**And** there, a full version keeps its tabs pinned under the strip instead
-**And** never more than the strip and one row under it is pinned
-**And** a control that moves keeps keyboard focus, and nothing the keyboard reaches is hidden
-behind either bar.
-
-### S6: Going to a change, and coming back to it
-
-**Given** a member partway through the changes
-**When** they step, follow a briefing link, change the view, or read a full version and return
-**Then** the change starts clear of both bars, and their position, its outline, the sections
-they opened and focus are as STY-293 S2 and STY-287 set
-**And** scrolling by hand to the end of the page, with the last change in view, makes the count
-name that one. A change they stepped or followed a link to keeps the count until they scroll.
-
 ### S7: Leaving a comparison is in its menu
 
 **Given** a comparison that offers **Stop comparing** now: any but a review started from the
@@ -107,7 +68,7 @@ comparing** stays a link on the page.
 
 - **D1** (owner, 2026-12-30,
   [question 1](../../analysis/review-changes-header-ux-analysis.md#outcome)): layout **B, Tabs
-  on the paper**. Sets S1–S3.
+  on the paper**. Sets S1 to S3.
 - **D2** (owner, 2026-12-30, request and question 2): **Compare with…** sits beside **Publish
   this draft…** on a phone, not in the phone menu. Publishing comes before the briefing there,
   which supersedes STY-293 S6's place for it.
@@ -132,26 +93,26 @@ comparing** stays a link on the page.
 - **D9** (agent, 2026-12-30): the count's rule at the end of the page (S6), and the history icon on
   **Another version…** (S7), which matches **History** and gives the menu's last two entries an
   icon each.
+- **D10** (owner, 2026-12-30, chat: accept the sizing review's advice): deliver this in three, over
+  one change too large to review whole. This story keeps S1, S2 and S7. STY-307 takes S4 and STY-308
+  S5. They share S3 and S6 as their Scopes say, and all three share S8. Scenarios keep their numbers
+  and wording, and the decisions here hold for all three.
 
 ## Starting point
 
 Audited at `b2965dd5e`, with the
-[prototype](../../analysis/review-changes-header-ux-analysis/options.html) set to B.
+[prototype](../../analysis/review-changes-header-ux-analysis/options.html) set to B, which shows all
+three deliveries together.
 
-- **One block pins today** (`usePinnedHeader`). Here two pin with the briefing scrolling away
-  between them, and `scrollBetweenBars` must clear both.
 - **Only a review has tabs and publishing.** Any other pair keeps the same layout without them.
-- **Height pinned in the prototype, in both languages:** 105 px on a desktop and 109 on a phone,
-  at 375 px, against 203 and 236 (254 in Welsh) in today's page. At 320 px in Welsh the strip
-  takes two rows, as it does now, and 147 px pin.
-- **The count lags at the end of a page** (STY-287, _Observations_). Pinning less shows more
-  changes below the one counted, so S6 names the last.
-- DEF-089 asks how much room pinned controls may take. This eases it and doesn't settle it.
+- **Changes stays mounted, hidden, while a full version is read** (`Activity` in
+  `compared-pair.tsx`), which is how a reader comes back to the same place (STY-293 S2).
 
 ## Out of scope
 
 - **What changes when a co-lead saves or publishes during a review**: the badges, headings and
   messages stay as they are. The owner has another epic in hand for background refresh and
   update warnings (D5).
+- **The reading controls**: STY-307 and STY-308.
 - **What the confirmation says**: STY-304. **The Read only sticker**: STY-305.
 - **A roadmap's own More menu**: STY-306.

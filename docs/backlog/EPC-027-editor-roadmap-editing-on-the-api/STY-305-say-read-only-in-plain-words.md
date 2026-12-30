@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: Features/UI + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: none
+- **Depends on**: STY-304 (preferred order)
 - **Binding ADRs**: ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
 
@@ -52,5 +52,9 @@ strip beside **Copy link**, as text that doesn't look like a button or link
 
 ## Starting point
 
-The [prototype](../../analysis/review-changes-header-ux-analysis/options.html) shows both places:
-choose B, then **Latest draft**.
+Audited at `b2965dd5e`. The
+[prototype](../../analysis/review-changes-header-ux-analysis/options.html) shows both places: choose
+B, then **Latest draft**.
+
+- **Copy link**'s own message can make the strip taller while it shows.
+- `viewing-roadmap-snapshots.spec.ts` (full stack) looks for the stamp itself.

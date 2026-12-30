@@ -12,8 +12,8 @@ switches to today's page or the two others.
 
 ## Settled design
 
-On 30 December 2026 the owner chose **B, Tabs on the paper**. STY-303 builds the layout, STY-304
-the confirmation and STY-305 the "Read only" words.
+On 30 December 2026 the owner chose **B, Tabs on the paper**. STY-303, STY-307 and
+STY-308 build the layout in turn, STY-304 the confirmation and STY-305 the "Read only" words.
 
 - **Tabs above the heading choose the page**: **Changes**, **Latest draft** (it was **Full
   draft**) and **Published version**.

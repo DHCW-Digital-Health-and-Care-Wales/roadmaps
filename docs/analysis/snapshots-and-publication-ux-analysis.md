@@ -56,7 +56,7 @@ The owner chose **1B** and **2B** on 14 December 2026 and **F** on 15 December
   while scrolling; author text, inline notices and everything below the
   banner's dotted line scroll out of view on all widths. STY-305 replaces the
   tilted **Read only** stamp with plain words beside **Copy link**, or after the
-  save time on a phone. In a review, STY-303 pins less.
+  save time on a phone. In a review, STY-308 pins less.
 
 ## Readers and where they are
 

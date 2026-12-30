@@ -66,7 +66,14 @@ export class Renewal {
   }
 
   /** For a question that cannot be deferred in favour of another trial. */
-  async outlast(minutes: number) {
+  async outlast(minutes: number, allowRenewal = true) {
+    if (!allowRenewal) {
+      if (expiry(this.signIn) - Date.now() < minutes * MINUTE)
+        throw new Error(
+          "Sign in before judging. Renewal would require another model call.",
+        )
+      return
+    }
     for (;;) {
       const retry = await this.retryAt(minutes)
       if (retry === undefined) return

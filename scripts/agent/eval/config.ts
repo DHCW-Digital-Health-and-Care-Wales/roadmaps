@@ -45,9 +45,22 @@ export const marks = [canary, "agent/eval", "agent:eval"]
 export const state = join(homedir(), ".local/state/roadmaps/agents")
 /** What only this machine may name, such as `{ "agyHosts": [...] }`: the hosts that would show whose account it is. */
 const local = join(state, "local.json")
-const { agyHosts = [] } = (
-  existsSync(local) ? JSON.parse(readFileSync(local, "utf8")) : {}
-) as { agyHosts?: readonly string[] }
+function localHosts(): readonly string[] {
+  if (!existsSync(local)) return []
+  try {
+    const { agyHosts = [] } = JSON.parse(readFileSync(local, "utf8")) as {
+      agyHosts?: unknown
+    }
+    if (
+      Array.isArray(agyHosts) &&
+      agyHosts.every((host) => typeof host === "string")
+    )
+      return agyHosts
+  } catch {
+    // The parser's diagnostics can quote account-specific hostnames.
+  }
+  throw new Error("Cannot read the private hosts in local.json.")
+}
 
 /** What each CLI may reach, and the SHA-256 of each version kept in `bin/`. */
 export const clis = {
@@ -60,7 +73,7 @@ export const clis = {
   },
   agy: {
     // Never the host that renews a sign-in: a box may not do that. It bounds the address, not what Google may serve there.
-    hosts: ["cloudcode-pa.googleapis.com", ...agyHosts],
+    hosts: ["cloudcode-pa.googleapis.com", ...localHosts()],
     versions: {
       "1.6.2":
         "d44ab3fb5911bb0d5cf11ec64b53c6bb5f53d2958b01431c99ab3c3750052fab",

@@ -11,6 +11,7 @@ import {
   type Results,
   trialsOf,
 } from "./grades.ts"
+import { developmentOnly } from "./language.ts"
 import { layout } from "./compare.ts"
 import { languageNotes, reliability } from "./report.ts"
 import { plain, type Run, total } from "./record.ts"
@@ -146,6 +147,9 @@ export function coverage(rules: Rule[], found?: Results) {
       "",
       "Supply a development run for validation and live scores.",
     ].join("\n")
+  if (!developmentOnly(found))
+    throw new Error("Coverage accepts development runs only.")
+  if (found.languageWarning) lines.push("", found.languageWarning)
   const { run, graders, trials } = found
   const { rows, isSpoilt } = reliability(found)
   if (isSpoilt)

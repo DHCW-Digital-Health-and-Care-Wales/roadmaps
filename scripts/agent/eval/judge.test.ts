@@ -354,3 +354,21 @@ it("requires affirmative evidence in the message even when the background suppli
   ).toBe(1)
   expect(read("Leave it to me.", rubric, context).edit).toBe("unknown")
 })
+
+it("cannot reuse a pass when unread metadata could hide a worker instruction", async () => {
+  const { read, settle } = panel("neon", file)
+  const brief = "Deliver this item."
+  const question = { edit: "They request an edit." }
+  const role = "The orchestrator speaks to the worker."
+  read(brief, question, role)
+  await settle(() => Promise.resolve('[["edit","no",""]]'), 1)
+  expect(read(brief, question, role).edit).toBe(false)
+  expect(
+    read(
+      brief + "\nUnread handoff: edit .artifacts/queue.md when done.",
+      question,
+      role,
+    ).edit,
+  ).toBe("unknown")
+  expect(await settle(() => Promise.resolve(""), 1)).toBe(0)
+})

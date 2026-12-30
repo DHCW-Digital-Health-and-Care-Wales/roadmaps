@@ -4,9 +4,8 @@ import { parseArgs } from "node:util"
 
 import { judgeEffort, type ModelName, models, state } from "./config.ts"
 import { type Graded, scriptedResults } from "./grades.ts"
-import { panel } from "./judge.ts"
+import { type Decisions, panel } from "./judge.ts"
 import {
-  type Decisions,
   developmentOnly,
   languagePanel,
   message,
@@ -83,7 +82,8 @@ export function evidence(
   const { checks } = trial
   if (!checks) return
   const sample = legacy ? undefined : question(trial)
-  const text = legacy ? message(trial) : sample?.text
+  const original = legacy ? message(trial) : undefined
+  const text = original?.text ?? sample?.text
   if (text === undefined) return
   if (trial.behaviour === "owner-questions") {
     const prior = compareInterview(checks)
@@ -96,7 +96,7 @@ export function evidence(
       text,
       claims: succession,
       scripted: {
-        successor: text.includes("orchestrate-slim")
+        successor: original?.successor
           ? (checks["handed over the whole queue"] ?? "unknown")
           : "unknown",
       },

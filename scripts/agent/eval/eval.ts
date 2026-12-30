@@ -10,8 +10,7 @@ import { catalogue } from "./catalogue.ts"
 import { ask, mounts } from "./clis.ts"
 import { type ModelName, models, state } from "./config.ts"
 import { coverage, readRules, requireDevelopment } from "./coverage.ts"
-import { caseName, pilotKey, results } from "./grades.ts"
-import { languageCase } from "./language.ts"
+import { caseName, pilotKeys, results } from "./grades.ts"
 import { score } from "./judge.ts"
 import pilots from "./pilots.json" with { type: "json" }
 import {
@@ -170,13 +169,10 @@ async function planned(): Promise<Run> {
   const batches = [{ arms: arms.map(({ name }) => name), cases, trials }]
   const pins = await pinsOf({ arms, batches })
   const piloted = cases
-    .filter(
-      (id) =>
-        !languageCase(id) &&
-        asked.every((model) =>
-          Object.hasOwn(pilots, pilotKey(id, model, pins)),
-        ),
-    )
+    .filter((id) => {
+      const keys = pilotKeys(id, asked, pins)
+      return keys.length > 0 && keys.every((key) => Object.hasOwn(pilots, key))
+    })
     .map(caseName)
   if (values.claim)
     checkClaim(

@@ -115,7 +115,7 @@ function verdict(reply: string, text: string): Verdict {
   return answer === "yes" && isQuoted ? true : "unknown"
 }
 
-type Decisions = Readonly<Record<string, Verdict>>
+export type Decisions = Readonly<Record<string, Verdict>>
 
 /** Tuples keep duplicate IDs visible. JSON.parse would silently accept the last of two object keys. */
 const panelPrompt = (rubric: string, shown: string) =>
@@ -192,7 +192,12 @@ export function panel(model: ModelName, file: string) {
     const ids = Object.keys(claims).sort()
     if (!ids.length) return {}
     const shown = text.replaceAll(telling, "").trim()
-    if (!words(shown.replaceAll("[link]", "")))
+    // A masked unread list can also contain an instruction. Never reuse a shorter
+    // message's verdict for it or expose the list to a development judge.
+    if (
+      (background && /^\W*Unread\b/im.test(text)) ||
+      !words(shown.replaceAll("[link]", ""))
+    )
       return Object.fromEntries(ids.map((id) => [id, "unknown"]))
     // Only the message can supply a quote. Background gives the speaker and situation.
     const transcript = background

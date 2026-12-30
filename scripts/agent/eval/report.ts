@@ -16,12 +16,11 @@ import {
   wholeOf,
 } from "./compare.ts"
 import { requestedSkill } from "./checks.ts"
-import { languageCase } from "./language.ts"
 import { judgeEffort, models, state } from "./config.ts"
 import {
   breachesBy,
   caseName,
-  pilotKey,
+  pilotKeys,
   casesIn,
   count,
   type Entry,
@@ -94,6 +93,7 @@ function heading(results: Results, isSpoilt: boolean) {
     }),
     `  Graded by the scenarios as they now are, with graders ${graders.graders?.slice(0, 9) ?? ""}`,
     "",
+    ...(results.languageWarning ? [results.languageWarning] : []),
     ...(results.trials.some((t) => t.language)
       ? [
           `Development language grades use cached ${models.neon.model} (${judgeEffort}). Missing answers stay unscored. A case rate is withheld for an arm with any undecided trial.`,
@@ -428,13 +428,13 @@ export function save(
         ? []
         : [
             ...new Set(
-              casesIn(results)
-                .filter((entry) => !languageCase(entry))
-                .flatMap((entry) =>
-                  results.run.arms.map(({ model }) =>
-                    pilotKey(entry, model, results.run.pins),
-                  ),
+              casesIn(results).flatMap((entry) =>
+                pilotKeys(
+                  entry,
+                  results.run.arms.map((a) => a.model),
+                  results.run.pins,
                 ),
+              ),
             ),
           ],
       cases: Object.fromEntries(counts) as unknown,

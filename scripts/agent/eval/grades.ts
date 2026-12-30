@@ -2,10 +2,10 @@
 import { globSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
+import type { Decisions } from "./judge.ts"
 import { catalogue } from "./catalogue.ts"
 import {
   applyLanguage,
-  type Decisions,
   developmentOnly,
   languageCase,
   languagePanel,
@@ -36,6 +36,7 @@ export interface Graded extends Attempt {
 }
 export interface Results {
   run: Run
+  languageWarning?: string
   /** Those that have ended: an outcome is in, or the trial is lost. */
   trials: readonly Graded[]
   attempts: readonly Attempt[]
@@ -117,11 +118,29 @@ export function pilotKey(id: CaseId, model: ModelName, pins: Run["pins"]) {
   ].join("/")
 }
 
+/** A matching script pilot cannot qualify the new language grade. */
+export function pilotKeys(
+  id: CaseId,
+  models: readonly ModelName[],
+  pins: Run["pins"],
+) {
+  return languageCase(id)
+    ? []
+    : models.map((model) => pilotKey(id, model, pins))
+}
+
 /** Reads a run's folder, finished or not, and grades it. */
 export function results(folder: string): Results {
   const found = scriptedResults(folder)
   if (!developmentOnly(found) || !found.trials.some(languageCase)) return found
-  const judge = languagePanel(folder, "neon")
+  let judge: ReturnType<typeof languagePanel> | undefined
+  try {
+    judge = languagePanel(folder, "neon")
+  } catch {
+    // Keep the observed results visible. The spending command still rejects unreadable caches.
+    found.languageWarning =
+      "Cannot read the Neon judge cache. Language answers are unscored."
+  }
   return {
     ...found,
     trials: found.trials.map((trial) => applyLanguage(trial, judge)),

@@ -42,7 +42,7 @@ No staff usability sessions have taken place.
 Carys remembers an appointment reminder but several products have similar titles.
 Try [A](global-search-ux-analysis/options.html#A) with **appointment**. Five suggestions
 out of eleven matches include both a roadmap and items. Read the parent, horizon and
-roadmap publication state. Use ↓ and Enter to open **Hospital appointment reminders**,
+roadmap publication state. Press ↓ five times and Enter to open **Hospital appointment reminders**,
 then go back. Compare with submitting the same words in [B](global-search-ux-analysis/options.html#B)
 and scanning descriptions. Can Carys tell it apart from the confirmation alert on
 Patient messaging? Can she tell which roadmap she can edit? Try the same as Huw,
@@ -141,7 +141,7 @@ destinations are to reach already.
 - **Matching in this sample.** Plain terms match across a record's own title, alternate
   name, description, tags and organisation where present. Phrases use double quotes.
   Exact, prefix and other title matches precede body matches. Case and accents are
-  ignored. `title:` narrows to names, `type:` to a kind. `roadmap:` and `lead:`
+  ignored. **Words** requires every word in any order. **Exact phrase** keeps words together. `title:` narrows to names, `type:` to a kind. `roadmap:` and `lead:`
   apply to roadmaps and their items. `tag:`, `horizon:` and `organisation:` apply to
   items. Named filter values are exact. The builder shows the vocabulary. Decide
   whether to include outcomes, detailed text, other placements, abbreviations and

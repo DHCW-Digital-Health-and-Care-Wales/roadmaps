@@ -1,6 +1,6 @@
 # IDA-010: Search and filter by tags across an organisation's roadmaps
 
-- **Status**: Spark — captured while adding organisation-wide tag suggestions (`STY-252`, `STY-253`) so shared tag vocabularies support future cross-product discovery
+- **Status**: Exploring — [Global search](../analysis/global-search-ux-analysis.md) compares finding items by tag across products (`STY-252`, `STY-253`)
 - **Audience**: Product Lead + Tenant Admin + Viewer
 - **Area**: Editor
 - **Raised**: 2026-12-19

@@ -940,7 +940,45 @@
       </div>
     </div>
     <script>
-      // Lucide icons used by the editor, from lucide-react (ISC).
+      /* Lucide icons from lucide-react.
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+MIT License (Feather-derived icons)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
       const icons = {
         Search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
         Layers:
@@ -984,16 +1022,8 @@
           '<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>',
         Globe:
           '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
-        History:
-          '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
-        ListChecks:
-          '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',
-        FolderOpen:
-          '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
         SlidersHorizontal:
           '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
-        Smartphone:
-          '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
       }
 
       const $ = (s) => document.querySelector(s)
@@ -1309,7 +1339,8 @@
       const canEdit = (m) =>
         role === 2 || (role === 0 && m.leads.includes(people[role]))
       const fields = {
-        text: "Any words",
+        text: "Words",
+        phrase: "Exact phrase",
         title: "Title",
         type: "Type",
         roadmap: "Roadmap",
@@ -1327,6 +1358,7 @@
         organisation: unique(items.map((x) => x.org)),
       }
       function parse(query) {
+        query = query.replace(/[“”]/g, '"')
         const terms = []
         for (const token of query.match(/(?:[^\s"]+|"[^"]*"?)+/g) || []) {
           const match = token.match(/^([a-z]+):(.*)$/i)
@@ -1362,7 +1394,7 @@
               error: `Choose an existing ${fields[key].toLowerCase()} in Advanced search. For a partial name, search without ${key}:.`,
             }
           terms.push({
-            key,
+            key: key === "text" && raw.startsWith('"') ? "phrase" : key,
             value:
               values[key]?.find((v) => normal(v) === normal(value)) || value,
           })
@@ -1373,8 +1405,10 @@
         terms
           .map(
             ({ key, value }) =>
-              (key === "text" ? "" : key + ":") +
-              (/[\s:]/.test(value) ? '"' + value + '"' : value),
+              (["text", "phrase"].includes(key) ? "" : key + ":") +
+              (key === "phrase" || /[\s:]/.test(value)
+                ? '"' + value + '"'
+                : value),
           )
           .join(" ")
       function match(x, { key, value }) {
@@ -1395,22 +1429,16 @@
         return words.some((t) => t && normal(t).includes(normal(value)))
       }
       function find(terms, pool = records) {
-        const phrase = normal(
-          terms
-            .filter((t) => ["text", "title"].includes(t.key))
-            .map((t) => t.value)
-            .join(" "),
-        )
+        const words = terms
+          .filter((t) => ["text", "phrase", "title"].includes(t.key))
+          .map((t) => normal(t.value))
+        const phrase = words.join(" ")
         function score(x) {
           if (!phrase) return 0
-          const t = normal(x.title)
-          return t === phrase
-            ? 0
-            : t.startsWith(phrase)
-              ? 1
-              : t.includes(phrase)
-                ? 2
-                : 3
+          const titles = [x.title, x.cy].filter(Boolean).map(normal)
+          if (titles.includes(phrase)) return 0
+          if (titles.some((t) => t.startsWith(phrase))) return 1
+          return words.every((w) => titles.some((t) => t.includes(w))) ? 2 : 3
         }
         return pool
           .filter((x) => terms.every((t) => match(x, t)))
@@ -1418,7 +1446,7 @@
       }
       function highlight(s, terms) {
         const words = terms
-          .filter((t) => ["text", "title", "tag"].includes(t.key))
+          .filter((t) => ["text", "phrase", "title", "tag"].includes(t.key))
           .map((t) => normal(t.value))
         if (!words.length) return esc(s)
         const first = words.find((w) => normal(s).includes(w))
@@ -1695,8 +1723,11 @@
         if (variant >= 3) {
           mode = q.startsWith(">") ? "commands" : "all"
           palette()
-        } else if (variant === 2) advanced()
-        else {
+        } else if (variant === 2) {
+          if (view !== "advanced") advanced()
+          const field = $("#manualText") || $("#value")
+          field.focus({ preventScroll: true })
+        } else {
           if ($("#queryText")) {
             focusSearch("#queryText")
             return
@@ -1706,6 +1737,17 @@
         }
       }
       let submitted = ""
+      function refine(update) {
+        const value = $("#queryText").value
+        const { terms, error } = parse(value)
+        q = error ? value : serialize(update(terms))
+        results()
+        if (error) {
+          focusSearch("#queryText")
+          return
+        }
+        if ($("#facets")) $("#facets").open = true
+      }
       function results() {
         submitted = q
         shell("results")
@@ -1759,7 +1801,7 @@
           `<form id="manual" class="stack"><label for="manualText"><b>Search text</b></label>${field("manualText", value, "Search text")}
  <p class="quiet">Use quotes for phrases. Try <code>title:appointment horizon:Now</code> or <code>tag:"Welsh language"</code>. Repeat a tag to require both.</p>
  <p class="quiet">Filters · ${Object.keys(fields)
-   .filter((k) => k !== "text")
+   .filter((k) => !["text", "phrase"].includes(k))
    .join(", ")}</p>
  <p id="error" role="alert">${esc(error || "")}</p>
  <div class="row wrap"><button class="btn primary">Search</button><button type="button" class="link" data-build>Use the form</button></div></form>`
@@ -1785,7 +1827,7 @@
         const k = keyName()
         $("#valueBox").innerHTML = values[k]
           ? select("Is", "value", values[k], value)
-          : `<label>Contains<input id="value" placeholder="Word or phrase" value="${esc(value)}" pattern='[^"]+' title="Enter a word or phrase without quotation marks"></label>`
+          : `<label>Contains<input id="value" placeholder="${k === "text" ? "All these words" : "Word or phrase"}" value="${esc(value)}" pattern='[^"]+' title="Enter a word or phrase without quotation marks"></label>`
         $("#value").required = true
       }
 
@@ -1815,12 +1857,14 @@
         }
         if (target) q = target.previous
         const action = target?.action || x.action
-        if (
-          view !== "detail" ||
-          !$("#layer").hidden ||
-          (!$("#popup")?.hidden && $("#popup"))
-        ) {
-          origin = { view, query: target?.previous ?? q, y: window.scrollY }
+        if (view !== "detail") {
+          origin = {
+            view,
+            query: target?.previous ?? q,
+            y: window.scrollY,
+            filters: $("#facets")?.open,
+            hit: records.indexOf(x),
+          }
           trail = []
         }
         trail.push([x, action])
@@ -1865,6 +1909,10 @@
         if (origin.view === "results") {
           q = submitted
           results()
+          if ($("#facets")) $("#facets").open = origin.filters
+          $(`#results [data-hit="${origin.hit}"]`)?.focus({
+            preventScroll: true,
+          })
         } else if (origin.view === "advanced") advanced()
         else {
           home()
@@ -1916,6 +1964,7 @@
         $("[data-launch]").focus({ preventScroll: true })
       }
       function updateInput(el) {
+        if (el.id === "value") el.setCustomValidity("")
         if (el.id === "local") {
           local = el.value
           tree()
@@ -1951,26 +2000,42 @@
         if (el.id === "key") valueField()
         if (el.id.startsWith("filter-")) {
           const key = el.id.slice(7)
-          const terms = parse(submitted).terms.filter((t) => t.key !== key)
-          if (el.value) terms.push({ key, value: el.value })
-          q = serialize(terms)
-          results()
-          $("#facets").open = true
-          $("#" + el.id).focus({ preventScroll: true })
+          refine((terms) => {
+            const i = terms.findIndex((t) => t.key === key)
+            if (i >= 0) terms.splice(i, 1)
+            if (el.value)
+              terms.splice(i < 0 ? terms.length : i, 0, {
+                key,
+                value: el.value,
+              })
+            return terms
+          })
+          $("#" + el.id)?.focus({ preventScroll: true })
         }
       })
       document.addEventListener("submit", (e) => {
         e.preventDefault()
         if (e.target.id === "add") {
-          const value = $("#value").value.trim()
+          const value = $("#value").value.trim().replace(/[“”]/g, '"')
+          if (value.includes('"')) {
+            $("#value").setCustomValidity(
+              "Choose Exact phrase and enter the words without quotes.",
+            )
+            $("#value").reportValidity()
+            return
+          }
           if (!value) {
             $("#value").focus()
             return
           }
-          draft[e.target.dataset.editing ?? draft.length] = {
-            key: keyName(),
-            value,
-          }
+          const key = keyName()
+          const parts = key === "text" ? value.split(/\s+/) : [value]
+          const edit = e.target.dataset.editing
+          draft.splice(
+            edit ?? draft.length,
+            edit === undefined ? 0 : 1,
+            ...parts.map((value) => ({ key, value })),
+          )
           builder()
           $("#key").focus()
         } else {
@@ -2104,10 +2169,13 @@
           advanced()
         }
         if ("remove" in d) {
-          q = serialize(
-            parse(submitted).terms.filter((t, i) => i !== +d.remove),
-          )
-          results()
+          const chip = parse(submitted).terms[d.remove]
+          refine((terms) => {
+            const match = terms.findIndex(
+              (t) => t.key === chip.key && t.value === chip.value,
+            )
+            return terms.filter((_, i) => i !== match)
+          })
         }
         if ("drop" in d) {
           draft.splice(+d.drop, 1)

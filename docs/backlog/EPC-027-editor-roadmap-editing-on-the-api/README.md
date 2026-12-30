@@ -120,8 +120,7 @@ _Post-parity `EPC-027` drafting, snapshots and publishing stories opened (2026-1
   extends `F · Framed paper` with three mutually exclusive headings (**Published
   version**, **Latest draft**, **Earlier version**) to every read-only snapshot view,
   removes the plain latest-draft view and drops the **Latest draft** marker from
-  published snapshots in both the banner and history panel, stops the **Read
-  only** stamp wrapping on tablet widths, and scrolls notices and everything below
+  published snapshots in both the banner and history panel, and scrolls notices and everything below
   the banner's dotted line out of view on all widths; `STY-251` follows `STY-250` to
   retire "Snapshots" (`Cipluniau`) from editor copy in favour of **History** (`Hanes`),
   **Version history** (`Hanes fersiynau`), **All versions** | **Published versions** and

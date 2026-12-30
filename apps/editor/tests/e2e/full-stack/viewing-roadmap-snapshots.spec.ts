@@ -241,12 +241,17 @@ async function expectReadOnlyWords(
   const banner = main(page).getByRole("region", {
     name: options.expectedHeading,
   })
+  const heading = banner.getByText(options.expectedHeading, { exact: true })
   const savedTime = banner.locator("time")
+  const header = main(page).locator('[data-slot="snapshot-sticky-header"]')
   const words = main(page).getByText(options.readOnly, { exact: true })
   const back = main(page).getByRole("link", { name: options.backLabel })
   const copy = main(page).getByRole("button", { name: options.copyLabel })
 
-  await expect(words).toHaveCount(1)
+  // Once in what a screen reader is given, in sight or not.
+  await expect
+    .poll(async () => (await header.ariaSnapshot()).split(options.readOnly))
+    .toHaveLength(2)
   expect(await scrollsSideways(page)).toBe(false)
 
   if (options.viewportWidth >= SM_BREAKPOINT) {
@@ -264,6 +269,8 @@ async function expectReadOnlyWords(
 
   const [timeBox, wordsBox] = await boxesOf(savedTime, words)
   if (stuck) {
+    await expect(heading).toBeInViewport({ ratio: 1 })
+    await expect(savedTime).toBeInViewport({ ratio: 1 })
     // Out of sight, so the header is no taller, but still there for a screen reader.
     expect(wordsBox.width).toBeLessThanOrEqual(2)
     expect(wordsBox.height).toBeLessThanOrEqual(2)

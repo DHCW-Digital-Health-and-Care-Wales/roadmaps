@@ -208,7 +208,7 @@ export function FramedPaperSnapshot({
                 />
                 <span className="wrap-break-word">{kindLabel}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3">
+              <div className="flex flex-wrap items-center gap-x-3 @lg:contents">
                 {facts.savedTime !== undefined && (
                   <time
                     dateTime={snapshot.createdAt}

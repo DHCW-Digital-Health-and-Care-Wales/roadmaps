@@ -289,6 +289,7 @@ B's frame surrounds only the saved roadmap. **Back to shared draft** and
 a tilted **Read only** stamp with an eye icon. The frame, stamp and date stay
 visible as Carys reads. The save note and publication actions scroll away.
 On a phone the author's name scrolls away too (extended to all widths in STY-250).
+STY-305 has since replaced the stamp with plain words, as the settled design says.
 
 The border distinguishes the whole view. The stamp spells out what the border
 means even without colour. On the 375 × 794 px phone, F leaves 564 px below

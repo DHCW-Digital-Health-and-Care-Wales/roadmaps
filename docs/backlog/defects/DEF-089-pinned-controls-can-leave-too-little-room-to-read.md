@@ -37,15 +37,17 @@ still takes 312 pixels even when DEF-088 keeps the card correctly positioned.
 
 ## Cause
 
-The editor decides from the window height alone (STY-052 S6, D18). A fixed
-cutoff cannot account for wrapping, larger text or a second bar. The comparison
-is the measured case. Check the following for the same problem before changing
-them.
+The editor's page bars can pin from 500 pixels high (STY-052 S6, D18).
+Height alone cannot account for wrapping, larger text or a second bar. The
+comparison is the measured case. Check the following for the same problem
+before changing them.
 
-- `rg -n 'usePinning\(|usePinnedHeader\(|<PinnedFoot|@custom-variant pinned|sticky top-0' apps/editor/src`
+- `rg -n 'usePinning\(|usePinnedHeader\(|<PinnedFoot|@custom-variant pinned|pinned:|sticky top-0' apps/editor/src`
   covers live roadmaps, saved versions and comparisons, publishing controls,
-  notices on roadmaps and shared lists, dialog headers and footers, and the
-  navigation sidebar. Check the available space in each scrolling area.
+  and notices on roadmaps and shared lists. Dialogs also need 40rem of width
+  to pin headers and footers. Include the extra filter row in version history.
+  The desktop navigation sidebar stays sticky regardless of height. Check
+  the available space in each scrolling area.
 - `rg -n -- '--short|position: (fixed|sticky)' apps/public-site/src` finds the
   public header with its filter and **Back to top**. At 30em high or less the
   header scrolls away and the link shrinks but stays fixed.

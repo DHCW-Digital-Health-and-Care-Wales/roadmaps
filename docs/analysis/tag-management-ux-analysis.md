@@ -146,7 +146,7 @@ That case is outside the sample.
   items still requires roadmap edit rights. A merge needs an explicit authority decision.
 - The [tag service](../../apps/api/src/roadmaps_api/services/tags.py) can match or add.
   Matching an active English name does not update its Welsh name. A retired name is
-  reserved. The examples reject English name collisions rather than treating a rename as a merge.
+  reserved. The examples reject duplicate English names. Merging is a separate action.
   Production needs authoritative validation and concurrency checks, including changed
   usage between review and confirmation. The examples use simple local comparisons.
 - A complete inventory, usage and item lookup, rename, retirement and reinstatement

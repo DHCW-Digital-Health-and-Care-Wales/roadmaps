@@ -1065,7 +1065,7 @@
  </div>
  <div id="results" class="stack tight">${table()}</div></div>`
       }
-      function finish(message) {
+      function finish(message, local = false) {
         dismiss()
         if (journey === 0) {
           state = {
@@ -1074,7 +1074,7 @@
             byUse: state.byUse,
             q: state.q,
           }
-        } else state = { message }
+        } else state = { message, local }
         draw()
         const notice = $('main [role="status"]')
         notice.tabIndex = -1
@@ -1326,12 +1326,10 @@
           )
         if (action === "local-done") {
           const replacement = $("#replacement").value
-          dismiss()
-          state = {
-            local: true,
-            message: `“${tags[10].en}” replaced with “${replacement}” on this item in your private edits. The shared draft and published version haven’t changed.`,
-          }
-          draw()
+          finish(
+            `“${tags[10].en}” replaced with “${replacement}” on this item in your private edits. The shared draft and published version haven’t changed.`,
+            true,
+          )
         }
       }
 

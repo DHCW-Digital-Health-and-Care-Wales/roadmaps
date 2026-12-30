@@ -13,12 +13,14 @@ import type { VersionChange } from "@/domain/roadmap/compare-versions"
 import { cn } from "@/lib/utils"
 
 import {
-  changeAtTop,
+  changeReadAt,
   changeTargetId,
   type Drawn,
   drawnAs,
   keepInView,
   LEEWAY,
+  type Look,
+  lookAfter,
   restWithinReach,
 } from "./change-positions"
 import { useFocusAcrossLayouts } from "./use-focus-across-layouts"
@@ -105,9 +107,10 @@ const SETTLING_FRAMES = 3
  * button. The outline goes once the reader does, by scrolling to another change, or by
  * moving focus from the change, or from the steps, to something else.
  *
- * The reader is at the last of `changes` to have reached the pinned header. The one gone
- * to counts as that until the page scrolls away from it, however many it glides past on
- * the way, or where the page ends before its start can reach the header.
+ * The reader is at the last of `changes` to have reached the pinned header, or the last of
+ * all once they scroll to the end of the page with it in view. The one gone to counts as
+ * that until the page scrolls away from it, however many it glides past on the way, or
+ * where the page ends before its start can reach the header.
  *
  * Where the page draws the changes in another `layout`, or a new size moves the one the
  * reader is at from the pinned header, that one stays in view (STY-280 S1, S6): its start
@@ -137,6 +140,7 @@ export function useChangeJump(
     drawnRef.current = drawnAs(place.id, 0)
   }, [layout, place.id])
   const settlingRef = useRef<Settling | null>(null)
+  const lookRef = useRef<Look>({ scrollY: 0, length: 0, goingDown: false })
   // Before the effects that move the page: they read what this one gives focus back to.
   const { inViewRef, contentProps } = useFocusAcrossLayouts(
     layout,
@@ -177,7 +181,7 @@ export function useChangeJump(
           ? // The reader hasn't left it, or a glide to it won't get there now.
             heldRef.current !== null ||
             (shown && !drawn.shown) ||
-            changeAtTop(changes, top) !== place.id
+            changeReadAt(changes, top, place.id) !== place.id
           : Math.abs(window.scrollY - to) > LEEWAY
       if (!target) focused?.scrollIntoView(NEAREST)
       else if (strayed) {
@@ -191,6 +195,7 @@ export function useChangeJump(
       return true
     }
     const follow = (queue: () => void) => {
+      const { goingDown } = (lookRef.current = lookAfter(lookRef.current))
       if (settle()) {
         queue()
         return
@@ -219,7 +224,7 @@ export function useChangeJump(
         }
       }
       heldRef.current = null
-      const id = changeAtTop(changes, top)
+      const id = changeReadAt(changes, top, place.id, goingDown)
       setPlace((current) =>
         current.id === id ? current : { id, by: "reading" },
       )
@@ -287,7 +292,10 @@ export function useChangeJump(
     ) {
       halt()
       heldRef.current = null
-      setPlace({ id: changeAtTop(changes, top), by: "reading" })
+      setPlace(({ id }) => ({
+        id: changeReadAt(changes, top, id),
+        by: "reading",
+      }))
       return
     }
     stopScrollRef.current?.()

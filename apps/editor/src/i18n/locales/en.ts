@@ -1426,6 +1426,9 @@ export const en = {
         label: "Show the changes",
         "marked-up": "Marked up",
         "before-and-after": "Before and after",
+        /** Holds the choices where they don't fit on one row, and names the one in use (`STY-307`). */
+        menu: "View",
+        menuInUse: "View: {{view}}",
       },
       /** The two versions side by side, and what becomes of an item on either (`STY-280`). */
       sides: {

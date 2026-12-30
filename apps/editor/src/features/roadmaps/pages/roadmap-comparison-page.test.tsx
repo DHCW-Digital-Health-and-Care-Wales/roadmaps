@@ -2,6 +2,7 @@ import {
   act,
   fireEvent,
   renderHook,
+  screen,
   waitFor,
   within,
 } from "@testing-library/react"
@@ -13,11 +14,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { ReadSnapshotOutcome } from "@/domain/roadmap/roadmap-snapshots-repository"
 import { AppError } from "@/lib/errors"
-import {
-  REDUCED_MOTION,
-  TABLET_WIDTH,
-  WIDER_THAN_A_PHONE,
-} from "@/lib/use-media-query"
+import { REDUCED_MOTION, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { giveRoom } from "@/test/stub-layout"
@@ -58,6 +55,7 @@ const UP_TO_DATE = {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 describe("Review changes on the shared draft (STY-278 S11, S7)", () => {
@@ -240,19 +238,152 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     expect(main().queryByRole("heading", { name: "Reminders" })).toBeNull()
   })
 
-  it.each([WIDER_THAN_A_PHONE, TABLET_WIDTH])(
-    "keeps Show what's the same in the banner only from a tablet's width (%s)",
-    async (query) => {
-      matchMediaQueries(query)
+  it("holds how the changes are shown in View where the bar has no room for it, and takes focus with it (STY-307 S3, S4)", async () => {
+    const user = userEvent.setup()
+    const makeRoom = giveRoom(400)
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800)
+    await renderPage()
+    const banner = within(await findBanner())
+    const button = (name: string) => banner.getByRole("button", { name })
+    expect(banner.queryByRole("button", { name: "Marked up" })).toBeNull()
+    expect(button("Next change")).toBeInTheDocument()
+
+    const open = async (trigger: HTMLElement) => {
+      await user.click(trigger)
+      return within(await screen.findByRole("menu"))
+    }
+    const menu = await open(button("View: Marked up"))
+    expect(
+      menu
+        .getAllByRole("menuitemradio")
+        .map((each) => [each.textContent, each.getAttribute("aria-checked")]),
+    ).toEqual([
+      ["Marked up", "true"],
+      ["Before and after", "false"],
+    ])
+    await user.click(
+      menu.getByRole("menuitemradio", { name: "Before and after" }),
+    )
+    await waitFor(() => {
+      expect(button("View: Before and after")).toHaveFocus()
+    })
+    await user.click(
+      (await open(button("View: Before and after"))).getByRole("menuitem", {
+        name: "Show what's the same",
+      }),
+    )
+    expect(
+      await main().findByRole("heading", { name: "Reminders" }),
+    ).toBeVisible()
+
+    // As the navigation beside it is dragged narrower, then wider.
+    makeRoom(900)
+    expect(button("Before and after")).toHaveFocus()
+    act(() => {
+      button("Hide what's the same").focus()
+    })
+    makeRoom(400)
+    expect(button("View: Before and after")).toHaveFocus()
+
+    // With the menu open, too.
+    await open(button("View: Before and after"))
+    makeRoom(900)
+    await waitFor(() => {
+      expect(button("Before and after")).toHaveFocus()
+    })
+  })
+
+  it.each([
+    {
+      role: "menuitemradio",
+      name: "Before and after",
+      now: "Before and after",
+    },
+    { role: "menuitem", name: "Show what's the same", now: "Marked up" },
+  ])(
+    "still does what was chosen in View, $name, where the bar opens out before the menu has closed (STY-307 S4)",
+    async ({ role, name, now }) => {
+      const user = userEvent.setup()
+      const makeRoom = giveRoom(400)
+      vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800)
       await renderPage()
-      const banner = await findBanner()
+      const banner = within(await findBanner())
+      await user.click(banner.getByRole("button", { name: "View: Marked up" }))
+      const chosen = await screen.findByRole(role, { name })
+      // The menu never finishes closing.
+      const closing = { finished: new Promise(() => undefined) }
+      Element.prototype.getAnimations = () => [closing as unknown as Animation]
+      onTestFinished(() => {
+        Reflect.deleteProperty(Element.prototype, "getAnimations")
+      })
+      await user.click(chosen)
       expect(
-        banner.contains(
-          main().getByRole("button", { name: "Show what's the same" }),
-        ),
-      ).toBe(query === TABLET_WIDTH)
+        banner.getByRole("button", { name: "View: Marked up", hidden: true }),
+      ).toBeInTheDocument()
+
+      makeRoom(900)
+      const inUse = await banner.findByRole("button", { name: now })
+      await waitFor(() => {
+        expect(inUse).toHaveFocus()
+      })
+      expect(inUse).toHaveAttribute("aria-pressed", "true")
+      expect(
+        banner.getByRole("button", {
+          name:
+            role === "menuitem"
+              ? "Hide what's the same"
+              : "Show what's the same",
+        }),
+      ).toBeInTheDocument()
     },
   )
+
+  it("offers no show what's the same where nothing is, in the bar or in View (STY-307 S3, S4)", async () => {
+    const user = userEvent.setup()
+    const makeRoom = giveRoom(900)
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800)
+    await renderPage({
+      published: loaded({
+        ...PUBLISHED,
+        // Every product detail these two hold.
+        roadmap: {
+          ...PUBLISHED.roadmap,
+          title: { en: "NHS App", cy: "" },
+          statusLabel: { en: "Beta", cy: "" },
+          productLead: "Rhys Pritchard",
+          family: { en: "Digital services", cy: "" },
+          familyId: "fam-2",
+          category: { en: "Staff", cy: "" },
+          categoryId: "cat-2",
+        },
+        items: PUBLISHED.items.slice(0, 1),
+      }),
+      draft: loaded({ ...DRAFT, items: DRAFT.items.slice(0, 1) }),
+    })
+    const banner = within(await findBanner())
+    expect(banner.getByRole("button", { name: "Marked up" })).toBeVisible()
+    expect(main().queryByRole("button", { name: /the same$/ })).toBeNull()
+
+    makeRoom(400)
+    await user.click(banner.getByRole("button", { name: "View: Marked up" }))
+    const menu = within(await screen.findByRole("menu"))
+    expect(menu.getAllByRole("menuitemradio")).toHaveLength(2)
+    expect(menu.queryByRole("menuitem")).toBeNull()
+    expect(menu.queryByRole("separator")).toBeNull()
+  })
+
+  it("has no bar where only Last updated changed (STY-307 S3)", async () => {
+    await renderPage({
+      draft: loaded({
+        ...DRAFT,
+        items: PUBLISHED.items,
+        roadmap: { ...PUBLISHED.roadmap, lastUpdated: "2027-03-18" },
+      }),
+    })
+    const banner = within(await findBanner())
+    expect(banner.queryByRole("button", { name: "Marked up" })).toBeNull()
+    expect(banner.queryByRole("button", { name: "Next change" })).toBeNull()
+  })
 
   it("says so when the two hold the same, with nothing to open or close (S6)", async () => {
     await renderPage({ draft: loaded({ ...DRAFT, items: PUBLISHED.items }) })
@@ -520,10 +651,17 @@ describe("stepping through the changes (STY-287)", () => {
     1000 * (1 + IN_PAGE_ORDER.findIndex(([each]) => each === id))
   /** As far as the page scrolls: the last two changes can't reach its top. */
   const FOOT = 5500
+  /** How much sooner the page ends once a phone's browser puts its own bar away. */
+  const BROWSER_BAR = 56
 
-  /** Gives the page a layout, which jsdom has none of. */
-  function layOut() {
+  /** Gives the page a layout, which jsdom has none of, in a window `height` tall. */
+  function layOut({ height = 768 } = {}) {
     let scrollY = 0
+    let tall = height
+    let besideLayout = 0
+    vi.spyOn(window, "innerHeight", "get").mockImplementation(
+      () => tall + besideLayout,
+    )
     vi.spyOn(window, "scrollY", "get").mockImplementation(() => scrollY)
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
       function (this: Element) {
@@ -532,7 +670,10 @@ describe("stepping through the changes (STY-287)", () => {
     )
     let foot = FOOT
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
-      () => foot,
+      () => foot + document.documentElement.clientHeight,
+    )
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(
+      () => tall,
     )
     const nextFrames = () =>
       act(async () => {
@@ -567,7 +708,32 @@ describe("stepping through the changes (STY-287)", () => {
       fireEvent(window, new Event("resize"))
       await nextFrames()
     }
-    return { growWindow, nextFrames, scrollThrough, scrollIntoView, glide }
+    /** The same, with the page settling at the new height as the window's layout has it. */
+    const growLayout = async (by: number) => {
+      tall += by
+      await growWindow(by)
+    }
+    /** Makes the page `by` shorter, as folding part of it away does. */
+    const shortenPage = async (by: number) => {
+      foot -= by
+      await scrollThrough(scrollY)
+    }
+    /** Says a phone's browser has put its own bar away, which leaves the layout alone. */
+    const hideBrowserBar = async () => {
+      besideLayout = BROWSER_BAR
+      fireEvent(window, new Event("resize"))
+      await nextFrames()
+    }
+    return {
+      hideBrowserBar,
+      growLayout,
+      growWindow,
+      shortenPage,
+      nextFrames,
+      scrollThrough,
+      scrollIntoView,
+      glide,
+    }
   }
 
   const button = (name: string) => main().getByRole("button", { name })
@@ -680,6 +846,96 @@ describe("stepping through the changes (STY-287)", () => {
     await scrollThrough(1000)
     expect(main().getByText("Change 1 of 7")).toBeInTheDocument()
   })
+
+  it("counts the last change once the reader scrolls to the end with it in view, but one stepped to there until they scroll (STY-307 S6)", async () => {
+    const user = userEvent.setup()
+    // The last change starts 1,500 px down the window at the end of the page.
+    const { nextFrames, scrollThrough } = layOut({ height: 1600 })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT - 100)
+    expect(main().getByText("Change 5 of 7")).toBeInTheDocument()
+    await scrollThrough(FOOT)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    expect(outlined()).toEqual([])
+
+    // The one before it shares its place on the page.
+    await user.click(button("Previous change"))
+    await nextFrames()
+    expect(main().getByText("Change 6 of 7")).toBeInTheDocument()
+    await scrollThrough(FOOT - 100, FOOT)
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+  })
+
+  it("counts the last change where a phone's browser says its bar has gone only after the scroll to the end (STY-307 S6)", async () => {
+    const { hideBrowserBar, scrollThrough } = layOut({ height: 1600 })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT - 100, FOOT - BROWSER_BAR)
+    expect(main().getByText("Change 5 of 7")).toBeInTheDocument()
+    await hideBrowserBar()
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+  })
+
+  it("keeps the count of a step to the end of the page where a phone's browser has put its bar away, as focus leaves the steps (STY-307 S6)", async () => {
+    const user = userEvent.setup()
+    const { hideBrowserBar, nextFrames, scrollThrough } = layOut({
+      height: 1600,
+    })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await hideBrowserBar()
+    await scrollThrough(startOf("change-item-Letters"))
+    await user.click(button("Next change"))
+    await scrollThrough(FOOT - BROWSER_BAR)
+    act(() => {
+      button("Show full briefing").focus()
+    })
+    await nextFrames()
+    expect(main().getByText("Change 6 of 7")).toBeInTheDocument()
+  })
+
+  it("counts the last change the reader scrolls to as the window is still settling at a new height (STY-307 S6)", async () => {
+    const { growLayout, nextFrames, scrollThrough } = layOut({ height: 1600 })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await scrollThrough(FOOT - 100)
+    await growLayout(10)
+    await scrollThrough(FOOT)
+    await nextFrames()
+    expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+  })
+
+  it("starts above the first change where the whole page shows at once (STY-307 S6)", async () => {
+    const { growWindow } = layOut({ height: 8000 })
+    await renderPage({ draft: loaded(EDITED) })
+    await findBanner()
+    await growWindow(FOOT)
+    expect(main().getByText("7 changes")).toBeInTheDocument()
+    expect(button("Next change")).toHaveAttribute("aria-disabled", "false")
+  })
+
+  it.each([
+    { bringEnd: "growLayout", where: "where they are", end: 300 },
+    { bringEnd: "shortenPage", where: "above where they were", end: 200 },
+  ] as const)(
+    "counts no change the reader hasn't scrolled to as the page's end comes $where: $bringEnd (STY-307 S6)",
+    async ({ bringEnd, end }) => {
+      const page = layOut({ height: 8000 })
+      await renderPage({ draft: loaded(EDITED) })
+      await findBanner()
+      await page.scrollThrough(300)
+      await page[bringEnd](FOOT - end)
+      // Until a new height has settled, too.
+      await page.nextFrames()
+      await page.nextFrames()
+      expect(window.scrollY).toBe(end)
+      expect(main().getByText("7 changes")).toBeInTheDocument()
+
+      await page.scrollThrough(100, end)
+      expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    },
+  )
 
   it("keeps the change below a taller header when another resize arrives during reflow (DEF-088)", async () => {
     const user = userEvent.setup()

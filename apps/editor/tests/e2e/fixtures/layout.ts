@@ -98,6 +98,12 @@ export function levelWithOrUnder(box: Box, other: Box): boolean {
   return Math.abs(centre(box) - centre(other)) < 4 || other.y >= box.bottom
 }
 
+/** Whether `boxes` share a row, whatever the height of each. */
+export function shareRow(...boxes: Box[]): boolean {
+  const lowestTop = Math.max(...boxes.map(({ y }) => y))
+  return boxes.every(({ bottom }) => bottom > lowestTop)
+}
+
 /** Whether the page scrolls sideways. */
 export function scrollsSideways(page: Page): Promise<boolean> {
   return page.evaluate(

@@ -43,8 +43,14 @@ function restOf(target: Element, top: number): number {
 
 /** `rest`, or as far down as the page scrolls where that is short of it. */
 function reachable(rest: number): number {
+  return Math.min(rest, endOfPage())
+}
+
+/** How far down the page scrolls. */
+function endOfPage(): number {
   const { scrollHeight, clientHeight } = document.documentElement
-  return Math.min(rest, scrollHeight - clientHeight)
+  // Unlike `clientHeight`, `innerHeight` grows as a phone's browser puts its bars away.
+  return Math.max(0, scrollHeight - Math.max(clientHeight, window.innerHeight))
 }
 
 /**
@@ -101,14 +107,67 @@ export function drawnAs(id: string | null, top: number): Drawn {
   }
 }
 
-/** The id of the last of `changes` to have reached the pinned header, if any has. */
-export function changeAtTop(
+/**
+ * The id of the change the reader is at, who was at `from`: the last of `changes` to have
+ * reached the pinned header, if any has, or the last of all once they scroll to the end of
+ * the page with it in view, where it may never reach the header (STY-307 S6). They do that
+ * only by `goingDown`, not as the page gets shorter or the window taller.
+ */
+export function changeReadAt(
   changes: readonly VersionChange[],
   top: number,
+  from: string | null,
+  goingDown = false,
 ): string | null {
-  const reached = changes.map(changeTargetId).findLast((id) => {
+  const ids = changes.map(changeTargetId)
+  const last = ids.at(-1)
+  if (
+    last !== undefined &&
+    (goingDown || from === last) &&
+    scrolledToEnd() &&
+    showsUnder(last, top)
+  ) {
+    return last
+  }
+  const reached = ids.findLast((id) => {
     const target = document.getElementById(id)
     return target !== null && restOf(target, top) <= window.scrollY + LEEWAY
   })
   return reached ?? null
+}
+
+/** Where the page was when last looked at. */
+export interface Look {
+  readonly scrollY: number
+  /** How far the page can scroll in the window's layout. */
+  readonly length: number
+  /** Whether it was last scrolled down, at that length. */
+  readonly goingDown: boolean
+}
+
+/**
+ * The page as it is now, after `last`. It can still be going down where it hasn't moved: a
+ * phone's browser may say it has put its own bars away, which brings the end into view,
+ * only once the scroll that did it is over.
+ */
+export function lookAfter(last: Look): Look {
+  const { scrollHeight, clientHeight } = document.documentElement
+  const { scrollY } = window
+  const length = scrollHeight - clientHeight
+  const goingDown =
+    scrollY === last.scrollY
+      ? last.goingDown && length === last.length
+      : scrollY > last.scrollY
+  return { scrollY, length, goingDown }
+}
+
+/** Whether the page is at its end by being scrolled: one that fits the window never is. */
+function scrolledToEnd(): boolean {
+  return window.scrollY > 0 && window.scrollY + LEEWAY >= endOfPage()
+}
+
+/** Whether any of the element with `id` shows below the pinned header. */
+function showsUnder(id: string, top: number): boolean {
+  const box = document.getElementById(id)?.getBoundingClientRect()
+  return box !== undefined && box.bottom > top && box.top < window.innerHeight
 }

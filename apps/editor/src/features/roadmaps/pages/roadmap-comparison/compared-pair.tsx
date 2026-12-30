@@ -353,7 +353,10 @@ function DraftReview({
       <PublishVersionDialog
         roadmapId={roadmap.id}
         snapshot={snapshot}
-        baseline={baseline.snapshot}
+        review={{
+          baseline: baseline.snapshot,
+          comparison: props.comparison,
+        }}
         state={state}
         notice={() => messageRef.current}
         returnTo={() => selectedRef.current ?? bannerRef.current}

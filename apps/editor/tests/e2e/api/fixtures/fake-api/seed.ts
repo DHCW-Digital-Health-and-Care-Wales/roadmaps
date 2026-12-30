@@ -540,3 +540,17 @@ export const NHS_WALES_APP_PUBLISHED_ITEMS: readonly RoadmapItemResponse[] = [
     }
   }),
 ]
+
+/** `count` items in Later that the published version has and the shared draft doesn't. */
+export const moreRemovedItems = (count: number): RoadmapItemResponse[] =>
+  Array.from({ length: count }, (_, index) =>
+    item({
+      id: `c0ffee00-0000-4000-8000-${String(900 + index).padStart(12, "0")}`,
+      placement: "later",
+      position: 100 + index,
+      title: {
+        en: `Older service ${String(index + 1)}`,
+        cy: `Hen wasanaeth ${String(index + 1)}`,
+      },
+    }),
+  )

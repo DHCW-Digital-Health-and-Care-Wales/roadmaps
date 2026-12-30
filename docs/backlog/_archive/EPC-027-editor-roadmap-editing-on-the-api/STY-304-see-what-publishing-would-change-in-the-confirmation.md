@@ -1,9 +1,9 @@
 # STY-304: See what publishing would change before confirming it
 
-- **Status**: Proposed — the owner agreed it on 30 December 2026
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: EPC-027-editor-roadmap-editing-on-the-api
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §Publication, ADR-019
 - **Delivered**: _(PR link in merge history)_
@@ -54,7 +54,7 @@ same, or only a changed **Last updated** date
 ## Decisions
 
 - **D1** (owner, 2026-12-30,
-  [question 6](../../analysis/review-changes-header-ux-analysis.md#outcome)): the confirmation
+  [question 6](../../../analysis/review-changes-header-ux-analysis.md#outcome)): the confirmation
   repeats the briefing's summary and named removals.
 - **D2** (agent, 2026-12-30): a delivery of its own, ahead of STY-303, over a part of it, so
   that publishing never sits above the briefing on a phone without the removals in the
@@ -63,6 +63,9 @@ same, or only a changed **Last updated** date
   exception to STY-293 S3. Focusing **Cancel** either scrolls past the removals or leaves focus out
   of sight, against STY-293 S6. Pinning the buttons on a phone was rejected, since every dialog
   shares that part.
+- **D4** (agent, 2026-12-30): the summary comes first in the confirmation. The prototype puts it
+  last, under the save and what it replaces, where a long save note or a short window pushes it out
+  of sight, against S2.
 
 ## Starting point
 
@@ -76,3 +79,38 @@ Audited at `b2965dd5e`.
 ## Out of scope
 
 - **The full briefing in the confirmation**: it is one step back, on **Changes**.
+
+## Delivery
+
+### Departures
+
+- **S3** (agent): a confirmation without the summary changes in one way. Where its text scrolls on
+  its own, that text is now a named stop for the keyboard with a visible focus, as in the other
+  dialogs. Browsers that make such text a stop by themselves gave it neither.
+- **The prototype's heading** (agent): it said _Changes going live_ (_Newidiadau sy'n mynd yn fyw_).
+  The glossary avoids "go live" for **Publish**, and the public site changes only at its next update.
+
+### Contract for dependents
+
+- `BriefingSummary` (`features/roadmaps/comparison/`) is the count and the named removals, on
+  **Changes** and in the confirmation. A change to the briefing's words reaches both.
+- `PublishVersionDialog` takes the reviewed pair as `review`. Without it, or with no change to name,
+  there is no summary and focus starts on **Cancel** as before (S3).
+- `useFocusInSight` (`features/roadmaps/editing/`) chooses between the heading and **Cancel**, and
+  again as notices come and go, until the person moves focus or scrolls (S2, D3).
+- The API-mode fake's `moreRemovals(count)` has the draft remove more items.
+- New Welsh to review: _Newidiadau i'w cyhoeddi_.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `roadmap-comparison-review.test.tsx` (the summary on the full draft, and on **Changes** in Welsh) |
+| S2 | `publish-confirmation.spec.ts` (phone, wider screen and passing notices), `use-focus-in-sight.test.tsx` |
+| S3 | `roadmap-comparison-review.test.tsx` (only the date changed), `roadmap-snapshot-page-publishing.test.tsx` (one version, with no pair to compare) |
+| S4 | `roadmap-comparison-review.test.tsx` (withholds publication after the opening check finds a change, where the page says why) |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2026-12-30 STY-304/two-review-rounds counter | delivery agent, Claude Opus 5.6, high | 4e9ef8ee2 | read each new worker's status three minutes after its launch | round 1's four launched together, one had reported and the other three were read at about three minutes; round 2's four were read together at about two | none, every worker had started | STY-304 Delivery

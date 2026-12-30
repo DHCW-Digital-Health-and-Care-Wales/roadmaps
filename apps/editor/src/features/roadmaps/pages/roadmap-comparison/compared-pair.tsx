@@ -12,6 +12,7 @@ import {
   CompareWith,
   type CompareWithProps,
 } from "../../comparison/compare-with"
+import { VersionActions } from "../../comparison/comparison-banner"
 import { versionAsRead } from "../../comparison/version-kinds"
 import { comparedVersions } from "../../comparison/compared-versions"
 import type { ReviewPage } from "../../components/framed-paper"
@@ -314,10 +315,10 @@ function DraftReview({
             bannerRef={bannerRef}
             tabs={{ ...tabs, open: view }}
             actions={
-              <div className="flex gap-2 *:min-w-0 *:shrink">
+              <VersionActions>
                 {publish}
                 {actions}
-              </div>
+              </VersionActions>
             }
             copyPath={
               router.buildLocation(links.snapshot(roadmap.id, full.snapshot.id))

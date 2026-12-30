@@ -1652,6 +1652,7 @@ test("on a 320px screen in Welsh, the way through a comparison's changes stays o
     "Cyn ac ar ôl",
     "Wedi'u marcio",
     "Cymharu â…",
+    "Cyhoeddi'r drafft hwn…",
     "Pwy a'u cadwodd a pham",
   ]) {
     await page.keyboard.press("Shift+Tab")

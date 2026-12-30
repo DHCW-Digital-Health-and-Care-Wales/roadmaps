@@ -65,7 +65,8 @@ export interface FramedPaperProps {
  * (`FramedPaperSnapshot`) or two compared (`LoadedComparisonView`): **Back to shared draft**
  * and **Copy link** along its top edge, then stacked sheets, a dog-ear corner and the
  * `banner`, which pin to the top of the screen together and end at the dotted line.
- * `children` is the rest of the paper, which scrolls away.
+ * `children` is the rest of the paper, which scrolls away. A review's `tabs` come first in
+ * the `banner`'s part, and the rest of the paper is their panel.
  */
 export function FramedPaper({
   roadmapId,

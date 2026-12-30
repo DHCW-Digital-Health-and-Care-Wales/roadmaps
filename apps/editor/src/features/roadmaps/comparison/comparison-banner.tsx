@@ -49,6 +49,7 @@ export function ComparisonBanner({
 
   return (
     <>
+      {/* Clear of the folded corner, unless a review's tabs come first. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 first:pr-6 sm:first:pr-9">
         <div
           className={cn(
@@ -107,14 +108,28 @@ export function ComparisonBanner({
           ) : (
             <PhoneVersions from={from} to={to} />
           )}
-          {/* One row on a phone, however narrow: a label wraps in its button first. */}
-          <div className="flex gap-2 *:min-w-0 *:shrink @2xl:shrink-0 @2xl:flex-col">
+          <VersionActions className="@2xl:shrink-0 @2xl:flex-col">
             {actions}
-          </div>
+          </VersionActions>
         </div>
       </div>
       {toolbar}
     </>
+  )
+}
+
+/** What acts on the versions, on one row however narrow: a label wraps in its button first. */
+export function VersionActions({
+  className,
+  children,
+}: {
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={cn("flex gap-2 *:min-w-0 *:shrink", className)}>
+      {children}
+    </div>
   )
 }
 

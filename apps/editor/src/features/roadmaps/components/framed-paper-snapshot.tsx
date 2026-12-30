@@ -197,6 +197,7 @@ export function FramedPaperSnapshot({
       besideCopyLink={!phone && <ReadOnlyWords />}
       banner={(stuck) => (
         <>
+          {/* Clear of the folded corner, unless a review's tabs come first. */}
           <div className="@container first:pr-6 sm:first:pr-9">
             <div className="flex flex-col gap-0.5 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @lg:gap-y-1">
               <div className="inline-flex min-w-0 items-center gap-1.5 text-body font-bold text-snapshot-frame sm:gap-2 sm:text-heading-m">

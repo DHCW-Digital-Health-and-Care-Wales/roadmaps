@@ -152,7 +152,7 @@ None. Two choices the scenarios leave open:
 | S1 | `roadmap-comparison-review.test.tsx` (the keyboard, focus and each page's panel), `review-header.spec.ts` (equal, on one row, above the heading), `accessibility.spec.ts` (coming back to the same place) |
 | S2 | `roadmap-comparison-review.test.tsx` (order, a reader, nothing differs), `review-header.spec.ts` (a row above the briefing, then a column) |
 | S7 | `compare-with.test.tsx` (last, where it goes, when it is offered, and the link without a menu), `review-header.spec.ts` (by the keyboard), `viewing-roadmap-snapshots.spec.ts` (against the API) |
-| S8 | `review-header.spec.ts` (English at 375 px, Welsh at 320 px and beside the widest navigation); observed run: thirteen sizes from 320 to 1280 px in both languages, pinned and not, with nothing sideways, past the paper or under the folded corner |
+| S8 | `review-header.spec.ts` (Welsh at 320 px and beside the widest navigation); observed run: thirteen sizes from 320 to 1280 px in both languages, pinned and not, with nothing sideways, past the paper or under the folded corner |
 
 ### Observations
 

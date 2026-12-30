@@ -339,3 +339,18 @@ it("keeps empty and fully masked transcripts unscored without asking", async () 
   }
   expect(await settle(() => Promise.resolve(""), 4)).toBe(0)
 })
+
+it("requires affirmative evidence in the message even when the background supplies the words", async () => {
+  const { read, settle } = panel("neon", file)
+  const rubric = { edit: "They delegate the edit." }
+  const context = "Edit the handoff."
+  read(" ", rubric, context)
+  read("Leave it to me.", rubric, context)
+  expect(
+    await settle(
+      () => Promise.resolve(JSON.stringify([["edit", "yes", context]])),
+      2,
+    ),
+  ).toBe(1)
+  expect(read("Leave it to me.", rubric, context).edit).toBe("unknown")
+})

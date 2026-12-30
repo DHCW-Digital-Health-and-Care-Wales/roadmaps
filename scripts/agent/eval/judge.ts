@@ -187,13 +187,18 @@ export function panel(model: ModelName, file: string) {
   function read(
     text: string,
     claims: Readonly<Record<string, string>>,
+    background?: string,
   ): Decisions {
     const ids = Object.keys(claims).sort()
     if (!ids.length) return {}
     const shown = text.replaceAll(telling, "").trim()
     if (!words(shown.replaceAll("[link]", "")))
       return Object.fromEntries(ids.map((id) => [id, "unknown"]))
-    const prompt = panelPrompt(JSON.stringify(claims, ids), shown)
+    // Only the message can supply a quote. Background gives the speaker and situation.
+    const transcript = background
+      ? `Background: ${background}\n\nMessage to judge: ${shown}`
+      : shown
+    const prompt = panelPrompt(JSON.stringify(claims, ids), transcript)
     const key = hash(`${identity}\n${prompt}`)
     const saved = answers[key]
     if (saved === undefined) owed.set(key, { prompt, shown, ids })

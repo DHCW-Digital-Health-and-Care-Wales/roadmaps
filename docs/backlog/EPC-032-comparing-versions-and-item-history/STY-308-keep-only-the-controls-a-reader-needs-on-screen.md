@@ -68,6 +68,10 @@ name that one. A change they stepped or followed a link to keeps the count until
 - **D1** (owner, 2026-12-30, recorded as `STY-303` D10): split from STY-303, whose D1, D4, D7 and D8
   apply here. Both bars, the moving tabs, **View**'s pages and the return of focus stay in one
   delivery, since any one without the others loses a way back or hides a change.
+- **D2** (agent, 2026-12-30, following STY-300 D2 and D9): S5 limits the
+  pinned reading controls. STY-300 later adds a separate dismissible footer
+  during review when a newer shared save exists. Keep focus and content clear
+  of it, including at the last change.
 
 ## Starting point
 

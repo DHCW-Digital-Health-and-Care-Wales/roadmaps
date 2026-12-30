@@ -9,7 +9,7 @@
 
 ## Summary
 
-At `23757aff`, one API route requests `PublishMode.ALWAYS`. Retire it once the editor saves and publishes separately. Keep saving to the shared draft safe to retry, and keep publication of a chosen version separate.
+At `1982140f`, one API route requests `PublishMode.ALWAYS`. Retire it once the editor saves and publishes separately. Keep saving to the shared draft safe to retry, and keep publication of a chosen version separate.
 
 ## Why this is a placeholder
 

@@ -119,6 +119,9 @@ text-status-info-fg`, with a right-hand `action` slot reserved for `STY-188` Pas
 - **D8** (owner, 2026-12-16, sizing approval): D6's header actions arrive in
   STY-229 (View published version), STY-188 (Snapshots) and STY-218
   (Publish latest and first-publication review). CHO-112 stays separate.
+- **D9** (owner, 2026-12-30, STY-311 D1): retire the combined action in
+  API mode, including the split button and save dialog prompt. Keep review
+  of the confirmed save available from the banner.
 
 ## Starting point
 

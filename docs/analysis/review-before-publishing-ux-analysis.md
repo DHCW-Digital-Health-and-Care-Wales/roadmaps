@@ -196,10 +196,13 @@ existing guarded write. Preserve permission, private-edit, session and conflict 
 No new publication API or public data format is needed.
 
 The important constraint is direction. [Comparison orders by save revision](../../apps/editor/src/domain/roadmap/compare-versions.ts).
-When reverting, the proposed replacement can be on the left. Start review only for
-a verified current-publication to latest-draft pair. Under STY-300 a later
-draft save alone leaves that review publishable. Never infer the target
-from the right-hand column, a copied link or a page title. Recheck when opening
+When reverting, the proposed replacement can be on the left. For an ordinary comparison,
+start review only after verifying the current publication and latest draft.
+STY-300 D8 also allows review from a confirmed save banner. Verify the current
+publication and that exact save, even if another save arrived before the click.
+A copied link to the same older pair stays read-only. Once review starts, a
+later draft save alone leaves it publishable. Never infer the target from
+the right-hand column or a page title. Recheck when opening
 confirmation and retain the server's publication guard. An old link must keep showing
 the original pair.
 

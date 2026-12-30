@@ -62,6 +62,9 @@ marked
   finds "…" ambiguous and a gear is easily read as settings for the whole app.
 - **D4** (agent, 2026-12-30): a member who may only publish, or only manage leads, counts as someone
   who can change the roadmap, since their menu holds more than **Refresh** and the view.
+- **D5** (agent, 2026-12-30, following STY-191 D2): S2 keeps **Refresh**
+  only until automatic checks cover this roadmap in API mode. STY-191 removes
+  the button. Keep the view switch and do not restore a retired action.
 
 ## Starting point
 

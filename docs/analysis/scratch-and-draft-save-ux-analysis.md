@@ -62,10 +62,11 @@ _Settled 2026-12-14 in `STY-186` D3–D4 and `STY-187` D3–D4 (story grilling c
   stays untouched.
 - **Journey 1 — Live private edits & recovery (`1A`, `STY-186` D4)**: keep all
   private-edit status and recovery in `PinnedFoot` (`1A1`–`1A6`), with no welcome-back
-  banner. STY-299 replaces manual **Retry** and destructive **Load latest**
-  with safe private retries, preservation of unsynced input and a choice
-  on clashes. Hold shared save while unsynced and editing until initial
-  load succeeds. On mid-edit `403` (`1A4`), state saved private edits were deleted when access
+  banner. Today, sync failure (`1A2`) requires **Retry**. A stale tab (`409`, `1A3`)
+  blocks editing and **Discard** until **Load latest** drops unsynced edits.
+  STY-299 retries safely, preserves input and asks about clashes. Block shared
+  save while unsynced and editing until initial load succeeds. On mid-edit
+  `403` (`1A4`), state saved private edits were deleted when access
   ended and remaining edits exist only in this tab, keep the tab-close warning active, and
   clear the tab only on `Discard`. On `409 scratch.unreadable` (`1A6`), hold editing and
   offer `Discard private edits`. Design `1C`'s tray/save-history concept is deferred to

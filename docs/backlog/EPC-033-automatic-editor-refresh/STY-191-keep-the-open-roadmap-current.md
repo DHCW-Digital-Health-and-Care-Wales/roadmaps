@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy)
 - **Epic**: [EPC-033-automatic-editor-refresh](README.md)
-- **Depends on**: STY-186 (hard), STY-187 (hard), STY-188 (preferred order), STY-296 (hard)
+- **Depends on**: STY-186 (hard), STY-187 (hard), STY-188 (preferred order), STY-296 (hard), STY-306 (preferred order)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
 
 ## Summary
@@ -19,7 +19,7 @@ Decide how someone can recover wording without reintroducing an item a co-lead r
 
 _Not acceptance criteria._
 
-- Coordinate the roadmap, items, leads and publication status with the sidebar. Retire Refresh in More and the standalone header action.
+- Coordinate the roadmap, items, leads and publication status with the sidebar. Retire **Refresh** in **Manage** (formerly **More**) and the standalone header action.
 - Keep the bases needed for server conflict review. Cover read-only views, loss of edit rights, moves, reordering and open dialogs.
 - Coordinate with STY-299 before applying changes around private edits.
 
@@ -34,3 +34,6 @@ _Not acceptance criteria._
   Explain the removal when they next act on the item or try to save.
   Never silently drop the wording or restore the item during a check.
   Coordinate with STY-299 before reconciling private edits.
+- **D4** (agent, 2026-12-30, applying D2): remove the Viewer’s **Refresh**
+  button from STY-306 S2 once automatic checks cover the roadmap. Keep the
+  Cards and Compact switch. If this ships first, STY-306 must leave Refresh out.

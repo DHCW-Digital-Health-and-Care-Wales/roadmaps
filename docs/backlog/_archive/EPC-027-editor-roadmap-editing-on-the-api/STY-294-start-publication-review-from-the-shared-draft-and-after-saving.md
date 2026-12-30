@@ -76,6 +76,8 @@ the real API, including verification of which save is public.
   the shared data contract.
 - **D3** (owner, 2026-12-29, styling instruction): keep DEF-087's navigation links
   underlined, including Review changes and Review draft. Reserve buttons for actions.
+- **D4** (owner, 2026-12-30, STY-311 D1): retire the combined action
+  retained by S4 and D2. Keep the banner link to review that exact save.
 
 ## Delivery
 

@@ -82,7 +82,7 @@ Keep successful checks quiet. Warn after five minutes without confirmation
 or immediately when blocked. During publication review, warn of a newer
 shared draft in a dismissible footer. Offer to review the latest draft
 while keeping the exact reviewed save publishable in place if the public
-version and other checks still hold (STY-300 D1–D8). Dismissing the
+version and other checks still hold (STY-300 D1–D9). Dismissing the
 footer silences it for this review. Keep the newer saves discoverable.
 
 ### Work in progress
@@ -115,6 +115,8 @@ navigation. Ignore late answers after leaving it. Each later slice
 enables navigation checks on its routes only once every consumer of the
 shared list there can safely handle an update. STY-302 covers remaining routes.
 After STY-296, STY-297, STY-298, STY-300 and STY-301 can proceed independently.
+Prefer STY-308’s review layout before STY-300 and STY-306’s **Manage**
+menu before STY-191. Preserve the view switch when removing **Refresh**.
 Shape STY-191 and STY-299 together before enabling automatic changes on a
 writable roadmap. STY-302 can start its audit early and closes the remaining
 paths after the other slices. Split further at grilling if needed.

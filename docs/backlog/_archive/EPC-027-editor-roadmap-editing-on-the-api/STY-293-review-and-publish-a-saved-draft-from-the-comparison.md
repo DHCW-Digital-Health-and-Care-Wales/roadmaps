@@ -97,6 +97,9 @@ of a long review. Keep the pinned controls for reading.
   becomes **Latest draft**, tabs replace the segmented control for the page (D2), publishing comes before the briefing on a phone, and the confirmation
   repeats the briefing's summary, starting focus on its heading where **Cancel** would be out of
   sight (`STY-304` D3, agent). Changes S2, S3 and S6.
+- **D5** (owner, 2026-12-30, STY-300 D3 and D7): extend S3 and S5 so a
+  newer shared save alone leaves the reviewed save publishable in place.
+  Retain the public version check and the separate rollback route.
 
 ## Delivery
 

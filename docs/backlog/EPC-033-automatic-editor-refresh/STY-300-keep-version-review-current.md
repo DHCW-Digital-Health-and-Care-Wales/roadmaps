@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy)
 - **Epic**: [EPC-033-automatic-editor-refresh](README.md)
-- **Depends on**: STY-296 (hard), STY-311 (preferred order)
+- **Depends on**: STY-296 (hard), STY-311 (preferred order), STY-308 (preferred order)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
 
 ## Summary
@@ -64,6 +64,13 @@ _Not acceptance criteria._
 - **D8** (agent, 2026-12-30, applying D3 and STY-311 D1): opening review
   from the confirmed save banner counts even if another save arrived before
   the click. Show the footer from the start in that case. Check the chosen
-  save and current publication. An arbitrary link to two older versions
-  cannot establish this intent. Keep the briefing and named removals tied
-  to the reviewed pair. Avoid calling a superseded save the latest draft.
+  save and current publication. A copied link to that same older pair
+  stays read-only. Keep the briefing and named removals tied to the reviewed pair.
+- **D9** (agent, 2026-12-30, applying D2 and D3): build on the
+  [review layout](../../analysis/review-changes-header-ux-analysis.md#settled-design).
+  The dismissible warning is an exception to STY-308 S5 at the foot of the
+  page. Keep the two-row limit at the top. In short windows put the warning
+  in the page near the action. STY-303 D5 leaves a newer save to this story.
+  Keep **Latest draft** for a current save. Decide the tab wording for a
+  superseded save when shaping this story so readers can identify it even
+  after dismissing the warning.

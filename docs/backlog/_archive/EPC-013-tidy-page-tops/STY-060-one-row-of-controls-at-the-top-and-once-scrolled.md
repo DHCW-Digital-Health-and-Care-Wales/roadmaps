@@ -108,6 +108,8 @@ foot bar, and below 500px nothing pins, as today (STY-052 D18)
   and as one button after "Jump to" narrower
   ([STY-067](../EPC-016-a-roadmaps-items-at-a-glance/STY-067-a-compact-view-of-a-roadmaps-items.md)
   D5). Changes: S3 and S4, once STY-067 is delivered.
+- **D8** (owner, 2026-12-30, recorded as `STY-306` D2): the "…" button becomes **Manage**, its word always
+  showing. Changes S2 and S3 for that button only.
 
 ## Starting point
 

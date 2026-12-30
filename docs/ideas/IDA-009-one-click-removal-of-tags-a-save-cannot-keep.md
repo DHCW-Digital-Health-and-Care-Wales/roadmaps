@@ -5,7 +5,7 @@
 - **Area**: Editor
 - **Raised**: 2026-12-19
 - **Origin**: Owner grilling on tenant list entry limits (`CHO-082`, 2026-12-19)
-- **Related**: [Product Lead](../backlog/personas/product-lead.md), [Tenant Admin](../backlog/personas/tenant-admin.md), `CHO-082`, `IDA-005`
+- **Related**: [Product Lead](../backlog/personas/product-lead.md), [Tenant Admin](../backlog/personas/tenant-admin.md), `CHO-082`, `IDA-005`, [tag management analysis](../analysis/tag-management-ux-analysis.md)
 - **Promoted to**: none
 
 ## Problem

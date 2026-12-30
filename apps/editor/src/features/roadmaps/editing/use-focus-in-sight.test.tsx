@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useRef } from "react"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { stubLayout } from "@/test/stub-layout"
 
@@ -44,6 +44,9 @@ async function open(cancelAt: number) {
   render(<Confirmation />)
   layOut(cancelAt)
   const focus = vi.spyOn(HTMLElement.prototype, "focus")
+  onTestFinished(() => {
+    focus.mockRestore()
+  })
   await user.click(screen.getByText("Open"))
   const change = (at: number) => {
     layOut(at)

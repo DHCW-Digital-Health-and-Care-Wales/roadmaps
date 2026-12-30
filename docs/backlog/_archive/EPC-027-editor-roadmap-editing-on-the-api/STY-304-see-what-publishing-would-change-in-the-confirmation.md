@@ -110,3 +110,7 @@ Audited at `b2965dd5e`.
 | S2 | `publish-confirmation.spec.ts` (phone, wider screen and passing notices), `use-focus-in-sight.test.tsx` |
 | S3 | `roadmap-comparison-review.test.tsx` (only the date changed), `roadmap-snapshot-page-publishing.test.tsx` (one version, with no pair to compare) |
 | S4 | `roadmap-comparison-review.test.tsx` (withholds publication after the opening check finds a change, where the page says why) |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2026-12-30 STY-304/two-review-rounds counter | delivery agent, Claude Opus 5.6, high | 4e9ef8ee2 | read each new worker's status three minutes after its launch | round 1's four launched together, one had reported and the other three were read at about three minutes; round 2's four were read together at about two | none, every worker had started | STY-304 Delivery

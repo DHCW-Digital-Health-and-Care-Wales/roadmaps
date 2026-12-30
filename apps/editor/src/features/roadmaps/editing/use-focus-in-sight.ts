@@ -37,6 +37,7 @@ export function useFocusInSight(
     // At its greatest height, the popup keeps its size as its parts grow.
     for (const box of [popup, ...popup.children]) sizes.observe(box)
     return () => {
+      popupRef.current = null
       sizes.disconnect()
     }
   }

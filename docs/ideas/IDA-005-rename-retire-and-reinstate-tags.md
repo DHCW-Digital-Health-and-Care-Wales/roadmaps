@@ -1,6 +1,6 @@
 # IDA-005: Rename, retire and reinstate tenant tags
 
-- **Status**: Spark — deferred from category and organisation management as tags have their own Product Lead authoring flow
+- **Status**: Exploring — designs compared in the [tag management UX analysis](../analysis/tag-management-ux-analysis.md), awaiting the owner's choices
 - **Audience**: Product Lead + Tenant Admin
 - **Area**: Editor
 - **Raised**: 2026-12-18

@@ -215,7 +215,7 @@ data enters `pre-prod`.
 
    ```bash
    (
-     set -eu
+     set -euo pipefail
      umask 077
      work=$(mktemp -d)
      trap 'rm -r -- "$work"' EXIT
@@ -719,7 +719,7 @@ governance record. Only that the check was done, and when, may be public.
 
    ```bash
    (
-     set -eu
+     set -euo pipefail
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -796,7 +796,7 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
 
    ```bash
    (
-     set -eu
+     set -euo pipefail
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -833,12 +833,18 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
      import_if_missing google_logging_project_exclusion.requests \
        "projects/$PROJECT_ID/exclusions/request-logs"
      # Import each view binding only when an unconditional roles/logging.viewAccessor
-     # binding already exists on _AllLogs; never silence auth or parse errors.
+     # binding already exists on _AllLogs; read at IAM policy version 3 via v2 REST so
+     # conditional bindings are not flattened or omitted, and never silence auth or parse errors.
+     printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$work/header"
+     chmod 600 "$work/header"
      for pair in "audit-logs audit_readers" "request-logs request_readers"; do
        read -r bucket resource <<< "$pair"
-       policy=$(gcloud logging views get-iam-policy _AllLogs --bucket="$bucket" \
-         --location="$REGION" --project="$PROJECT_ID" --format=json)
-       has_binding=$(python3 -c 'import json, sys; p = json.load(sys.stdin); print("yes" if any(b.get("role") == "roles/logging.viewAccessor" and not b.get("condition") for b in p.get("bindings", [])) else "no")' <<< "$policy")
+       curl -fsS -X POST -H @"$work/header" -H 'Content-Type: application/json' \
+         --data '{"options":{"requestedPolicyVersion":3}}' \
+         "https://logging.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/buckets/$bucket/views/_AllLogs:getIamPolicy" \
+         > "$work/policy.json"
+       has_binding=$(python3 -I infra/scripts/iam_policy_v3.py has-unconditional \
+         --input "$work/policy.json" --role roles/logging.viewAccessor)
        if [ "$has_binding" = yes ]; then
          import_if_missing "google_logging_log_view_iam_binding.$resource" \
            "projects/$PROJECT_ID/locations/$REGION/buckets/$bucket/views/_AllLogs roles/logging.viewAccessor"
@@ -1021,7 +1027,7 @@ project's own repository, and any run while an organisation policy is not enforc
 
    ```bash
    (
-     set -eu
+     set -euo pipefail
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -1623,9 +1629,10 @@ one command. `STY-261` runs them live for the first time, and
 
    **Granting or removing a conditional Cloud Run Job binding (v2 REST, policy version 3):**
    read the job's current policy at version 3, preserve existing bindings, `etag` and any
-   other policy fields, and write back `{"policy": {"version": 3, "etag": …, "bindings": […]}}`
-   (requiring `roles/run.admin` only during the grant/revoke step, removed immediately
-   afterwards). Set `$JOB`, `$ROLE`, `$MEMBER`, `$TITLE` and `$EXPIRY` (RFC 3339 UTC
+   other policy fields with [`infra/scripts/iam_policy_v3.py`](../../infra/scripts/iam_policy_v3.py),
+   and write back `{"policy": {"version": 3, "etag": …, "bindings": […]}}` (requiring
+   `roles/run.admin` only during the grant/revoke step, removed immediately afterwards).
+   Set `$JOB`, `$ROLE`, `$MEMBER`, `$TITLE` and `$EXPIRY` (RFC 3339 UTC
    `YYYY-MM-DDTHH:MM:SSZ`, strictly in the future and at most two hours ahead). Edit
    `action`, `mode` and `allow_unconditional` on the first lines **inside** the subshell
    so overrides never persist in your outer shell (change `action=remove` to revoke; the
@@ -1644,62 +1651,12 @@ one command. `STY-261` runs them live for the first time, and
      chmod 600 "$d/header"
      base="https://run.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/jobs/$JOB"
      curl -fsS -H @"$d/header" "$base:getIamPolicy?options.requestedPolicyVersion=3" > "$d/current.json"
-     ACTION="$action" MODE="$mode" ALLOW_UNCONDITIONAL="$allow_unconditional" \
-       ROLE="$ROLE" MEMBER="$MEMBER" TITLE="${TITLE:-}" EXPIRY="${EXPIRY:-}" \
-       python3 -I - "$d/current.json" "$d/request.json" <<'PY'
-   import json, os, re, sys
-   from datetime import UTC, datetime, timedelta
-
-   action, mode = os.environ["ACTION"], os.environ["MODE"]
-   if action not in {"add", "remove"}:
-       sys.exit(f"unsupported ACTION: {action}")
-   if mode not in {"conditional", "unconditional"}:
-       sys.exit(f"unsupported MODE: {mode}")
-   if mode == "unconditional" and os.environ["ALLOW_UNCONDITIONAL"] != "yes":
-       sys.exit("MODE=unconditional requires ALLOW_UNCONDITIONAL=yes")
-   role, member, title = os.environ["ROLE"], os.environ["MEMBER"], os.environ["TITLE"]
-   if mode == "conditional" and not title:
-       sys.exit("TITLE is required when MODE=conditional")
-
-   with open(sys.argv[1], encoding="utf-8") as fh:
-       policy = json.load(fh)
-   bindings, removed = [], False
-   for binding in policy.get("bindings", []):
-       cond = binding.get("condition")
-       matches = binding.get("role") == role and (
-           (mode == "unconditional" and not cond)
-           or (mode == "conditional" and isinstance(cond, dict) and cond.get("title") == title)
-       )
-       if matches and member in binding.get("members", []):
-           removed = True
-           remaining = [m for m in binding["members"] if m != member]
-           if remaining:
-               bindings.append({**binding, "members": remaining})
-       else:
-           bindings.append(binding)
-
-   if action == "remove" and not removed:
-       sys.exit("no matching binding found for MEMBER")
-   if action == "add":
-       new_binding = {"role": role, "members": [member]}
-       if mode == "conditional":
-           expiry = os.environ["EXPIRY"]
-           if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", expiry):
-               sys.exit("EXPIRY must be RFC 3339 UTC (YYYY-MM-DDTHH:MM:SSZ)")
-           now = datetime.now(UTC)
-           until = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
-           if not (now < until <= now + timedelta(hours=2)):
-               sys.exit("EXPIRY must be in the future and at most two hours ahead")
-           new_binding["condition"] = {
-               "title": title,
-               "expression": f'request.time < timestamp("{expiry}")',
-           }
-       bindings.append(new_binding)
-
-   updated = {**policy, "version": 3, "etag": policy["etag"], "bindings": bindings}
-   with open(sys.argv[2], "w", encoding="utf-8") as fh:
-       json.dump({"policy": updated}, fh)
-   PY
+     python3 -I infra/scripts/iam_policy_v3.py update \
+       --input "$d/current.json" --output "$d/request.json" \
+       --action "$action" --mode "$mode" \
+       --allow-unconditional="$allow_unconditional" \
+       --role "$ROLE" --member "$MEMBER" \
+       --title "${TITLE:-}" --expiry "${EXPIRY:-}"
      printf 'setIamPolicy job=%s action=%s mode=%s role=%s member=%s\n' \
        "$JOB" "$action" "$mode" "$ROLE" "$MEMBER" >&2
      curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
@@ -1842,8 +1799,8 @@ An entry for a started job may hold the arguments typed, an email address among 
 Admin Activity audit logs also stay in Google's own `_Required` bucket.
 
 `audit_log_readers` (in `bootstrap.tfvars.json`) names whoever may always read them, and
-is empty by default. Grant anyone else time-limited access as for
-[the request logs](#read-the-request-logs), with `--bucket=audit-logs`. This shows who
+is empty by default. Grant or revoke time-limited access as for
+[the request logs](#read-the-request-logs), setting `BUCKET=audit-logs`. This shows who
 started which job:
 
 ```sh
@@ -1854,12 +1811,22 @@ gcloud logging read --project="$PROJECT_ID" --freshness=1d \
 ```
 
 **Check who could read them** after the bootstrap and in each access review. List the view's own
-readers, then look for any role that holds `logging.views.access` on the project or above it,
-as for the request logs, which the same roles read:
+readers via Cloud Logging's v2 REST API at IAM policy version 3 (so conditional bindings and
+their expiries are returned), then look for any role that holds `logging.views.access` on the
+project or above it, as for the request logs, which the same roles read:
 
-```sh
-gcloud logging views get-iam-policy _AllLogs --bucket=audit-logs \
-  --location="$REGION" --project="$PROJECT_ID"
+```bash
+(
+  set -euo pipefail
+  d=$(umask 077; mktemp -d)
+  trap 'rm -rf -- "$d"' EXIT
+  printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
+  chmod 600 "$d/header"
+  curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
+    --data '{"options":{"requestedPolicyVersion":3}}' \
+    "https://logging.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/buckets/audit-logs/views/_AllLogs:getIamPolicy"
+  echo
+)
 ```
 
 #### Review an operator session's audit logs
@@ -2137,24 +2104,60 @@ callback's `code` and `state`, so `infra/bootstrap-env/` routes them to the `req
 bucket in `europe-west2`, unlocked for 30 days, and excludes them from `_Default`.
 `request_log_readers` (in `bootstrap.tfvars.json`) names whoever may always read them, and
 is empty by default. Anyone else is granted `roles/logging.viewAccessor` on the bucket's
-one view, expiring within two hours, by someone who holds `roles/logging.admin`:
+one view, expiring within two hours, by someone who holds `roles/logging.admin` only for
+the grant/revoke step. In `gcloud` 595.0.0, `gcloud logging views get-iam-policy`,
+`add-iam-policy-binding` and `remove-iam-policy-binding` omit IAM policy version 3, so
+read, grant and remove conditional view bindings through Cloud Logging's v2 REST API with
+[`infra/scripts/iam_policy_v3.py`](../../infra/scripts/iam_policy_v3.py), `etag` and a
+`0600` temp header file (`-H @"$d/header"`). Set `$MEMBER` and `$EXPIRY` (RFC 3339 UTC
+`YYYY-MM-DDTHH:MM:SSZ`, strictly in the future and at most two hours ahead); override
+`BUCKET=audit-logs` for `audit-logs`, and edit `action=remove` inside the subshell to
+revoke (exiting non-zero if no matching binding is found):
 
-```sh
-gcloud logging views add-iam-policy-binding _AllLogs --bucket=request-logs \
-  --location="$REGION" --project="$PROJECT_ID" --member="<operator-member>" \
-  --role=roles/logging.viewAccessor \
-  --condition='title=request-logs,expression=request.time < timestamp("<within two hours>")'
+```bash
+(
+  set -euo pipefail
+  action=add                  # add | remove
+  bucket="${BUCKET:-request-logs}"
+  title="${TITLE:-$bucket}"
+  d=$(umask 077; mktemp -d)
+  trap 'rm -rf -- "$d"' EXIT
+  printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
+  chmod 600 "$d/header"
+  base="https://logging.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/buckets/$bucket/views/_AllLogs"
+  curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
+    --data '{"options":{"requestedPolicyVersion":3}}' "$base:getIamPolicy" > "$d/current.json"
+  python3 -I infra/scripts/iam_policy_v3.py update \
+    --input "$d/current.json" --output "$d/request.json" \
+    --action "$action" --role roles/logging.viewAccessor \
+    --member "$MEMBER" --title "$title" --expiry "${EXPIRY:-}"
+  printf 'setIamPolicy bucket=%s view=_AllLogs action=%s role=roles/logging.viewAccessor member=%s\n' \
+    "$bucket" "$action" "$MEMBER" >&2
+  curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
+    --data-binary @"$d/request.json" "$base:setIamPolicy"
+  echo
+)
 gcloud logging read 'resource.type="http_load_balancer"' --bucket=request-logs \
   --location="$REGION" --view=_AllLogs --project="$PROJECT_ID" --limit=20
 ```
 
 Each apply removes a reader added to the view in that role with no condition, but none in
-another role or with a condition, however late it expires. So list the view's readers before
-and after a session, and remove any that is neither named nor about to expire:
+another role or with a condition, however late it expires. So list the view's readers at
+IAM policy version 3 before and after a session, and remove any that is neither named nor
+about to expire:
 
-```sh
-gcloud logging views get-iam-policy _AllLogs --bucket=request-logs \
-  --location="$REGION" --project="$PROJECT_ID"
+```bash
+(
+  set -euo pipefail
+  d=$(umask 077; mktemp -d)
+  trap 'rm -rf -- "$d"' EXIT
+  printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
+  chmod 600 "$d/header"
+  curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
+    --data '{"options":{"requestedPolicyVersion":3}}' \
+    "https://logging.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/buckets/request-logs/views/_AllLogs:getIamPolicy"
+  echo
+)
 ```
 
 Any role that holds [`logging.views.access`](https://docs.cloud.google.com/iam/docs/roles-permissions/logging#logging.views.access)
@@ -2273,8 +2276,9 @@ data. The one provider to invite with is `google`.
   `remove-iam-policy-binding` omit IAM policy version 3, so read, grant and remove
   conditional bindings through Cloud Logging's v2 REST API (`POST :getIamPolicy` with
   `{"options":{"requestedPolicyVersion":3}}`, then `POST :setIamPolicy` with `version: 3`
-  and `etag`, using a `0600` temp header file `-H @"$d/header"` and `roles/logging.admin`
-  only for the grant/revoke step). Edit `action` on the first line **inside** the subshell
+  and `etag` via [`infra/scripts/iam_policy_v3.py`](../../infra/scripts/iam_policy_v3.py),
+  using a `0600` temp header file `-H @"$d/header"` and `roles/logging.admin` only for the
+  grant/revoke step). Edit `action` on the first line **inside** the subshell
   (`action=remove` to revoke; exits non-zero if no matching binding is found):
 
   ```bash
@@ -2289,56 +2293,10 @@ data. The one provider to invite with is `google`.
     base="https://logging.googleapis.com/v2/projects/$PROJECT_ID/locations/global/buckets/_Default/views/platform-job-stdout"
     curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
       --data '{"options":{"requestedPolicyVersion":3}}' "$base:getIamPolicy" > "$d/current.json"
-    ACTION="$action" MEMBER="$MEMBER" TITLE="$title" EXPIRY="${EXPIRY:-}" \
-      python3 -I - "$d/current.json" "$d/request.json" <<'PY'
-  import json, os, re, sys
-  from datetime import UTC, datetime, timedelta
-
-  action, role = os.environ["ACTION"], "roles/logging.viewAccessor"
-  member, title = os.environ["MEMBER"], os.environ["TITLE"]
-  if action not in {"add", "remove"}:
-      sys.exit(f"unsupported ACTION: {action}")
-  if not title:
-      sys.exit("TITLE is required")
-  with open(sys.argv[1], encoding="utf-8") as fh:
-      policy = json.load(fh)
-  bindings, removed = [], False
-  for binding in policy.get("bindings", []):
-      cond = binding.get("condition")
-      if (
-          binding.get("role") == role
-          and isinstance(cond, dict)
-          and cond.get("title") == title
-          and member in binding.get("members", [])
-      ):
-          removed = True
-          remaining = [m for m in binding["members"] if m != member]
-          if remaining:
-              bindings.append({**binding, "members": remaining})
-      else:
-          bindings.append(binding)
-  if action == "remove" and not removed:
-      sys.exit("no matching binding found for MEMBER")
-  if action == "add":
-      expiry = os.environ["EXPIRY"]
-      if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", expiry):
-          sys.exit("EXPIRY must be RFC 3339 UTC (YYYY-MM-DDTHH:MM:SSZ)")
-      now = datetime.now(UTC)
-      until = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
-      if not (now < until <= now + timedelta(hours=2)):
-          sys.exit("EXPIRY must be in the future and at most two hours ahead")
-      bindings.append({
-          "role": role,
-          "members": [member],
-          "condition": {
-              "title": title,
-              "expression": f'request.time < timestamp("{expiry}")',
-          },
-      })
-  updated = {**policy, "version": 3, "etag": policy["etag"], "bindings": bindings}
-  with open(sys.argv[2], "w", encoding="utf-8") as fh:
-      json.dump({"policy": updated}, fh)
-  PY
+    python3 -I infra/scripts/iam_policy_v3.py update \
+      --input "$d/current.json" --output "$d/request.json" \
+      --action "$action" --role roles/logging.viewAccessor \
+      --member "$MEMBER" --title "$title" --expiry "${EXPIRY:-}"
     printf 'setIamPolicy view=platform-job-stdout action=%s role=roles/logging.viewAccessor member=%s\n' \
       "$action" "$MEMBER" >&2
     curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \

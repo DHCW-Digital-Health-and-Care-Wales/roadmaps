@@ -1,6 +1,6 @@
 # CHO-156: Shared IAM policy version 3 helper and `audit-logs`/`request-logs` view grants in the hosting runbook
 
-- **Status**: Proposed — filed from `STY-309` Round 1 & Round 2 independent reviews (2026-12-30)
+- **Status**: Done — shared stdlib helper (`infra/scripts/iam_policy_v3.py`), direct-data unit tests (`infra/tests/test_iam_policy_v3.py`), and v2 REST policy-v3 updates across `docs/operations/google-cloud-hosting.md` delivered
 - **Type**: Chore + Docs
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -62,3 +62,25 @@ conditional or audited view policies
 - **D1** (agent, 2026-12-30, `STY-309` Round 1 review): filed as a standalone `Proposed`
   chore rather than widening `STY-309`'s diff into pre-existing `audit-logs`/`request-logs`
   runbook sections; `STY-309` fixed `platform-job-stdout` directly.
+
+## Delivery
+
+### Departures
+
+- None. In addition to `update` (conditional/guarded unconditional add/remove with RFC 3339
+  UTC `<= 2h` expiry validation and non-zero unmatched-removal), `infra/scripts/iam_policy_v3.py`
+  also exposes `has-unconditional` so the `STY-267` `audit-logs`/`request-logs` import check
+  shares the same fail-closed policy parser instead of an inline `python3 -c` snippet.
+
+### Contract for dependents
+
+- `docs/operations/google-cloud-hosting.md`: Cloud Run job and Cloud Logging view IAM commands
+  invoke `python3 -I infra/scripts/iam_policy_v3.py` (`update` and `has-unconditional`) against
+  v2 REST `:getIamPolicy` / `:setIamPolicy` endpoints at IAM policy version 3 with `etag` and
+  a `0600` temp bearer header file (`-H @"$d/header"` or `-H @"$work/header"`).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/scripts/iam_policy_v3.py`, `infra/tests/test_iam_policy_v3.py` (`ValidateExpiryTest`, `UpdatePolicyTest`, `HasUnconditionalBindingTest`, `CliContractTest`), `docs/operations/google-cloud-hosting.md` (zero remaining `gcloud logging views *-iam-policy*` commands), `pnpm infra:verify`, `pnpm repo:python:lint`, `pnpm test:docs`, `pnpm format:check` |

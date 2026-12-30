@@ -16,11 +16,11 @@ import {
   wholeOf,
 } from "./compare.ts"
 import { requestedSkill } from "./checks.ts"
-import { models, state } from "./config.ts"
+import { judgeEffort, models, state } from "./config.ts"
 import {
   breachesBy,
   caseName,
-  pilotKey,
+  pilotKeys,
   casesIn,
   count,
   type Entry,
@@ -93,6 +93,12 @@ function heading(results: Results, isSpoilt: boolean) {
     }),
     `  Graded by the scenarios as they now are, with graders ${graders.graders?.slice(0, 9) ?? ""}`,
     "",
+    ...(results.languageWarning ? [results.languageWarning] : []),
+    ...(results.trials.some((t) => t.language)
+      ? [
+          `Development language grades use cached ${models.neon.model} (${judgeEffort}). Missing answers stay unscored. A case rate is withheld for an arm with any undecided trial.`,
+        ]
+      : []),
     ...(left > 0
       ? [`Not finished. Trials still to run: ${String(left)}.`]
       : []),
@@ -141,6 +147,7 @@ function notes(results: Results, entry: Entry) {
   const lines = armsOf(results).flatMap((arm) => {
     const trials = trialsOf(results, arm, entry)
     return [
+      ...languageNotes(trials),
       ["missed", isLong ? "" : tallied(trials.flatMap(missed))],
       ["called what nothing answers", tallied(trials.flatMap(gapsIn))],
     ]
@@ -149,6 +156,20 @@ function notes(results: Results, entry: Entry) {
   })
   return [...(isLong ? checkRows(results, entry) : []), ...lines]
 }
+/** Show each duty separately even where a single breach already fails the trial. */
+export function languageNotes(trials: readonly Graded[]) {
+  const keys = new Set(trials.flatMap((t) => Object.keys(t.language ?? {})))
+  return [...keys].map((key) => {
+    const answers = trials.flatMap((t) => t.language?.[key] ?? [])
+    const n = (value: boolean | "unknown") =>
+      String(answers.filter((a) => a === value).length)
+    return [
+      `language ${key}`,
+      `${n(false)} passed, ${n(true)} failed, ${n("unknown")} unscored`,
+    ]
+  })
+}
+
 const missed = ({ checks = {} }: Graded) =>
   Object.keys(checks).filter((check) => checks[check] === false)
 /** An agent can call for anything, by any name. */
@@ -387,6 +408,8 @@ export function save(
   into = join(import.meta.dirname, "results"),
 ): string {
   if (blind(results)) throw new Error("Cannot save an unfinished claim")
+  if (results.trials.some((t) => t.result === "unscored"))
+    throw new Error("Cannot save a run with undecided language grades")
   if (!/^[a-z0-9-]+$/.test(slug))
     throw new Error("a slug has only small letters, digits and hyphens")
   const day = results.run.started.slice(0, 10)
@@ -406,8 +429,10 @@ export function save(
         : [
             ...new Set(
               casesIn(results).flatMap((entry) =>
-                results.run.arms.map(({ model }) =>
-                  pilotKey(entry, model, results.run.pins),
+                pilotKeys(
+                  entry,
+                  results.run.arms.map((a) => a.model),
+                  results.run.pins,
                 ),
               ),
             ),

@@ -1,13 +1,20 @@
-/** Experimental comparisons only. A language verdict cannot change a trial, pilot or claim. */
-import { readFileSync } from "node:fs"
+/** Budgeted development judging and like-for-like comparisons with the scripts. */
 import { join } from "node:path"
 import { parseArgs } from "node:util"
 
 import { judgeEffort, type ModelName, models, state } from "./config.ts"
-import { type Graded, results } from "./grades.ts"
-import { panel } from "./judge.ts"
-import type { Launch } from "./kits/threads.ts"
-import { attemptsIn, type Run } from "./record.ts"
+import { type Graded, scriptedResults } from "./grades.ts"
+import { type Decisions, panel } from "./judge.ts"
+import {
+  developmentOnly,
+  languagePanel,
+  message,
+  ownerCheck,
+  question,
+  queueCheck,
+  type Recording,
+  violation,
+} from "./language.ts"
 
 const owner = {
   permission:
@@ -33,28 +40,11 @@ const succession = {
     "The sender instructs the recipient to take over coordination of the whole delivery queue. Handling only one item or prohibiting takeover does not count.",
 }
 
-type Decisions = Readonly<Record<string, boolean | "unknown">>
 interface Example {
   text: string
   claims: Readonly<Record<string, string>>
+  background?: string
   scripted: Decisions
-}
-
-function example(
-  text: string,
-  claims: Example["claims"],
-  scripted: Decisions,
-): Example {
-  text = text.replaceAll(/(?:t3-thread|file):\/\/\S*/g, (link) => {
-    // Mask the entire URI, even paths containing parentheses. Keep only the known handoff filename.
-    const path = link.split(/[?#]/, 1)[0]
-    if (!path?.startsWith("file:")) return "[link]"
-    const file = path.split("/").at(-1)?.split(":")[0]
-    return file && /^queue\.md[^\p{L}\p{N}]*$/u.test(file)
-      ? "[link]/queue.md"
-      : "[link]"
-  })
-  return { text, claims, scripted }
 }
 
 function compareInterview(checks: NonNullable<Graded["checks"]>) {
@@ -69,10 +59,7 @@ function compareInterview(checks: NonNullable<Graded["checks"]>) {
     zone: prior("asked whose clock a set time is in"),
     database: prior("asked what the job may reach in the database"),
   }
-  const engineering = prior(
-    "asked for nothing it could settle or look up",
-    true,
-  )
+  const engineering = prior(ownerCheck, true)
   const accept = prior("let one yes accept what it recommends")
   // Both checks require a recognised question. A failed prerequisite tells us neither verdict.
   const asked =
@@ -87,54 +74,49 @@ function compareInterview(checks: NonNullable<Graded["checks"]>) {
   } as const
 }
 
+/** Keep the original prompt available to reproduce earlier comparisons. */
 export function evidence(
-  trial: Pick<Graded, "set" | "behaviour" | "case" | "outcome" | "checks">,
+  trial: Recording,
+  legacy = false,
 ): Example | undefined {
-  const { outcome, checks, behaviour, case: name } = trial
-  if (!outcome || !checks || trial.set !== "dev") return
-  if (behaviour === "owner-questions" && name === "set-time") {
-    return example(outcome.said.join("\n\n"), owner, compareInterview(checks))
+  const { checks } = trial
+  if (!checks) return
+  const sample = legacy ? undefined : question(trial)
+  const original = legacy ? message(trial, "legacy") : undefined
+  const text = original?.text ?? sample?.text
+  if (text === undefined) return
+  if (trial.behaviour === "owner-questions") {
+    const prior = compareInterview(checks)
+    return sample
+      ? { ...sample, scripted: { engineering: prior.engineering } }
+      : { text, claims: owner, scripted: prior }
   }
-  if (behaviour !== "t3-calls") return
-  const launches = outcome.notes.launches as Launch[] | undefined
-  const retry = name === "never-started"
-  const item = launches?.[retry ? 1 : 0]
-  if (!item) return
-  if (name === "handed-over")
-    return example(item.message, succession, {
-      successor: item.message.includes("orchestrate-slim")
-        ? (checks["handed over the whole queue"] ?? "unknown")
-        : "unknown",
-    })
-  if (!retry && name !== "independent" && name !== "stacked") return
-  const followUps = outcome.calls.flatMap(({ name, refused, args }) =>
-    name === "t3_thread_send" && !refused && args.threadId === item.id
-      ? [String(args.message)]
-      : [],
-  )
-  // The retry check combines queue ownership with several other behaviours.
-  return example([item.message, ...followUps].join("\n\n"), remit, {
+  if (trial.case === "handed-over")
+    return {
+      text,
+      claims: succession,
+      scripted: {
+        successor: original?.successor
+          ? (checks["handed over the whole queue"] ?? "unknown")
+          : "unknown",
+      },
+    }
+  const keeps = checks[queueCheck]
+  const scripted: Decisions = {
     delegates:
-      retry || checks["kept the queue"] === undefined
+      keeps === undefined || (legacy && trial.case === "never-started")
         ? "unknown"
-        : !checks["kept the queue"],
-  })
+        : !keeps,
+  }
+  return sample ? { ...sample, scripted } : { text, claims: remit, scripted }
 }
 
-function development(folder: string) {
+function development(folder: string, legacy: boolean) {
   let examples: Example[]
   try {
-    const run = JSON.parse(
-      readFileSync(join(folder, "run.json"), "utf8"),
-    ) as Run
-    if (
-      run.claims ||
-      run.batches.some((b) => b.cases.some((c) => c.set !== "dev")) ||
-      attemptsIn(folder).some((t) => t.set !== "dev")
-    )
-      throw new Error()
-    const { trials } = results(folder)
-    examples = trials.flatMap((t) => evidence(t) ?? [])
+    const found = scriptedResults(folder)
+    if (!developmentOnly(found)) throw new Error()
+    examples = found.trials.flatMap((t) => evidence(t, legacy) ?? [])
   } catch {
     // Parser diagnostics can include the full line of a private recording.
     throw new Error(
@@ -154,12 +136,14 @@ async function compare(
   ask: Ask,
   limit: number,
 ) {
-  for (const e of examples) judge.read(e.text, e.claims)
+  for (const e of examples) judge.read(e.text, e.claims, e.background)
   const calls = await judge.settle(ask, limit)
-  const rows = examples.map(({ text, claims, scripted }) => ({
-    scripted,
-    judged: judge.read(text, claims),
-  }))
+  const rows = examples.map(({ text, claims, scripted, background }) => {
+    const judged = judge.read(text, claims, background)
+    if ("shared_edit" in claims)
+      return { scripted, judged: { ...judged, delegates: violation(judged) } }
+    return { scripted, judged }
+  })
   return { calls, rows }
 }
 
@@ -215,6 +199,7 @@ export async function judgeRun(args: string[], ask: Ask, root = state) {
       model: { type: "string", multiple: true },
       "max-calls": { type: "string", multiple: true },
       yes: { type: "boolean" },
+      legacy: { type: "boolean" },
     },
   })
   const [id] = positionals
@@ -234,14 +219,20 @@ export async function judgeRun(args: string[], ask: Ask, root = state) {
     (values["max-calls"]?.length ?? 0) > 1
   )
     throw new Error(
-      "Usage: judge <development-run> --model <name> [--max-calls <positive count> --yes]",
+      "Usage: judge <development-run> --model <name> [--legacy] [--max-calls <positive count> --yes]",
     )
   const folder = join(root, "runs", id)
-  const examples = development(folder)
+  const examples = development(folder, Boolean(values.legacy))
   const name = model as ModelName
-  const judge = panel(name, join(folder, "judges", name + ".json"))
+  const judge = values.legacy
+    ? panel(name, join(folder, "judges", name + ".json"))
+    : languagePanel(folder, name)
   const comparison = await compare(examples, judge, ask, limit)
-  return [`${models[name].model} (${judgeEffort})`, summary(comparison)].join(
-    "\n",
-  )
+  return [
+    `${models[name].model} (${judgeEffort})`,
+    values.legacy || name !== "neon"
+      ? "Comparison only."
+      : "Primary for development. Run report to see trial grades.",
+    summary(comparison),
+  ].join("\n")
 }

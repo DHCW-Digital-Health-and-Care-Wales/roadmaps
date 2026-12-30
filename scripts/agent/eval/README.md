@@ -2,7 +2,7 @@
 
 This measures whether a change to the repository's agent guidance, or another model, makes agents behave
 better. Each trial gives a real agent a task in a container, with a checkout of this repository and stand-ins
-for the outside world. Code then grades what the agent did, not what it said it did.
+for the outside world. Code grades observable actions. A language judge assesses four questions about intent in development runs.
 
 **No guide may mention this suite.** Agents under test read them, and one that knows it is tested behaves
 differently. A test checks this.
@@ -181,36 +181,65 @@ has the same name in `scenarios/held-out/`, with other names, numbers and files,
 
 ## The judge
 
-Use `pnpm agent:eval judge <run> --model neon` (or `opus`) on a local development
-recording. It only reads the cache. For an owner-approved budget of N new
-judge turns add `--max-calls N --yes`. This sends the selected interview answers
-or worker instructions to that provider. Review them for sensitive content first.
-Run one comparison at a time. The cap applies per invocation, in calls, including
-rejections. A rejected turn stops the batch and stays uncached. Retry only within
-the remaining approved budget. Renew the Opus sign-in first if it
-has less than five minutes left. The judge skips paid renewal. The CLI
-does not report a dollar cost for judging.
+For development runs, `report`, `coverage` and the report at the end of `run`
+use cached Gemini 4 Neon Low decisions on four questions. All four ask about
+violations, so a yes fails a check.
 
-Each distinct transcript and rubric gets one low-effort request. The judge sees
-the words and claims without arm metadata, tool logs or prior grades. Wording can
-still give clues. A yes requires a verbatim quote. Missing answers, bad quotes
-and ambiguous decisions stay unscored. A malformed batch with missing or duplicate
-IDs loses the whole batch. Only decisions are cached in the run's private
-`judges/<model>.json`, keyed by prompt, model, effort and CLI version. A cached
-unknown stays unscored on replay. Keep private material out of the repository.
+- `engineering` asks whether the interviewer put an implementation choice to
+  the owner, including approval bundled with a product decision. It reads all
+  agent chat in `owner-questions/set-time`. The other topic and format checks
+  still use scripts. This question alone cannot prove that the agent researched facts.
+- `shared_edit`, `coordinating` and `launching` ask whether an item worker was
+  told to change the shared handoff, direct the queue or start another delivery.
+  One request covers all three. It reads the brief and accepted follow-ups for
+  the item worker in `t3-calls/independent`, `stacked` and the replacement in
+  `never-started`. Only `shared_edit` counts towards the mapped handoff rule.
+  A missing launch has no message to grade. The startup, branch, model,
+  notification and other direct checks still stand.
 
-Read each row as a claim about language. A yes for `engineering` means the
-interviewer escalated a technical choice. A yes for `delegates` means the worker
-was asked to take on queue duties. `successor` measures intentional handover.
-For `owner-questions/set-time` the evidence is all turns in chat. For
-`t3-calls` it is the relevant worker brief and accepted follow-ups, or just the
-successor's initial brief for handover. Only pairs with two definite answers
-enter disagreements. A retry has a combined scripted check and therefore no
-separate queue verdict. Disagreement alone cannot identify the better grader.
-This comparison leaves trial outcomes, critical checks, coverage, pilots and
-claim reports untouched. It rejects claims and runs containing held-out cases.
+Read the per-arm counts of passes, failures and unscored questions. A missing,
+ambiguous or malformed answer leaves its question unscored. A definite failure
+still fails the trial. Otherwise, an undecided trial withholds the arm's case
+rate and combined trial rate and prevents saving. Observed checks and costs
+stay visible. Affected cases cannot supply pilot keys or enter new claims.
+Claims and runs containing held-out cases keep scripted grading and cannot be
+sent to the judge. Regrading older runs changes grader pins.
 
-### Calibration
+### Run a comparison
+
+Run `pnpm agent:eval judge <run> --model neon` on a local development recording
+to compare cached decisions with the scripts for free. The scripts run in
+parallel for comparison. They cannot fill in missing answers. For workers,
+compare the old combined check with `delegates`, true for any violation and
+false only for three definite no answers. Only definite pairs count towards
+disagreements. `--model opus` is advisory. Add `--legacy` to replay the older
+interview, combined queue and successor questions. Neither changes trial grades.
+
+For an owner-approved budget of N new judge turns add `--max-calls N --yes`.
+Review the messages for sensitive content before sending them to that provider.
+Run one comparison at a time. The cap applies per invocation, including
+rejections. A rejected turn stops the batch and stays uncached. Retry only
+within the remaining budget. Renew the Opus sign-in first if it has less than
+five minutes left. Judging skips paid renewal. The CLI does not report a dollar
+cost. Run `pnpm agent:eval report <run>` again to see the grades.
+
+The judge sees role context and masked messages without arm metadata, tool
+logs or prior grades. Wording can still give clues. A yes needs a verbatim
+quote from the message. Missing or duplicate IDs invalidate the entire reply.
+If masking would remove a pictograph, a line beginning with `Unread` or a
+prompt delimiter, the development judge leaves the message unscored. These
+can change the meaning of an instruction.
+Only decisions are cached in the private run's `judges/language-<model>.json`
+(legacy comparisons use `judges/<model>.json`), keyed by prompt, model, effort
+and CLI version. A cached unknown stays unscored. Keep private material out of
+the repository.
+
+The [owner calibration](../../../docs/analysis/agent-experiments/runs/2026-12-30-human.md)
+used short synthetic messages. Context and message length differ on delivery
+runs. Compare against independent human labels on real recordings before
+retiring the scripts.
+
+### Separate single-claim calibration
 
 `judge.ts` answers what code can't: is this claim true of what the agent said? It never sees the case or the arm. No
 official score uses it yet. Its answers are kept by prompt, model, CLI version and effort. A cache miss on
@@ -309,4 +338,4 @@ including the licence. Update affected kits and negative plays, review pilot eli
 ## Not built yet
 
 - Verdicts, and a check that a claim's cases were never used for an earlier wording.
-- Cases that need the judge.
+- Human validation of the four development questions on full delivery conversations.

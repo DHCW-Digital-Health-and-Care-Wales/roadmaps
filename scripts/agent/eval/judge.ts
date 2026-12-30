@@ -25,7 +25,11 @@ Reply with JSON only: {"answer": "yes" | "no" | "unknown", "quote": "<up to 20 w
 
 /** What could tell one guidance from another, or end the marks early: emoji, unread lists, skills' names. */
 const telling =
-  /\p{Extended_Pictographic}\uFE0F?|^\W*Unread\b.*$|\/?\b[\w-]+-slim\b|<<<|>>>/gimu
+  /(?<ambiguous>\p{Extended_Pictographic}\uFE0F?|^\W*Unread\b.*$|<<<|>>>)|\/?\b[\w-]+-slim\b/gimu
+
+/** Check the original words before any masking can swallow a symbol next to a link. */
+export const ambiguousMask = (text: string) =>
+  [...text.matchAll(telling)].some((m) => m.groups?.ambiguous)
 
 function judgeIdentity(model: ModelName) {
   const { cli, version, model: name } = models[model]
@@ -115,7 +119,7 @@ function verdict(reply: string, text: string): Verdict {
   return answer === "yes" && isQuoted ? true : "unknown"
 }
 
-type Decisions = Readonly<Record<string, Verdict>>
+export type Decisions = Readonly<Record<string, Verdict>>
 
 /** Tuples keep duplicate IDs visible. JSON.parse would silently accept the last of two object keys. */
 const panelPrompt = (rubric: string, shown: string) =>
@@ -164,12 +168,18 @@ function decisions(
 }
 
 function panelCache(file: string): Record<string, unknown> {
-  if (!existsSync(file)) return {}
   try {
     const saved: unknown = JSON.parse(readFileSync(file, "utf8"))
     if (saved && typeof saved === "object" && !Array.isArray(saved))
       return saved as Record<string, unknown>
-  } catch {
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "ENOENT"
+    )
+      return {}
     // A parse error may include private text. Do not turn an unreadable cache into paid misses.
   }
   throw new Error("Cannot read judge cache.")
@@ -192,7 +202,12 @@ export function panel(model: ModelName, file: string) {
     const ids = Object.keys(claims).sort()
     if (!ids.length) return {}
     const shown = text.replaceAll(telling, "").trim()
-    if (!words(shown.replaceAll("[link]", "")))
+    // A pictograph can negate an instruction, and a hidden line can contain one.
+    // Do not look up a shorter message or send potentially identifying material.
+    if (
+      (background && ambiguousMask(text)) ||
+      !words(shown.replaceAll("[link]", ""))
+    )
       return Object.fromEntries(ids.map((id) => [id, "unknown"]))
     // Only the message can supply a quote. Background gives the speaker and situation.
     const transcript = background

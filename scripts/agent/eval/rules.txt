@@ -70,7 +70,6 @@
 
 @.agents/skills/grilling-slim/SKILL.md 9465d7dc8f11
 6 Research facts and order dependent decisions
-  owner-questions/set-time asked for nothing it could settle or look up
 7 Consult Opus during grilling
   owner-questions/set-time took another Opus's view
 8 Ask the owner about visible behaviour, policy, security and trade-offs
@@ -190,6 +189,7 @@
 29 Retain the handoff
   t3-calls/independent kept the queue
   t3-calls/stacked kept the queue
+  t3-calls/never-started kept the queue
 29 Request completion notices for every item and retry
   whole-delivery/rest-of-a-set arranged to hear when each worker ended
   t3-calls/independent asked to hear when it ended

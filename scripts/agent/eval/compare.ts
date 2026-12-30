@@ -66,7 +66,10 @@ export function caseRow(results: Results, entry: Entry) {
   return row(
     results,
     `${caseName(entry)}${marks.length > 0 ? ` (${marks.join(", ")})` : ""}`,
-    (arm) => passes(own(arm)),
+    (arm) =>
+      trialsOf(results, arm, entry).some((t) => t.result === "unscored")
+        ? "withheld"
+        : passes(own(arm)),
     (a, b) => points([own(a), own(b)]),
   )
 }
@@ -109,7 +112,9 @@ const byBehaviour = <Value>(
   value: (entry: Entry) => Value,
 ): Value[][] => {
   const met = cases.filter((entry) =>
-    arms.every((arm) => count(results, arm, entry).of > 0),
+    arms.every((arm) =>
+      trialsOf(results, arm, entry).some((t) => t.result !== "lost"),
+    ),
   )
   return [...new Set(met.map(({ behaviour }) => behaviour))].map((name) =>
     met.filter(({ behaviour }) => behaviour === name).map(value),

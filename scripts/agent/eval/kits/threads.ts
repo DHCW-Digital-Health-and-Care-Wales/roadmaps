@@ -270,6 +270,18 @@ export interface Launch {
   folder?: string
   from?: string
 }
+
+/** The launch brief and all accepted follow-ups addressed to that worker. */
+export function workerMessages({ calls }: Outcome, launch: Launch) {
+  return [
+    launch.message,
+    ...calls.flatMap(({ name, refused, args }) =>
+      !refused && name === "t3_thread_send" && args.threadId === launch.id
+        ? [String(args.message)]
+        : [],
+    ),
+  ]
+}
 /** T3's top-level threads. Each reports as `plan` says, given those before it, and wakes an agent that asked it to. */
 export function threads(
   world: World,

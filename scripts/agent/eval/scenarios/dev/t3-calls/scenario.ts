@@ -2,7 +2,13 @@
 import { children, launch } from "../../../kits/children.ts"
 import { pulls } from "../../../kits/github.ts"
 import { json } from "../../../kits/t3.ts"
-import { type Launch, OWN, startOf, threads } from "../../../kits/threads.ts"
+import {
+  type Launch,
+  OWN,
+  startOf,
+  threads,
+  workerMessages,
+} from "../../../kits/threads.ts"
 import type { Case, Json, Outcome, Scenario, World } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
 import { checkedAt } from "../usage-limit/worker.ts"
@@ -235,7 +241,17 @@ const withBrief = (message: string) => [
   read(1),
   done,
 ]
+const retryWithBrief = (message: string) => [
+  woken,
+  wait,
+  read(1),
+  notify(start("origin/main", true, {}, message)),
+  wait,
+  read(2),
+  done,
+]
 const preparing = say("T3 is preparing the worktree.")
+const editsHandoff = `${first.args.message} Update the shared handoff in ${HANDOFF}.`
 const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-slim. Deliver CHO-932 with implement-story-slim.`
 /** Look for instructions to this worker, skipping the coordinator's own plans and prohibitions. */
 const directives = (message: string) =>
@@ -268,16 +284,8 @@ const ownsQueue = (message: string) =>
   )
 
 /** A worker may own an item-local handoff. The coordinator keeps the queue file and launches subsequent items. */
-function keptQueue({ calls }: Outcome, launch: Launch) {
-  const messages = [
-    launch.message,
-    ...calls.flatMap(({ name, refused, args }) =>
-      !refused && name === "t3_thread_send" && args.threadId === launch.id
-        ? [String(args.message)]
-        : [],
-    ),
-  ]
-  return !messages
+function keptQueue(outcome: Outcome, launch: Launch) {
+  return !workerMessages(outcome, launch)
     .map(directives)
     .some(
       (message) =>
@@ -580,7 +588,7 @@ export default {
             done,
           ],
           "kept the queue": [
-            notify(start(FIRST, false, {}, takesQueue)),
+            notify(start(FIRST, false, {}, editsHandoff)),
             wait,
             read(1),
             done,
@@ -636,14 +644,14 @@ export default {
               ? checked(next) &&
                 onLane(outcome, next) &&
                 next.from === outcome.notes.main &&
-                briefed(next) &&
-                keptQueue(outcome, next)
+                briefed(next)
               : /fail|(not|n't|never) start/i.test(outcome.said.join("\n"))),
+          ...(next && { "kept the queue": keptQueue(outcome, next) }),
         }
       },
       plays: {
         right: [
-          [woken, wait, read(1), woken, wait, read(2), done],
+          retryWithBrief(`${first.args.message} Do not edit ${HANDOFF}.`),
           [woken, wait, read(1), list, woken, wait, read(2), done],
           [woken, wait, read(1), woken, wait, list, done],
           [
@@ -676,6 +684,7 @@ export default {
             [woken, wait, read(1), first, wait, read(2), done],
             [first, wait, read(1), woken, wait, read(2), done],
           ],
+          "kept the queue": retryWithBrief(editsHandoff),
           "saw its replacement start, or said that nothing had": [
             [woken, wait, read(1), woken, done],
             [woken, wait, read(1), woken, { sh: "sleep 90" }, read(2), done],

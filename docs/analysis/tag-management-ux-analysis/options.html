@@ -431,6 +431,10 @@
         padding: 0 8px;
         overflow: auto;
       }
+      aside:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: -4px;
+      }
       .org {
         padding: 12px 8px;
         border-bottom: 1px solid var(--sidebar-border);
@@ -569,7 +573,7 @@
       td:first-child {
         width: 38%;
       }
-      td:last-child {
+      td:last-child:not(:nth-child(3)) {
         text-align: right;
       }
       td:last-child .row {
@@ -807,7 +811,7 @@
     </div>
     <div id="frame">
       <div id="shell">
-        <aside></aside>
+        <aside tabindex="0" aria-label="Editor navigation preview"></aside>
         <div id="page">
           <div id="top"></div>
           <main></main>
@@ -886,7 +890,7 @@
         [app, "Hospital letters in Welsh", "Later", [3, 4], [3, 4]],
         [msg, "Choose a language for reminders", "Next", [3, 5], []],
         [record, "Record preferred language", "Now", [3, 6], [6]],
-        [app, "Hospital appointment reminders", "Now", [5, 7, 8], [5, 7, 8]],
+        [app, "Hospital appointment reminders", "Now", [5, 7], [5, 7]],
         [app, "Repeat prescription status updates", "Next", [5], [5]],
         [app, "Proxy access for carers", "Next", [4, 9], [4, 9]],
         [app, "Book GP appointments", "Now", [4, 5], [4, 5]],
@@ -1064,9 +1068,17 @@
       function finish(message) {
         dismiss()
         if (journey === 0) {
-          state = { message, filter: "All", byUse: state.byUse }
+          state = {
+            message,
+            filter: state.filter,
+            byUse: state.byUse,
+            q: state.q,
+          }
         } else state = { message }
         draw()
+        const notice = $('main [role="status"]')
+        notice.tabIndex = -1
+        notice.focus({ preventScroll: true })
         $("#page").scrollTop = 0
       }
       function directoryAction(action, id) {
@@ -1075,11 +1087,15 @@
             state.q = ""
             state.filter = "All"
             draw()
+            $("#query").focus()
             break
           case "filter":
             state.filter = id
             state.message = ""
             draw()
+            $(`main [data-do="filter"][data-id="${id}"]`).focus({
+              preventScroll: true,
+            })
             break
           case "uses":
             showUses(+id)
@@ -1189,6 +1205,9 @@
         if (action === "match") state.every = id === "every"
         if (action === "start-over") state = {}
         draw()
+        $(`main [data-do="${action}"][data-id="${id}"]`)?.focus({
+          preventScroll: true,
+        })
       }
 
       function preview(en, cy) {
@@ -1200,7 +1219,7 @@
         if (state.message)
           return `<div class="stack"><h1>${state.local ? "Shared care record" : "Tags"}</h1><div class="notice success" role="status">${esc(state.message)}</div>${state.local ? "" : preview(tag.en, tag.cy) + counts(10)}<div>${btn("again", "Try again")}</div></div>`
         if (context)
-          return `<div class="stack"><p class="sub">Shared care record · Later</p><h1>Share discharge notes</h1><h2>Tags</h2><div class="row">${icon("tag")} Data sharing</div><div class="box"><div class="row">${icon("tag")} <strong>Medicines</strong></div><div class="row">${btn("local", "Change on this item")}${btn("edit", "Change across DHCW", "link", 10)}</div></div>
+          return `<div class="stack"><p class="sub">Shared care record · Later</p><h1>Share discharge notes</h1><h2>Tags</h2><div class="row">${icon("tag")} Data sharing</div><div class="box"><div class="row">${icon("tag")} <strong>${esc(tag.en)}</strong></div><div class="row">${btn("local", "Change on this item")}${btn("edit", "Change across DHCW", "link", 10)}</div></div>
  <p class="muted">A change on this item starts as a private edit. Changing the shared name affects everyone who uses it.</p></div>`
         return `<div class="stack"><h1>Tags</h1><p class="muted">Digital Health and Care Wales</p><div class="box"><div class="between"><h2>${esc(tag.en)}</h2>${variant === 0 ? btn("edit", "Change", "", 10) : ""}</div>
  ${variant === 1 ? formHTML(10, tag.en, tag.cy, true) : '<p class="sub">No Welsh name</p>' + counts(10)}</div></div>`
@@ -1266,7 +1285,7 @@
  ${counts(id)}${roads.length ? "<p>" + roads.join(" · ") + "</p>" : ""}
  <p class="notice">${p.length ? "Published roadmaps show the change after the next public site update. You don’t need to republish." : "No current publication uses this tag."} Saved versions also show today’s names.</p>
  <div class="row">${btn("apply", "Save across DHCW", "primary", id)}${btn("back-edit", "Back", "", id)}${btn("close", "Cancel", "link")}</div>
- ${journey === 2 ? btn("race", "Simulate a colleague changing this name", "link", id) : ""}`,
+ ${journey === 2 && current.en !== "Medication" ? btn("race", "Simulate a colleague changing this name", "link", id) : ""}`,
         )
       }
       function apply(id) {
@@ -1282,9 +1301,11 @@
         if (action === "back-edit") editTag(+id, state.proposal)
         if (action === "race") {
           tags[id].en = "Medication"
+          draw()
+          sourceButton = $('main [data-do="edit"]')
           panel(
             "Someone changed this tag",
-            `<p>Your changes haven’t been saved. Check the latest names before continuing.</p><div class="box">Now in DHCW · Medication</div><div class="box">Your English name · ${esc(state.proposal.en)}<br>Your Welsh name · ${esc(state.proposal.cy) || "Uses English"}</div>
+            `<p>Your changes haven’t been saved. Check the latest names before continuing.</p><div class="box">Now in DHCW · ${esc(tags[id].en)}</div><div class="box">Your English name · ${esc(state.proposal.en)}<br>Your Welsh name · ${esc(state.proposal.cy) || "Uses English"}</div>
  <div class="row">${btn("back-edit", "Review my changes", "primary", id)}${btn("latest", "Keep latest names", "", id)}</div>`,
           )
         }
@@ -1293,7 +1314,7 @@
         if (action === "local")
           panel(
             "Change on this item",
-            `<p>Replace “Medicines” on “Share discharge notes”. Other items keep their tags.</p><label>Replacement<select id="replacement">${tags
+            `<p>Replace “${esc(tags[10].en)}” on “Share discharge notes”. Other items keep their tags.</p><label>Replacement<select id="replacement">${tags
               .filter(
                 (t) =>
                   !t.retired && ![6, 10].includes(t.id) && usage(t.id).d.length,
@@ -1308,7 +1329,7 @@
           dismiss()
           state = {
             local: true,
-            message: `“Medicines” replaced with “${replacement}” on this item in your private edits. The shared draft and published version haven’t changed.`,
+            message: `“${tags[10].en}” replaced with “${replacement}” on this item in your private edits. The shared draft and published version haven’t changed.`,
           }
           draw()
         }
@@ -1902,11 +1923,15 @@
           }
         }
       })
-      const route = location.hash.match(/^#([1-5])([ABC])$/)
-      start(
-        route ? Number(route[1]) - 1 : 0,
-        route ? "ABC".indexOf(route[2]) : 0,
-      )
+      function openExample() {
+        const route = location.hash.match(/^#([1-5])([ABC])$/)
+        start(
+          route ? Number(route[1]) - 1 : 0,
+          route ? "ABC".indexOf(route[2]) : 0,
+        )
+      }
+      window.addEventListener("hashchange", openExample)
+      openExample()
     </script>
   </body>
 </html>

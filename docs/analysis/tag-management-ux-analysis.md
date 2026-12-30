@@ -12,11 +12,20 @@ visual context. The UI is in English with example Welsh content awaiting languag
 
 ## What already exists
 
-The live backlog has no tenancy-wide tag management story or epic. The closest match is
+**Two live epics already reserve the work.** [EPC-027](../backlog/EPC-027-editor-roadmap-editing-on-the-api/README.md#owner-decisions-waiting)
+asks for UX prototypes and a later story split for Admin tag management.
+[EPC-026](../backlog/EPC-026-roadmaps-lists-and-versioned-api/README.md#owner-decisions-waiting)
+reserves tag rename, retirement and reinstatement on the API. Neither has a dedicated
+story yet. This comparison covers the design exploration. Whether later stories fit
+those epics or warrant their own is for the owner after narrowing the design.
+
+The related idea is
 [IDA-005, rename, retire and reinstate](../ideas/IDA-005-rename-retire-and-reinstate-tags.md).
 [IDA-010, cross-product discovery](../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md)
 and [IDA-009, blocked saves](../ideas/IDA-009-one-click-removal-of-tags-a-save-cannot-keep.md)
 describe adjacent needs. None has been promoted. STY-283 concerns names in history.
+CHO-141 asks whether two tags may display the same name in Welsh, including when
+one uses its English fallback. The examples check English collisions only.
 
 The archived work covers [editing tags on an item](item-tags-ux-analysis.md#outcome),
 matching or creating a tag (STY-144), and suggestions (STY-252 and STY-253).
@@ -137,7 +146,7 @@ That case is outside the sample.
   items still requires roadmap edit rights. A merge needs an explicit authority decision.
 - The [tag service](../../apps/api/src/roadmaps_api/services/tags.py) can match or add.
   Matching an active English name does not update its Welsh name. A retired name is
-  reserved. The examples reject collisions rather than treating a rename as a merge.
+  reserved. The examples reject English name collisions rather than treating a rename as a merge.
   Production needs authoritative validation and concurrency checks, including changed
   usage between review and confirmation. The examples use simple local comparisons.
 - A complete inventory, usage and item lookup, rename, retirement and reinstatement
@@ -170,11 +179,12 @@ reinstatement can undo? Those answers matter more than a preferred layout.
 
 ## Decisions needed
 
-| Question                             | Suggested starting point                                                                                          |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Where do staff look first?           | Dedicated Tags page with task filters. Compare with Shared lists on a phone.                                      |
-| How much discovery belongs here?     | A single tag with version-specific item results and leads. Test multi-tag discovery separately.                   |
-| Should people add names in advance?  | Keep creation on items unless advance bilingual preparation proves useful.                                        |
-| Where should shared names change?    | Review English and optional Welsh together with impact, even for a Welsh-only change.                             |
-| How far should duplicate cleanup go? | Retire and reinstate first. Establish demand, authority and recovery before bulk replacement.                     |
-| How should a blocked save recover?   | Review affected additions together and save explicitly. Compare speed and errors with immediate removal and undo. |
+| Question                              | Suggested starting point                                                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Where do staff look first?            | Dedicated Tags page with task filters. Compare with Shared lists on a phone.                                           |
+| How much discovery belongs here?      | A single tag with version-specific item results and leads. Test multi-tag discovery separately.                        |
+| Should people add names in advance?   | Keep creation on items unless advance bilingual preparation proves useful.                                             |
+| Should Welsh display names be unique? | Consider English fallback as well as explicit Welsh translations alongside CHO-141. Try “Cleifion” on Medicines in 3A. |
+| Where should shared names change?     | Review English and optional Welsh together with impact, even for a Welsh-only change.                                  |
+| How far should duplicate cleanup go?  | Retire and reinstate first. Establish demand, authority and recovery before bulk replacement.                          |
+| How should a blocked save recover?    | Review affected additions together and save explicitly. Compare speed and errors with immediate removal and undo.      |

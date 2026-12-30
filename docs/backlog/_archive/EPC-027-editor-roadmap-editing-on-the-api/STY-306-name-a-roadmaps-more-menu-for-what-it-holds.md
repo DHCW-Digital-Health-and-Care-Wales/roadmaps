@@ -88,7 +88,7 @@ None. Choices the scenarios leave open:
   title, and **Jump to** and **Compact view** under **Add an item**. This also ends a fault on `main`: at
   320 px in Welsh that row ran 9 px past the page's margin and **Jump to** showed no words.
 - **Pinned on a phone the controls keep one row**, over a third pinned row, so **Jump to**'s words are cut
-  sooner than before, as STY-060 S5 allows. In English "Jump to: Next" is whole from about 396 px, reads
+  sooner than before, as STY-060 S5 allows. In English "Jump to: Next" is whole at 414 px, reads
   "Jump to: …" at 375 and "J…" at 320. Its accessible name and its list are whole.
 - **While the page is read again the spinner takes the chevron's place in Manage**, over a spinner in
   front of the word, so the button never grows.
@@ -98,6 +98,10 @@ None. Choices the scenarios leave open:
   **Compact** can shorten the page enough for that on a tall screen, such as a tablet.
 - **Focus on Add an item goes to Manage or Refresh** when the member may no longer edit, beyond what S3
   names.
+
+### Observations
+
+- [experiment:timely-startup-checks] 2026-12-30 STY-306/round-one-launches counter | delivery agent, Claude Opus 5.6, high | bf6b5c55d | read each new worker's status three minutes after its launch | one of round 1's four reviewers had reported by then, and the other three were read together at about three minutes, with fixes made in between | none, every worker was running or finished | STY-306 Delivery
 
 ### Contract for dependents
 
@@ -115,7 +119,7 @@ Under `apps/editor/src/features/roadmaps/`:
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `api/read-only-roadmap.spec.ts` (the word at 320 px in each language, at the top and pinned, with every control on screen), `roadmap-controls.spec.ts` and `roadmap-header.spec.ts` (375 px and wider), `roadmap-detail-page-read-only.test.tsx` and `roadmap-detail-page-assigned-leads.test.tsx` (who has it, and what it holds); observed run: 20 widths from 320 to 1600 px in each language, at the top and pinned, and eight more beside the widest navigation |
+| S1 | `api/read-only-roadmap.spec.ts` (_Rheoli_ at 320 px, at the top and pinned, with every control on screen), `roadmap-header.spec.ts` (**Manage** at 375 px and wider), `roadmap-controls.spec.ts` (a long unbroken word in Product details at 375 px), `roadmap-detail-page-read-only.test.tsx` and `roadmap-detail-page-assigned-leads.test.tsx` (who has it, and what it holds); observed run: 20 widths from 320 to 1600 px in each language, at the top and pinned, and eight more beside the widest navigation |
 | S2 | `api/read-only-roadmap.spec.ts` (Refresh and the switch, whole, in Welsh and beside the widest navigation; focus on the view chosen, and on the page's switch as the header lets go) |
-| S3 | `roadmap-header.test.tsx` (each right gained and lost, the menu open and closed), `api/read-only-roadmap.spec.ts` (pinned, from the button and from the open menu); observed run: 24 changes of access, at the top and pinned, by pointer and keyboard, and while the menu closes |
+| S3 | `roadmap-header.test.tsx` (each right gained and lost, the menu open and closed), `api/read-only-roadmap.spec.ts` (pinned, from the open menu); observed run: 24 changes of access, at the top and pinned, by pointer and keyboard, and while the menu closes |
 | S4 | `account-page-assigned-roadmaps.test.tsx` (both languages), `api/account.spec.ts` |

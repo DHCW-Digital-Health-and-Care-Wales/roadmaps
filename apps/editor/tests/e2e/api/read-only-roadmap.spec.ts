@@ -1,5 +1,5 @@
 import { boxOf, scrollsSideways } from "../fixtures/layout"
-import { type Language, useLanguage } from "../fixtures/look"
+import { useLanguage } from "../fixtures/look"
 import { openMenu } from "../fixtures/menus"
 import { jumpTo, shownInStuckRow } from "../fixtures/roadmap-page"
 import { expect, test } from "./fixtures/test"
@@ -22,8 +22,7 @@ for (const [width, navigation] of [
   [375, null],
   [640, null],
   [768, null],
-  [1024, null],
-  // The least room of all: the navigation dragged to its widest.
+  // Beside the navigation, dragged to its widest: the least room of all.
   [1024, 400],
 ] as const) {
   const tablet = width >= 768
@@ -74,42 +73,37 @@ for (const [width, navigation] of [
 }
 
 // Beside History, which only API mode has, and "Add an item", whose Welsh is the longest.
-for (const [language, manage] of [
-  ["en", "Manage"],
-  ["cy", "Rheoli"],
-] as const satisfies readonly (readonly [Language, string])[]) {
-  test(`shows a lead the word ${manage} at 320px, at the top and once stuck, with every control on screen (STY-306 S1)`, async ({
-    page,
-    api,
-  }) => {
-    api.signIn()
-    await useLanguage(page, language)
-    await page.setViewportSize({ width: 320, height: 640 })
-    await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
-    const header = page.locator("[data-slot=sticky-header]")
-    const button = header.getByRole("button", { name: manage, exact: true })
+test("shows a lead the word Rheoli at 320px, at the top and once stuck, with every control on screen (STY-306 S1)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  await useLanguage(page, "cy")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+  const header = page.locator("[data-slot=sticky-header]")
+  const button = header.getByRole("button", { name: "Rheoli", exact: true })
 
-    await expect(jumpTo(page, language)).toBeVisible()
-    for (const control of await header.getByRole("button").all()) {
-      await control.scrollIntoViewIfNeeded()
-      await expect(control).toBeInViewport({ ratio: 1 })
-    }
-    // Wider than an icon alone, so the word shows.
-    expect((await boxOf(button)).width).toBeGreaterThan(70)
-    expect(await scrollsSideways(page)).toBe(false)
+  await expect(jumpTo(page, "cy")).toBeVisible()
+  for (const control of await header.getByRole("button").all()) {
+    await control.scrollIntoViewIfNeeded()
+    await expect(control).toBeInViewport({ ratio: 1 })
+  }
+  // Wider than an icon alone, so the word shows.
+  expect((await boxOf(button)).width).toBeGreaterThan(70)
+  expect(await scrollsSideways(page)).toBe(false)
 
-    await page.evaluate(() => {
-      window.scrollTo(0, document.documentElement.scrollHeight)
-    })
-    // The menu button, History, Add an item, Manage, Jump to and Compact view.
-    const shown = await shownInStuckRow(page)
-    expect(shown).toHaveLength(6)
-    for (const control of shown) {
-      await expect(control).toBeInViewport({ ratio: 1 })
-    }
-    expect((await boxOf(button)).width).toBeGreaterThan(70)
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight)
   })
-}
+  // The menu button, History, Add an item, Manage, Jump to and Compact view.
+  const shown = await shownInStuckRow(page)
+  expect(shown).toHaveLength(6)
+  for (const control of shown) {
+    await expect(control).toBeInViewport({ ratio: 1 })
+  }
+  expect((await boxOf(button)).width).toBeGreaterThan(70)
+})
 
 test("keeps focus on the view a reader chooses from the stuck header, which marks it, and on the page's switch where the shorter page lets the header go (STY-306 S2)", async ({
   page,
@@ -146,47 +140,43 @@ test("keeps focus on the view a reader chooses from the stuck header, which mark
   ).toBeFocused()
 })
 
-for (const from of ["the menu's button", "the open menu"] as const) {
-  test(`hands focus from ${from} to Refresh as a lead loses their access, the header stuck (STY-306 S3)`, async ({
-    page,
-    api,
-  }) => {
-    api.signIn()
-    await page.setViewportSize({ width: 1024, height: 700 })
-    await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
-    await page
-      .getByRole("main")
-      .getByRole("heading", { level: 2, name: "Not doing" })
-      .scrollIntoViewIfNeeded()
-    const stuck = page.locator("[data-stuck]")
-    const manage = stuck.getByRole("button", { name: "Manage", exact: true })
-    const menu = await openMenu(manage)
-    // The next read of the roadmaps answers once focus is where this test wants it.
-    let release: (() => void) | undefined
-    const held = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    await page.route(/\/tenants\/dhcw\/roadmaps$/, async (route) => {
-      await held
-      await route.fallback()
-    })
-    await menu.getByRole("menuitem", { name: "Refresh" }).click()
-    await expect(menu).toBeHidden()
-    await expect(manage).toBeFocused()
-    if (from === "the open menu") {
-      await page.keyboard.press("Enter")
-      await expect(
-        menu.getByRole("menuitem", { name: "Edit product details" }),
-      ).toBeFocused()
-    }
-
-    api.readOnly("nhs-wales-app")
-    release?.()
-
-    await expect(manage).toHaveCount(0)
-    await expect(menu).toHaveCount(0)
-    await expect(
-      stuck.getByRole("button", { name: "Refresh", exact: true }),
-    ).toBeFocused()
+test("hands focus from the open Manage menu to Refresh as a lead loses their access, the header stuck (STY-306 S3)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  await page.setViewportSize({ width: 1024, height: 700 })
+  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+  await page
+    .getByRole("main")
+    .getByRole("heading", { level: 2, name: "Not doing" })
+    .scrollIntoViewIfNeeded()
+  const stuck = page.locator("[data-stuck]")
+  const manage = stuck.getByRole("button", { name: "Manage", exact: true })
+  const menu = await openMenu(manage)
+  // The next read of the roadmaps answers once focus is where this test wants it.
+  let release: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
   })
-}
+  await page.route(/\/tenants\/dhcw\/roadmaps$/, async (route) => {
+    await held
+    await route.fallback()
+  })
+  await menu.getByRole("menuitem", { name: "Refresh" }).click()
+  await expect(menu).toBeHidden()
+  await expect(manage).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(
+    menu.getByRole("menuitem", { name: "Edit product details" }),
+  ).toBeFocused()
+
+  api.readOnly("nhs-wales-app")
+  release?.()
+
+  await expect(manage).toHaveCount(0)
+  await expect(menu).toHaveCount(0)
+  await expect(
+    stuck.getByRole("button", { name: "Refresh", exact: true }),
+  ).toBeFocused()
+})

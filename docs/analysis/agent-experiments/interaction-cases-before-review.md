@@ -4,7 +4,7 @@
 - Role: Editor delivery agent using implement-story-slim
 - Impact: Several fixes for the same interaction reached the last permitted correctness review.
 - Development: None.
-- Estimate: Unknown.
+- Estimate: Unknown. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: none
 
 ## Hypothesis
@@ -53,3 +53,7 @@ from exercising the transitions before review. On STY-306 the accepted
 phone truncation contradicted an existing assertion in both languages.
 Include a case where inspecting an existing test can settle a proposed
 trade-off even when browser suites run only in CI.
+
+2026-12-30. The owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) covers this comparison and replaces the
+note above that no spend was authorised. The provider, cases, number of trials,
+projected cost and stop conditions still need pinning before a run.

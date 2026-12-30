@@ -6,7 +6,7 @@
 - Development: Both models went from 0/3 to 3/3 on the scheduling interview after replay.
 - Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials across all questions. Projected $50, completed at $57.10 estimated list cost.
   Reopened question: shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
-  26 trials projected at $24.08 before contingency. No spend authorised.
+  26 trials projected at $24.08 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: STY-295/offline-warning
 
 ## Hypothesis
@@ -72,3 +72,6 @@ The STY-295 interviewer was Codex `gpt-6.3-astra` high with Opus 5.6 high
 consulted. The runner supports only Claude Opus 5.6 high and Gemini Neon high.
 A result on Opus says how Opus reads the wording. It is no evidence about
 Codex Astra, and a scripted stand-in would be none either.
+
+2026-12-30. The owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) now covers the spend for the reopened
+question and replaces the note above that none was authorised. No new trial has run.

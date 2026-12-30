@@ -5,7 +5,7 @@
 - Impact: Twelve gate runs across two delivery runs were started before reviews had settled the code, then cancelled.
 - Development: None.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
-  46 trials projected at $42.16 before contingency. No spend authorised.
+  46 trials projected at $42.16 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: none
 
 ## Hypothesis
@@ -63,5 +63,6 @@ can't pass for a faster schedule.
 
 2026-12-30. Pending. The proposal reverses the order the owner chose for the
 full guide in CHO-028. That guide was removed in #866 and the slim guides
-don't mention the order, so the owner should settle the policy alongside any
-trial. No trial or budget is authorised.
+don't mention the order, so the owner should settle the policy with the
+results. The trial's spend is covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) of 30 December.
+No trial has run.

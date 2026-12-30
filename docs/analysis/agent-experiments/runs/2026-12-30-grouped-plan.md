@@ -1,7 +1,7 @@
 # Grouped development plan, 30 December 2026
 
-**Nothing has run and no paid spend is authorised.** That covers trials, pilots and
-paid judging. This plan lets the next PR build the cases, graders and scripted
+**Nothing has run.** The owner has approved the spend for these trials
+([Spend](#spend)). This plan lets the next PR build the cases, graders and scripted
 plays for four questions without deciding anything again.
 
 | Question                                                                 | Decision maker                                                | Record                                                       |
@@ -17,13 +17,27 @@ The [candidate wording](2026-12-30-grouped-candidates.md) is kept apart from the
 
 | Decision                                                     | Recommendation                                       | What it changes                                                                     | Risk                                                                                                                         |
 | ------------------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| D1. Fund the trials                                          | Decide after the free checks pass in the next PR     | Up to $160 at list price for 173 trials, plus up to 24 Neon Low judge calls         | The runner has no spending cap. A person or agent has to stop between runs.                                                  |
-| D2. Make a relay the default for sequential queues           | Yes, if question 1 holds up                          | Each item gets a fresh orchestrator, and you can still ask one thread to coordinate | More handovers, each a chance to lose the queue. The 30 December hub finished six stories with no missed wake.               |
-| D3. Give the final orchestrator the triage job               | Decide whether you want it before funding question 2 | Proposals and chores arrive with the run summary                                    | More records to review, some of them poor                                                                                    |
-| D4. Run the gate after reviews, reversing CHO-028 D1 and D2  | Yes in principle, with the timing results to confirm | Fewer wasted gates                                                                  | A clean change waits for the length of a gate that could have overlapped its reviews. Reviewers may read code that fails it. |
-| D5. Accept Opus as the only interviewer tested in question 4 | Yes, reading the result as evidence about Opus alone | Avoids paying for a model that wasn't involved                                      | Codex Astra ran the interview that prompted this, and it stays untested                                                      |
+| D1. Make a relay the default for sequential queues           | Yes, if question 1 holds up                          | Each item gets a fresh orchestrator, and you can still ask one thread to coordinate | More handovers, each a chance to lose the queue. The 30 December hub finished six stories with no missed wake.               |
+| D2. Give the final orchestrator the triage job               | Decide on question 2's results                       | Proposals and chores arrive with the run summary                                    | More records to review, some of them poor                                                                                    |
+| D3. Run the gate after reviews, reversing CHO-028 D1 and D2  | Yes in principle, with the timing results to confirm | Fewer wasted gates                                                                  | A clean change waits for the length of a gate that could have overlapped its reviews. Reviewers may read code that fails it. |
+| D4. Accept Opus as the only interviewer tested in question 4 | Yes, reading the result as evidence about Opus alone | Avoids paying for a model that wasn't involved                                      | Codex Astra ran the interview that prompted this, and it stays untested                                                      |
 
-You can fund the questions separately. Each has its own run and cost line.
+None of these holds up the trials. Each question has its own run and cost line.
+
+## Spend
+
+On 30 December 2026 the owner gave standing approval, relayed by the coordinating session:
+
+> We’ll be limited by cpu that will naturally throttle usage; so I approve all spend for these trials; usage limits will prevent runaways
+
+- **Covered:** the four questions here with their planned first checks, pilots, repeats and judging,
+  and the responsive interaction comparison in
+  [its own record](../interaction-cases-before-review.md). The owner set no dollar ceiling for these.
+- **Not covered:** other experiments, added scope, adopting any wording in the live guides,
+  and merging or stacking PRs. Each needs its own decision.
+- **Still bounded:** the runs are finite. The [matrix](#matrix) fixes the trials and `config.ts` fixes the
+  requests, minutes and attempts for each. Before starting a run, check that no earlier or live run has the
+  same arms, cases and pins. After it, record actual list cost and lost trials beside the projection.
 
 ## Pins
 
@@ -454,10 +468,10 @@ Two arms each, the baseline and that question's candidate, with three trials per
    the right outcomes from the guides.
 2. **First check, paid (A).** One baseline trial of each new case, 17 in all. Read every transcript blind to its
    grade. Continue only if each case exposes its decision and the grades agree.
-3. **Comparison, paid (B1 to B5).** One run at a time, in the order the owner funds them.
+3. **Comparison, paid (B1 to B5).** One run at a time, in the order listed.
 4. **Report.** Follow the README's handoff steps and return each record to the owner.
 
-After approval, a run looks like this. Name each new Neon case with its own `--only`, so
+A run looks like this. Name each new Neon case with its own `--only`, so
 that `start-queue` stays out of B1.
 
 ```sh
@@ -478,12 +492,12 @@ pnpm agent:eval run --arm eeb5fda6@neon --arm try/run-triage@neon \
 - A changed case, kit, pin or candidate needs its scripted plays run again and the first check repeated.
   Never carry an earlier grade over as if it matched.
 - These trials don't qualify a pilot. That needs independent agreement on five trials each of the
-  text, `none` and the text without the rule, or five on the text for a near miss. This budget has none.
+  text, `none` and the text without the rule, or five on the text for a near miss. This plan has none.
 - Confirming a result would need wording frozen first and unseen cases written by someone else.
 
 ## Cost estimate
 
-**Not authorised.** These are list prices for planning, and no recordings on this machine could refine them.
+These are projections at list price, not a limit. No recordings on this machine could refine them.
 
 - **S case: $0.68.** The [28 December bundle](2026-12-28-grouped.md) cost $57.10 for 84 trials across both models.
 - **M case: $1.00.** The runner's README puts nine in ten Opus trials under $1. No figure by size exists.
@@ -504,13 +518,14 @@ pnpm agent:eval run --arm eeb5fda6@neon --arm try/run-triage@neon \
 By question, with its share of the first check: queue succession $59.16, final triage
 $14.00, gate timing $42.16 and settled decisions $24.08.
 
-**Optional judging, a separate approval.** Up to 24 Neon Low calls: 6 for `set-time` and 18 for the three
+**Judging, covered by the approval.** Up to 24 Neon Low calls: 6 for `set-time` and 18 for the three
 `t3-calls` item cases. At $0.0135 to $0.0211 a call, from the [human calibration](2026-12-30-human.md) and the
 [hybrid comparison](2026-12-29-hybrid.md), that is $0.32 to $0.51. Without it those four controls stay partly
 unscored, and their run can't be saved with `report --save`. Every new case is graded by code.
 
 **Optional second interviewer, not in the total.** B5 on Neon as well would add 24 trials, about $22.08
-before contingency, and 6 judge calls. It would compare models and bring Codex Astra no closer.
+before contingency, and 6 judge calls. It would compare models and bring Codex Astra no closer. It is added
+scope, so it would need the owner's agreement.
 
 At the 28 December pace, 84 trials in 3 h 23 min at two at a time, 173 would take
 about seven hours. More M cases would make that longer.
@@ -519,8 +534,9 @@ about seven hours. More M cases would make that longer.
 
 Stop and return to the owner if any of these happens:
 
-- Spend reaches the approved limit. Compare the report's total with it after every run,
-  and don't start a run whose projection would pass it.
+- A run costs more than twice its projection, or would repeat trials already recorded. Look for a loop
+  or a duplicate before going on. This checks for faults and sets no ceiling. The runner has no
+  spending cap, so read the report's total after every run.
 - The first check shows that a case doesn't expose its decision, or a blind reader disagrees
   with a grade and one grader fix doesn't settle it.
 - More than a tenth of an arm is marked as trouble, or a trial is lost to the tools twice for the same cause.

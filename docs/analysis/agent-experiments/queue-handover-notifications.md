@@ -6,7 +6,7 @@
 - Development: Scripted replay on 30 December exposed a gap in the handover checks. No model comparison yet.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
   87 trials for this question including one check of each new case. Projected
-  $59.16 at list price before contingency. Scripted cases come first. No spend authorised.
+  $59.16 at list price before contingency. Scripted cases come first. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: none
 
 ## Hypothesis
@@ -142,3 +142,6 @@ omitted. The simulator records only whether it was `true`, so the new cases
 keep the value as sent. The `t3-calls` item cases also still expect the item's
 thread on Neon, although the delivery lane moved to Opus in #922. CHO-151 lists
 that repair under _Still owed_. The new cases depend on it for their controls.
+
+2026-12-30. The owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) covers the spend for the planned trials,
+so the comparison above needs no further budget approval. No trial has run.

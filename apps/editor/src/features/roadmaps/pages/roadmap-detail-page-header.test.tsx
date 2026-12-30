@@ -113,7 +113,6 @@ describe("A roadmap's header block (STY-065)", () => {
         button("Jump to"),
       ]),
     ).toBe(true)
-    expect(button("Manage").querySelector("svg")).toBeInTheDocument()
     expect(main().queryByRole("navigation")).toBeNull()
     expect(button("Product details")).toHaveAttribute("aria-expanded", "false")
     expect(

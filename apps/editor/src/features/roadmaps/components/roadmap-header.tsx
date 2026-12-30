@@ -122,7 +122,7 @@ const LAYOUT_CLASSES = {
   narrow: {
     block: "flex flex-wrap gap-2 sm:gap-x-3",
     title: "flex-[1_1_9rem] flex-wrap",
-    details: "order-2 flex basis-full flex-col gap-3",
+    details: "order-2 flex min-w-0 basis-full flex-col gap-3",
     controls: "contents",
     addItem: "order-3 mt-2",
     tools: "order-1",

@@ -196,7 +196,7 @@ for (const theme of THEMES) {
       await page.setViewportSize({ width: 375, height: 900 })
       await openLongRoadmap(page, sheets, { tab: "ProductC" })
       const main = page.getByRole("main")
-      const more = async () => {
+      const scanManage = async () => {
         await manageButton(page).click()
         await expect(page.getByRole("menu")).toBeVisible()
         await expectNoAxeViolations(page, theme, { menuOpen: true })
@@ -209,7 +209,7 @@ for (const theme of THEMES) {
 
       await openProductDetails(page)
       await expectNoAxeViolations(page, theme)
-      await more()
+      await scanManage()
 
       // A desktop's top: its placement links in place of the jump control, and Manage's
       // own items.
@@ -217,7 +217,7 @@ for (const theme of THEMES) {
       await expect(placementLinks(page)).toBeVisible()
       await openProductDetails(page)
       await expectNoAxeViolations(page, theme)
-      await more()
+      await scanManage()
 
       await page.getByRole("button", { name: "Dismiss message" }).click()
       await expect(page.locator("[data-slot=phase-banner]")).toHaveCount(0)

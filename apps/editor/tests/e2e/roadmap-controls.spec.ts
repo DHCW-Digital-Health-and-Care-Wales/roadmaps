@@ -599,8 +599,9 @@ test("keeps a phone's top to the screen's width with Product details open on a l
   const dialog = await openEditRoadmapDialog(page)
   await dialog
     .getByRole("textbox", { name: "Vision" })
+    // With a part too long for the screen, and nowhere in it a browser would break.
     .fill(
-      "See https://digitalhealth.wales/our-services/national-data-resource/roadmap-and-releases",
+      `See https://digitalhealth.wales/roadmaps?document=${"0123456789".repeat(6)}`,
     )
   await dialog.getByRole("button", { name: "Done" }).click()
   await expect(dialog).toBeHidden()

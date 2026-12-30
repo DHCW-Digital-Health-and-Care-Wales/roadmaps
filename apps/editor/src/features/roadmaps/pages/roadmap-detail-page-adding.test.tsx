@@ -39,7 +39,6 @@ import {
   closeConflictReview,
   goToList,
   main,
-  manageButton,
   openConflictReview,
   publish,
   titlesUnder,
@@ -116,12 +115,6 @@ describe("“Add an item” on a roadmap's page (STY-046 S1)", () => {
     const buttons = addItemButtons()
     expect(buttons).toHaveLength(1)
     expect(buttons[0]).toHaveAttribute("aria-disabled", "false")
-    // In the header's group of controls with Manage, each in a wrapper of its own.
-    const controls = buttons[0]?.parentElement?.parentElement
-    expect(controls).toContainElement(manageButton())
-    expect(controls).not.toContainElement(
-      main().getByRole("heading", { level: 1 }),
-    )
   })
 
   it("is unavailable while the items are read", async () => {

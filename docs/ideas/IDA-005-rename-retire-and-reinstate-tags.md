@@ -1,6 +1,6 @@
 # IDA-005: Rename, retire and reinstate tenant tags
 
-- **Status**: Exploring — designs compared in the [tag management UX analysis](../analysis/tag-management-ux-analysis.md), awaiting the owner's choices
+- **Status**: Exploring — design chosen in the [tag management UX analysis](../analysis/tag-management-ux-analysis.md), awaiting an epic
 - **Audience**: Product Lead + Tenant Admin
 - **Area**: Editor
 - **Raised**: 2026-12-18

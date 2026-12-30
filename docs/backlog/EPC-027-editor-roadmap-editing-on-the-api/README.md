@@ -27,9 +27,10 @@ stays working until
 
 ## Owner decisions waiting
 
-- UX prototypes and story split for the scope no record holds yet: Admin tag management,
-  family retire/reinstate, the retired roadmaps view, content redaction and Welsh content
-  editing
+- Story split for tag management, whose design is settled
+  ([analysis](../../analysis/tag-management-ux-analysis.md))
+- UX prototypes and story split for the scope no record holds yet: family retire/reinstate,
+  the retired roadmaps view, content redaction and Welsh content editing
 
 ## Findings
 
@@ -187,7 +188,7 @@ _Post-parity `EPC-027` Tenant Admin shared-lists stories opened (2026-12-18; `CH
 
 _Reserved for later `EPC-027` stories:_
 
-- Admin tag management and family retire/reinstate,
+- Tag management and family retire/reinstate,
   retired roadmaps view (`STY-048`), Admin content redaction UI, and Welsh content
   editing UI.
 

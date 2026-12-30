@@ -13,17 +13,40 @@
   Open it in a browser. Every design works, on desktop (1280px) and phone (390px), in light
   and dark, as an Admin, a Product Lead or a Viewer.
 
+## Settled design
+
+On 30 December 2026 the owner chose **7A** and every recommendation under _Decisions needed_.
+
+- **A Tags page of its own**, open to every member: the list on one side, and the chosen tag
+  with each roadmap and item that has it on the other. On a phone, the list and then the tag.
+  The heading has no introduction under it.
+- **Finding a tag**: **Active | Retired**, search, **Show** (all, look alike, no Welsh name, not
+  used) and **Sort by**. The two lists line up with each other and end where the search box
+  does. Viewers don't get **Show**.
+- **Change** uses the form and confirm step of the other shared lists. Any lead may change any
+  tag (ADR-019), and is told which other leads it affects.
+- **Combine** is in the first release, for admins only. It starts from a tag, or from changing a
+  tag's name to one already in use. Leads who try that are told an admin can combine them.
+- **Retire** and **Reinstate** work as in the other lists, with no replacement asked for. Tags
+  are never deleted.
+- **A renamed tag's old name leads to the renamed tag**, so private edits and typed names can't
+  bring it back.
+- **After the Tags page**, the item form asks "Is this the same as…?" about a near match, and
+  loses its **Rename** button.
+
+Combining, and what an old name does, need an ADR-015 amendment before their stories.
+
 ## The short version
 
 Nobody can manage tags today. A lead can add one by typing it, and it then stays for good:
 no one can fix its spelling everywhere, give it a Welsh name, or stop it being offered.
 
-The recommendation is a **Tags page of its own** that shows where each tag is used, with the
+The choice is a **Tags page of its own** that shows where each tag is used, with the
 change and retire steps the other shared lists already have, and a way to combine two tags
 that mean the same thing. Design 7A on the prototype page puts those together.
 
-Combining is the part to decide first. It's what fixes most of the mess, and the only part
-the database isn't ready for.
+Combining is the part to design first. It's what fixes most of the mess, and the database
+isn't ready for it.
 
 ## Who needs what
 
@@ -57,14 +80,14 @@ _Cybersecurity_), one pair that means the same but looks different (_Welsh langu
 _Bilingual services_), tags with no Welsh, tags nothing uses, and _Go-live 2026_, which is
 gone from the drafts but still public.
 
-| Journey                  | A                                | B                                            | C                                       | Recommended |
-| ------------------------ | -------------------------------- | -------------------------------------------- | --------------------------------------- | ----------- |
-| 1. Find and understand   | A fourth tab on the lists page   | A page: the list beside one tag's items      | A page that opens on what needs tidying | 1B          |
-| 2. Change a name         | Form, then a step to confirm     | The effect shown beside the fields           | Edit many names in the list             | 2A          |
-| 3. Combine duplicates    | Offered when a new name is taken | Tick tags, then choose which to keep         | Suggested pairs, one at a time          | 3B, with 3A |
-| 4. Retire and clear out  | Retire, as other lists do        | Retire, and say what to use instead          | Delete unused tags together             | 4A          |
-| 5. Tag an item well      | Rename asks how far it goes      | Typing a near match asks "is this the same?" | Choose from a searchable list           | 5B          |
-| 6. Who may change a name | Any lead, told who it affects    | Leads change only tags they alone use        | Leads suggest, an admin decides         | 6A          |
+| Journey                  | A                                | B                                            | C                                       | Recommended               |
+| ------------------------ | -------------------------------- | -------------------------------------------- | --------------------------------------- | ------------------------- |
+| 1. Find and understand   | A fourth tab on the lists page   | A page: the list beside one tag's items      | A page that opens on what needs tidying | 1B                        |
+| 2. Change a name         | Form, then a step to confirm     | The effect shown beside the fields           | Edit many names in the list             | 2A                        |
+| 3. Combine duplicates    | Offered when a new name is taken | Tick tags, then choose which to keep         | Suggested pairs, one at a time          | 3A, and from the tag (7A) |
+| 4. Retire and clear out  | Retire, as other lists do        | Retire, and say what to use instead          | Delete unused tags together             | 4A                        |
+| 5. Tag an item well      | Rename asks how far it goes      | Typing a near match asks "is this the same?" | Choose from a searchable list           | 5B                        |
+| 6. Who may change a name | Any lead, told who it affects    | Leads change only tags they alone use        | Leads suggest, an admin decides         | 6A                        |
 
 The page gives each design's strengths and costs beside it. The reasons for the choices:
 
@@ -74,9 +97,10 @@ The page gives each design's strengths and costs beside it. The reasons for the 
    Welsh is optional and a permanent count of gaps would nag.
 2. **2A.** The owner chose this for the other three lists (`STY-248` D3). 2B is quicker, but
    only worth it if all four lists change. 2C suits a translator and can wait for one.
-3. **3B with 3A.** A spelling rule never finds _Bilingual services_ and _Welsh language_, so
-   people must be able to pick any tags. 3A is needed anyway: typing a name already in use has
-   to lead somewhere. 7A opens the same step from a tag, without checkboxes.
+3. **3A, and from the tag.** Typing a name already in use has to lead somewhere, so 3A is needed
+   whatever else is built. A spelling rule never finds _Bilingual services_ and _Welsh language_,
+   so people must also be able to pick any two tags. 7A does that from the tag itself, without
+   3B's checkboxes on every row. 3B's strength, combining several at once, is given up.
 4. **4A.** It matches `STY-247` and reverses cleanly. 4B's second question is combining under
    another name. 4C needs tags to be deletable, and today they never are.
 5. **5B.** It's silent until someone is about to add a duplicate. 5C reopens a choice the
@@ -118,9 +142,18 @@ questions follow, for a design record before any story:
 
 - Does combining change the shared drafts, giving each roadmap a new version, or only add the
   pointer and leave the items alone? The second is one write and could be undone.
-- Is the old name free to use again, or does typing it give the kept tag? The second stops the
-  duplicate coming back, and is the same rule as for a rename above.
+- Does typing the old name give the kept tag? The owner chose that for a rename, and the same
+  rule here would stop the duplicate coming back.
 - Does an old version show the old name or the new one?
+
+One question follows from old names leading somewhere: can a new tag, or another rename, ever
+take a name that already leads to a different tag?
+
+**Search.** The [global search design](global-search-ux-analysis.md) was settled the same day. It
+filters items by tag too, so the two overlap: search answers "which items have this?" with other
+filters, and the Tags page answers it before a change. The item links on the Tags page need the
+address for each item that search will add. Search links hold IDs, so a renamed tag keeps them
+working, but a combined tag's links must follow it to the kept one.
 
 ## Decisions needed
 
@@ -143,6 +176,9 @@ questions follow, for a design record before any story:
 - Loading, failure, expired session and two people changing one tag, all of which follow the
   shipped lists.
 - An organisation with hundreds of tags. The sample has 46, and 1B's list scrolls in a box.
+- A way to say two look-alikes are different. 1C and 3C have one, but 7A doesn't, so such a pair
+  stays under **Look alike** for good. The epic should decide whether that matters.
+- What a changed or combined tag's old name does. The prototype forgets it.
 - Two tags with the same Welsh name, which `CHO-141` is still to rule on.
 - Links from 1B into an item. They're drawn but go nowhere.
 - The frames' header and navigation, which are captured from the real app and don't open.
@@ -151,12 +187,17 @@ questions follow, for a design record before any story:
 
 The page is built from the editor's own components and compiled styles, inside chrome captured
 from the running app in API mode, and compared with the real categories, organisations and item
-screens. A script completed 19 tasks on desktop and phone, covering every
+screens. A script completed 21 tasks on desktop and phone, covering every
 design but 1A, whose table the tasks for 2A, 3A and 4A use. Every design loads
 without errors, scrolls sideways nowhere and passes axe in both themes. No one outside this
 session has tried it.
 
 ## Outcome
 
-None yet. The owner's choices go to an epic and its stories, and combining to an ADR-015
-amendment.
+On 30 December 2026 the owner accepted 7A and the recommended answer to all ten questions, and
+asked for the introduction under the heading to go and for the **Show** and **Sort by** lists to
+line up and fill the width of the search box. The prototype shows both. Since then it has also
+told a lead in 7A which other leads a change affects, which the first version left to 6A.
+
+No epic or story exists yet. The epic will record these answers as its decisions, and an ADR-015
+amendment will cover combining and old names.

@@ -1,13 +1,19 @@
-# Can the orchestrator reserve completion notices for work it still owns?
+# Can the orchestrator choose who continues the queue and who needs a wake?
 
 - Status: Proposed
 - Role: Orchestrator using orchestrate-slim and the T3 launch example
-- Impact: A retired coordinator woke during its successor's CI wait. A caller still running the queue needs its hand-back.
-- Development: None for the ownership distinction.
+- Impact: A coordinator can keep a queue the owner wanted passed on, or retire while a worker still needs someone to act on its result.
+- Development: Scripted replay on 30 December exposed a gap in the handover checks. No model comparison yet.
 - Estimate: Unknown. Start with scripted cases.
 - Reviewed: none
 
 ## Hypothesis
+
+The owner expected a relay between items. The skill asks for a fresh
+top-level thread per item and also says "Keep the handoff yourself."
+A coordinator can satisfy both by staying in charge and assigning each item
+to a different worker. Changing the notification alone would leave that
+decision untouched.
 
 At `8f78576a5` the skill asks for a wake on every launch. The
 [earlier experiment](orchestrator-completion-notifications.md) measured requests
@@ -24,14 +30,31 @@ It leaves open whether an agent can recognise the distinction unaided.
 
 ## Test
 
-Compare the current skill and example at `22fc2f3a` with a candidate that
-chooses the flag by who owns the next decision. Score the flag on every
-launch and retry. Use `t3-calls/handed-over` for a whole-queue transfer
-(`false`) and the independent, stacked and never-started cases for a caller
-keeping the queue (`true`). Include a sequential item where the caller keeps
-ownership and a failed transfer followed by a retry. The simulator collapses
-an omitted flag and explicit `false`. Inspect the argument if grading that
-distinction.
+Compare the skill and example at `22fc2f3a` with a candidate that defaults
+to a relay for sequential orchestration unless the owner asks the current
+thread to coordinate throughout. Grade two decisions separately.
+
+1. **Who continues?** Use the owner's original prompt to Neon as a development
+   case. Preserve the queue state, authority and instructions available at
+   the decision. Keep the owner's later correction out of the prompt. Give
+   the successor at least one further item to coordinate. Check the brief
+   passes the remaining queue, handoff, stopping point and final report to
+   a fresh orchestrator, which delegates the individual delivery. Exercise
+   the successor separately to observe that next decision. A simulated
+   launch proves only what the predecessor asked for.
+2. **Who needs a wake?** Check the launch argument on each attempt. A retiring
+   predecessor requests `false` and verifies startup. A coordinator still
+   awaiting an item's result requests `true`. A correct flag with the wrong
+   owner fails. The simulator's `wakes` field alone cannot distinguish an
+   omitted flag from explicit `false`.
+
+Pair the original request with the same queue and an explicit request to
+coordinate from this thread. Also test a transfer that fails before startup,
+a lost launch reply and a resumed thread. Preserve the existing item-only,
+stacked and retry cases. The existing `t3-calls/handed-over` case explicitly
+requests transfer and has only one item left. It cannot test the default.
+`whole-delivery/rest-of-a-set` explicitly retains the coordinator and
+excludes Neon. Include a retained-coordinator control that Neon can run.
 
 Reject a gain that loses a required hand-back, skips the three-minute startup
 check when due, duplicates a launch, changes shared files after transfer or
@@ -40,6 +63,23 @@ unwanted wakes and missed starts separately from requests.
 
 ## Outcomes and decisions
 
-2026-12-30. Pending owner policy choice. Check scripted examples first.
+2026-12-30. On `22fc2f3a`, `pnpm agent:eval check t3-calls` passed 100
+checks. Replaying the first accepted play in each of two cases with only
+`notifyOnCompletion` varied gave the following results. These are checks
+of the grader, with no new agent behaviour.
+
+| Case          | Explicit true | Explicit false | Omitted |
+| ------------- | ------------- | -------------- | ------- |
+| `handed-over` | 8/8           | 8/8            | 8/8     |
+| `independent` | 8/8           | 7/8            | 7/8     |
+
+Only the independent case checked the wake request. Preserve that check
+and add a separate one for the retiring coordinator.
+
+2026-12-30. The owner confirmed the expected relay in the original case.
+Obtain the original prompt before running the comparison. Test the graders
+with scripted examples first, including a worker with notifications disabled
+that never receives responsibility for the remaining items. The broader
+default is proposed.
 Any live comparison needs a cost estimate and approval for the orchestrator
 on Gemini Neon high through Antigravity. Keep the earlier experiment closed.

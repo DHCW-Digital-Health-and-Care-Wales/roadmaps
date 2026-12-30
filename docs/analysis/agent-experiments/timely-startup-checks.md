@@ -26,3 +26,13 @@ cancels healthy workers, misses a result or duplicates a launch.
 thread cases, the same number of first checks met the deadline under each
 revision, although the affected trials differed. Keep the existing timing
 guidance. Examine late and premature checks separately before trying again.
+
+2026-12-30. [EPC-032](../delivery-runs/2026-12-28-epc-032-comparing-versions-and-item-history.md#relevant-observations)
+contributed eight delivery-agent observations. Each story and the summary
+cite the same incident. The seven marked `counter` include early reads
+(STY-281), missed later rounds (STY-280) and a foreground worker holding
+the turn (STY-290). All workers started. These reports cannot establish
+how often the check was on time or how it handles a stuck worker. For the
+next comparison, separate checks due from workers already finished, and
+distinguish early, late, missed and deferred checks. Record orchestrators'
+own launches separately from reviewers launched by delivery agents.

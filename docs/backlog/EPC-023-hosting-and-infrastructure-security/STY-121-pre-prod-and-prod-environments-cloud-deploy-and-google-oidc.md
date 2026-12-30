@@ -1,8 +1,8 @@
 # STY-121: Prod environment with Cloud Deploy promotion and Google Workspace OIDC
 
-- **Status**: Placeholder — `pre-prod`'s part split into `STY-265` and `STY-266`
-  (2026-12-23); promotes to `Needs grilling` once `STY-265`, `STY-266` and `STY-268` are
-  delivered
+- **Status**: Placeholder — `pre-prod`'s part split into `STY-312`, `STY-266`, `STY-265`,
+  `STY-314` and `STY-313` (2026-12-23 & 2026-12-30); promotes to `Needs grilling` once
+  `STY-312`, `STY-265`, `STY-266`, `STY-314`, `STY-268` and `STY-310` are delivered
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -13,14 +13,17 @@
   [STY-240](../_archive/EPC-023-hosting-and-infrastructure-security/STY-240-delegated-cloud-dns-zones-for-prod-and-pre-prod.md) (hard),
   [STY-254](../_archive/EPC-023-hosting-and-infrastructure-security/STY-254-direct-private-ip-cloud-sql-iam-auth-bootstrap-exemption-and-hsts-cleanup.md)–`STY-258` and
   [STY-264](../_archive/EPC-023-hosting-and-infrastructure-security/STY-264-live-pre-prod-foundation-database-roles-and-clean-baseline.md) (hard — superseding `STY-120`),
+  `STY-312` (hard — supplies `prod`'s initial `infra/bootstrap-env/`, `policy-check`,
+  bounded `prod-infra-apply` and first version of `security-alerts`),
   `STY-265` (hard),
   `STY-266` (hard),
+  `STY-314` (hard — proves editor Private Google Access egress pattern ahead of `prod`),
   `STY-268` (hard — supplies
-  `prod`'s shared alert module and bounded `projectIamAdmin`/`bootstrap-apply` PAM
-  entitlements ahead of `prod` app stand-up),
-  `STY-310` (hard — settles `prod`'s long-term Cloud Run invocation / IAP posture and
-  deferred live CDN proof before `prod`'s application stack; does not block `STY-265` or
-  `STY-268`'s `prod` bootstrap controls)
+  `prod`'s full shared alert module and bounded `projectIamAdmin`/`bootstrap-apply`/
+  `infra-apply` PAM entitlements ahead of `prod` app stand-up),
+  `STY-310` (hard — settles `prod`'s long-term Cloud Run invocation / per-backend IAP
+  posture and deferred live CDN / public-site sync design before `prod`'s application stack;
+  does not block `STY-312` or `STY-268`'s `prod` bootstrap controls)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
   amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020
 
@@ -35,8 +38,8 @@ also waits for `STY-122`'s retention, export and alerting in `prod`.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-265`, `STY-266` and `STY-268` are delivered, to
-settle:
+Promotes to `Needs grilling` once `STY-312`, `STY-265`, `STY-266`, `STY-314`, `STY-268`
+and `STY-310` are delivered, to settle:
 
 1. **Promotion topology under `constraints/iam.disableCrossProjectServiceAccountUsage` and
    trust-hierarchy isolation** (a `prod`-capable Cloud Deploy pipeline must **never** live
@@ -50,32 +53,38 @@ settle:
      `pre-prod`/`prod` while each target Cloud Run service attaches its own project's
      runtime SA (hosting the `pre-prod`/`prod` image builder and Artifact Registry in that
      dedicated release project removes `dev` from the `prod` build trust chain altogether).
-2. **How a `prod` promotion starts**: whether `STY-265` D2's release and webhook flow is
-   reused, or the owner promotes by hand what `pre-prod` runs
-   (`gcloud deploy releases promote`). Either way it waits for the owner's approval in Google
-   Cloud, because an actor holding GitHub's ruleset bypass credential (`STY-087` D9) can push
-   tags or create releases. A GitHub-connected tag or release trigger would also publish the
+2. **How a `prod` promotion starts and approves**: whether `STY-265` D9–D10's manual
+   Pub/Sub start + two-trigger Cloud Build native approval (`promote-check` →
+   `promote-deploy`) is reused in `prod`, or Cloud Deploy (`gcloud deploy releases
+promote`) is used instead. Either way it waits for the owner's approval in Google Cloud,
+   because an actor holding GitHub's ruleset bypass credential (`STY-087` D9) can push tags
+   or create releases. A GitHub-connected tag or release trigger would also publish the
    project's ID on the repository's public checks (`STY-119` D6).
+3. **Whether `prod` keeps `STY-265` D12's archived Trivy SBOM or adds a signed SBOM
+   attestation.**
 
 ## Rough shape of the work
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
 - `infra/envs/prod/`, instantiating the shared Terraform modules (reusing the
-  `infra/bootstrap-env/` stack already applied to `prod` by `STY-265` and upgraded with
-  the shared alert module and `projectIamAdmin`/`bootstrap-apply` PAM entitlements by
-  `STY-268` per D16, plus `STY-257`'s custom domain, Load Balancer, Cloud Armor and CDN,
-  provisioning `prod`'s Certificate Manager DNS-01 authorisation `CNAME` and `A` records in
-  `STY-240`'s delegated `prod` Cloud DNS zone) with its own remote state bucket, no
-  auto-`apply`, zero standing `projectIamAdmin` (via PAM from day 1 of `prod` app stand-up,
-  D16), and project-local user-managed service accounts whose `roles/iam.serviceAccountUser`
-  and Cloud Run deploy roles stay scoped per target resource/SA (excluding ADR-019 platform
-  operator jobs and the platform and purge SAs).
-- `STY-265`'s controls carried into `prod` before it holds real data: provenance
-  verification, SBOM attestation check, scanning (D5), order checks, owner approval,
-  refusals, bounded `terraform apply`, `policy-check`, budget alerts and editor egress.
-  `STY-265` already adds `prod`'s IAM and DNS change alerts, bounded `infra/dns/` re-applies
-  and access review; repeat the review (D8, D9) before real data enters `prod`.
+  `infra/bootstrap-env/` stack already applied to `prod` by `STY-312` and upgraded with
+  the shared alert module and `projectIamAdmin`/`bootstrap-apply`/`infra-apply` PAM
+  entitlements by `STY-268` per D16, plus `STY-257`'s custom domain, Load Balancer, Cloud
+  Armor and CDN / `STY-310`'s settled per-backend IAP posture, provisioning `prod`'s
+  Certificate Manager DNS-01 authorisation `CNAME` and `A` records in `STY-240`'s delegated
+  `prod` Cloud DNS zone) with its own remote state bucket, no auto-`apply`, zero standing
+  `projectIamAdmin` (via PAM from day 1 of `prod` app stand-up, D16), and project-local
+  user-managed service accounts whose `roles/iam.serviceAccountUser` and Cloud Run deploy
+  roles stay scoped per target resource/SA (excluding ADR-019 platform operator jobs and
+  the platform and purge SAs).
+- `STY-312`, `STY-265` and `STY-314`'s controls carried into `prod` before it holds real
+  data: provenance verification, SBOM (archived or signed per Q3), scanning (D5), order
+  checks, owner approval, refusals, bounded `terraform apply`, `policy-check` (switched
+  from `app_deployed = false` to `true`), budget alerts and editor egress. `STY-312`
+  already adds `prod`'s initial `infra/bootstrap-env/`, IAM/DNS/IAP/backup alerts and
+  bounded `infra/dns/` re-applies, and `STY-313` completes the `pre-prod` access review;
+  repeat the access review (D8, D9) before real data enters `prod`.
 - `prod` accepts only a digest `pre-prod` has run, with `api:migrate` before traffic shifts.
 - Internal DHCW Google Workspace OAuth client for `prod` (`pre-prod`'s client, per-secret
   IAM, Secret Manager Data Access logs and rotation runbook land in `STY-256` and
@@ -220,3 +229,11 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   never uses the temporary IAP inputs unless `STY-310` explicitly amends this decision
   before `prod`'s application stack starts. Check the production stack keeps anonymous
   public read and Cloud CDN when it wires the service and edge modules.
+- **D19** (owner, 2026-12-30, `STY-265` & `STY-266` grilling R1–R2, with Opus): settles D7
+  by approving predefined GA `roles/iap.viewer` for `policy-check` in `pre-prod` and `prod`
+  (zero `TESTING` custom roles, `STY-312` D2); splits `STY-265` into `STY-312` (guard rails,
+  bounded apply, `prod` bootstrap, budget), `STY-265` (manual Pub/Sub + Cloud Build native
+  approval promotion, archived Trivy SBOM, 96h freshness), `STY-314` (Private Google Access
+  editor egress) and `STY-313` (`pre-prod` access review); and promotes `STY-310` to `Needs
+grilling` now that IAP is likely to remain active in `pre-prod` and `prod` (D18 still
+  holds until `STY-310` amends it).

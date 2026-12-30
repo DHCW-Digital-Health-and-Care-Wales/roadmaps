@@ -106,7 +106,7 @@ Terraform cannot make these; each project needs them first:
   `pre-prod` and `prod` that account is a person's that no agent session can reach, as
   for the promotion approver (STY-121 D2): only `dev`'s bootstrap may run from an agent
   session. For `dev`, the owner rejected an impersonated bootstrap service account
-  (`STY-126` D4; `STY-265` decides `pre-prod` and `STY-121` `prod`). A new `dev` project may grant
+  (`STY-126` D4; `STY-312` settles `pre-prod` and `STY-121` `prod`). A new `dev` project may grant
   operators `roles/resourcemanager.projectIamAdmin` alone rather than `roles/owner`:
   prefer temporary, time-bound scoped roles on that human account (_Temporary operator
   roles_ below) over granting `roles/owner` or creating a throwaway bootstrap service
@@ -2538,10 +2538,11 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
 | `prod`     | Real data, once EPC-023's gates allow    | The custom domain's edge, with Google sign-in | Phase 1 cyber security sign-off                                                                                                 |
 
 The sign-off gate is `docs/analysis/identity-threat-model.md` §7. Real data also waits
-for the custom domain's edge (ADR-020), change control and recovery, and the purges,
-security-event export and alerting: STY-265–STY-268 in `pre-prod`, STY-121 and STY-122 in
-`prod` (EPC-023, _Sequencing_). STY-255–STY-258, STY-264–STY-269, STY-121 and STY-122 add the
-rest of each project's steps.
+for the custom domain's edge (ADR-020), guard rails, recovery, promotion, purges,
+security-event export, alerting, editor egress and access review: `STY-312`, `STY-266`,
+`STY-265`, `STY-267`, `STY-268`, `STY-314` and `STY-313` in `pre-prod`, `STY-121` and
+`STY-122` in `prod` (EPC-023, _Sequencing_). `STY-255`–`STY-258`, `STY-264`–`STY-269`,
+`STY-312`–`STY-314`, `STY-121` and `STY-122` add the rest of each project's steps.
 
 ## Changes made by hand
 
@@ -2550,6 +2551,21 @@ enabling an API, or a resource Terraform will adopt or remove. Strike an entry t
 once Terraform has. An IAM grant made by hand in any project, a policy change or a
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
+
+- **2026-12-30, `dev`**, an agent, with the owner's permission (`STY-265` grilling R2 #4):
+  granted the active operator account temporary time-bound roles on `dev` alone (zero
+  writes to `pre-prod`; `roles/orgpolicy.policyViewer`, `roles/pubsub.admin`,
+  `roles/cloudbuild.builds.editor`, `roles/cloudbuild.builds.approver`,
+  `roles/iam.serviceAccountAdmin`) to inspect effective organisation policies (outcomes held
+  privately), test a throwaway cross-project `roles/containeranalysis.occurrences.viewer`
+  binding on `dev` for an existing `pre-prod` service account (accepted and immediately
+  removed), and test a throwaway zero-role service account, Pub/Sub topic and regional
+  `--require-approval` Pub/Sub trigger with `queueTtl: 20s` (confirmed build landed in
+  `PENDING` with zero steps executed, `queueTtl` did not expire `PENDING`, rejected via
+  Cloud Build v1 REST `:approve` with `decision: REJECTED` — noting `gcloud` 595
+  `alpha/beta builds reject` parses global builds only — without calling `CancelBuild`).
+  Deleted the throwaway trigger, topic and service account, removed every temporary role,
+  and confirmed `dev`'s project IAM policy matched before and after.
 
 - **2026-12-30, `dev`**, an agent, with the owner's permission (`STY-261` grilling R2 #3a,
   ahead of `STY-309`): granted the active operator account time-bound `roles/logging.admin`
@@ -2624,7 +2640,7 @@ exceeds the view filter nesting depth limit of 1`), and that a flat anchored RE2
     public access prevention and versioning verified) in ~~`pre-prod`~~ (imported by
     `infra/bootstrap-env/` in `STY-264`, 2026-12-24) and `prod` for `infra/dns/` state
     under prefix `dns`; strike `prod` once `infra/bootstrap-env/` imports its bucket
-    (`STY-265`).
+    (`STY-312`).
   - Granted temporary time-bound least-privilege roles to the operator account on each
     project in turn (never `roles/owner`): read-only `roles/iam.securityReviewer` and
     `roles/orgpolicy.policyViewer` for the before/after access comparisons, and

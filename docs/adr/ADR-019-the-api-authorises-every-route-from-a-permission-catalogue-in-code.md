@@ -443,9 +443,8 @@ rest stands.
   (`create_before_destroy = true`) and pins its exact numeric version on all seven jobs
   (never `latest`), removing out-of-band JSON drift. No runtime or operator service account
   holds standing write rights on `platform-config`; time-bound operator apply creates
-  versions until `STY-265` grants its bounded `terraform apply` identity add, get and
-  destroy (and access if drift detection is desired, settled in `STY-265`) on
-  `platform-config` alone alongside updating the jobs' pinned version (`STY-268`'s
+  versions until `STY-312` D4 grants its bounded `terraform apply` identity add, get,
+  destroy and access on `platform-config` alone alongside updating the jobs' pinned version (`STY-268`'s
   version-add alert expects a version add only during a reviewed apply).
 - **Dedicated `audit-logs` bucket (`STY-260` D5)**: replaces the earlier
   _STY-104 / STY-259 amendments_ sentence leaving Cloud Audit Logs in `STY-257`'s 30-day

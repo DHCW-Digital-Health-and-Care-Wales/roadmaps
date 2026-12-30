@@ -65,13 +65,14 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Retention and export in `prod`**: confirm `prod`'s `audit-logs` retention period under
   `CHO-149`'s signed-off
   Phase 1 DPIA before locking (`infra/bootstrap-env/` already owns `prod`'s audit configs
-  and buckets from `STY-265`, `STY-267` D8 & `STY-268` D5), add `STY-267`'s 6-hourly
+  and buckets from `STY-312`, `STY-267` D8 & `STY-268` D5), add `STY-267`'s 6-hourly
   scheduled DB purges and locked export with project lien, with the
   `platform_audit_log.execution_id` → IAM principal join demonstrated on a real `prod` job
   before real data (ADR-019 precondition); future scratch expiry (ADR-015) in both
   environments.
 - **Security alerting**: `STY-268`'s alerts in `prod`, and both environments' alerts,
-  `STY-265`'s IAM and DNS change alerts included, routed to DHCW security monitoring.
+  `STY-312`'s IAM, DNS, IAP and backup/PITR alerts included, routed to DHCW security
+  monitoring.
 - **`dhcw` tenant and live Phase 1 person-command proof in `pre-prod`**: check from a fresh
   access inventory that the clean backup and reset role are gone (`STY-269` D3), that nobody
   holds a standing `cloudsql.instances.restoreBackup`, inherited grants included, and that

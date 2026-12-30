@@ -22,7 +22,8 @@ receive only immutable, provenance-verified images through an independent GCP IA
 gate. Because DHCW's GCP organisation policy denies
 external Workload Identity Federation providers
 (`constraints/iam.workloadIdentityPoolProviders`), deployments run natively inside Google
-Cloud with **Cloud Build** (and **Cloud Deploy** for `pre-prod`/`prod` promotion) using
+Cloud with **Cloud Build** (two-trigger approval-gated Cloud Build in `pre-prod` per
+`STY-265`, and Cloud Build or **Cloud Deploy** in `prod` per `STY-121`) using
 dedicated user-managed service accounts and zero static keys, while GitHub Actions remains
 strictly for CI with no GCP credentials. Product Leads see none of this beyond a new
 address for the editor.
@@ -287,20 +288,22 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      interactively via authenticated `gcloud` /
      Cloud Shell) that enables required APIs and creates the versioned, uniform-access
      `europe-west2` GCS Terraform state bucket and initial user-managed service accounts.
-   - **Bounded `terraform apply` on real-data projects** (`STY-265`, `STY-121`): apply runs
-     through a dedicated infra-apply SA reached only by a just-in-time or two-person grant,
-     from a commit on `main` with a reviewed saved plan (or in Cloud Build behind the same
-     approval gate as promotion), never from a local working tree under a standing personal
-     credential; the runbook names who can read and write each state bucket, no secret value
-     enters state, and IAM policy changes raise an alert — or the owner records the residual
-     risk as accepted.
+   - **Bounded `terraform apply` on real-data projects** (`STY-312`, `STY-121`): apply runs
+     through a dedicated `<env>-infra-apply` SA reached only by a just-in-time/PAM custom
+     `iam.serviceAccounts.getAccessToken` grant, from a commit on `main` with a reviewed
+     saved plan, never from a local working tree under a standing personal credential; the
+     runbook names who can read and write each state bucket, no secret value enters state,
+     and IAM policy changes raise an alert (`TM-63` records the owner-accepted residual
+     risk that `pre-prod-infra-apply` can bypass promotion and indirectly read
+     `google-client-secret` via `run.admin` + `editor-runtime` `actAs`).
    - **Public-repo hygiene**: this repository is public; project IDs, project numbers,
      billing IDs, internal domains/customer IDs and OAuth client IDs are passed via
      untracked `.tfvars` or Cloud Build trigger substitutions / Secret Manager, never
      hardcoded in committed Terraform or docs.
 4. **Container image, static serving and production server** (`STY-118`, F5):
    - Multi-stage minimal non-root image carrying both the API and the editor's production
-     build (ADR-020), scanned with SBOM and build provenance attested; base images and Cloud
+     build (ADR-020), scanned with archived SBOM (`STY-265` D12) and build provenance
+     attested; base images and Cloud
      Build step images pinned by digest and Terraform providers by a committed lock file,
      each with a 7-day update cooldown, as ADR-007 pins GitHub Actions (Cloud Build step
      images live with versioned tags and digests in `infra/cloudbuild/step-images.compose.yaml`
@@ -372,8 +375,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   a VPC firewall permitting only `tcp:5432` to the Cloud SQL PSA range (zero internet
   egress); `roadmaps` (editor) runs on `PRIVATE_RANGES_ONLY` with unrestricted outbound
   internet egress accepted as a named residual risk (mitigated by `EndpointPin` in code;
-  Cloud NGFW Standard FQDN rules + Cloud NAT revisited before any environment holds real
-  data or Entra is added, in `STY-265` for `pre-prod`).
+  `STY-314` replaces it in `pre-prod` with static Google OIDC endpoints + `ALL_TRAFFIC`
+  Private Google Access on `private.googleapis.com` with zero Cloud NAT, falling back to
+  `PRIVATE_RANGES_ONLY` until Entra if token exchange is refused).
 
 ### Identity providers (`STY-256`/`STY-258`, `STY-121` and EPC-028)
 
@@ -466,8 +470,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   enabled) on GitHub's checks, which are public here, and enabling that data sharing
   cannot be undone: the owner accepted it for `dev` (`STY-119` D6), triggers keep neutral
   names and build logs are never sent; a GitHub-connected tag or release trigger would
-  publish that project's ID too, so `pre-prod` uses a webhook (`STY-265` D2) and `STY-121`
-  settles `prod`'s.
+  publish that project's ID too, so `pre-prod` uses manual owner Pub/Sub start + Cloud
+  Build native approval (`STY-265` D9–D10, superseding D2's webhook) and `STY-121` settles
+  `prod`'s.
 
 ### Precondition for hosted deployments and cyber sign-off
 
@@ -561,24 +566,36 @@ flowchart LR
   S270 --> S122
   S240 --> S121
   S126 --> S121["STY-121: prod, Cloud Deploy & Google OIDC"]
-  S240 --> S265["STY-265: pre-prod change control & approved promotion"]
-  S255 --> S265
-  S258 --> S265
-  S261 --> S265
-  S261 --> S266["STY-266: pre-prod backups & restore drill"]
+  S240 --> S312["STY-312: pre-prod guard rails, bounded apply & prod bootstrap"]
+  S255 --> S312
+  S258 --> S312
+  S261 --> S312
+  S312 --> S266["STY-266: pre-prod backups & restore drill"]
+  S261 --> S266
+  S312 --> S265["STY-265: pre-prod owner-approved promotion"]
+  S266 --> S265
   S261 --> S267["STY-267: pre-prod purges & locked export"]
   S261 --> S268["STY-268: pre-prod alerts & start rights"]
   C148["CHO-148: authz.refused & person_created logs"] --> S268
   S261 --> C149["CHO-149: Phase 1 DPIA input pack"]
   S266 --> C149
+  S312 --> S268
   S265 --> S268
-  S265 --> S269["STY-269: First Google sign-in, pre-prod test tenant"]
-  S266 --> S269
+  S258 --> S314["STY-314: pre-prod editor egress via Private Google Access"]
+  S312 --> S314
+  S265 --> S314
+  S312 --> S313["STY-313: pre-prod access review, secret rotation & audit captures"]
+  S266 --> S313
+  S265 --> S313
+  S267 --> S313
+  S268 --> S313
+  S314 --> S313
+  S313 --> S269["STY-269: First Google sign-in, pre-prod test tenant"]
   S267 --> S268
-  S267 --> S269
-  S268 --> S269
+  S312 --> S121
   S265 --> S121
   S266 --> S121
+  S314 --> S121
   S268 --> S121
   S121 --> S122["STY-122: prod jobs, purges, export & alerting; dhcw tenant"]
   S269 --> S122
@@ -666,30 +683,51 @@ flowchart LR
   Workspace sign-in need the custom domain, HTTPS Load Balancer and Cloud Armor (ADR-020),
   owner-recorded Phase 1 cyber security sign-off (`STY-102` §7), change control and recovery,
   and retention purges, security-event export and alerting (ADR-018). In `pre-prod` those are
-  `STY-254`–`STY-258`, `STY-264` and `STY-265`–`STY-268`; in `prod`, `STY-121` and `STY-122`.
-- **`STY-265`–`STY-269` bring `pre-prod`'s first real sign-in forward ahead of `prod`**
-  (owner, 2026-12-23), split from `STY-121` and `STY-122` with every gate kept. Their
-  Terraform can be written beside
-  `STY-260` and `STY-261`, except the parts that act on `STY-260`'s jobs and secret, and
-  goes live after `STY-261`'s reset, on synthetic data only:
-  - **`STY-265`** adds checked, owner-approved promotion, bounded `terraform apply`,
-    `policy-check` and editor egress in `pre-prod`, and brings `prod`'s initial
-    `infra/bootstrap-env/` apply forward with minimal IAM and DNS alerts.
-  - **`STY-266`** adds backups, point-in-time recovery and a restore drill (no regional high
-    availability).
-  - **`STY-267`** moves `audit-logs`, `request-logs` and audit configs into
+  `STY-254`–`STY-258`, `STY-264`, `STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`,
+  `STY-314` and `STY-313`; in `prod`, `STY-121` and `STY-122`.
+- **`STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`, `STY-314`, `STY-313` and
+  `STY-269` bring `pre-prod`'s first real sign-in forward ahead of `prod`** (owner,
+  2026-12-23; `STY-265` split into four stories on 2026-12-30), keeping every gate.
+  Target live order after `STY-261`:
+  - **`STY-312`** (host isolation as live entry gate) adds shared 6-hourly `policy-check`
+    (zero waivers, GA `roles/iap.viewer`, per-backend `iap_backends`), the first version of
+    `infra/modules/security-alerts/` (permanent IAP logging/alerts in `pre-prod` and `prod`,
+    IAM, DNS, approval/trigger and Cloud SQL backup/PITR alerts), bounded
+    `<env>-infra-apply` SAs (no `restoreBackup`/secret-IAM admin), budget alerts, and
+    `prod`'s initial `infra/bootstrap-env/` + bounded `infra/dns/`.
+  - **`STY-266`** (before the first promotion) adds 7d/7d UK backups + PITR, runs the full
+    end-to-end PITR clone→restore drill on synthetic history, confirms `STY-264`'s clean
+    baseline still restores and documents mandatory post-restore `backup_configuration`
+    re-apply and access-revocation replay (no regional high availability).
+  - **`STY-265`** adds narrow read-only `dev` grants for `pre-prod-checker`, manual
+    owner-started Pub/Sub promotion (`promote-check-start`, no webhook/API key), archived
+    Trivy SBOM, two-trigger Cloud Build native approval (`approvalRequired: true`, 96h
+    freshness, offline provenance, zero pre-approval `actAs`), `api-migrate` + digest-only
+    service rollout, platform/purge lag enforcement and scoped `ignore_changes`.
+  - **`STY-267`** (live proof fits after `STY-261` and before `STY-268`, outside the
+    restore drill) moves `audit-logs`, `request-logs` and audit configs into
     `infra/bootstrap-env/`, adds 6-hourly scheduled DB purges, 12-hourly unread-output
     clean-up (`>12h`), and the 730-day locked export with a project lien.
-  - **`STY-268`** (after `CHO-148`, `STY-265` and `STY-267`) finishes
+  - **`STY-268`** (after `CHO-148`, `STY-312`, `STY-265` and `STY-267`) finishes
     consolidating project security controls in `infra/bootstrap-env/` (dropping
-    `projectIamAdmin` and `iam.roleAdmin` from `envs/pre-prod`), replaces `STY-265`'s
-    minimal alerts with the shared security-alert module in `pre-prod` and `prod`, and
-    replaces standing job-start rights with tiered, Resource Manager tag-conditioned PAM
-    entitlements (auto-approved solo-operator JIT until `prod` handover in `STY-122`).
-  - **`STY-269`** (after all four) proves the first real Google sign-in on a temporary test
-    tenant, then resets `pre-prod` and retires the clean backup, reset role/entitlement and
-    standing `projectIamAdmin` (into PAM) ahead of `STY-122`. Formal Phase 1 DPIA sign-off
-    (`CHO-149`) gates `prod` go-live (`STY-122`), not `pre-prod`'s temporary test tenant.
+    `projectIamAdmin` and `iam.roleAdmin` from `envs/pre-prod`), extends `STY-312`'s
+    `security-alerts` module in `pre-prod` and `prod`, and replaces standing job-start and
+    apply rights with tiered, Resource Manager tag-conditioned PAM entitlements
+    (auto-approved solo-operator JIT until `prod` handover in `STY-122`).
+  - **`STY-314`** pins Google's static OIDC endpoints in code and routes `roadmaps`
+    (editor) over `ALL_TRAFFIC` + `private.googleapis.com` (`199.36.153.8/30`, zero Cloud
+    NAT, zero `0.0.0.0/0` route), proven live with a bogus OAuth code (`invalid_grant`)
+    rather than a real sign-in.
+  - **`STY-313`** (closing gate immediately before `STY-269`; owner runs rolling `CHO-147`
+    captures starting ahead of `2027-01-22`/`2027-01-23` without waiting on code) completes
+    host re-qualification, post-revocation inventory diff, isolated-host
+    `google-client-secret` rotation, continuous cross-scope + all-principal `audit-logs`
+    reconciliation and platform-team ancestor confirmation.
+  - **`STY-269`** (after all of the above) proves the first real Google sign-in on a
+    temporary test tenant, then resets `pre-prod` (re-applying `backup_configuration`) and
+    retires the clean backup, reset role/entitlement and standing `projectIamAdmin` (into
+    PAM) ahead of `STY-122`. Formal Phase 1 DPIA sign-off (`CHO-149`) gates `prod` go-live
+    (`STY-122`), not `pre-prod`'s temporary test tenant.
 - **`STY-260`, `STY-270`, `STY-309`, `STY-261` and `STY-310` bring `pre-prod` platform
   jobs, Python wrapper, custom roles/log view, live CLI/reset proof and `prod` invocation
   decision forward**:
@@ -720,8 +758,9 @@ flowchart LR
     Cloud Run invocation / IAP path and executes the deferred anonymous public-read, live
     Cloud CDN `200` cache-hit / `?x=1`/`?x=2` normalisation, >5-minute TTL wipe and
     `STY-258` D10 raw-path proofs, gating `STY-121`'s `prod` application stack, `STY-122`
-    and `EPC-028` without blocking any `pre-prod` editor work (`STY-261`, `STY-265`–`STY-269`)
-    or `prod`'s initial bootstrap controls (`STY-265`, `STY-268`).
+    and `EPC-028` without blocking any `pre-prod` editor work (`STY-261`, `STY-312`,
+    `STY-265`–`STY-269`, `STY-313`, `STY-314`) or `prod`'s initial bootstrap controls
+    (`STY-312`, `STY-268`).
 - **`STY-122` before real data in `prod` and production cut-over**: carries cross-epic hard
   dependencies on `STY-104`, `STY-263` and `STY-259`
   ([EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform operator
@@ -744,7 +783,7 @@ flowchart LR
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - **`CHO-147` standalone** (no hard prerequisite): adds a strictly
   read-only operator audit-log review script under `infra/scripts/` so independent
-  cross-scope reviews (`STY-121` D15 ahead of `STY-265`/`STY-269` — capturing `STY-264`'s
+  cross-scope reviews (`STY-121` D15 ahead of `STY-313`/`STY-269` — capturing `STY-264`'s
   window by `2027-01-22` — plus future manual or break-glass sessions) can be run
   repeatably from a clean host without hand-assembled `gcloud logging read` filters.
 - **`CHO-148` before `STY-268`**: emits allow-listed

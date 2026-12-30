@@ -7,16 +7,24 @@ header shrank from 203 px to 105 px on desktop (1280 px), from 236 px to 109 px
 on a 375 px phone and from 312 px to 147 px at 320 px in Welsh.
 
 - Run key: `2026-12-30-review-changes-header`
-- Captured at (UTC): 2026-12-30 20:00
+- Captured at (UTC): 2026-12-30 20:01
 - Started / stopped (UTC): 2026-12-30 11:39 to 2026-12-30 19:53, roughly 494
   minutes (8 hours 14 minutes) from orchestration start to the sixth merge,
   including CI waits and one CI fix cycle. Excludes the UX analysis, sizing
   review and writing this report.
-- Workflow revision: started on `4e9ef8ee2` (#916, #917). During the run,
-  unrelated PRs moved `main` through `97624fd9b` (#915), `2a0eb7b1b` (#914),
-  `1982140f9` (#920), `abb5086a4` (#913, EPC-033 planning docs, which added
-  `STY-308` D2 and `STY-306` D5), `bf6b5c55d` (#922, model lanes), `50451063b`
-  (#927) and `56b81165b` (#928).
+- Workflow revision: started on `4e9ef8ee2` (#916, #917). One mid-run merge
+  changed this run's workflow instructions: `bf6b5c55d` (#922, merged during
+  `STY-306`) updated `.agents/lanes.md` to make Claude Opus 5.6 high the
+  default delivery model, Codex the default Correctness reviewer B provider,
+  and Gemini Neon high (from xhigh) the default PR fix worker. Opus delivery
+  and Codex Astra reviewer B were therefore owner overrides on the first five
+  stories and matched the new defaults on `STY-306`; running the PR #930 fix
+  worker on Claude Opus 5.6 high departed from `.agents/lanes.md` under both
+  revisions on the owner's explicit run brief ("all delivery work, including
+  fixes"). Other merges to `main` during the run were `97624fd9b` (#915),
+  `2a0eb7b1b` (#914), `1982140f9` (#920), `abb5086a4` (#913, EPC-033 planning
+  docs, which added `STY-308` D2 and `STY-306` D5), `50451063b` (#927) and
+  `56b81165b` (#928).
 - Scope and policy: six sequential stories (`STY-304`, `STY-305`, `STY-303`,
   `STY-307`, `STY-308`, `STY-306`), each as its own PR against `main`, starting
   each only after the previous PR merged. Orchestrator on Gemini Neon high
@@ -186,8 +194,9 @@ API requests or stored data.
 - Models: delivery Claude Opus 5.6 high; Correctness A and Quality Claude Opus
   5.6 high; Correctness B, final fresh pass and recheck Codex Astra high; Bloat
   Gemini Neon high. No separate PR fix worker.
-- Timing: delivery ~126 min (15:49–17:55), CI ~7 min (17:55–18:02), total ~133
-  min; sub-stage split unknown.
+- Timing: delivery ~126 min (15:49–17:55), CI ~9 min (17:52–18:01, overlapping
+  delivery handback by ~3 min), total ~133 min; internal delivery sub-stage
+  split unknown.
 - Reviews: 9 distinct reviewer tasks — Correctness A (2), Correctness B (2),
   Quality (2), Bloat (1), final fresh Correctness pass on Codex Astra (1),
   recheck of that pass on Codex Astra (1). Reported accepted findings by lane
@@ -251,62 +260,101 @@ API requests or stored data.
 
 ## Learnings and next evaluation
 
-- **Leaving E2E to CI paid off on 5 of 6 stories, with one clear failure mode**:
-  five PRs (`#918`, `#919`, `#921`, `#924`, `#925`) passed all 12 CI checks on
-  the first push in 7–10 minutes each. The sole CI escape (`#930`, STY-306)
-  happened when a delivery agent knowingly accepted a 375 px truncation trade-off
-  without running the existing API E2E suite that explicitly forbade it
-  (`STY-294` S2). That is a single-run observation, not enough to reverse the
-  CI-only E2E policy, but worth keeping in mind: when a delivery accepts a
-  visible layout trade-off at 375 px, grepping existing E2E assertions for that
-  control (`Jump to`, `History`, `sticky`) before opening the PR is cheap.
-- **`pnpm verify:gate --skip-e2e` vs full-stack spec edits**: in three of the
-  six stories (`STY-305`, `STY-303`, `STY-306`), editing a full-stack Playwright
-  spec caused `verify:gate --skip-e2e` to still plan the full-stack E2E and
-  container stages, forcing each agent to run the remaining stages by hand.
-  Three independent hits in one run is moderate evidence for checking whether
-  `--skip-e2e` should also skip full-stack E2E when only spec files (not
-  sign-in, migrations or containers) change, or whether `validation-slim.md`
-  should state that explicitly.
+### Comparison with comparable runs
+
+| Measure                        | This run (6 items) | [EPC-032 comparing versions, 2026-12-28](2026-12-28-epc-032-comparing-versions-and-item-history.md) (11 items) |
+| ------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Median item time (min)         | ~75.5              | 67.2                                                                                                           |
+| Reviewer tasks per item (mean) | 8.0 (48 total)     | 8.5 (94 total)                                                                                                 |
+| PRs green on the first CI run  | 5 of 6             | 10 of 11                                                                                                       |
+| Items with a CI escape         | 1                  | 1                                                                                                              |
+| Interventions to unblock       | 0                  | 0 (4 policy directives)                                                                                        |
+
+This answers the first half of the [28 December comparison](2026-12-28-epc-032-comparing-versions-and-item-history.md#next-comparison):
+with E2E left to CI, first-push CI passes were **5 of 6** (against 10 of 11;
+15 of 17 combined) and mean reviewer tasks fell to **8.0** (48 / 6, against
+8.5). The relay half of that comparison did not apply because this run used
+hub-and-spoke launches rather than sequential relay handoffs.
+
+### What helped or caused avoidable cost
+
+- **Leaving E2E to CI paid off on 5 of 6 stories, with a recurring escape
+  shape (moderate evidence across two runs)**: five PRs (`#918`, `#919`,
+  `#921`, `#924`, `#925`) passed all 12 CI checks on the first push in about
+  9–10.5 minutes each. Across this run and the 28 December run, 2 of 17 PRs
+  escaped to CI (`STY-282` #890 and `STY-306` #930). Here, `STY-306`'s escape
+  happened when the delivery agent knowingly accepted a 375 px truncation
+  trade-off without running the existing API E2E suite that forbade it
+  (`STY-294` S2). Grepping existing E2E assertions for a control whenever a
+  delivery accepts a visible layout trade-off is cheap and directly targets
+  this failure mode.
+- **`pnpm verify:gate --skip-e2e` vs full-stack test/fixture edits (moderate
+  evidence across two runs)**: in three of the six stories (`STY-305` spec
+  only; `STY-303` and `STY-306` specs and fixtures), editing full-stack
+  Playwright files matched `scripts/ci/verify-gate.sh`'s `real_stack` rule so
+  `verify:gate --skip-e2e` still planned the full-stack E2E and container
+  stages, forcing each agent to run the remaining stages by hand. Combined with
+  the six `real_stack` hits reported in the 28 December run (which noted the
+  rule was intentional and deferred reconsidering its scope), nine deliveries
+  across two runs have hit this friction.
 - **Splitting the header layout into three deliveries worked**: `STY-303` (61
   min), `STY-307` (90 min) and `STY-308` (133 min) kept each diff focused
   enough for reviewers to catch deep focus-handover and resize bugs (including
   6+ P1s in `STY-308` and two E2E faults in `STY-303`) while shipping all three
   green on first CI pass.
-- **Codex Astra high in Correctness B and final passes**: 48 distinct reviewer
-  tasks ran across the queue with zero provider failures, usage limits or
-  fallbacks. Codex Astra caught high-value faults in every story (including the
-  Sheets E2E P1 on the PR #930 fix).
-- **Host contention tip carried via briefs**: `STY-305` and `STY-303` both hit
-  `repo:test` / `editor:test` timeouts when running suites beside parallel
-  builds or reviewers. Adding a one-line warning in the briefs for `STY-307`,
-  `STY-308` and `STY-306` coincided with zero overload timeouts on the last
-  three stories (weak-to-moderate evidence; one host).
-- **Orchestration structure (`orchestrate-slim` hub-and-spoke vs relay)**:
-  raised by the owner mid-run. Hub-and-spoke (one Gemini Neon high orchestrator
-  owning the handoff and launching fresh Opus 5.6 high delivery threads with
-  `notifyOnCompletion: true`) completed all six deliveries and one CI fix with
-  zero orchestrator compactions and zero missed wakes. However,
-  `orchestrate-slim` can also be read as requesting a fresh Neon High
-  orchestrator per item that delegates delivery to a child. Worth clarifying
-  which model is intended if `orchestrate-slim` is next revised.
+- **Codex Astra high ran 19 of the 48 reviewer tasks with zero provider
+  exhaustion (strong evidence across two runs)**: across this run (48 total
+  reviewer tasks across all lanes, 19 on Codex Astra high) and the 28 December
+  run (94 total reviewer tasks), routing Correctness B and final fresh passes
+  to Codex Astra completed with zero provider failures, usage limits or
+  fallbacks, catching high-value faults in every story (including the Sheets
+  E2E P1 on the PR #930 fix).
+- **Host contention tip carried via briefs (weak evidence)**: `STY-305` and
+  `STY-303` both hit `repo:test` / `editor:test` timeouts when running suites
+  beside parallel builds or reviewers. Adding a one-line warning in the briefs
+  for `STY-307`, `STY-308` and `STY-306` coincided with no concurrent-suite
+  overload failures on those three stories, though `STY-307`'s first gate run
+  still hit a command timeout where host load was not ruled out.
+- **Departure from `orchestrate-slim`'s wording (hub-and-spoke vs relay)**:
+  `orchestrate-slim` says it "requests a fresh top-level thread per item. In
+  each, delegate delivery to a fresh agent". This run departed from that
+  wording by keeping one Gemini Neon high orchestrator owning the handoff and
+  launching each Claude Opus 5.6 high delivery agent directly as that item's
+  top-level thread with `notifyOnCompletion: true`, which the owner questioned
+  mid-run. Operationally, hub-and-spoke completed all six deliveries and one CI
+  fix with zero orchestrator compactions and zero missed wakes. This reinforces
+  the 28 December run's recommendation to clarify in `orchestrate-slim` when
+  hub-and-spoke vs sequential relay is intended.
 - **Monitoring concurrent `main` PRs**: checking PR #913 before each item
   caught its mid-run merge (`abb5086a4`) right before `STY-308` and `STY-306`,
   allowing both briefs to incorporate its new `STY-308` D2 and `STY-306` D5
   decisions cleanly.
-- **Follow-up work**:
-  - `DEF-090` (`Needs triage`, filed by `STY-307`): pre-existing scroll-during-resize
-    race; delivery agent recommends closing as accepted.
-  - `DEF-089` (separate, remains open): pinned height ceiling across both apps.
-  - `STY-191` (`EPC-033`): when removing a Viewer's **Refresh** button, update
-    focus handover per `STY-306`'s Delivery section.
-  - Fluent Welsh review under ADR-008: _Newidiadau i'w cyhoeddi_ (`STY-304`),
-    _Golwg_ and _Darllen yn llawn_ (`STY-307` / `STY-308`), _Rheoli_ (`STY-306`).
-- **Next comparison**: on the next multi-story UI queue with E2E left to CI,
-  check whether grepping existing E2E specs for any intentionally accepted
-  layout trade-off keeps first-push CI pass rate at 100%, and whether fixing or
-  clarifying `verify:gate --skip-e2e` on spec-only full-stack changes removes
-  manual per-stage runs.
+
+### Follow-up work
+
+- `DEF-090` (`Needs triage`, filed by `STY-307`): pre-existing
+  scroll-during-resize race; delivery agent recommends closing as accepted.
+- `DEF-089` (separate, remains open): pinned height ceiling across both apps.
+- `STY-191` (`EPC-033`): when removing a Viewer's **Refresh** button, update
+  focus handover per `STY-306`'s Delivery section.
+- Fluent Welsh review under ADR-008: _Newidiadau i'w cyhoeddi_ (`STY-304`),
+  _Golwg_ and _Darllen yn llawn_ (`STY-307` / `STY-308`), _Rheoli_ (`STY-306`).
+- **Candidate workflow / tooling improvements (no backlog records created in
+  this report PR; deferred to owner triage or `retro-slim`, carrying forward
+  the 28 December candidates):**
+  1. Clarify hub-and-spoke vs sequential relay in `orchestrate-slim` (including
+     whether a single orchestrator may launch delivery threads directly).
+  2. Revisit `scripts/ci/verify-gate.sh`'s `real_stack` scope under
+     `pnpm verify:gate --skip-e2e` for test- and fixture-only full-stack edits,
+     or state the current rule explicitly in `validation-slim.md`.
+
+### Next comparison
+
+On the next multi-story UI queue with E2E left to CI, check whether grepping
+existing E2E specs for any intentionally accepted layout trade-off raises the
+first-push CI pass rate from 5/6 (15/17 across the last two runs) to 100%, and
+whether fixing or clarifying `verify:gate --skip-e2e` on full-stack test and
+fixture edits removes manual per-stage runs. No policy change is implied.
 
 ### Relevant observations
 

@@ -34,6 +34,9 @@ introduced by DEF-087 after the original walkthrough.
   a publication, **Review draft** opens the full saved version.
 - After saving, offer review of that exact save. Keep the separate combined
   **Save and publish…** choice and its warning.
+- [The top of Review changes](review-changes-header-ux-analysis.md#settled-design) sets the
+  order of the controls and what stays on screen. It renames **Full draft** to **Latest
+  draft** and has the confirmation repeat the briefing's summary (STY-303, STY-304).
 - Navigation uses underlined links and visible keyboard focus. Opening a panel
   or confirmation and carrying out an action use buttons.
 

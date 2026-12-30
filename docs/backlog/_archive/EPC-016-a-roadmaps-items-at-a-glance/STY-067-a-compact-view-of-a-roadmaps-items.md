@@ -211,6 +211,8 @@ and in Cymraeg, at each width of S13. The rest hold as component tests.
   is accepted, over a shorter Welsh "Ychwanegu eitem" or the switch in More (design E).
 - **D16** (owner, 2026-11-18, STY-069 D1): a press on a row's line, but Move and Edit,
   also opens and closes it, beside the chevron S6 names. Adds STY-069 S1, S2.
+- **D17** (owner, 2026-12-30, recorded as `STY-306` D2): once the header pins, a Viewer chooses the view from a
+  switch beside **Refresh**, with no **More** menu.
 
 ## Starting point
 

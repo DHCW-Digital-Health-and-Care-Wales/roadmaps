@@ -21,7 +21,7 @@ import {
   findRefusal,
   main,
   openConflictReview,
-  openMore,
+  openManage,
   openProductDetails,
   publish,
   refreshRoadmap,
@@ -131,7 +131,7 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
         main().queryByRole("button", { name: "Add an item" }) !== null,
       ).toBe(add)
       expect(main().queryByText(READ_ONLY_NOTE) !== null).toBe(note)
-      const menu = await openMore(user)
+      const menu = await openManage(user)
       expect(
         within(menu)
           .getAllByRole("menuitem")
@@ -140,12 +140,12 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
     },
   )
 
-  it("has Refresh in place of More when the member may neither change nor publish it, and Refresh reads it again (S2, D3)", async () => {
+  it("has Refresh in place of Manage when the member may neither change nor publish it, and Refresh reads it again (S2, D3)", async () => {
     const { user, repository } = await renderPage(VIEWER)
     await main().findByRole("heading", { level: 3, name: "First now" })
     const reads = vi.spyOn(repository, "listRoadmapItems")
 
-    expect(main().queryByRole("button", { name: "More" })).toBeNull()
+    expect(main().queryByRole("button", { name: "Manage" })).toBeNull()
     await user.click(main().getByRole("button", { name: "Refresh" }))
 
     await waitFor(() => {

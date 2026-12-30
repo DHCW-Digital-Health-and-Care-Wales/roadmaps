@@ -18,7 +18,7 @@ type RefetchRoadmapOutcome = Awaited<ReturnType<RefetchRoadmap>>
 
 /**
  * Shared branching for a refreshed roadmap read across `3R3` reconnect rechecks,
- * `More -> Unpublish roadmap` pre-confirm refreshes, and `403` private-edit rights
+ * `Manage -> Unpublish roadmap` pre-confirm refreshes, and `403` private-edit rights
  * rechecks (`STY-218` D4, D5, D7).
  */
 export function settleRefreshedRoadmap(

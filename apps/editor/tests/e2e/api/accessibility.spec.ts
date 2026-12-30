@@ -565,10 +565,10 @@ for (const theme of THEMES) {
       await expect(
         main.getByText("Assigned leads: Carys Evans (you) and Gareth Davies"),
       ).toBeVisible()
-      const more = await openMenu(
-        main.getByRole("button", { name: "More", exact: true }),
+      const manage = await openMenu(
+        main.getByRole("button", { name: "Manage", exact: true }),
       )
-      await more.getByRole("menuitem", { name: "Assigned leads (2)" }).click()
+      await manage.getByRole("menuitem", { name: "Assigned leads (2)" }).click()
       const panel = page.getByRole("dialog", { name: "Assigned leads" })
       await expect(
         panel.getByText("Every product lead is already assigned."),
@@ -1068,10 +1068,12 @@ for (const theme of THEMES) {
       const main = page.getByRole("main")
       const dialog = page.getByRole("dialog")
 
-      const more = await openMenu(
-        main.getByRole("button", { name: "More", exact: true }),
+      const manage = await openMenu(
+        main.getByRole("button", { name: "Manage", exact: true }),
       )
-      await more.getByRole("menuitem", { name: "Edit product details" }).click()
+      await manage
+        .getByRole("menuitem", { name: "Edit product details" })
+        .click()
       await expect(
         dialog.getByRole("combobox", { name: "Category" }),
       ).toHaveAccessibleDescription(/^This category is retired\./)
@@ -1120,7 +1122,7 @@ for (const theme of THEMES) {
       api.withPrivateScratch("nhs-wales-app")
       api.failScratchRead("national-data-resource")
 
-      // 1. 3A2 draft header with private edits overlaid (STY-249 S1) and Review changes, plus More -> Unpublish roadmap (2B5).
+      // 1. 3A2 draft header with private edits overlaid (STY-249 S1) and Review changes, plus Manage -> Unpublish roadmap (2B5).
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       const main = page.getByRole("main")
       await expect(
@@ -1136,10 +1138,10 @@ for (const theme of THEMES) {
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
-      const more = await openMenu(
-        main.getByRole("button", { name: "More", exact: true }),
+      const manage = await openMenu(
+        main.getByRole("button", { name: "Manage", exact: true }),
       )
-      await more.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
+      await manage.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
       const unpublishDialog = page.getByRole("dialog", {
         name: "Unpublish NHS Wales App?",
       })

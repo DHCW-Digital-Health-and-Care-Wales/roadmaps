@@ -29,11 +29,11 @@ const PHONE = { width: 375, height: 812 }
 const COPY = {
   en: {
     jumpTo: "Jump to",
-    more: "More",
+    manage: "Manage",
   },
   cy: {
     jumpTo: "Neidio i",
-    more: "Mwy",
+    manage: "Rheoli",
   },
 } as const satisfies Record<Language, Record<string, string>>
 
@@ -274,12 +274,12 @@ for (const { width, language, placement, publish } of [
       )
     }
     const shown = await shownInStuckRow(page)
-    // Once stuck, More holds it (STY-059 D7).
+    // Once stuck, Manage holds it (STY-059 D7).
     const names = await Promise.all(shown.map((button) => button.innerText()))
-    expect(names).toContain(COPY[language].more)
+    expect(names).toContain(COPY[language].manage)
     expect(names).not.toContain(publish)
     await row
-      .getByRole("button", { name: COPY[language].more, exact: true })
+      .getByRole("button", { name: COPY[language].manage, exact: true })
       .click()
     await expect(
       page.getByRole("menu").getByRole("menuitem", { name: publish }),

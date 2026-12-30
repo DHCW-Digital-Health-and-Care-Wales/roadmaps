@@ -19,7 +19,7 @@ export interface RoadmapEdit {
 /**
  * The roadmap dialog of a roadmap's page, opened on its product details (STY-043),
  * which the page holds, since two controls open it: Edit in the open details, and
- * "Edit product details" in More (STY-065 S5). Done keeps the edits pending, made from
+ * "Edit product details" in Manage (STY-065 S5). Done keeps the edits pending, made from
  * the roadmap as read and as shown when the dialog opened: a co-lead's change read
  * while it is open never changes what Done keeps.
  */

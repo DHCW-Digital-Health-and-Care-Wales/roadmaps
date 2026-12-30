@@ -461,8 +461,8 @@ export const en = {
     assignedRoadmaps: {
       title: "Assigned roadmaps",
       titleCount: "Assigned roadmaps ({{total, number}})",
-      /** With one or more: the leads are changed from a roadmap's More menu. */
-      hint: "To add a co-lead or unassign yourself, open a roadmap and choose Assigned leads from its More menu, or ask an admin.",
+      /** With one or more: the leads are changed from a roadmap's Manage menu. */
+      hint: "To add a co-lead or unassign yourself, open a roadmap and choose Assigned leads from its Manage menu, or ask an admin.",
       /** With none, to a member who may add a roadmap. */
       noneHintAdd:
         "Ask an admin or an assigned lead to add you to a roadmap, or add one from the roadmap list.",
@@ -810,9 +810,12 @@ export const en = {
     /** API mode's, as the list is the organisation's (STY-170 D5). */
     titleApi: "Roadmaps",
     refresh: "Refresh",
-    /** A roadmap's menu of its less frequent actions, in its header (STY-052 D6). */
-    more: "More",
-    /** In More: opens the roadmap dialog, as Edit in "Product details" does (STY-065 S5). */
+    /**
+     * A roadmap's menu, in its header, for a member who may change something about it
+     * (STY-306).
+     */
+    manage: "Manage",
+    /** In Manage: opens the roadmap dialog, as Edit in "Product details" does (STY-065 S5). */
     editDetails: "Edit product details",
     loading: "Loading roadmaps…",
     count_zero: "No roadmaps",
@@ -1533,9 +1536,9 @@ export const en = {
       you: "{{name}} (you)",
       /** The name of the block under the facts. */
       group: "Assigned leads",
-      /** More's item, before the leads are read. */
+      /** Manage's item, before the leads are read. */
       menu: "Assigned leads",
-      /** More's item, once they are. */
+      /** Manage's item, once they are. */
       menuCount: "Assigned leads ({{total, number}})",
       loadFailed: "Couldn't load the assigned leads",
       /**
@@ -2600,7 +2603,7 @@ export const en = {
         failedTitle: "Couldn't publish this version",
       },
     },
-    /** API-mode unpublish confirmation and notices via More -> Unpublish roadmap (STY-218 S3, S7, D5, D7). */
+    /** API-mode unpublish confirmation and notices via Manage -> Unpublish roadmap (STY-218 S3, S7, D5, D7). */
     unpublishRoadmap: {
       currentlyPublished: "Currently published",
       publishedOn: "Published on {{date}}",

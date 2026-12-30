@@ -10,12 +10,14 @@ import { leaveUnsyncedEdit } from "./fixtures/unsynced-edit"
 // Unassign myself question (with and without private edits), in Cymraeg, whose copy is
 // the longer, fit 375px with no sideways scroll. What they show is held by the page tests.
 
-/** Opens the panel from More, in Welsh. */
+/** Opens the panel from Manage, in Welsh. */
 async function openWelshPanel(page: Page): Promise<Locator> {
-  const more = await openMenu(
-    page.getByRole("main").getByRole("button", { name: "Mwy", exact: true }),
+  const manage = await openMenu(
+    page.getByRole("main").getByRole("button", { name: "Rheoli", exact: true }),
   )
-  await more.getByRole("menuitem", { name: "Arweinwyr penodedig (2)" }).click()
+  await manage
+    .getByRole("menuitem", { name: "Arweinwyr penodedig (2)" })
+    .click()
   return page.getByRole("dialog", { name: "Arweinwyr penodedig" })
 }
 

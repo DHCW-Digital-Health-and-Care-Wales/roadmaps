@@ -22,10 +22,10 @@ import {
 } from "../testing/leads-page"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
-  chooseFromMore,
+  chooseFromManage,
   main,
-  moreButton,
-  openMore,
+  manageButton,
+  openManage,
 } from "../testing/roadmap-page"
 
 // STY-168 S2: the `Assigned leads` side panel on a roadmap's page (D4, D6, D7, D9, D10).
@@ -34,7 +34,7 @@ type User = Awaited<ReturnType<typeof renderLeadsPage>>["user"]
 
 async function openPanel(user: User) {
   await findLeadsLine(/^Assigned leads:/)
-  await chooseFromMore(user, /^Assigned leads \(\d+\)$/)
+  await chooseFromManage(user, /^Assigned leads \(\d+\)$/)
   return screen.findByRole("dialog", { name: "Assigned leads" })
 }
 
@@ -68,7 +68,7 @@ function confirmQuestion() {
 }
 
 describe("An Admin managing a roadmap's leads", () => {
-  it("opens them from More, reading them again, and assigns an eligible member from a neutral choice", async () => {
+  it("opens them from Manage, reading them again, and assigns an eligible member from a neutral choice", async () => {
     const reread = heldRead()
     const { user, listAssignments, assignLead } = await renderLeadsPage({
       permissions: ADMIN,
@@ -314,7 +314,7 @@ describe("An Admin managing a roadmap's leads", () => {
     })
     await main().findByText("Couldn't load the assigned leads")
 
-    await chooseFromMore(user, /^Assigned leads/)
+    await chooseFromManage(user, /^Assigned leads/)
     const panel = await screen.findByRole("dialog", { name: "Assigned leads" })
 
     expect(
@@ -431,7 +431,7 @@ describe("An Admin managing a roadmap's leads", () => {
     await findLeadsLine("Assigned leads: Carys Evans")
 
     // The panel's own read again finds it so.
-    await chooseFromMore(user, "Assigned leads (1)")
+    await chooseFromManage(user, "Assigned leads (1)")
 
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull()
@@ -439,13 +439,13 @@ describe("An Admin managing a roadmap's leads", () => {
     expect(
       authClient.mode === "api" && authClient.refreshSession,
     ).toHaveBeenCalled()
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
     ).toBeNull()
   })
 
-  it("closes with Escape, returning focus to More", async () => {
+  it("closes with Escape, returning focus to Manage", async () => {
     const { user } = await renderLeadsPage({
       permissions: ADMIN,
       answers: [assignmentsOf([CARYS], [CARYS])],
@@ -458,7 +458,7 @@ describe("An Admin managing a roadmap's leads", () => {
     await user.keyboard("{Escape}")
 
     await waitFor(() => {
-      expect(moreButton()).toHaveFocus()
+      expect(manageButton()).toHaveFocus()
     })
   })
 
@@ -727,7 +727,7 @@ describe("A lead managing the roadmap they lead", () => {
     expect(screen.queryByRole("dialog", { name: "Assigned leads" })).toBeNull()
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
     await waitFor(() => {
-      expect(moreButton()).toHaveFocus()
+      expect(manageButton()).toHaveFocus()
     })
   })
 
@@ -737,7 +737,7 @@ describe("A lead managing the roadmap they lead", () => {
       answers: [assignmentsOf([YOU, CARYS], [YOU, CARYS])],
     })
     await findLeadsLine(/^Arweinwyr penodedig:/)
-    await user.click(main().getByRole("button", { name: "Mwy" }))
+    await user.click(main().getByRole("button", { name: "Rheoli" }))
     const menu = await screen.findByRole("menu")
     await user.click(
       within(menu).getByRole("menuitem", { name: "Arweinwyr penodedig (2)" }),
@@ -774,7 +774,7 @@ describe("Who has no way to manage the leads (S2)", () => {
       })
       await findLeadsLine(/^View only/)
 
-      expect(main().queryByRole("button", { name: "More" })).toBeNull()
+      expect(main().queryByRole("button", { name: "Manage" })).toBeNull()
       expect(
         within(
           main().getByRole("group", { name: "Assigned leads" }),

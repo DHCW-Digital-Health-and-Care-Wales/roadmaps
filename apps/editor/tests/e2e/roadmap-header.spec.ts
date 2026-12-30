@@ -4,7 +4,7 @@ import { boxesOf, boxOf, scrollsSideways } from "./fixtures/layout"
 import type { Language } from "./fixtures/look"
 import {
   jumpTo,
-  moreButton,
+  manageButton,
   openLongRoadmap,
   placementLinks,
 } from "./fixtures/roadmap-page"
@@ -15,12 +15,12 @@ import {
 import { expect, test } from "./fixtures/test"
 
 /**
- * STY-065: a roadmap's page opens on three rows: the title with Add an item and More,
+ * STY-065: a roadmap's page opens on three rows: the title with Add an item and Manage,
  * one line of facts ending in "Product details", then the jump control; a roadmap not
  * published adds one notice with Publish roadmap under the facts. From 768px Add an item
- * and More end the title's row, the facts clear of them, the placement links are the
+ * and Manage end the title's row, the facts clear of them, the placement links are the
  * jump control, and the switch of views (STY-067 S1) ends the first section's heading
- * row; narrower, More is "…" at the end of the title's row and Add an item shares a row
+ * row; narrower, Manage ends the title's row and Add an item shares a row
  * with "Jump to" and "Compact view" (STY-067 S2).
  */
 
@@ -47,7 +47,7 @@ const COPY = {
   en: {
     edit: "Edit Product details",
     addItem: "Add an item",
-    more: "More",
+    manage: "Manage",
     view: "View",
     cards: "Cards",
     compact: "Compact",
@@ -59,7 +59,7 @@ const COPY = {
   cy: {
     edit: "Golygu Manylion y cynnyrch",
     addItem: "Ychwanegu eitem",
-    more: "Mwy",
+    manage: "Rheoli",
     view: "Golwg",
     cards: "Cardiau",
     compact: "Cryno",
@@ -118,13 +118,13 @@ for (const [device, width] of WIDTHS) {
     // The title's row: the heading with the tags that may follow it.
     const titleRow = await boxOf(heading.locator(".."))
     const add = await boxOf(button(copy.addItem))
-    const more = await boxOf(button(copy.more))
+    const manage = await boxOf(button(copy.manage))
     const facts = await boxOf(roadmapFacts(page))
 
-    // Row 1: More ends the title's row at every width; from 768px Add an item is
+    // Row 1: Manage ends the title's row at every width; from 768px Add an item is
     // beside it, narrower it is under the facts.
-    expect(more.y).toBeGreaterThanOrEqual(titleRow.y - 0.5)
-    expect(more.y).toBeLessThan(titleRow.bottom)
+    expect(manage.y).toBeGreaterThanOrEqual(titleRow.y - 0.5)
+    expect(manage.y).toBeLessThan(titleRow.bottom)
     // Row 2: the facts, under the title.
     expect(facts.y).toBeGreaterThanOrEqual(title.bottom)
     // No Edit button, tag or Publish row among them.
@@ -135,16 +135,16 @@ for (const [device, width] of WIDTHS) {
     ).toHaveCount(0)
 
     if (tablet) {
-      // Add an item and More end the title's row, and the facts start under them.
+      // Add an item and Manage end the title's row, and the facts start under them.
       await expect(
         page
           .locator("[data-slot=sticky-header]")
           .getByRole("group", { name: copy.view }),
       ).toHaveCount(0)
-      expect(facts.y).toBeGreaterThanOrEqual(more.bottom)
+      expect(facts.y).toBeGreaterThanOrEqual(manage.bottom)
       expect(add.y).toBeGreaterThanOrEqual(titleRow.y - 0.5)
       expect(add.y).toBeLessThan(titleRow.bottom)
-      expect(more.x).toBeGreaterThan(add.right)
+      expect(manage.x).toBeGreaterThan(add.right)
       // The placement links, the only jump control, under the facts.
       const links = placementLinks(page)
       await expect(links).toBeVisible()
@@ -152,8 +152,8 @@ for (const [device, width] of WIDTHS) {
       expect((await boxOf(links)).y).toBeGreaterThanOrEqual(facts.bottom)
       await expect(links.getByRole("link")).toHaveCount(6)
     } else {
-      // "…" icon alone, named More, at the end of the title's row (CHO-110).
-      await expect(button(copy.more).locator("svg")).toHaveCount(1)
+      // The word, never an icon alone (STY-306 S1).
+      expect(manage.width).toBeGreaterThan(70)
       // Add an item, Jump to and Compact view share a row under the facts, Compact
       // view at its end (STY-067 S2).
       const jump = await boxOf(jumpTo(page))
@@ -262,12 +262,12 @@ for (const [device, width] of WIDTHS) {
     const heading = main.getByRole("heading", { level: 1 })
 
     if (width >= 768) {
-      // Add an item, More, Product details, Publish roadmap, the placement links, then
+      // Add an item, Manage, Product details, Publish roadmap, the placement links, then
       // the switch, ending the first section's heading row (STY-067 S13).
       const links = placementLinks(page).getByRole("link")
       await expectTabOrder(page, heading, [
         button(copy.addItem),
-        button(copy.more),
+        button(copy.manage),
         productDetailsDisclosure(page),
         button(copy.publish),
         ...Array.from({ length: 6 }, (_, at) => links.nth(at)),
@@ -275,12 +275,12 @@ for (const [device, width] of WIDTHS) {
         button(copy.compact),
       ])
     } else {
-      // Where More is drawn beside the title, it is reached after Add an item.
+      // Where Manage is drawn beside the title, it is reached after Add an item.
       await expectTabOrder(page, heading, [
         productDetailsDisclosure(page),
         button(copy.publish),
         button(copy.addItem),
-        button(copy.more),
+        button(copy.manage),
         jumpTo(page),
         button(copy.compactView),
       ])
@@ -304,7 +304,7 @@ for (const [tab, width] of WELSH_RUNS) {
     await expect(
       main.getByRole("button", { name: copy.addItem, exact: true }),
     ).toBeVisible()
-    await expect(moreButton(page, "cy")).toBeVisible()
+    await expect(manageButton(page, "cy")).toBeVisible()
     await expect(productDetailsDisclosure(page, "cy")).toBeVisible()
     if (tab === "ProductC") {
       await expect(
@@ -372,7 +372,7 @@ for (const [control, from, to] of [
   ["Product details", 375, 820],
   ["Add an item", 375, 820],
   ["Add an item", 820, 375],
-  ["More", 820, 375],
+  ["Manage", 820, 375],
 ] as const) {
   test(`keeps focus on ${control} as the window goes from ${String(from)}px to ${String(to)}px and the block changes its order (D8)`, async ({
     page,
@@ -420,7 +420,7 @@ test("reaches Product details by Shift+Tab from the stuck row's links, the block
   await expect(disclosure).toBeInViewport()
 })
 
-test("tabs on from the stuck row's menu button to Add an item, then More, the row staying stuck (STY-059 S7)", async ({
+test("tabs on from the stuck row's menu button to Add an item, then Manage, the row staying stuck (STY-059 S7)", async ({
   page,
   sheets,
 }) => {
@@ -443,7 +443,7 @@ test("tabs on from the stuck row's menu button to Add an item, then More, the ro
     main.getByRole("button", { name: "Add an item", exact: true }),
   ).toBeFocused()
   await page.keyboard.press("Tab")
-  await expect(moreButton(page)).toBeFocused()
+  await expect(manageButton(page)).toBeFocused()
   await expect(stuck).toBeVisible()
   expect(await page.evaluate(() => window.scrollY)).toBe(top)
 })

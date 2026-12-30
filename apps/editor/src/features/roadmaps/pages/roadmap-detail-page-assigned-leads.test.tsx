@@ -28,9 +28,9 @@ import {
   YOU,
 } from "../testing/leads-page"
 import {
-  chooseFromMore,
+  chooseFromManage,
   main,
-  openMore,
+  openManage,
   publish,
   refreshRoadmap,
 } from "../testing/roadmap-page"
@@ -133,7 +133,7 @@ describe("A roadmap's assigned leads, to a member who may change it (STY-180 S1)
   })
 })
 
-describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
+describe("Manage's Assigned leads (STY-180, STY-168 D9)", () => {
   it("offers an Admin how many lead it, and opens them (STY-168 D4)", async () => {
     const { user } = await renderLeadsPage({
       permissions: ADMIN,
@@ -141,7 +141,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
     })
     await findLeadsLine("Assigned leads: Carys Evans and Rhys Pritchard")
 
-    await chooseFromMore(user, "Assigned leads (2)")
+    await chooseFromManage(user, "Assigned leads (2)")
 
     const panel = await screen.findByRole("dialog", { name: "Assigned leads" })
     expect(
@@ -157,7 +157,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
       answers: [new Promise<never>(() => undefined)],
     })
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).getByRole("menuitem", { name: "Assigned leads" }),
     ).toBeInTheDocument()
@@ -169,7 +169,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
     })
     await findLeadsLine("Assigned leads: Alex Lead (you)")
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).getByRole("menuitem", { name: "Assigned leads (1)" }),
     ).toBeInTheDocument()
@@ -181,7 +181,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
     })
     await findLeadsLine("Assigned leads: Carys Evans")
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
     ).toBeNull()
@@ -199,7 +199,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
         authClient.mode === "api" && authClient.refreshSession,
       ).toHaveBeenCalled()
     })
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
     ).toBeNull()
@@ -237,13 +237,13 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
     expect(
       await screen.findByText("Your session has expired"),
     ).toBeInTheDocument()
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
     ).toBeNull()
   })
 
-  it("brings More to an Admin the roadmap still reads as read-only to", async () => {
+  it("brings Manage to an Admin the roadmap still reads as read-only to", async () => {
     const { user } = await renderLeadsPage({
       permissions: ADMIN,
       rights: READ_ONLY,
@@ -251,7 +251,7 @@ describe("More's Assigned leads (STY-180, STY-168 D9)", () => {
     })
     await findLeadsLine(/^View only/)
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).getByRole("menuitem", { name: "Assigned leads (1)" }),
     ).toBeInTheDocument()
@@ -295,9 +295,9 @@ describe("Why a roadmap is read-only, to a member who may not change it (STY-180
     expect(main().getByText("View only").tagName).toBe("STRONG")
     expect(main().queryByText(READ_ONLY_NOTE)).toBeNull()
     expect(main().queryByText(/Assigned leads:/)).toBeNull()
-    // Refresh stands alone: no More, so no disabled or hidden edit controls.
+    // Refresh stands alone: no Manage, so no disabled or hidden edit controls.
     expect(main().getByRole("button", { name: "Refresh" })).toBeInTheDocument()
-    expect(main().queryByRole("button", { name: "More" })).toBeNull()
+    expect(main().queryByRole("button", { name: "Manage" })).toBeNull()
   })
 
   it("names a lead with markup in their name as written", async () => {
@@ -420,7 +420,7 @@ describe("When the leads can't be read (STY-180 S5)", () => {
 })
 
 describe("Sheets mode (STY-180 S1)", () => {
-  it("shows no assigned leads, and offers none in More", async () => {
+  it("shows no assigned leads, and offers none in Manage", async () => {
     const user = userEvent.setup()
     await renderWithProviders({
       path: "/roadmaps/producta",
@@ -432,7 +432,7 @@ describe("Sheets mode (STY-180 S1)", () => {
 
     expect(main().queryByText(/Assigned leads/)).toBeNull()
     expect(main().queryByText(/View only/)).toBeNull()
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     expect(
       within(menu).queryByRole("menuitem", { name: /Assigned leads/ }),
     ).toBeNull()
@@ -493,7 +493,7 @@ describe("Access changing mid-edit (STY-181)", () => {
     {
       action: "Unpublish roadmap",
       method: "setRoadmapPublished",
-      send: chooseFromMore,
+      send: chooseFromManage,
     },
   ] as const)(
     "expires the session on a 401 from $action, and asks to reconnect on retry",

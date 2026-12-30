@@ -33,12 +33,12 @@ export interface UnpublishRoadmapDialogProps {
 }
 
 /**
- * API-mode `More -> Unpublish roadmap` confirmation dialog (`2B5`, `STY-218` S3, S7,
+ * API-mode `Manage -> Unpublish roadmap` confirmation dialog (`2B5`, `STY-218` S3, S7,
  * D5, D7): shows the currently published version when known, warns explicitly that
  * unpublishing removes whichever version is published when your request arrives (even
  * one a co-lead just substituted), confirms all saved versions and the shared draft stay
  * in the editor without falling back to an older version, focuses **Cancel** on open,
- * and restores focus to **More** (or fallback if detached) on dismissal.
+ * and restores focus to **Manage** (or fallback if detached) on dismissal.
  */
 export function UnpublishRoadmapDialog({
   state,

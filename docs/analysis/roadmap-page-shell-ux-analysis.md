@@ -40,7 +40,7 @@ later refined the sticky strip, jump links, About layout and phone pending bar._
 
 - **Pinned controls (`B`, `STY-052`)**: title row sticks at the top and pending changes pin
   in a foot bar (`Publish` / `Discard`, or `Save` when unpublished); `Publish roadmap` sits
-  visible at the top (moving into `More` when stuck on a phone); failures and publish
+  visible at the top (moving into `More`, **Manage** from STY-306, when stuck on a phone); failures and publish
   outcomes stack above or replace the foot bar (`"Changes published"` auto-clears after 8s).
 - **Conflict review (`STY-052` D12, D16–D17, D22–D23)**: opens in a dialog rather than
   in-page; once decided, goes to publish confirmation (or `"Every change is decided. Nothing

@@ -23,7 +23,7 @@ import { type Language, switchLanguage, useLanguage } from "./fixtures/look"
 import { chooseFromMenu } from "./fixtures/moved-items"
 import {
   goToList,
-  moreButton,
+  manageButton,
   openConflictReview,
   refusal,
 } from "./fixtures/roadmap-page"
@@ -174,7 +174,7 @@ test("a roadmap's detail page", async ({ page }) => {
   await expectStructure(page.getByRole("main"), "detail.aria.yml")
 })
 
-test("a roadmap's product details open, and More with its Edit product details (STY-065)", async ({
+test("a roadmap's product details open, and Manage with its Edit product details (STY-065)", async ({
   page,
 }) => {
   await page.goto("./#/roadmaps/producta")
@@ -191,8 +191,8 @@ test("a roadmap's product details open, and More with its Edit product details (
     "product-details-open.aria.yml",
   )
 
-  await moreButton(page).click()
-  await expectStructure(page.getByRole("menu"), "roadmap-more-menu.aria.yml")
+  await manageButton(page).click()
+  await expectStructure(page.getByRole("menu"), "roadmap-manage-menu.aria.yml")
 })
 
 test("a roadmap's items in the compact view, a row opened (STY-067)", async ({

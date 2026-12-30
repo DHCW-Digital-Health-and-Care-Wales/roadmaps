@@ -20,7 +20,7 @@ import {
   openEditRoadmapDialog,
 } from "../testing/roadmap-dialog"
 import {
-  chooseFromMore,
+  chooseFromManage,
   findRoadmapFacts,
   main,
   openConflictReview,
@@ -301,7 +301,7 @@ describe("Setting when a roadmap was last updated (STY-036)", () => {
     it("isn't offered on Unpublish roadmap", async () => {
       const { user } = await renderPage()
 
-      await chooseFromMore(user, "Unpublish roadmap")
+      await chooseFromManage(user, "Unpublish roadmap")
 
       await screen.findByRole("alertdialog")
       expect(tickBox()).toBeNull()

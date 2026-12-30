@@ -23,7 +23,7 @@ and `rg -in 'refresh|load latest|retry|recheck' i18n/locales/en.ts`.
 | Flow                                             | What a manual check covers                                                                                                                                    |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Roadmaps and sidebar                             | Roadmaps and assignments feed cards, filters and navigation. Account also reads assigned roadmaps.                                                            |
-| Open roadmap                                     | Header or More checks the list and items, then private edits for an editor. Leads and reference choices have separate reads.                                  |
+| Open roadmap                                     | Header or Manage checks the list and items, then private edits for an editor. Leads and reference choices have separate reads.                                |
 | Families, categories and organisations           | Four reads including roadmaps. Usage checks and tag choices have separate lifetimes.                                                                          |
 | Members                                          | Active directory, role and invitation queries plus member roadmaps. Some outcomes still instruct a page refresh.                                              |
 | Saved version, comparison and publication review | Version data and current status can disagree. History and comparison choices also have read retries.                                                          |

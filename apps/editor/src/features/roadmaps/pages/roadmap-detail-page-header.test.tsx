@@ -16,8 +16,8 @@ import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-re
 import { editRoadmapDialog } from "../testing/roadmap-dialog"
 import {
   main,
-  moreButton,
-  openMore,
+  manageButton,
+  openManage,
   roadmapFacts,
 } from "../testing/roadmap-page"
 
@@ -97,7 +97,7 @@ const button = (name: string) =>
   main().getByRole("button", { name: (accessible) => accessible === name })
 
 describe("A roadmap's header block (STY-065)", () => {
-  it("opens on the title, its facts ending in Product details, then Add an item, More (an ellipsis) and Jump to with no row of placement links, narrower than a tablet, with no Edit, tag or link back (S1, S7)", async () => {
+  it("opens on the title, its facts ending in Product details, then Add an item, Manage and Jump to with no row of placement links, narrower than a tablet, with no Edit, tag or link back (S1, S7)", async () => {
     await renderPage(demographics)
 
     expect(
@@ -109,11 +109,10 @@ describe("A roadmap's header block (STY-065)", () => {
         roadmapFacts(),
         button("Product details"),
         button("Add an item"),
-        button("More"),
+        button("Manage"),
         button("Jump to"),
       ]),
     ).toBe(true)
-    expect(button("More").querySelector("svg")).toBeInTheDocument()
     expect(main().queryByRole("navigation")).toBeNull()
     expect(button("Product details")).toHaveAttribute("aria-expanded", "false")
     expect(
@@ -183,10 +182,10 @@ describe("A roadmap's header block (STY-065)", () => {
     expect(main().getAllByText("Not published")).toHaveLength(1)
   })
 
-  it("leaves Publish roadmap out of More at the top, where the notice has it (S4, STY-059 D7)", async () => {
+  it("leaves Publish roadmap out of Manage at the top, where the notice has it (S4, STY-059 D7)", async () => {
     const user = await renderPage(communityNursing)
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
 
     expect(
       within(menu)
@@ -213,11 +212,11 @@ describe("A roadmap's header block (STY-065)", () => {
   })
 })
 
-describe("More holds Edit product details (STY-065 S5)", () => {
+describe("Manage holds Edit product details (STY-065 S5)", () => {
   it("lists Edit product details, then Refresh, then Unpublish roadmap for a published roadmap", async () => {
     const user = await renderPage(demographics)
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
 
     expect(
       within(menu)
@@ -226,10 +225,10 @@ describe("More holds Edit product details (STY-065 S5)", () => {
     ).toEqual(["Edit product details", "Refresh", "Unpublish roadmap"])
   })
 
-  it("opens the roadmap dialog with the product details closed, and returns focus to More as it closes", async () => {
+  it("opens the roadmap dialog with the product details closed, and returns focus to Manage as it closes", async () => {
     const user = await renderPage(demographics)
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     await user.click(
       within(menu).getByRole("menuitem", { name: "Edit product details" }),
     )
@@ -246,7 +245,7 @@ describe("More holds Edit product details (STY-065 S5)", () => {
     )
     await expectDialogClosed()
     await waitFor(() => {
-      expect(moreButton()).toHaveFocus()
+      expect(manageButton()).toHaveFocus()
     })
     expect(button("Product details")).toHaveAttribute("aria-expanded", "false")
   })
@@ -257,7 +256,7 @@ describe("More holds Edit product details (STY-065 S5)", () => {
       user.authClient.setState({ status: "expired" })
     })
 
-    const menu = await openMore(user)
+    const menu = await openManage(user)
     await user.click(
       within(menu).getByRole("menuitem", { name: "Edit product details" }),
     )
@@ -273,7 +272,7 @@ describe("More holds Edit product details (STY-065 S5)", () => {
   it("is named in Welsh (ADR-008)", async () => {
     const user = await renderPage(demographics, { language: "cy" })
 
-    await user.click(main().getByRole("button", { name: "Mwy" }))
+    await user.click(main().getByRole("button", { name: "Rheoli" }))
     const menu = await screen.findByRole("menu")
 
     expect(
@@ -289,23 +288,23 @@ describe("More holds Edit product details (STY-065 S5)", () => {
 })
 
 describe("The header at each width (STY-065 S6, S7)", () => {
-  it("reaches Add an item, More, Product details, then Jump to by Tab, narrower than a tablet (S7, D8)", async () => {
+  it("reaches Product details, Add an item, Manage, then Jump to by Tab, narrower than a tablet (S7, D8)", async () => {
     const user = await renderPage(demographics)
 
     await expectTabs(user, main().getByRole("heading", { level: 1 }), [
       button("Product details"),
       button("Add an item"),
-      button("More"),
+      button("Manage"),
       button("Jump to"),
     ])
   })
 
-  it("reaches Add an item, More, Product details, then the placement links by Tab from a tablet's width (S6, S10)", async () => {
+  it("reaches Add an item, Manage, Product details, then the placement links by Tab from a tablet's width (S6, S10)", async () => {
     matchMediaQueries(TABLET_WIDTH)
     const user = await renderPage(demographics)
 
     await expectTabs(user, button("Add an item"), [
-      button("More"),
+      button("Manage"),
       button("Product details"),
       main().getByRole("link", { name: "Recently delivered, no items" }),
     ])
@@ -316,7 +315,7 @@ describe("The header at each width (STY-065 S6, S7)", () => {
     const user = await renderPage(communityNursing)
 
     await expectTabs(user, button("Add an item"), [
-      button("More"),
+      button("Manage"),
       button("Product details"),
       button("Publish roadmap"),
       main().getByRole("link", { name: "Recently delivered, no items" }),
@@ -331,10 +330,10 @@ describe("The header at each width (STY-065 S6, S7)", () => {
       name: "Horizons and sections",
     })
     expect(
-      inDocumentOrder([button("More"), button("Product details"), links]),
+      inDocumentOrder([button("Manage"), button("Product details"), links]),
     ).toBe(true)
     expect(within(links).getAllByRole("link")).toHaveLength(6)
     expect(main().queryByRole("button", { name: /^Jump to/ })).toBeNull()
-    expect(moreButton()).toHaveAccessibleName("More")
+    expect(manageButton()).toHaveAccessibleName("Manage")
   })
 })

@@ -110,6 +110,8 @@ foot bar, and below 500px nothing pins, as today (STY-052 D18)
   D5). Changes: S3 and S4, once STY-067 is delivered.
 - **D8** (owner, 2026-12-30, recorded as `STY-306` D2): the "…" button becomes **Manage**, its word always
   showing. Changes S2 and S3 for that button only.
+- **D9** (agent, 2026-12-30, delivering `STY-306`): the phone's + moves to the end of the stuck strip's
+  first row, so "Jump to" keeps its words beside **Manage**. Changes S3.
 
 ## Starting point
 

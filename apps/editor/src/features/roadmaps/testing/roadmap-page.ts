@@ -8,7 +8,7 @@ type User = ReturnType<typeof userEvent.setup>
 
 // A roadmap's page as STY-052, STY-053, STY-059 and STY-065 shaped it: "Edit product
 // details", Refresh and "Unpublish roadmap" (or "Publish roadmap" once the header has
-// stuck) in its More, a publish someone else's changes stopped reviewed in a dialog,
+// stuck) in its Manage, a publish someone else's changes stopped reviewed in a dialog,
 // opened from its notice at the foot, and "Product details" a disclosure, closed until
 // pressed, ending the list of the roadmap's facts. No back link: the header's name
 // leads to the list.
@@ -55,29 +55,29 @@ export async function goToList(user: User) {
   )
 }
 
-/** The header's More, which opens the menu. */
-export function moreButton(): HTMLElement {
-  return main().getByRole("button", { name: "More" })
+/** The header's Manage, which opens the menu. */
+export function manageButton(): HTMLElement {
+  return main().getByRole("button", { name: "Manage" })
 }
 
-/** Opens More and returns its menu, once it is open. */
-export async function openMore(user: User): Promise<HTMLElement> {
-  await user.click(moreButton())
+/** Opens Manage and returns its menu, once it is open. */
+export async function openManage(user: User): Promise<HTMLElement> {
+  await user.click(manageButton())
   return screen.findByRole("menu")
 }
 
-/** Opens More and chooses `item`, then waits for the menu to close. */
-export async function chooseFromMore(user: User, item: string | RegExp) {
-  const menu = await openMore(user)
+/** Opens Manage and chooses `item`, then waits for the menu to close. */
+export async function chooseFromManage(user: User, item: string | RegExp) {
+  const menu = await openManage(user)
   await user.click(within(menu).getByRole("menuitem", { name: item }))
   await waitFor(() => {
     expect(menu).not.toBeInTheDocument()
   })
 }
 
-/** Reads the roadmap's page again, from More. */
+/** Reads the roadmap's page again, from Manage. */
 export async function refreshRoadmap(user: User) {
-  await chooseFromMore(user, "Refresh")
+  await chooseFromManage(user, "Refresh")
 }
 
 const REFUSAL_TITLE =

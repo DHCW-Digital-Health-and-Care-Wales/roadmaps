@@ -34,7 +34,7 @@ export interface RoadmapScratchSync {
   readonly discardHeld: boolean
   readonly refreshing: boolean
   readonly loadingLatest: boolean
-  /** Checks `GET …/scratch` after `refetchList` and `refetchItems` settle (`More → Refresh`, D12). */
+  /** Checks `GET …/scratch` after `refetchList` and `refetchItems` settle (`Manage → Refresh`, D12). */
   readonly refresh: () => Promise<void>
   /** Refetches roadmap + items, then runs `controller.loadLatest` (`1A3`, D3, D12). */
   readonly loadLatest: () => Promise<void>
@@ -120,7 +120,7 @@ function deriveEditingHold(
  * cached read-only remount), never reads `GET …/scratch` when `!canEdit`, reacts to
  * mid-session `canEdit` flips and detach re-hydration (e.g. Tenant Admin
  * self-unassignment), refetches access/list on `403`/`404` and
- * `staleCacheAfterUnconfirmedSave`, and coordinates `More → Refresh` and `1A3`
+ * `staleCacheAfterUnconfirmedSave`, and coordinates `Manage → Refresh` and `1A3`
  * `Load latest`. No-op in Google Sheets mode (`controller === null`).
  */
 export function useRoadmapScratchSync({

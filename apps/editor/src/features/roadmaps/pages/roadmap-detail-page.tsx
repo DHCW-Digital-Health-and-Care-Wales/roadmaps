@@ -198,9 +198,9 @@ interface RoadmapViewProps {
  * foot of the screen, what publishing or unpublishing it came to (STY-035, STY-052 D21)
  * and its pending changes with Publish. The title stays whatever happens to the items.
  * It holds the page's one item dialog, which "Add an item" and each item's Edit open,
- * and its roadmap dialog, which the product details' Edit and More open. The items
+ * and its roadmap dialog, which the product details' Edit and Manage open. The items
  * show in the view last chosen on this device, chosen from a tablet's width by the
- * switch at the end of the first section's heading row, or More's once stuck, while
+ * switch at the end of the first section's heading row, or by the header's once stuck, while
  * the items show under their headings, and a view chosen keeps the placement the page
  * was in at the top of the screen (STY-067 S3, S11). It holds the moved mark too, which
  * any move sets, the dialog's included (STY-071).
@@ -289,6 +289,7 @@ function RoadmapView({
   )
   const headingRef = useRef<HTMLHeadingElement>(null)
   const addItemButtonRef = useRef<HTMLButtonElement>(null)
+  const viewSwitchRef = useRef<HTMLDivElement>(null)
   const saveButtonRef = useRef<HTMLButtonElement>(null)
   const publicationControls = useRoadmapPublicationControls({
     roadmap,
@@ -389,6 +390,7 @@ function RoadmapView({
             navigation={placementsShown ? navigation : undefined}
             itemsView={itemsView}
             onChooseView={chooseView}
+            pageViewSwitch={viewSwitchRef}
           />
           {/* Next in the page's order, where it stays on a short screen: elsewhere it
             pins to the foot (STY-052 S6). */}
@@ -462,16 +464,18 @@ function RoadmapView({
           movedMark={movedMark}
           action={action}
           onItemRemoved={focusAddItem}
-          // While the items show under their headings, as More's View group once stuck;
+          // While the items show under their headings, as the header's choice once stuck;
           // narrower, the header holds the switch's one button.
           viewSwitch={
             tablet && placementsShown ? (
-              <ItemsViewSwitch
-                view={itemsView}
-                onChoose={chooseView}
-                single={false}
-                size="sm"
-              />
+              <div ref={viewSwitchRef}>
+                <ItemsViewSwitch
+                  view={itemsView}
+                  onChoose={chooseView}
+                  single={false}
+                  size="sm"
+                />
+              </div>
             ) : undefined
           }
         />

@@ -712,7 +712,7 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
     ).toHaveAttribute("aria-pressed", "true")
   })
 
-  it("reconciles snapshot history on More -> Refresh without touching draft items cache", async () => {
+  it("reconciles snapshot history on Manage -> Refresh without touching draft items cache", async () => {
     const user = userEvent.setup()
     let listCalls = 0
     const initial = makeMetadata({
@@ -771,7 +771,7 @@ describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
       roadmapKeysFor("dhcw").items("nhs-wales-app"),
     )
 
-    await user.click(main().getByRole("button", { name: "More" }))
+    await user.click(main().getByRole("button", { name: "Manage" }))
     await user.click(await screen.findByRole("menuitem", { name: "Refresh" }))
 
     // Refresh itself marks the inactive snapshot history stale without touching draft items.

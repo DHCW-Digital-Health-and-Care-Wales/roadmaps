@@ -20,7 +20,7 @@ export interface JumpToMenuProps {
 
 /**
  * "Jump to", the jump control narrower than a tablet, beside "Add an item" in a
- * roadmap's header and after More once stuck (STY-065 S7): a menu of the page's jump
+ * roadmap's header and after Manage once stuck (STY-065 S7): a menu of the page's jump
  * targets, each with its count and pending mark, the current one ticked. The button
  * names the current one once the page has reached it ("Jump to: Later", STY-053 S3,
  * D8), on one line, the name cut where the row is short of room (STY-060 S5); its
@@ -39,6 +39,7 @@ export function JumpToMenu({
         render={
           <Button
             variant="secondary"
+            phone="compact"
             // It gives way first in a row short of room, cutting its label.
             className="w-full min-w-0 shrink justify-between"
           />

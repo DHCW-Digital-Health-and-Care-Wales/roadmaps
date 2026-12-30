@@ -200,7 +200,7 @@ export async function publishRoadmap(
 }
 
 /**
- * Unpublishes a published API-mode roadmap via **More -> Unpublish roadmap** (`2B5`,
+ * Unpublishes a published API-mode roadmap via **Manage -> Unpublish roadmap** (`2B5`,
  * `STY-218` D5) and waits for the accessible status notice.
  */
 export async function unpublishRoadmap(
@@ -209,7 +209,7 @@ export async function unpublishRoadmap(
 ): Promise<void> {
   await backToTop(page)
   const menu = await openMenu(
-    main(page).getByRole("button", { name: "More", exact: true }),
+    main(page).getByRole("button", { name: "Manage", exact: true }),
   )
   await menu.getByRole("menuitem", { name: "Unpublish roadmap" }).click()
   const dialog = page.getByRole("dialog", { name: `Unpublish ${title}?` })

@@ -35,7 +35,7 @@ const readOnly = roadmaps.map((roadmap) => ({
 }))
 
 const HINT =
-  "To add a co-lead or unassign yourself, open a roadmap and choose Assigned leads from its More menu, or ask an admin."
+  "To add a co-lead or unassign yourself, open a roadmap and choose Assigned leads from its Manage menu, or ask an admin."
 
 const productLead = sessionOf([
   "roadmaps:create",
@@ -164,7 +164,7 @@ describe("a Product Lead's assigned roadmaps on Account (S6)", () => {
         "Ask an admin or an assigned lead to add you to a roadmap, or add one from the roadmap list.",
       ),
     ).toBeInTheDocument()
-    expect(section.queryByText(/More|Assigned leads|Manage leads/)).toBeNull()
+    expect(section.queryByText(/Manage|Assigned leads/)).toBeNull()
   })
 
   it("leaves adding a roadmap out of the hint to a member who may not add one", async () => {
@@ -221,7 +221,7 @@ describe("a Product Lead's assigned roadmaps on Account (S6)", () => {
     expect(link.querySelector("[lang='en']")).not.toBeNull()
     expect(
       assignedSection().getByText(
-        "I ychwanegu cyd-arweinydd neu ddad-neilltuo eich hun, agorwch fap trywydd a dewiswch Arweinwyr penodedig o'i ddewislen Mwy, neu gofynnwch i weinyddwr.",
+        "I ychwanegu cyd-arweinydd neu ddad-neilltuo eich hun, agorwch fap trywydd a dewiswch Arweinwyr penodedig o'i ddewislen Rheoli, neu gofynnwch i weinyddwr.",
       ),
     ).toBeInTheDocument()
   })

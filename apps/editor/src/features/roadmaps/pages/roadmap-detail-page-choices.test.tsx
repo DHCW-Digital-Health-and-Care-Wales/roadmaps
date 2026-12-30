@@ -201,7 +201,7 @@ describe("Choosing a roadmap's family and category (STY-028)", () => {
     const { user, form } = await renderPage(repository)
     await select(form, "Family")
     await user.click(form.getByRole("button", { name: "Cancel" }))
-    await main().findByRole("button", { name: "More" })
+    await main().findByRole("button", { name: "Manage" })
     const workforce: Family = {
       id: "x7k2m9qp",
       name: { en: "Workforce", cy: "Gweithlu" },

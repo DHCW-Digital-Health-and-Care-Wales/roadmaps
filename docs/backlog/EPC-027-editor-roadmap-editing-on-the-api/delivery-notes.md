@@ -184,7 +184,7 @@ What agents delivering or reviewing this epic's stories need, beside
   `roadmapKeysFor`. See archived `STY-188` and `STY-251` _Contract for dependents_.
 - **Exact-version publication & API-mode unpublish (`STY-218`)**:
   Saved pages and comparisons share publication checks. In API mode,
-  **More → Unpublish roadmap** runs through `useUnpublishRoadmap` (never `usePublishedState`,
+  **Manage → Unpublish roadmap** runs through `useUnpublishRoadmap` (never `usePublishedState`,
   which stays Google Sheets only). Both paths share `canConfirm` as the single confirm
   guard, `usePublicationRecheck` (`3R3`, central `401` reporting, never auto-submitting),
   `createPublicationSettler` (checking reconciled publication before announcing so a later

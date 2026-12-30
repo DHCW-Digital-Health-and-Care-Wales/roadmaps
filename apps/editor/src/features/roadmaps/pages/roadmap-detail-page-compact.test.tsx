@@ -109,7 +109,7 @@ describe("the switch, from a tablet's width (S1, S3)", () => {
       "Recently delivered",
     ],
   ])(
-    "is a group named View, Cards pressed, beside the heading of %s, after Add an item and More",
+    "is a group named View, Cards pressed, beside the heading of %s, after Add an item and Manage",
     async (_, pageItems, first) => {
       await renderPage({
         repository: createInMemoryRoadmapRepository(roadmaps, {
@@ -127,8 +127,8 @@ describe("the switch, from a tablet's width (S1, S3)", () => {
       const buttons = main().getAllByRole("button")
       const at = (name: string) =>
         buttons.findIndex((button) => button.textContent.startsWith(name))
-      expect(at("Add an item")).toBeLessThan(at("More"))
-      expect(at("More")).toBeLessThan(at("Cards"))
+      expect(at("Add an item")).toBeLessThan(at("Manage"))
+      expect(at("Manage")).toBeLessThan(at("Cards"))
       expect(at("Cards")).toBeLessThan(at("Compact"))
     },
   )

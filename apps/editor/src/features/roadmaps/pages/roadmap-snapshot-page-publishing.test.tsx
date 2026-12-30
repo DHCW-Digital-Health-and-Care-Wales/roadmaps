@@ -366,7 +366,7 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
   })
 
-  it("wires API-mode More -> Unpublish roadmap confirmation with active-voice race warning and Cancel focus return (S3, S7, D5)", async () => {
+  it("wires API-mode Manage -> Unpublish roadmap confirmation with active-voice race warning and Cancel focus return (S3, S7, D5)", async () => {
     const user = userEvent.setup()
     const { scratchDouble } = await renderRoadmapPage({
       path: "/dhcw/roadmaps/nhs-wales-app",
@@ -376,8 +376,8 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
     scratchDouble.reads[0]?.control.resolve({ status: "absent" })
 
-    const moreButton = await main().findByRole("button", { name: "More" })
-    await user.click(moreButton)
+    const manageButton = await main().findByRole("button", { name: "Manage" })
+    await user.click(manageButton)
     await user.click(
       await screen.findByRole("menuitem", { name: "Unpublish roadmap" }),
     )
@@ -395,7 +395,7 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
-    expect(moreButton).toHaveFocus()
+    expect(manageButton).toHaveFocus()
   })
 
   it("renders natural Welsh PublishVersionDialog copy with zero scratch wording (S6)", async () => {
@@ -429,7 +429,7 @@ describe("STY-218 snapshot publication & unpublish page wiring", () => {
     })
     scratchDouble.reads[0]?.control.resolve({ status: "absent" })
 
-    await user.click(await main().findByRole("button", { name: "Mwy" }))
+    await user.click(await main().findByRole("button", { name: "Rheoli" }))
     await user.click(
       await screen.findByRole("menuitem", {
         name: "Dad-gyhoeddi'r map trywydd",

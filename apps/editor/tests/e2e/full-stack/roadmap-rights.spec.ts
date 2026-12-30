@@ -67,7 +67,7 @@ async function expectReadOnly(page: Page, cue: string) {
     main(page).getByRole("button", { name: "Refresh", exact: true }),
   ).toBeVisible()
   await expect(
-    main(page).getByRole("button", { name: "More", exact: true }),
+    main(page).getByRole("button", { name: "Manage", exact: true }),
   ).toHaveCount(0)
   await expect(
     main(page).getByRole("button", { name: "History", exact: true }),
@@ -152,7 +152,7 @@ async function expectChangeable(page: Page, item: string, leads: string) {
   await expect(
     main(page).getByRole("button", { name: "Add an item to Now" }),
   ).toBeVisible()
-  await main(page).getByRole("button", { name: "More", exact: true }).click()
+  await main(page).getByRole("button", { name: "Manage", exact: true }).click()
   const menu = page.getByRole("menu")
   await expect(
     menu.getByRole("menuitem", { name: "Edit product details" }),

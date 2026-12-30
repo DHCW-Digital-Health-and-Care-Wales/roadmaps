@@ -51,7 +51,7 @@ export interface RoadmapPublishingProps {
   /** Google Sheets-mode published-state toggle (`EPC-028`: retires with Sheets mode). */
   publishedState: PublishedState
   renderSavedReview: (snapshotId: string) => ReactNode
-  /** API-mode `More -> Unpublish roadmap` state (`STY-218` D5). */
+  /** API-mode `Manage -> Unpublish roadmap` state (`STY-218` D5). */
   unpublishRoadmap: UnpublishRoadmapState
   /** API-mode private-edit sync state and actions; its controller is `null` in Sheets mode. */
   scratchSync: RoadmapScratchSync

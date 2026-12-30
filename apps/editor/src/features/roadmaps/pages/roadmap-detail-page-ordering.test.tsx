@@ -29,7 +29,7 @@ import {
   closeConflictReview,
   findRefusal,
   main,
-  moreButton,
+  manageButton,
   openConflictReview,
   publish,
   refreshRoadmap,
@@ -362,7 +362,7 @@ describe("A pending order at the placement's heading (S3)", () => {
 
     await refreshRoadmap(user)
     await vi.waitFor(() => {
-      expect(moreButton()).not.toHaveAttribute("aria-busy", "true")
+      expect(manageButton()).not.toHaveAttribute("aria-busy", "true")
     })
     expect(main().getByText("Order changed")).toBeInTheDocument()
 

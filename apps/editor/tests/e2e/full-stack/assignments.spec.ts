@@ -128,7 +128,7 @@ test("an Admin assigns a lead to a roadmap no one leads (S2)", async ({
   await closeAssignedLeads(panel)
 
   await expect(
-    main(page).getByRole("button", { name: "More", exact: true }),
+    main(page).getByRole("button", { name: "Manage", exact: true }),
   ).toBeFocused()
   await expect(
     main(page).getByText("Assigned leads: Carys Lewis"),

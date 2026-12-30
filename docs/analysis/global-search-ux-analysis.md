@@ -2,6 +2,30 @@
 
 **30 December 2026 · Pass 1 · Decided · Base `b2965dd5e`**
 
+## Settled design
+
+The owner chose **E with F's results page** on 30 December 2026: the recommended answer,
+**a**, to every question in _Decisions needed_.
+[EPC-034](../backlog/EPC-034-searching-across-an-organisation/README.md) carries it.
+
+- **Start**: a box in the header, on show at all times, or a button below about 1,280 px.
+  Instant results sit under it, with the few pages someone can go to. A shortcut also opens
+  it. **See all** opens the results page.
+- **Results page**: roadmaps, items and people, a filter panel with counts, and a link to
+  share that survives signing in. Typed filters such as `tag:` work but nothing suggests
+  them. Two values of one filter find either; two different filters must both match.
+- **Offered filters**: a word that names a tag, family or organisation offers it as a filter.
+  Matches found only through a tag rank last. Filtering by a health board says how much more
+  is marked **All Wales**, and offers it.
+- **What it searches**: shared drafts, with a mark on what differs from the public site. A
+  switch to the public site follows. Private edits, retired roadmaps and email addresses are
+  left out.
+- **Languages**: both are searched, whichever is on screen, ignoring accents.
+- **Where it runs**: in the browser, so nothing typed is sent.
+- **Items** each have their own link. Opening a result goes to the item and marks it.
+- **Sidebar**: its **Search** becomes **Filter roadmaps**.
+- **Never**: publishing, unpublishing, retiring or removing from a result.
+
 [Open the design options](global-search-ux-analysis/global-search-ux-prototypes.html):
 eight working mock-ups on one page, at desktop and phone sizes, in English and Welsh, light
 and dark, signed in as any of three people. Two can run side by side on the same search.

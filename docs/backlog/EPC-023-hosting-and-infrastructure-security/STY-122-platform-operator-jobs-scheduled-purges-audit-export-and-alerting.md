@@ -17,6 +17,9 @@
   `STY-267` (hard),
   `STY-268` (hard),
   `STY-269` (hard),
+  `STY-309` (hard — supplies the split operator custom roles and `platform-job-stdout`
+  log view in `infra/bootstrap-env/`),
+  `STY-310` (hard — settles `prod`'s invocation / CDN posture ahead of `prod` real data),
   `CHO-149` (hard — Phase 1
   DPIA sign-off gates `prod` real data and `prod`'s locked export)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §Records and retention, ADR-019 §Platform
@@ -53,7 +56,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `secretmanager.googleapis.com` private DNS, Terraform-managed
   `/run/roadmaps/platform.json` mount and write-only `platform-operator-output` Secret
   Manager secret), `STY-268`'s reusable `infra/modules/operator-access/` PAM entitlements
-  (including `projectIamAdmin` via PAM from day 1, zero `reset` entitlement, and revisiting
+  (reusing `STY-309`'s split `roadmapsPlatformJobRunner`, `roadmapsExecutionReader` and
+  `_Default` `platform-job-stdout` log view in `infra/bootstrap-env/`, including
+  `projectIamAdmin` via PAM from day 1, zero `reset` role or entitlement, and revisiting
   second-person `approvers` at `prod` operational handover; D3), and `STY-267`'s 12-hour
   unread-version clean-up (`>12h` threshold, hard gate before real invitations or lookup
   hits).

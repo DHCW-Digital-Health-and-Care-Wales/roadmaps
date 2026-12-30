@@ -5,9 +5,11 @@
   existing-member promotion on redemption), cross-tenant person lookup, disable/re-enable
   and identity removal — and then deploy and validate the seven hosted Cloud Run Jobs live
   in `pre-prod` inside its zero-real-data boundary (including Secret Manager output
-  delivery, `infra/scripts/run_platform_job.py`, Cloud Audit Log `execution_id` join, live
-  `200` Cloud CDN proof on a disposable smoke tenant, and a verified `pre-prod`-only clean
-  baseline reset), leaving the first real-person sign-in to `STY-269`, and promotion,
+  delivery, `infra/scripts/run_platform_job.py`, scoped `_Default` `platform-job-stdout`
+  log view, Cloud Audit Log `execution_id` join, and a verified `pre-prod`-only clean
+  baseline reset — with deferred live Cloud CDN `200`, anonymous `404` and raw-path proofs
+  split to `STY-310` ahead of `prod` while `STY-291` temporary IAP remains active), leaving
+  the first real-person sign-in to `STY-269`, and promotion,
   `lookup-person`/`disable-person`/`enable-person` success and `remove-identity`
   last-identity refusal live proofs to `STY-122` (and multi-identity `remove-identity`
   success to `EPC-028`).
@@ -53,10 +55,12 @@ run locally and need no GCP credentials.
 The infrastructure track is the project bootstrap, organisation policies per environment and
 image registry (`STY-255`), `pre-prod`'s foundation Terraform (`STY-256`), its edge
 (`STY-257`), its platform operator jobs (`STY-260`), the Python operator wrapper
-(`STY-270`) and the first live `pre-prod` session (`STY-264`: all five caller roles and
+(`STY-270`), the bootstrap custom roles / scoped log view / reset runbook (`STY-309`), and
+the first live `pre-prod` session (`STY-264`: all five caller roles and
 the `europe-west2` clean-empty baseline backup). `STY-258` joins both tracks, deploying and
-migrating the application and proving the edge live, before the live zero-real-data CLI + CDN
-`200` + clean-reset proof (`STY-261`).
+migrating the application and proving the edge live, before the live zero-real-data CLI +
+clean-reset proof (`STY-261`; deferred live Cloud CDN `200` and IAP retirement sit in
+`STY-310` ahead of `prod`).
 
 [`pre-prod` editor with DHCW Google sign-in](pre-prod-editor-with-google-sign-in.md) runs in
 parallel and shares every record below. Any real sign-in, in any tenant, waits for
@@ -74,13 +78,15 @@ Slice rules settled on 2026-12-22 (owner R1–R2, with Opus):
   not material to the 2026-12-15 Phase 1 sign-off and do not reopen
   `identity-threat-model.md` §7 (owner-only table untouched).
 - **Zero-real-data live proof & `pre-prod`-only clean reset (`STY-256` D3, `STY-264` S3,
-  `STY-261` D1, `STY-121` D11)**: `STY-261` uses a disposable smoke tenant (never `dhcw`),
-  proves live `create-tenant`/`invite-admin`/`revoke-invitation`, `/invitations/lookup`,
-  live `200` Cloud CDN cache hit + `?x=1`/`?x=2` normalisation, person-command IAM DB
-  auth/refusals, `ROADMAPS_*` override refusal and Cloud Audit Log `execution_id` join,
-  then restores `STY-264`'s `europe-west2` clean-empty baseline backup + `api:migrate` +
-  `terraform plan` drift check (under a `pre-prod`-only time-bound custom IAM role and
-  runbook commands, no wipe script) and confirms `404` after CDN TTL expiry. The baseline
+  `STY-261` D1, D4, `STY-121` D11)**: `STY-261` uses a disposable smoke tenant (never
+  `dhcw`), proves live `create-tenant`/`invite-admin`/`revoke-invitation`, browser-verified
+  `/invitations/lookup` and origin `200` past IAP, person-command IAM DB auth/refusals,
+  REST negative overrides and Cloud Audit Log `execution_id` join, then restores
+  `STY-264`'s `europe-west2` clean-empty baseline backup + `api:migrate` + `terraform
+plan` drift check (under `STY-309`'s `pre-prod`-only time-bound custom IAM role and
+  manual runbook commands, no wipe script) and confirms post-reset `404` past IAP
+  (deferred live Cloud CDN `200` cache hit, `?x=1`/`?x=2` normalisation, >5-minute TTL
+  wipe and raw-path probes moved to `STY-310` ahead of `prod`). The baseline
   backup and reset custom role stay until testing on `STY-269`'s temporary tenant ends, then
   retire before `STY-122` creates `dhcw` (`STY-121` D14, owner, 2026-12-23).
 - **Backstop & real-person proofs come later**: this slice stops at synthetic data. For
@@ -112,7 +118,8 @@ hosting records follow `infra/AGENTS.md` and
 | 9 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-260` | Reusable `infra/modules/platform-operator/` Terraform module for all 7 `pre-prod` platform Cloud Run Jobs (nullable `platform_image`, dedicated subnet + `/30` route + `secretmanager.googleapis.com` private DNS, VPC default-route removal, Terraform-managed `platform-config`, write-only `platform-operator-output`) and dedicated `audit-logs` bucket (`run.googleapis.com` `DATA_WRITE`). |
 | 10 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-270` | Executable stdlib-only Python operator wrapper (`infra/scripts/run_platform_job.py`, `--async`, `--flags-file=-`, authoritative envelope check, metadata-only lost-commit recovery, `--resume`, output-only leftover warnings), direct-data tests and invocation runbook. |
 | 11 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-258` | Live `pre-prod` application: digest copy including `STY-104`, `STY-262`, `STY-263` and `STY-259`, OAuth client, `api:migrate` and edge proof. |
-| 12 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-261` | Live zero-real-data `pre-prod` platform CLI proof on a disposable smoke tenant, live `200` CDN cache-hit/`?x=1` proof, Cloud Audit Log join & `--email` DPIA check, and verified `pre-prod`-only baseline restore. |
+| 12 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-309` | Code-only prep: split operator runner/reader custom roles, `pre-prod`-only SQL reset role and scoped `_Default` `platform-job-stdout` log view in `infra/bootstrap-env/`, `run_platform_job.py` view query, REST policy-v3 job IAM and manual reset runbook. |
+| 13 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-261` | Live zero-real-data `pre-prod` platform CLI proof on a disposable smoke tenant behind temporary IAP, Cloud Audit Log join & `--email` DPIA check, browser origin `200` / lookup proof, and verified `pre-prod`-only baseline restore (deferred CDN `200` & IAP retirement in `STY-310` ahead of `prod`). |
 
 ## Bypassed by this slice
 

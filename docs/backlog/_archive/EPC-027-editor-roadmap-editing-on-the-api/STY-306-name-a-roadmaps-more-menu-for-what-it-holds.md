@@ -98,6 +98,7 @@ None. Choices the scenarios leave open:
   **Compact** can shorten the page enough for that on a tall screen, such as a tablet.
 - **Focus on Add an item goes to Manage or Refresh** when the member may no longer edit, beyond what S3
   names.
+- **A status of one long word wraps on a phone.** On `main` it scrolled the page sideways too.
 
 ### Observations
 
@@ -119,7 +120,7 @@ Under `apps/editor/src/features/roadmaps/`:
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `api/read-only-roadmap.spec.ts` (_Rheoli_ at 320 px, at the top and pinned, with every control on screen), `roadmap-header.spec.ts` (**Manage** at 375 px and wider), `roadmap-controls.spec.ts` (a long unbroken word in Product details at 375 px), `roadmap-detail-page-read-only.test.tsx` and `roadmap-detail-page-assigned-leads.test.tsx` (who has it, and what it holds); observed run: 20 widths from 320 to 1600 px in each language, at the top and pinned, and eight more beside the widest navigation |
+| S1 | `api/read-only-roadmap.spec.ts` (_Rheoli_ at 320 px, at the top and pinned, with every control on screen), `roadmap-header.spec.ts` (**Manage** at 375 px and wider), `roadmap-controls.spec.ts` (a long unbroken word as the status and in Product details, at 375 px), `roadmap-detail-page-read-only.test.tsx` and `roadmap-detail-page-assigned-leads.test.tsx` (who has it, and what it holds); observed run: 20 widths from 320 to 1600 px in each language, at the top and pinned, and eight more beside the widest navigation |
 | S2 | `api/read-only-roadmap.spec.ts` (Refresh and the switch, whole, in Welsh and beside the widest navigation; focus on the view chosen, and on the page's switch as the header lets go) |
 | S3 | `roadmap-header.test.tsx` (each right gained and lost, the menu open and closed), `api/read-only-roadmap.spec.ts` (pinned, from the open menu); observed run: 24 changes of access, at the top and pinned, by pointer and keyboard, and while the menu closes |
 | S4 | `account-page-assigned-roadmaps.test.tsx` (both languages), `api/account.spec.ts` |

@@ -590,13 +590,16 @@ test("keeps the count and Publish in view once the session has expired, Publish 
   await expect(reconnectDialog(page)).toBeVisible()
 })
 
-test("keeps a phone's top to the screen's width with Product details open on a long address (STY-060 S2, STY-065 S10)", async ({
+test("keeps a phone's top to the screen's width with a long word as its status, and Product details open on a long address (STY-060 S2, STY-065 S10, STY-306 S1)", async ({
   page,
   sheets,
 }) => {
   await page.setViewportSize(PHONE)
   await openLongRoadmap(page, sheets)
   const dialog = await openEditRoadmapDialog(page)
+  await dialog
+    .getByRole("textbox", { name: "Status" })
+    .fill("AwaitingInformationGovernanceAndClinicalSafetyApproval")
   await dialog
     .getByRole("textbox", { name: "Vision" })
     // With a part too long for the screen, and nowhere in it a browser would break.

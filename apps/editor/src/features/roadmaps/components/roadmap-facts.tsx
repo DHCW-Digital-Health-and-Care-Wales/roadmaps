@@ -28,7 +28,7 @@ export function RoadmapFacts({ roadmap }: RoadmapFactsProps) {
   return (
     <>
       {status && (
-        <li className="text-muted-foreground">
+        <li className="wrap-anywhere text-muted-foreground">
           {t("roadmaps.facts.status")}{" "}
           <span lang={status.lang} className="font-bold text-foreground">
             {status.text}

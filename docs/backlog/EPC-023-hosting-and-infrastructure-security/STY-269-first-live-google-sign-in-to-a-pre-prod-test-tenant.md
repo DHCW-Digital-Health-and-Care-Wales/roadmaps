@@ -59,12 +59,14 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
 4. **Create the test tenant**: run `roadmaps-create-tenant` with a disposable slug, never
    `dhcw`; trace that run to its operator from `STY-267`'s locked export and confirm both
    people received its alert.
-5. **Sign in**: while `STY-291` temporary IAP remains active (`D6`), every tester signs in
-   to IAP on the editor host **first** before opening an invitation link in the same
-   browser (preventing IAP from redirecting the `#/invitations/accept?token=...` fragment
-   to Google sign-in); the first Admin opens the invitation, signs in with Google, sees
-   the empty tenant, invites a second Admin, tests how the editor behaves when an IAP
-   session expires, and signs out. The old session no longer works.
+5. **Sign in**: while `STY-291` temporary IAP remains active (`D6`), every tester completes
+   a **fresh IAP sign-in** on the editor host immediately before opening an invitation
+   link in the same browser (preventing IAP from redirecting the
+   `#/invitations/accept?token=...` fragment to Google sign-in; any link opened without an
+   active IAP session is treated as exposed — revoke and reissue); the first Admin opens
+   the invitation, signs in with Google, sees the empty tenant, invites a second Admin,
+   tests how the editor behaves when an IAP session expires, and signs out. The old
+   session no longer works.
 6. **Reset when testing ends**: confirm there is no open security incident and that the
    locked export holds the period's sign-ins and operator actions (relying on `audit-logs`
    alone with no separate ID-to-person file per `STY-267` D5), restore the clean backup,
@@ -104,10 +106,12 @@ agent session can reach (`STY-121` D2).
 - **D6** (owner, 2026-12-30, `STY-261` grilling R1 #1a & R2 #1a, with Opus): this story
   does **not** block on `STY-310` (IAP retirement) — real DHCW testers may use `pre-prod`
   behind `STY-291` temporary IAP once all `STY-265`–`STY-268` gates pass, provided testers
-  sign in to IAP on the editor host before opening any invitation link. Application Google
-  OIDC sign-in stays untouched and ignores IAP's identity, and the owner confirms this is
-  not material to the 2026-12-15 Phase 1 cyber sign-off (`identity-threat-model.md` §7
-  untouched).
+  complete a fresh IAP sign-in on the editor host immediately before opening any
+  invitation link (revoking and reissuing if opened without one), and `pre-prod` does not
+  retire temporary IAP mid-test while real tester data exists (`STY-310` D1, unless the
+  owner explicitly accepts otherwise). Application Google OIDC sign-in stays untouched and
+  ignores IAP's identity, and the owner confirms this is not material to the 2026-12-15
+  Phase 1 cyber sign-off (`identity-threat-model.md` §7 untouched).
 
 ## Out of scope
 

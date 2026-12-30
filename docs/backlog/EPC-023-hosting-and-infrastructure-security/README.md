@@ -725,7 +725,7 @@ flowchart LR
 - **`STY-122` before real data in `prod` and production cut-over**: carries cross-epic hard
   dependencies on `STY-104`, `STY-263` and `STY-259`
   ([EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform operator
-  CLIs) plus `STY-260`, `STY-270`, `STY-261`, `STY-267`–`STY-269` and `STY-121`, and delivers `prod`'s
+  CLIs) plus `STY-260`, `STY-270`, `STY-309`, `STY-261`, `STY-310`, `STY-267`–`STY-269` and `STY-121`, and delivers `prod`'s
   platform jobs, start rights, purges, locked export and first real sign-in, hosted tracing,
   DHCW security alerting for both environments, and `pre-prod`'s real `dhcw` tenant with the
   live person-command proofs, ahead of

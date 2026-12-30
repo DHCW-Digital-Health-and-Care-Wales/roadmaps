@@ -34,41 +34,49 @@ Operator- and agent-assisted live `pre-prod` apply and verification under one fi
 empty-project extension of `STY-121` D17 (_"one synthetic tenant, synthetic invitations
 never accepted, zero people, zero real data"_, ending on `STY-261` close with explicit
 owner approval before every `terraform apply`, reviewed saved plans, temporary IAM removal
-on pause/exit, credential revocation and temp-dir/plan deletion on close, and zero browser
-session on the agent host), runbook refinements from live findings, and threat-model
-evidence additions to `TM-57`, `TM-58` and `TM-60` (keeping `Mitigated by design` and
-never touching `identity-threat-model.md` §7).
+and credential revocation on pause or close, temp-dir/plan deletion on close, and zero
+browser session on the agent host), runbook refinements from live findings, and
+threat-model evidence additions to `TM-57`, `TM-58` and `TM-60` (keeping `Mitigated by
+design` and never touching `identity-threat-model.md` §7).
 
 ## Acceptance criteria
 
-### S1: Baseline pre-check, `STY-309` bootstrap apply and Stage 5 platform jobs apply succeed cleanly (D3, D5, D6)
+### S1: Baseline pre-check, `STY-309` bootstrap apply and Stage 5 platform jobs apply succeed cleanly (D3, D5, D6, D12)
 
-**Given** `STY-309` merged to `main`, `STY-258`'s after-inventory recorded privately,
-`STY-258`'s copied `63b2282e3` production image digest re-scanned fail-closed with Trivy
-(`0` fixable `HIGH`/`CRITICAL`), and the owner's explicit zero-real-data waiver for
-inherited ancestor IAP/IAM checks (`D6`, deferred to `STY-265` D7 before real data)
+**Given** `STY-309` delivered on `main`, `STY-258`'s after-inventory recorded privately,
+`STY-258`'s deployed Stage 4 `63b2282e3` digest re-scanned fail-closed with Trivy (`0`
+fixable `HIGH`/`CRITICAL`; or a newly verified `>= 97624fd9b` digest if the owner chooses
+to promote one), and the owner's explicit zero-real-data waiver for inherited ancestor
+IAP/IAM checks (`D6`, deferred to `STY-265` D7 before real data)
 **When** the baseline pre-check compares live `pre-prod` against `STY-258`'s
-after-inventory (pausing on any difference), `infra/bootstrap-env/` completes `STY-267`'s
-documented one-off logging/audit-config imports (`lock_audit_logs = false`, keeping
-`audit-logs` unlocked at 30 days) and applies `STY-309`
-(`roadmapsPlatformJobRunner`, `roadmapsExecutionReader`, `roadmapsPreProdDatabaseReset`,
-`platform-job-stdout` custom view on `_Default` and its empty authoritative
-`roles/logging.viewAccessor` binding), and `infra/envs/pre-prod/` applies Stage 5 in one
-step with `platform_image` set to the verified `63b2282e3` digest and `purge_image = null`
-(`removed-logs.tf` forgets the moved logging addresses without destroying them; re-apply
-once only if first-apply Secret Manager IAM propagation lags)
+after-inventory (pausing on any difference), confirms `pre-prod`'s `_Default` log bucket
+lives at `location = "global"`, `infra/bootstrap-env/` completes `STY-267`'s documented
+one-off logging/audit-config imports (`lock_audit_logs = false`, keeping `audit-logs`
+unlocked at 30 days) and applies `STY-309` (`roadmapsPlatformJobRunner`,
+`roadmapsExecutionReader`, `roadmapsPreProdDatabaseReset`, `platform-job-stdout` custom
+view on `_Default` and its empty authoritative `roles/logging.viewAccessor` binding), and
+`infra/envs/pre-prod/` applies Stage 5 in one step with `platform_image` set to the
+verified digest and `purge_image = null` (`removed-logs.tf` forgets the moved logging
+addresses without destroying them; re-apply once only if first-apply Secret Manager IAM
+propagation lags)
 **Then** `roadmaps` VPC confirms `0` `0.0.0.0/0` default routes before and after apply,
 all seven `roadmaps-*` Cloud Run v2 Jobs exist with pinned `cloud-sql-server-ca` and
 `platform-config` secret versions, `platform-operator-output` has `0` versions and zero
 unconditional readers, project-level secret/job-start/log-view checks confirm no
 unexpected standing holders, and **every** temporary apply grant (`bootstrap-env` and
-Stage 5, including `roles/secretmanager.admin` and `roles/iam.roleAdmin`) is removed and
-allowed to propagate before any restricted operator proof starts.
+Stage 5, including `roles/secretmanager.admin`, `roles/iam.roleAdmin` and
+`roles/run.admin`) is removed and allowed to propagate before any restricted operator
+proof starts.
 
-### S2: Conditional job IAM check, ungranted/restricted refusals and early audit-join gate (D8, D9, D10)
+### S2: Conditional job IAM check, ungranted/restricted refusals, log-view exclusion and early audit-join gate (D8, D9, D10)
 
 **Given** Stage 5 applied and all apply grants removed
 **When** the session tests operator access boundaries in separate time-bound windows
+(taking brief time-bound `roles/run.admin` only during per-job IAM grant/revoke steps,
+then removing it and confirming via `testIamPermissions` that zero `run.jobs.update`,
+`run.jobs.setIamPolicy` or `run.executions.delete` remain before every restricted proof;
+passing every REST bearer token via a `0600` temp header file `-H @"$d/header"`, never in
+`curl` argv)
 **Then** before granting per-job rights, starting a platform job is refused
 (`PERMISSION_DENIED`)
 **And** conditional Cloud Run Job IAM bindings are tested directly on `pre-prod` (`D9`,
@@ -95,7 +103,11 @@ correlation)
 **And** the restricted operator identity is proven refused (`PERMISSION_DENIED`) on:
 starting `api-migrate`, `run.jobs.update` on a platform job, unscoped `gcloud logging
 read` without `--view=platform-job-stdout`, reading `request-logs`, and reading
-`audit-logs`.
+`audit-logs`
+**And** querying through `--bucket=_Default --location=global --view=platform-job-stdout`
+as the restricted operator returns `0` entries for `api-migrate`,
+`log_id("run.googleapis.com/stderr")` and the `roadmaps` Cloud Run service while a brief
+admin read confirms those excluded log classes exist in `_Default`.
 
 ### S3: End-to-end live proof of all seven platform CLIs, wrapper recovery and IAP-gated origin checks (D1, D4, D7, D11)
 
@@ -115,12 +127,12 @@ identifiers, tokens or links committed):
   enabled-version warning without auto-opening v1, and `--resume <execution>` then
   verifies the payload envelope (`execution_id`, `command`), prints once, destroys v1 and
   leaves zero tokens in Cloud Logging;
-- the owner signs in to IAP on the editor host _first_ in their own clean browser (zero
-  browser session on the agent host, `D11`), opens the smoke invitation URL (without
-  signing in to the API) confirming `POST /api/v1/invitations/lookup` returns `200`, and
-  opens `GET /api/v1/public/<smoke-slug>/roadmaps` confirming `200` with the comma and
-  Unicode `--name-en` intact and recording the observed `Cache-Control` header (noting
-  whether Google-managed IAP alters `public, max-age=300`);
+- the owner completes a **fresh IAP sign-in** on the editor host immediately before
+  opening the smoke invitation URL in their own clean browser (zero browser session on the
+  agent host, `D11`), confirming `POST /api/v1/invitations/lookup` returns `200` (without
+  signing in to the API), and opens `GET /api/v1/public/<smoke-slug>/roadmaps` confirming
+  `200` with the comma and Unicode `--name-en` intact and recording the observed
+  `Cache-Control` header (noting whether Google-managed IAP alters `public, max-age=300`);
 - with **zero** Secret Manager IAM on the operator, `roadmaps-revoke-invitation` succeeds
   and the owner's clean browser confirms `/api/v1/invitations/lookup` flips to `404`;
 - `roadmaps-invite-admin` (with `roadmapsPlatformOutputReader` re-granted) writes,
@@ -135,27 +147,35 @@ identifiers, tokens or links committed):
 ### S4: Strengthened negative override proofs, `platform` SA read refusal and DPIA `--email` / `creator` audit check (D3, D8, D10)
 
 **Given** S3 complete and all smoke invitations revoked
-**When** negative overrides are sent via Cloud Run's v2 REST API (so client-side `gcloud`
-checks cannot mask API behaviour) and audit/execution records are inspected
+**When** negative overrides are sent via Cloud Run's v2 REST API (using `-H @"$d/header"`,
+so client-side `gcloud` checks cannot mask API behaviour and bearer tokens stay out of
+argv) and audit/execution records are inspected
 **Then** all of the following are confirmed:
 
 - a `ROADMAPS_*` env override is refused (`settings.invalid`);
 - `--args=-c,pass` reaches `argparse` (`platform.invalid_arguments`), never Python `-c`;
-- `--tasks=2` paired with `CLOUD_RUN_TASK_COUNT=1` is refused (proving an env override
-  cannot defeat the task-count guard), and a validly formed fake `CLOUD_RUN_EXECUTION` on
-  `roadmaps-disable-person` (unknown UUID) either fails at Cloud Run or keeps the platform
-  execution name in the logged `execution_id` (any override winning over the platform
-  value is a **hard stop** reopening `STY-104` D12);
-- a short-lived diagnostic Cloud Run job running as the `platform` service account
-  attempting to read an already-destroyed version of `platform-operator-output` receives
-  `403` `PERMISSION_DENIED` (avoiding `serviceAccountTokenCreator` grants), and the
-  diagnostic job is deleted immediately after;
+- `--tasks=2` paired with `CLOUD_RUN_TASK_COUNT=1` on `roadmaps-disable-person` with valid
+  `--person-id <unknown-uuid>` produces **either** explicit Cloud Run REST rejection of
+  the reserved override **or** `settings.invalid` naming `CLOUD_RUN_TASK_COUNT` for every
+  started task (never a generic or `person.not_found` refusal), and a validly formed fake
+  `CLOUD_RUN_EXECUTION` on `roadmaps-disable-person` (unknown UUID) either fails at Cloud
+  Run or keeps the platform execution name in the logged `execution_id` — **any** override
+  winning over either platform value is a **hard stop** reopening `STY-104` D12;
+- in a separate, narrow time-bound window (`roles/run.admin` +
+  `roles/iam.serviceAccountUser` on `platform` alone, removed immediately after), a
+  one-off diagnostic Cloud Run job pinned to the verified image digest with a fixed
+  command and **zero** Cloud SQL or `platform-config` volume mount runs as `platform`,
+  attempts to read an already-destroyed version of `platform-operator-output` and receives
+  `403` `PERMISSION_DENIED` (avoiding `serviceAccountTokenCreator`); its execution name,
+  service account and command are recorded privately for `STY-265` D6 before deleting the
+  job (explicitly exempted from D8, logged in _Changes made by hand_, verified `0`
+  leftover diagnostic jobs in S5, and never added to the runbook as a repeatable check);
 - DPIA findings are recorded for `CHO-149`, `STY-267` S5 and `STY-269`: whether `--email`
-  appears in (1) `audit-logs` Data Access `RunJob`, (2) `_Required`
-  `cloudaudit.googleapis.com/system_event`, and (3) Cloud Run Execution resource details
-  (`overrides`), plus what Execution `creator` reports (noting the same-account caveat if
-  applier and operator match); **zero** Cloud Run executions are deleted during `STY-261`
-  (`D8`, preserving execution reconciliation for `STY-265` D6).
+  appears in (1) `audit-logs` Data Access `RunJob` (`europe-west2`), (2) `_Required`
+  `cloudaudit.googleapis.com/system_event` (`global`), and (3) Cloud Run Execution
+  resource details (`overrides`), plus what Execution `creator` reports (noting the
+  same-account caveat if applier and operator match); **zero** platform job executions are
+  deleted during `STY-261` (`D8`, preserving `STY-265` D6 reconciliation).
 
 ### S5: `pre-prod`-only clean-empty baseline reset, post-reset verification, clean-up and exception closeout (D1, D2, D5, D7)
 
@@ -165,39 +185,45 @@ confirmed in `platform-operator-output`
 `roles/run.invoker` on `api-migrate` alone and `roadmapsExecutionReader`, confirming zero
 `prod` Cloud SQL grant held), restores `STY-264`'s `europe-west2` clean-empty baseline
 backup using the manual runbook `gcloud sql backups restore` command (no `--quiet`, no
-wipe script), runs `gcloud run jobs execute api-migrate --wait`, and removes all temporary
-grants
-**Then** all of the following are verified and recorded privately:
+wipe script), runs `gcloud run jobs execute api-migrate --wait`, and removes the reset
+grants (`roadmapsPreProdDatabaseReset`, `roles/run.invoker` on `api-migrate` and
+`roadmapsExecutionReader`)
+**Then** in a separate minimal verification window, all of the following are verified and
+recorded privately:
 
-- `roadmaps-disable-person` on an unknown UUID succeeds cleanly post-reset (proving the
-  restored `platform` IAM login and `roadmaps_platform` grant without writing an audit
-  row);
-- a no-op `terraform plan` on `infra/envs/pre-prod/` shows zero unexpected drift (at most
+- with restricted operator grants on `roadmaps-disable-person` alone
+  (`roadmapsPlatformJobRunner`, `roadmapsExecutionReader` and `roles/logging.viewAccessor`
+  on `platform-job-stdout`), `roadmaps-disable-person` on an unknown UUID is refused with
+  `platform.refused` and `person.not_found` (wrapper exit `1`, zero database write),
+  proving the restored `platform` IAM login and `roadmaps_platform` grant cleanly;
+- with minimal read-only verification grants (`terraform plan` read roles,
+  `roles/cloudsql.viewer` and `roles/logging.viewAccessor` on `audit-logs/_AllLogs`), a
+  no-op `terraform plan` on `infra/envs/pre-prod/` shows zero unexpected drift (at most
   the known cosmetic `backup_configuration[0].location` diff while automated backups
-  remain off until `STY-266`);
-- `DISALLOW_DATA_API`, `sslMode = ENCRYPTED_ONLY`, `server_ca_mode =
-GOOGLE_MANAGED_INTERNAL_CA`, the six expected Cloud SQL users, private IP and server CA
-  match baseline, and `audit-logs` still holds the pre-reset `RunJob` entries at 30-day
-  retention;
+  remain off until `STY-266`), `DISALLOW_DATA_API`, `sslMode = ENCRYPTED_ONLY`,
+  `server_ca_mode = GOOGLE_MANAGED_INTERNAL_CA`, the six expected Cloud SQL users, private
+  IP and server CA match baseline, and `audit-logs` still holds the pre-reset `RunJob`
+  entries at 30-day retention;
 - the owner's clean browser past IAP confirms `GET /api/v1/public/<smoke-slug>/roadmaps`
   returns `404` immediately (proving the database wipe);
-- all temporary grants on `pre-prod` are removed (`0` conditional bindings; `0` per-job
-  bindings read back via Cloud Run v2 REST at IAM policy version 3), full before/after
-  inventories (IAM, keys, buckets, secrets, jobs, SQL users, VPC routes) match expected
-  Stage 5 state, temporary directories and saved plans are deleted, all `gcloud` and ADC
-  credentials on the agent host are revoked (closing `STY-121` D17's empty-project
-  exception), runbook lessons and _Changes made by hand_ are updated, and `TM-57`,
-  `TM-58` and `TM-60` in `docs/analysis/identity-threat-model.md` record `STY-261`'s live
-  evidence without promoting to `Mitigated` or touching §7.
+- all remaining temporary grants on `pre-prod` are removed (`0` conditional bindings; `0`
+  per-job bindings read back via Cloud Run v2 REST at IAM policy version 3; `0` diagnostic
+  jobs), full before/after inventories (IAM, keys, buckets, secrets, jobs, SQL users, VPC
+  routes) match expected Stage 5 state, temporary directories and saved plans are deleted,
+  all `gcloud` and ADC credentials on the agent host are revoked (closing `STY-121` D17's
+  empty-project exception), runbook lessons and _Changes made by hand_ are updated, and
+  `TM-57`, `TM-58` and `TM-60` in `docs/analysis/identity-threat-model.md` record
+  `STY-261`'s live evidence without promoting to `Mitigated` or touching §7.
 
 ## Tests
 
 - Live `pre-prod` operator verification across S1–S5 (Cloud Run v2 REST policy-v3 IAM
-  checks, `run_platform_job.py` across all seven jobs and `--resume`, REST negative
-  overrides, diagnostic `platform` SA read refusal, `audit-logs` / `_Required` / Execution
-  DPIA inspection, manual `gcloud sql backups restore` + `api-migrate --wait` + `terraform
-plan` + post-reset `disable-person` & browser `404`, and full before/after inventory
-  diff), with only public-safe summaries committed (`infra/AGENTS.md`).
+  checks, `run_platform_job.py` across all seven jobs and `--resume`, `platform-job-stdout`
+  exclusion checks, REST negative overrides, diagnostic `platform` SA read refusal,
+  `audit-logs` / `_Required` / Execution DPIA inspection, manual `gcloud sql backups
+restore` + `api-migrate --wait` + post-reset `disable-person` refusal + `terraform plan`
+  - browser `404`, and full before/after inventory diff), with only public-safe summaries
+    committed (`infra/AGENTS.md`).
 - `pnpm repo:test`, `pnpm test:docs` and `pnpm format:check` (plus `pnpm infra:verify` if
   live findings prompt any Terraform/script/runbook adjustment).
 
@@ -211,10 +237,13 @@ plan` + post-reset `disable-person` & browser `404`, and full before/after inven
 plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and runbook
   commands with no wipe script). Under `ADR-019` _STY-104 / STY-259 amendments_, this
   pre-real-data `pre-prod` restore is an explicit exception to permanent database
-  `platform_audit_log` retention for synthetic smoke runs only: GCP Cloud Audit Logs
-  remain in `audit-logs` (verified for immediate post-restore availability and configured
-  retention), and the privately recorded pre-reset `execution_id` join evidence is the
-  lasting record across the reset.
+  `platform_audit_log` retention for synthetic smoke runs only: ahead of `STY-122`'s
+  2-year retention-locked audit export, GCP Cloud Audit Logs remain in `STY-257`'s 30-day
+  unlocked restricted bucket (verified for immediate post-restore availability and
+  configured retention), and the privately recorded pre-reset `execution_id` join
+  evidence is the lasting record across the reset. Retire the baseline backup and reset
+  custom role immediately before the first real staff sign-in enters `pre-prod` (`STY-121`
+  D11, `STY-122`).
 - **D2** (owner, 2026-12-23): amends D1's retirement point. The clean backup and time-limited
   reset role stay until testing on `STY-269`'s temporary tenant ends, then retire before
   `STY-122` creates `dhcw` (`STY-121` D14, `STY-269` D3). `STY-267` now holds the locked
@@ -222,87 +251,75 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
 - **D3** (owner, 2026-12-23, `STY-260` D5–D8 & `STY-270` D1–D4, with Opus & Astra): amends
   D1 — hard-depend on `STY-270` (`infra/scripts/run_platform_job.py`) beside `STY-260`;
   apply Stage 5 in one step with Terraform-managed `platform-config`; verify the `RunJob`
-  audit join in `STY-260`'s dedicated `audit-logs` bucket (plus a `_Required` /
-  `system_event` DPIA check); and use a custom list/get/access/destroy Secret Manager role
-  rather than `roles/secretmanager.secretVersionManager` (with zero Secret Manager grant
-  for audit-only runs).
+  audit join in `STY-260`'s dedicated `audit-logs` bucket (plus `_Required` `system_event`
+  for DPIA); and use `roadmapsPlatformOutputReader` rather than `secretVersionManager`
+  (zero Secret Manager grant for audit-only runs).
 - **D4** (owner, 2026-12-29; amended 2026-12-30, `STY-258` D12, D15 & `STY-291`, grilling
-  R1 #1a & R2 #2a, with Opus): while `STY-291`'s temporary `pre-prod` Load Balancer IAP
-  toggle stays active, Cloud CDN cannot be enabled on `public-read`. Split live `200`
-  Cloud CDN cache-hit, `?x=1`/`?x=2` normalisation, >5-minute TTL wipe, anonymous `404`
-  and `STY-258` D10's four raw-path probes into `STY-310` (which gates `STY-121`'s `prod`
-  application stack, `STY-122` and `EPC-028`, never `pre-prod` editor work in `STY-261` or
-  `STY-265`–`STY-269`). Here, verify origin `200` (recording any IAP `Cache-Control`
-  change), `/invitations/lookup` `200`/`404` and uncached post-reset `404` in the owner's
-  clean browser past IAP.
+  R1 #1a & R2 #2a, with Opus): split live Cloud CDN `200`, `?x=1`/`?x=2`, over-5-minute
+  TTL wipe, anonymous `404` and `STY-258` D10 raw-path probes into `STY-310` (gating
+  `STY-121`'s `prod` app stack, `STY-122` and `EPC-028`, never `pre-prod` editor work);
+  here, prove origin `200`, `/invitations/lookup` and uncached post-reset `404` in the
+  owner's clean browser past IAP.
 - **D5** (owner, 2026-12-30, grilling R1 #2c, with Opus): extend `STY-121` D17's empty-project
-  host-isolation exception one final time through `STY-261` — covering both
-  `infra/bootstrap-env/` and `infra/envs/pre-prod/` applies (_"one synthetic tenant,
-  synthetic invitations never accepted, zero people, zero real data"_) and ending at
-  `STY-261` close (explicit owner approval per apply, reviewed saved plans, temporary IAM
-  removed on pause/exit, `gcloud`/ADC credentials revoked and temp dirs/plans deleted on
-  close, zero browser session on the agent host, synthetic invitation links revoked and
-  database wiped). Extends `STY-265` D6's `CHO-147` review window (two capture deadlines:
-  `STY-264` by `2027-01-22`, `STY-258` initial capture by `2027-01-23`, and `STY-261`
-  through verified revocation within 30 days, reconciling `AccessSecretVersion` on
-  `google-client-secret` and `platform-operator-output` plus every Cloud Run job execution)
-  with a single `google-client-secret` rotation on an isolated host before `STY-265` /
-  real data.
+  exception one final time through `STY-261` (`bootstrap-env` + `envs/pre-prod`: _"one
+  synthetic tenant, synthetic invitations never accepted, zero people, zero real data"_,
+  IAM removed and `gcloud`/ADC revoked on pause or close, zero browser on agent host).
+  Rolling non-overlapping `CHO-147` captures (`STY-264` by `2027-01-22`, `STY-258` initial
+  by `2027-01-23`, then ≤29 days after the oldest uncaptured entry through verified
+  revocation; hard stop on any gap) plus an all-principal `audit-logs` query and one
+  isolated-host `google-client-secret` rotation gate `STY-265` D6.
 - **D6** (owner, 2026-12-30, grilling R1 #3a, with Opus): accept a zero-real-data waiver for
-  `STY-261` alone on inherited folder/organisation IAP (`allowHttpOptions`) and IAM
-  (platform job start/update, platform secret readers/adders) runbook stop conditions that
-  return `PERMISSION_DENIED` to a project-scoped operator; extend `STY-265` D7's mandatory
-  pre-real-data platform-team checklist to cover all of them plus `restoreBackup` and
-  `logging.views.access`.
+  `STY-261` alone on inherited folder/org IAP (`allowHttpOptions`) and IAM runbook stop
+  conditions that return `PERMISSION_DENIED` to a project-scoped operator; extend
+  `STY-265` D7's pre-real-data platform-team checklist to cover them plus `restoreBackup`,
+  `logging.views.access` and (if `--email` is captured) execution/log readers.
 - **D7** (owner, 2026-12-30, grilling R1 #4a & R2 #2a, #3a, with Opus): split `STY-309`
-  ahead of `STY-261` (hard dependency) to declare `roadmapsPlatformJobRunner`,
-  `roadmapsExecutionReader`, `pre-prod`-only `roadmapsPreProdDatabaseReset`, and the
-  `_Default` `platform-job-stdout` custom log view (verified live in `dev` with a flat
-  anchored RE2 filter) in `infra/bootstrap-env/`, plus the `run_platform_job.py` view
-  update and manual reset / REST policy-v3 runbook updates.
-- **D8** (owner, 2026-12-30, grilling R1 #5a, with Opus): keep `run.executions.delete`
-  strictly out of routine operator roles, delete zero Cloud Run executions during
-  `STY-261` (synthetic email; preserves `STY-265` D6 execution reconciliation), and settle
-  real-data execution cleanup in `STY-269` (ahead of real tester emails) and `CHO-149`
-  (for `prod` DPIA).
+  ahead of `STY-261` (hard dependency) for `roadmapsPlatformJobRunner`,
+  `roadmapsExecutionReader`, `pre-prod`-only `roadmapsPreProdDatabaseReset`, `_Default`'s
+  `platform-job-stdout` custom log view, `run_platform_job.py`'s view query and the manual
+  reset / REST policy-v3 runbook updates.
+- **D8** (owner, 2026-12-30, grilling R1 #5a, with Opus): keep `run.executions.delete` out
+  of routine operator roles, delete zero platform job executions during `STY-261` (exempting
+  S4's one-off `platform` diagnostic job after recording its execution name, SA and command
+  privately for `STY-265` D6), and settle real-data execution cleanup in `STY-269` and
+  `CHO-149`.
 - **D9** (owner, 2026-12-30, grilling R1 #6a, with Opus): run `STY-268` S5 item 3
-  (conditional Cloud Run Job IAM bindings, via Cloud Run's v2 REST API at IAM policy
-  version 3) directly on `pre-prod` during `STY-261` (amending `STY-268` D10), proving an
-  expired binding is refused if accepted; if Google refuses conditional bindings on Cloud
-  Run Jobs, accept session-scoped unconditional per-job bindings removed at clean-up and
-  verified `0` in S5's after-diff.
+  (conditional Cloud Run Job IAM bindings via Cloud Run v2 REST at IAM policy version 3)
+  directly on `pre-prod` during `STY-261` (amending `STY-268` D10), proving an expired
+  binding is refused if accepted; if Google refuses conditional bindings on Cloud Run Jobs,
+  accept session-scoped unconditional per-job bindings removed at clean-up and verified `0`
+  in S5's after-diff.
 - **D10** (owner, 2026-12-30, grilling R1 #7a, with Opus): a `RunJob` Data Access entry in
   `audit-logs` that does not name the exact `execution_id` is a hard stop returning to the
   owner — never accept timestamp correlation as proof of `TM-58`.
 - **D11** (owner, 2026-12-30, grilling R2 #1a, with Opus): lift the temporary-IAP runbook's
   zero-invitation restriction for `STY-261`'s synthetic invitations (and real `STY-269`
-  testers once `STY-265`–`STY-268` pass), requiring signing in to IAP on the editor host
-  _before_ opening any invitation link so IAP never redirects the fragment token to Google
-  sign-in; owner confirms this is not material to the 2026-12-15 Phase 1 cyber sign-off.
-- **D12** (agent, 2026-12-30, grilling R1–R2, with Opus): reuse `STY-258`'s `63b2282e3`
-  digest (zero API changes since `63b2282e3`, re-scanned before apply); drop
-  `CLOUD_RUN_JOB` from the stop-condition matrix (since `launch.py` checks presence alone
-  and never logs it) and strengthen `CLOUD_RUN_TASK_COUNT` by pairing `--tasks=2` with
-  `CLOUD_RUN_TASK_COUNT=1` over REST; run `disable-person` unknown-UUID first to catch any
-  undocumented Cloud Run env var and prove S2's audit join before creating the smoke
-  tenant; keep `TM-57`, `TM-58` and `TM-60` at `Mitigated by design` while `STY-267`,
-  `STY-268` and `STY-122` remain open.
+  testers once `STY-265`–`STY-268` pass), requiring a fresh IAP sign-in on the editor host
+  immediately before opening any invitation link (revoke and reissue if opened without
+  one); owner confirms this is not material to the 2026-12-15 Phase 1 cyber sign-off.
+- **D12** (agent, 2026-12-30, grilling R1–R2 & reviews, with Opus): reuse `STY-258`'s
+  deployed Stage 4 `63b2282e3` digest (noting `97624fd9b` refactored `platform/delivery.py`
+  and `config.py` with zero schema change; `STY-267` S5 proves `>= 97624fd9b`'s delivery
+  path live, unless the owner opts to promote a newer digest here); drop `CLOUD_RUN_JOB`
+  from stop conditions (presence-only in `launch.py`), run unknown-UUID `disable-person`
+  first, and keep `TM-57`/`TM-58`/`TM-60` at `Mitigated by design`.
 
 ## Starting point
 
-Audited at `22fc2f3a0`:
+Audited at `97624fd9b`:
 
 - `pre-prod` is live at Stage 4 (`STY-258`) behind `STY-291` temporary IAP with
   `api-migrate`, `roadmaps` and `roadmaps-public` running the verified `63b2282e3` digest
   (carrying `STY-104`, `STY-263`, `STY-259`, `DEF-086`), `0` `0.0.0.0/0` VPC routes
   (`STY-264` D9), `audit-logs` live (`run.googleapis.com` `DATA_WRITE`), and `STY-264`'s
   clean-empty `europe-west2` baseline backup intact.
-- `STY-267`'s code half (`97624fd9b`) already moved `audit-logs`, `request-logs` and the
-  five Data Access audit configs into `infra/bootstrap-env/` (with `removed-logs.tf` /
-  `removed-request-logs.tf` preventing destruction on `envs/pre-prod` apply and
-  `purge_image = null` keeping Stage 6 off until `STY-267` S5), so S1's
-  `infra/bootstrap-env/` apply runs `STY-267`'s documented imports first with
-  `lock_audit_logs = false` (keeping `audit-logs` unlocked at 30 days).
+- `STY-267`'s code half (`97624fd9b`) moved `audit-logs`, `request-logs` and the three
+  environment Data Access audit configs (`cloudsql`, `secretmanager`, `run`) into
+  `infra/bootstrap-env/` alongside the two already there (`storage`, `artifactregistry`,
+  making five total), with `removed-logs.tf` / `removed-request-logs.tf` preventing
+  destruction on `envs/pre-prod` apply and `purge_image = null` keeping Stage 6 off until
+  `STY-267` S5 — so S1's `infra/bootstrap-env/` apply runs `STY-267`'s documented imports
+  first with `lock_audit_logs = false` (keeping `audit-logs` unlocked at 30 days).
 - `tenants.py` and `invitations.py` enforce `is_invitable` against `google_allowed_hd`, so
   the synthetic unassigned smoke email must sit inside `google_allowed_hd` (never emailed,
   never redeemed, never committed).
@@ -318,8 +335,8 @@ Audited at `22fc2f3a0`:
 - Terraform custom roles, `_Default` `platform-job-stdout` log view, wrapper view query
   and runbook prep (`STY-309`).
 - Retiring `STY-291` temporary IAP, `prod` invocation policy decision, live Cloud CDN
-  `200` cache-hit / `?x=1`/`?x=2` / >5m TTL wipe proofs, anonymous `404` and `STY-258`
-  D10's four raw-path probes (`STY-310`).
+  `200` cache-hit / `?x=1`/`?x=2` / over-5-minute TTL wipe proofs, anonymous `404` and
+  `STY-258` D10's four raw-path probes (`STY-310`).
 - Real staff Google sign-in and execution-cleanup decision for real emails (`STY-269`),
   live person-command success / `dhcw` creation / `prod` rollout (`STY-122`), and formal
   Phase 1 DPIA input pack (`CHO-149`).

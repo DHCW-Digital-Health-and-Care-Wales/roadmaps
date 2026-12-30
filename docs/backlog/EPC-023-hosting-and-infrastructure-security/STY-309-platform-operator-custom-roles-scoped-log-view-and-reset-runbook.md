@@ -102,8 +102,9 @@ project-level `logging.logEntries.list` and can never read `_Required` (includin
   and admitting the view's empty authoritative `roles/logging.viewAccessor` binding in plan
   review);
 - Cloud Run Job IAM read and conditional write commands using Cloud Run's v2 REST API with
-  `options.requestedPolicyVersion=3` and `etag` (replacing `gcloud run jobs get-iam-policy`,
-  which does not request IAM policy version 3 in `gcloud` 595.0.0);
+  `options.requestedPolicyVersion=3`, `etag`, and bearer tokens passed via a `0600` temp
+  header file (`-H @"$d/header"`, never in `curl` argv), replacing `gcloud run jobs
+get-iam-policy`, which does not request IAM policy version 3 in `gcloud` 595.0.0;
 - `_Run a platform operator job_` and `_Without the script_` updated to grant
   `roadmapsPlatformJobRunner`, `roadmapsExecutionReader` and `roles/logging.viewAccessor`
   on `platform-job-stdout` (never project-level `logging.logEntries.list`) and pass
@@ -111,9 +112,11 @@ project-level `logging.logEntries.list` and can never read `_Required` (includin
 read` commands;
 - `_Temporary IAP on the two pre-prod hosts_` updated to permit `STY-261`'s synthetic
   invitations and `STY-269`'s real test tenant once `STY-265`–`STY-268` gates pass, require
-  signing in to IAP on the editor host _before_ opening any invitation link (so IAP never
-  redirects the `#/invitations/accept?token=...` fragment to Google sign-in), and record
-  `STY-261`'s owner-accepted zero-real-data ancestor-check waiver (`STY-261` D6);
+  a fresh IAP sign-in on the editor host immediately _before_ opening any invitation link
+  (revoking and reissuing if opened without one, so IAP never redirects the
+  `#/invitations/accept?token=...` fragment to Google sign-in), keep credential revocation
+  on exit or pause consistent with `STY-261` D5, and record `STY-261`'s owner-accepted
+  zero-real-data ancestor-check waiver (`STY-261` D6);
 - a manual `pre-prod`-only clean-empty baseline reset section using
   `roadmapsPreProdDatabaseReset`, `roles/run.invoker` on `api-migrate` alone and
   `roadmapsExecutionReader` (manual `gcloud sql backups restore` with no `--quiet` and no
@@ -174,7 +177,8 @@ in `dev` on 2026-12-30 (owner-approved throwaway trial logged in
 `docs/operations/google-cloud-hosting.md` _Changes made by hand_, zero standing IAM
 change):
 
-- `_Default` lives at `location = "global"` (`retentionDays = 30`).
+- `_Default` lives at `location = "global"` (`retentionDays = 30`) in `dev`; `STY-261` S1
+  confirms `pre-prod`'s `_Default` bucket location before applying.
 - Google Cloud Logging **refused** a parenthesised `AND (... OR ...)` view filter with
   `INVALID_ARGUMENT: Filter exceeds the view filter nesting depth limit of 1`, and
   **accepted** the flat anchored RE2 regex filter

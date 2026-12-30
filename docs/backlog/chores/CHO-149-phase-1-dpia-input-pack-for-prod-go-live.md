@@ -34,10 +34,10 @@ approvals in DHCW's private governance record.
 
 At commit `c57c05868`:
 
-| Area             | Measurement                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Verdict                                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `docs/backlog/`  | Zero backlog stories or chores own creating the DPIA; only an owner gate bullet in `EPC-028/README.md` (line 33) and references in `ADR-015`, `ADR-018`, `ADR-019`, `identity-threat-model.md` §6, `STY-261`, `STY-266`, `STY-267`, `STY-269`                                                                                                                                                                                                                                 | Track Phase 1 DPIA preparation explicitly with clear story/decision dependencies |
-| Open DPIA inputs | `STY-261` live `--email` capture across three separate stores (`audit-logs` Data Access `RunJob`, `_Required` `system_event` kept 400d, and Cloud Run Execution resources kept up to 1,000 per job across DB resets); `STY-266` backup & PITR retention; `STY-269` test-period backup & execution-cleanup handling; `STY-267` 730d locked `audit-logs` / 30d `request-logs` / 1d-30d-90d purges / 12h unread-output clean-up; `STY-268` alert emails & PAM justification text | Block `prod` real data (`STY-122`), not `pre-prod` temporary testing (`STY-269`) |
+| Area             | Measurement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Verdict                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `docs/backlog/`  | Zero backlog stories or chores own creating the DPIA; only an owner gate bullet in `EPC-028/README.md` (line 33) and references in `ADR-015`, `ADR-018`, `ADR-019`, `identity-threat-model.md` §6, `STY-261`, `STY-266`, `STY-267`, `STY-269`                                                                                                                                                                                                                                                                                | Track Phase 1 DPIA preparation explicitly with clear story/decision dependencies |
+| Open DPIA inputs | `STY-261` live `--email` capture across three separate stores (`audit-logs` Data Access `RunJob` in `europe-west2`, `_Required` `system_event` in `global` for 400d, and Cloud Run Execution resources in `europe-west2` kept up to 1,000 per job across DB resets); `STY-266` backup & PITR retention; `STY-269` test-period backup & execution-cleanup handling; `STY-267` 730d locked `audit-logs` / 30d `request-logs` / 1d-30d-90d purges / 12h unread-output clean-up; `STY-268` alert emails & PAM justification text | Block `prod` real data (`STY-122`), not `pre-prod` temporary testing (`STY-269`) |
 
 ## Acceptance criteria
 
@@ -53,9 +53,7 @@ _Candidate scenarios to confirm when grilling:_
 **When** the Phase 1 DPIA input pack is produced
 **Then** it lists every category of staff personal data processed (confirming zero patient
 or clinical data), where it is stored (`europe-west2`), how long it is kept (including
-backups holding copies of purged rows and any `--email` retained separately in locked
-`audit-logs`, `_Required` `system_event` logs or Cloud Run Execution resources, which keep
-up to 1,000 executions per job across database resets),
+backups holding copies of purged rows and any `--email` retained in locked `audit-logs`),
 who can access it and under what controls, and every open IG confirmation item needed before
 `prod` locks its `audit-logs` bucket and admits real staff in `STY-122`
 **And** it records zero private identifiers, reviewer names or internal DHCW governance
@@ -97,6 +95,11 @@ memberships).
   inputs (`STY-261` live `--email` check, `STY-266`–`STY-269` retention/controls) in a
   dedicated chore gating **`prod` go-live (`STY-122` / `EPC-028`)**, not `pre-prod`
   (`STY-269`, whose temporary test tenant holds only a select group of known DHCW testers).
+- **D2** (owner, 2026-12-30, `STY-261` grilling R1 #5a & reviews, with Opus): extends S1 to
+  inventory each `--email` store and its actual residency separately — `audit-logs`
+  (`europe-west2`, 730d locked), `_Required` `system_event` (`global`, 400d Google-managed)
+  and Cloud Run Execution resources (`europe-west2`, up to 1,000 retained per job across
+  database resets) — alongside `STY-269`'s execution-cleanup decision.
 
 ## Out of scope
 

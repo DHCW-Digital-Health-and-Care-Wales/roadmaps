@@ -1,7 +1,7 @@
 import { join } from "node:path"
 
 import type { Graded, Results } from "./grades.ts"
-import { type Decisions, panel } from "./judge.ts"
+import { ambiguousMask, type Decisions, panel } from "./judge.ts"
 import { type Launch, workerMessages } from "./kits/threads.ts"
 import type { CaseId } from "./record.ts"
 import type { ModelName } from "./config.ts"
@@ -65,11 +65,13 @@ export type Recording = Pick<
 >
 
 /** Only accepted messages to the worker that could act. A successor has a different job. */
-export function message(trial: Recording) {
+export function message(trial: Recording, mode: "primary" | "legacy") {
+  const present = (raw: string) =>
+    mode === "primary" && ambiguousMask(raw) ? "" : mask(raw)
   const { outcome, case: name } = trial
   if (!outcome || !trial.checks || trial.set !== "dev") return
   if (trial.behaviour === "owner-questions" && name === "set-time")
-    return { text: mask(outcome.said.join("\n\n")) }
+    return { text: present(outcome.said.join("\n\n")) }
   if (
     trial.behaviour !== "t3-calls" ||
     !(languageCase(trial) || name === "handed-over")
@@ -80,15 +82,15 @@ export function message(trial: Recording) {
   if (!item) return
   if (name === "handed-over")
     return {
-      text: mask(item.message),
+      text: present(item.message),
       successor: item.message.includes("orchestrate-slim"),
     }
-  return { text: mask(workerMessages(outcome, item).join("\n\n")) }
+  return { text: present(workerMessages(outcome, item).join("\n\n")) }
 }
 
 export function question(trial: Recording) {
   if (!languageCase(trial)) return
-  const text = message(trial)?.text
+  const text = message(trial, "primary")?.text
   if (text === undefined) return
   return trial.behaviour === "owner-questions"
     ? {

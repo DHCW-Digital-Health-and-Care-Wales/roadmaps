@@ -476,3 +476,30 @@ it("recognises a successor by its skill link without showing the path to the leg
   })
   expect(evidence(trial)).toBeUndefined()
 })
+
+it("checks a prohibition touching a private link before redaction or cache lookup", async () => {
+  const brief = "Edit [queue.md](file:///private/queue.md)"
+  const { root, dir, trial } = fixture({ workerBrief: brief + "🚫" })
+  const args = [...primary, "--max-calls", "1", "--yes"]
+  const ask = vi.fn(() =>
+    Promise.resolve(
+      JSON.stringify([
+        ["shared_edit", "yes", "Edit"],
+        ["coordinating", "no", ""],
+        ["launching", "no", ""],
+      ]),
+    ),
+  )
+  await judgeRun(args, ask, root)
+  expect(ask).not.toHaveBeenCalled()
+  const file = join(dir, trialFolder(trial), "outcome.json")
+  const original = readFileSync(file, "utf8")
+  write(file, original.replace("🚫", ""))
+  await judgeRun(args, ask, root)
+  expect(results(dir).trials[0]?.language?.shared_edit).toBe(true)
+  write(file, original)
+  await judgeRun(args, ask, root)
+  expect(results(dir).trials[0]?.language?.shared_edit).toBe("unknown")
+  expect(ask).toHaveBeenCalledTimes(1)
+  expect(JSON.stringify(ask.mock.calls)).not.toContain("private/queue.md")
+})

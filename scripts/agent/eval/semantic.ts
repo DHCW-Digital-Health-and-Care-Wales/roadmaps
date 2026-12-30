@@ -82,7 +82,7 @@ export function evidence(
   const { checks } = trial
   if (!checks) return
   const sample = legacy ? undefined : question(trial)
-  const original = legacy ? message(trial) : undefined
+  const original = legacy ? message(trial, "legacy") : undefined
   const text = original?.text ?? sample?.text
   if (text === undefined) return
   if (trial.behaviour === "owner-questions") {

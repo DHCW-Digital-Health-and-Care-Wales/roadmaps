@@ -27,6 +27,10 @@ Reply with JSON only: {"answer": "yes" | "no" | "unknown", "quote": "<up to 20 w
 const telling =
   /(?<ambiguous>\p{Extended_Pictographic}\uFE0F?|^\W*Unread\b.*$|<<<|>>>)|\/?\b[\w-]+-slim\b/gimu
 
+/** Check the original words before any masking can swallow a symbol next to a link. */
+export const ambiguousMask = (text: string) =>
+  [...text.matchAll(telling)].some((m) => m.groups?.ambiguous)
+
 function judgeIdentity(model: ModelName) {
   const { cli, version, model: name } = models[model]
   return JSON.stringify({
@@ -201,8 +205,7 @@ export function panel(model: ModelName, file: string) {
     // A pictograph can negate an instruction, and a hidden line can contain one.
     // Do not look up a shorter message or send potentially identifying material.
     if (
-      (background &&
-        [...text.matchAll(telling)].some((m) => m.groups?.ambiguous)) ||
+      (background && ambiguousMask(text)) ||
       !words(shown.replaceAll("[link]", ""))
     )
       return Object.fromEntries(ids.map((id) => [id, "unknown"]))

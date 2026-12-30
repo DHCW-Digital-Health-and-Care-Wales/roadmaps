@@ -17,6 +17,7 @@ import {
   boxesOf,
   boxOf,
   scrollsSideways,
+  shareRow,
 } from "./fixtures/layout"
 import { focusColours, indicatorOf, type Language } from "./fixtures/look"
 import { chooseFromMenu } from "./fixtures/moved-items"
@@ -677,10 +678,9 @@ test("shapes a phone's stuck strip as two rows: the menu button, the title cut a
   )
   // Row one: the menu button, the title, cut after two lines with an ellipsis, then a
   // plus alone, its label hidden.
+  expect(shareRow(menuButton, title, add)).toBe(true)
   expect(title.x).toBeGreaterThan(menuButton.right)
-  expect(title.y).toBeLessThan(menuButton.bottom)
   expect(add.x).toBeGreaterThan(title.right)
-  expect(add.y).toBe(menuButton.y)
   expect(add.width).toBeLessThan(70)
   await expect(titleHeading).toHaveCSS("-webkit-line-clamp", "2")
   const lines = await titleHeading.evaluate((h1) => ({

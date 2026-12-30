@@ -90,7 +90,7 @@ None. Choices the scenarios leave open:
 - **Pinned on a phone, Add an item's icon sits beside History**, at the end of the title's row, over a third
   pinned row. That leaves the second row to **Manage**, **Jump to** and **Compact view**, in the order the
   keyboard reaches them, so "Jump to: Later" and "Neidio i: Hwyrach" are whole at 360 px and wider. At 320 px
-  they are cut after "Jump to:" or "Neidio i:", as STY-060 S5 allows, their accessible name and list whole.
+  they are cut ("Neidio i: N…"), as STY-060 S5 allows, their accessible name and list whole.
   The title has 48 px less, on its two lines.
 - **While the page is read again the spinner takes the chevron's place in Manage**, over a spinner in
   front of the word, so the button never grows.

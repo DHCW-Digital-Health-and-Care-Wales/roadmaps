@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy)
 - **Epic**: [EPC-033-automatic-editor-refresh](README.md)
-- **Depends on**: STY-296 (hard), STY-191, STY-297–STY-301 (preferred order)
+- **Depends on**: STY-296 (hard), STY-191 (preferred order), STY-297 (preferred order), STY-298 (preferred order), STY-299 (preferred order), STY-300 (preferred order), STY-301 (preferred order)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018, ADR-019
 
 ## Summary

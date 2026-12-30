@@ -400,17 +400,25 @@
           font-size: 14px;
         }
       }
+      #viewport {
+        overflow-x: auto;
+      }
       #frame {
         container: app / inline-size;
         position: relative;
         margin: auto;
         background: var(--background);
         color: var(--foreground);
-        height: 820px;
+        height: var(--available, 820px);
         border-block: 1px solid var(--border);
         isolation: isolate;
       }
-      #frame.phone {
+      #frame[data-view="desktop"] {
+        width: 1280px;
+        zoom: var(--scale);
+        height: calc(var(--available, 820px) / var(--scale));
+      }
+      #frame[data-view="phone"] {
         max-width: 390px;
         border: 1px solid var(--input);
       }
@@ -785,7 +793,24 @@
       <div class="between">
         <nav id="steps" aria-label="Journeys"></nav>
         <select id="pick" aria-label="Journey"></select>
-        <div class="row" id="tools"></div>
+        <div class="row" id="tools">
+          <button class="small" data-do="desktop" aria-pressed="false">
+            Desktop
+          </button>
+          <button class="small" data-do="phone" aria-pressed="false">
+            Phone
+          </button>
+          <select id="zoom" aria-label="Desktop zoom" hidden>
+            <option value="fit">Fit width</option>
+            <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+          </select>
+          <button class="small" data-do="dark" aria-pressed="false">
+            Dark
+          </button>
+          <button class="small" data-do="again">Reset</button>
+        </div>
       </div>
       <div class="between">
         <div
@@ -809,16 +834,18 @@
         </details>
       </div>
     </div>
-    <div id="frame">
-      <div id="shell">
-        <aside tabindex="0" aria-label="Editor navigation preview"></aside>
-        <div id="page">
-          <div id="top"></div>
-          <main></main>
-          <footer class="sub">© Digital Health and Care Wales</footer>
+    <div id="viewport">
+      <div id="frame">
+        <div id="shell">
+          <aside tabindex="0" aria-label="Editor navigation preview"></aside>
+          <div id="page">
+            <div id="top"></div>
+            <main></main>
+            <footer class="sub">© Digital Health and Care Wales</footer>
+          </div>
         </div>
+        <div id="layer"></div>
       </div>
-      <div id="layer"></div>
     </div>
     <script>
       const $ = (selector) => document.querySelector(selector)
@@ -1819,15 +1846,6 @@
             toggle("approach", "ABC"[i] + " · " + label, i, i === variant),
           )
           .join("")
-        $("#tools").innerHTML =
-          toggle(
-            "phone",
-            "Phone",
-            "",
-            $("#frame").classList.contains("phone"),
-          ) +
-          toggle("dark", "Dark", "", $("#frame").classList.contains("dark")) +
-          btn("again", "Reset", "small")
         $("#actor").innerHTML =
           journey === 0
             ? `<select aria-label="Try as" id="role">${people.map((name, i) => `<option value="${i}" ${role === i ? "selected" : ""}>${name} · ${roles[i]}</option>`).join("")}</select>`
@@ -1862,18 +1880,48 @@
         chrome()
         draw()
         $("#page").scrollTop = 0
+        $("#viewport").scrollLeft = 0
         try {
           history.replaceState(null, "", "#" + (j + 1) + "ABC"[v])
         } catch {}
       }
-      // Keep the simulated page scrollable with the comparison controls in view.
+      // Only scale the editor. The comparison controls stay at the device width.
       function sizeFrame() {
+        const frame = $("#frame")
         if (window.self === window.top)
-          $("#frame").style.height =
-            Math.max(480, innerHeight - $("#study").offsetHeight) + "px"
+          frame.style.setProperty(
+            "--available",
+            Math.max(420, innerHeight - $("#study").offsetHeight) + "px",
+          )
+        if (frame.dataset.view === "desktop") {
+          const zoom = $("#zoom").value
+          const scale =
+            zoom === "fit"
+              ? Math.min(1, $("#viewport").clientWidth / frame.offsetWidth)
+              : Number(zoom)
+          frame.style.setProperty("--scale", scale)
+        }
+      }
+      function setView(mode) {
+        const frame = $("#frame")
+        const view = frame.dataset.view === mode ? "auto" : mode
+        frame.dataset.view = view
+        for (const choice of ["desktop", "phone"])
+          $(`#tools [data-do="${choice}"]`).setAttribute(
+            "aria-pressed",
+            String(view === choice),
+          )
+        $("#zoom").hidden = view !== "desktop"
+        $("#zoom").value = "fit"
+        sizeFrame()
+        $("#viewport").scrollLeft = 0
       }
       new ResizeObserver(sizeFrame).observe($("#study"))
       window.addEventListener("resize", sizeFrame)
+      $("#zoom").addEventListener("change", () => {
+        sizeFrame()
+        $(".panel")?.scrollIntoView({ block: "nearest", inline: "start" })
+      })
       document.addEventListener("click", (e) => {
         const b = e.target.closest("[data-do]")
         if (!b) return
@@ -1889,7 +1937,8 @@
           start(journey, variant, role)
           return $("#tools [data-do=again]").focus()
         }
-        if (a === "dark" || a === "phone") {
+        if (a === "desktop" || a === "phone") return setView(a)
+        if (a === "dark") {
           const on = $("#frame").classList.toggle(a)
           b.setAttribute("aria-pressed", String(on))
           return

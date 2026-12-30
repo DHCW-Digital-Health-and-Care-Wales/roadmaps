@@ -1,8 +1,10 @@
 # Tag management across one organisation
 
 [Open the interactive comparison](tag-management-ux-analysis/options.html) in a browser from this checkout.
-Choose a journey and compare A, B and C. **Phone** narrows the editor on a larger
-screen. **Dark** changes its theme. **Reset**, changing role or switching examples
+Choose a journey and compare A, B and C. **Desktop** fits a 1,280 px editor on your
+phone. Choose a zoom percentage and swipe sideways for a closer look. **Phone**
+narrows the editor on a larger screen. Tap the selected view again to return to
+your device width. **Dark** changes the theme. **Reset**, changing role or switching examples
 starts again. The fragments `#1A` to `#5C` open individual examples.
 
 This is design exploration for the API editor, 30 December 2026. No product decision,

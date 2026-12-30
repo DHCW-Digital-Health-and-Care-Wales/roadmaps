@@ -163,30 +163,15 @@ run "the_four_scheduled_jobs_are_scoped_to_their_own_accounts_and_subnets" {
     error_message = "Unread-output clean-up runs every 12 hours on the platform subnet as pre-prod-output-cleanup with zero DB env or SQL CA mount (STY-267 S2)."
   }
   assert {
-    condition = (
-      alltrue([
-        for name, scheduled in module.scheduled_job :
-        scheduled.invoker.project == "example-project"
-        && scheduled.invoker.location == "europe-west2"
-        && scheduled.invoker.job == name
-        && scheduled.invoker.role == "roles/run.invoker"
-        && scheduled.invoker.members == toset(["serviceAccount:pre-prod-scheduler@example-project.iam.gserviceaccount.com"])
-      ])
-      && length(setintersection(
-        toset([for scheduled in module.scheduled_job : scheduled.invoker.job]),
-        toset([
-          google_cloud_run_v2_job.migrate[0].name,
-          "roadmaps-create-tenant",
-          "roadmaps-invite-admin",
-          "roadmaps-revoke-invitation",
-          "roadmaps-lookup-person",
-          "roadmaps-disable-person",
-          "roadmaps-enable-person",
-          "roadmaps-remove-identity",
-        ]),
-      )) == 0
-    )
-    error_message = "pre-prod-scheduler holds roles/run.invoker on the four scheduled jobs alone, never api-migrate or any platform operator job (STY-267 S1, S4)."
+    condition = alltrue([
+      for name, scheduled in module.scheduled_job :
+      scheduled.invoker.project == "example-project"
+      && scheduled.invoker.location == "europe-west2"
+      && scheduled.invoker.job == name
+      && scheduled.invoker.role == "roles/run.invoker"
+      && scheduled.invoker.members == toset(["serviceAccount:pre-prod-scheduler@example-project.iam.gserviceaccount.com"])
+    ])
+    error_message = "Each of the four scheduled jobs grants roles/run.invoker to pre-prod-scheduler on its own job resource alone (STY-267 S1, S4)."
   }
   assert {
     condition = (

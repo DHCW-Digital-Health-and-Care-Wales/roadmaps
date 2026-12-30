@@ -8,6 +8,7 @@ stdout, stderr or a log.
 """
 
 import base64
+import contextlib
 import json
 import re
 import urllib.error
@@ -106,10 +107,8 @@ def _parse_version_number(secret: str, name: object) -> str:
 def _parse_create_time(raw: object) -> datetime:
     parsed: datetime | None = None
     if isinstance(raw, str):
-        try:
+        with contextlib.suppress(ValueError):
             parsed = datetime.fromisoformat(raw)
-        except ValueError:
-            parsed = None
     if parsed is None or parsed.tzinfo is None:
         msg = "Secret Manager's version has an invalid createTime."
         raise DeliveryError(msg)

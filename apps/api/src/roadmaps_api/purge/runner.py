@@ -32,7 +32,7 @@ def _validated_purge_url(environ: Mapping[str, str]) -> tuple[str, DatabaseMode]
     invalid: list[str] = []
     mode = cli_database_mode(environ, invalid=invalid)
     # `ROADMAPS_ENV` is unexpected too: one already refused as invalid is named once.
-    # Sanitise names so a caller value typed as a variable name never enters locked logs.
+    # A name out of form is reported as `environment` rather than logged verbatim.
     unexpected = reported_names(
         key
         for key in environ

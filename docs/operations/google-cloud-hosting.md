@@ -816,14 +816,13 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
      import_if_missing google_logging_project_exclusion.requests \
        "projects/$PROJECT_ID/exclusions/request-logs"
      # Import each view binding only when an unconditional roles/logging.viewAccessor
-     # binding already exists on _AllLogs; never silence auth errors with `|| true`.
+     # binding already exists on _AllLogs; never silence auth or parse errors.
      for pair in "audit-logs audit_readers" "request-logs request_readers"; do
        read -r bucket resource <<< "$pair"
        policy=$(gcloud logging views get-iam-policy _AllLogs --bucket="$bucket" \
          --location="$REGION" --project="$PROJECT_ID" --format=json)
-       if python3 -c 'import json, sys
-   p = json.load(sys.stdin)
-   sys.exit(0 if any(b.get("role") == "roles/logging.viewAccessor" and not b.get("condition") for b in p.get("bindings", [])) else 1)' <<< "$policy"; then
+       has_binding=$(python3 -c 'import json, sys; p = json.load(sys.stdin); print("yes" if any(b.get("role") == "roles/logging.viewAccessor" and not b.get("condition") for b in p.get("bindings", [])) else "no")' <<< "$policy")
+       if [ "$has_binding" = yes ]; then
          import_if_missing "google_logging_log_view_iam_binding.$resource" \
            "projects/$PROJECT_ID/locations/$REGION/buckets/$bucket/views/_AllLogs roles/logging.viewAccessor"
        fi
@@ -849,7 +848,8 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
    `audit_log_readers` from `pre-prod.tfvars.json`, then plan and apply
    `infra/envs/pre-prod/` (now **without** `roles/logging.admin`) and confirm Terraform
    reports only "will no longer be managed by Terraform, but will not be destroyed" for
-   the moved addresses and zero destroys.
+   the moved addresses, an in-place update adding `pre-prod-purge` to
+   `cloud-sql-server-ca`'s readers (`secrets.tf`), and zero destroys.
 
 ### Copy a verified image into the project
 
@@ -1451,7 +1451,8 @@ read (`versions.access`) nor forge (`versions.add`) secret versions.
 
 A first stage 6 plan makes:
 
-- an in-place update to `cloud-sql-server-ca`'s readers adding `pre-prod-purge`;
+- an in-place update to `cloud-sql-server-ca`'s readers adding `pre-prod-purge` (if not
+  already applied during the state move or an earlier apply);
 - one `roadmapsPlatformOutputCleaner` binding on `platform-operator-output` for
   `pre-prod-output-cleanup`;
 - four Cloud Run v2 Jobs, four per-job `roles/run.invoker` bindings for
@@ -1492,9 +1493,9 @@ irreversible, so finish every check in step 1 before flipping `lock_audit_logs =
      (`sign_in_transactions`), 30 days (`sessions`) and 90 days (`invitations`) alongside
      **inert** fresh rows — already-expired transactions, already-revoked sessions and
      already-revoked invitations built from discarded random values, never a live session
-     or redeemable invitation. Run each scheduled DB purge job once (`gcloud scheduler
-jobs run` or `gcloud run jobs execute`) and confirm only rows past each window were
-     deleted and `purge.done` logged the exact counts.
+     or redeemable invitation. Run each scheduled DB purge job once
+     (`gcloud scheduler jobs run` or `gcloud run jobs execute`) and confirm only rows past
+     each window were deleted and `purge.done` logged the exact counts.
    - **Unread-output clean-up:** create synthetic `ENABLED` and `DISABLED` versions of
      `platform-operator-output` past 12 hours (or wait past 12 hours) alongside a fresh
      version, run `roadmaps-purge-operator-outputs`, and confirm only the two stale
@@ -1622,12 +1623,21 @@ and before `audit-logs` is locked, most Data Access and Policy Denied entries ex
 services: one IPv4 address, a certificate and an `A` record for each host, the rate limits
 and the public read's cache (`infra/bootstrap-env/` owns the restricted `request-logs`
 bucket, sink and `_Default` exclusion). Before stage 4 serves traffic on a fresh project,
-confirm `request-logs` is already active:
+confirm `request-logs` is active — either at the end of
+[the bootstrap apply](#apply-infrabootstrap-env) while still holding `roles/logging.admin`,
+or with a time-bound `roles/logging.viewer` grant:
 
 ```sh
-gcloud logging sinks describe request-logs --project="$PROJECT_ID" --format='value(destination)'
-gcloud logging exclusions describe request-logs --project="$PROJECT_ID" --format='value(filter)'
+gcloud logging sinks describe request-logs --project="$PROJECT_ID" \
+  --format='json(destination,filter,disabled)'
+gcloud logging sinks describe _Default --project="$PROJECT_ID" \
+  --format='json(exclusions)'
 ```
+
+Confirm that `request-logs` is enabled (`disabled` unset or `false`), routes to
+`logging.googleapis.com/projects/$PROJECT_ID/locations/$REGION/buckets/request-logs`, and
+that `_Default` carries an enabled `request-logs` exclusion matching both
+`http_load_balancer` and `run.googleapis.com/requests`.
 
 In `pre-prod` the edge comes with `service_image`, in stage 4 above. A first plan makes,
 beside the services:

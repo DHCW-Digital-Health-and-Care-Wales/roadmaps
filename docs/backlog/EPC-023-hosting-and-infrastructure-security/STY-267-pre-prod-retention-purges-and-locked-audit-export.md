@@ -245,6 +245,13 @@ Audited at `c57c05868`:
   sign-in transactions clear before session/invitation FK-aware purges run and cold DB
   connections do not burst together.
 
+- **One-off state-removal scaffolding (`removed` blocks)** (agent, security review):
+  `infra/envs/pre-prod/removed-logs.tf` and `infra/modules/edge/removed-request-logs.tf`
+  declare `removed { lifecycle { destroy = false } }` for all 11 moved logging and
+  audit-config addresses so an out-of-order environment apply cannot destroy live
+  resources. Delete both files once `pre-prod`'s state has forgotten those addresses in
+  `STY-267` S5.
+
 ### Contract for dependents
 
 - `STY-268`:

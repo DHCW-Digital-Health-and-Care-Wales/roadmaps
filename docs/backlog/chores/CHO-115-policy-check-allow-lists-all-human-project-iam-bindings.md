@@ -8,7 +8,7 @@
 - **Depends on**:
   `STY-121`
   (hard — provisions `prod` and settles its bootstrap and `policy-check` topology;
-  `pre-prod`'s `policy-check` comes first, in `STY-265`)
+  `pre-prod`'s `policy-check` comes first, in `STY-312`)
 - **Binding ADRs**: ADR-021
 - **Delivered**: _(PR link in merge history)_
 
@@ -147,6 +147,10 @@ ADR-021 if `STY-121` has not already recorded `pre-prod`/`prod` `policy-check` r
   bounded-expiry PAM grants (refusing permanent/far-future ones), temporary standing
   `projectIamAdmin` until `STY-269`, effective job tags, zero project-tier tags and
   non-authoritative IAM.
+
+- **D4** (agent, 2026-12-30, from `STY-265` D15): `STY-265`'s `pre-prod` `policy-check`
+  and `prod` initial `infra/bootstrap-env/` work moved to `STY-312`, so where D2–D3 cite
+  `STY-265` for `policy-check` or `prod` bootstrap, read `STY-312`.
 
 ## Out of scope
 

@@ -10,8 +10,9 @@
   [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
   [CHO-148](../_archive/chores/CHO-148-emit-authz-refused-structured-api-security-event.md) (hard —
   emits the `authz.refused` and `platform.person_created` API events alerted on here),
-  `STY-265` (hard — its IAM,
-  approval and DNS change alerts, plus `prod`'s initial bootstrap stack),
+  `STY-265` (hard — promotion pipeline triggers and alerts),
+  `STY-312` (hard — `policy-check`, first version of `infra/modules/security-alerts/`,
+  bounded `<env>-infra-apply` SAs and `prod`'s initial `infra/bootstrap-env/`),
   `STY-267` (hard — its purge
   and unread-secret alerts and bootstrap log-bucket move),
   `STY-261` (hard for the
@@ -346,6 +347,20 @@ entitlement grants, confirms refusal after expiry, and records zero standing
   Data Access entry, so gated on S5 item 5), `iap.googleapis.com` in `DisableService`, and
   IAP backend `SetIamPolicy` changes (with synthetic `auth.*`/`authz.*` triggers in S6
   sent via browser past IAP).
+
+- **D14** (owner, 2026-12-30, `STY-265` grilling R1–R2, with Opus): aligns S1–S3 with
+  `STY-312` and `STY-265` — (i) `STY-312` creates the first version of
+  `infra/modules/security-alerts/` in `infra/bootstrap-env/` (IAM, DNS, IAP, approval/trigger
+  and Cloud SQL backup-failure/delete/`restoreBackup`/PITR-disabled alerts) and moves
+  `iap.googleapis.com` + `DATA_WRITE` audit config permanently into `infra/bootstrap-env/`
+  for **both** `pre-prod` and `prod` (replacing D13's `var.environment == "pre-prod"` guard)
+  with a per-backend `iap_backends` toggle and GA `roles/iap.viewer` in `policy-check`;
+  (ii) `STY-268` extends that same alert module (retaining the Cloud SQL backup/PITR alerts,
+  dropping the webhook-secret alert since `STY-265` D10 uses manual Pub/Sub start, and
+  documenting `STY-265`'s `api-migrate` image patch as an expected job-change event); and
+  (iii) S2's PAM entitlements include `STY-312`'s custom `iam.serviceAccounts.getAccessToken`
+  impersonation grant for `<env>-infra-apply` alongside `bootstrap-apply` and
+  `projectIamAdmin`.
 
 ## Starting point
 

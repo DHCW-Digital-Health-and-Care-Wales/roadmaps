@@ -1,16 +1,21 @@
 # STY-269: First live Google sign-in, to a temporary `pre-prod` test tenant
 
 - **Status**: Placeholder — split from `STY-122` (2026-12-23); promotes to `Needs grilling`
-  once `STY-265`–`STY-268` are delivered
+  once `STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`, `STY-314` and `STY-313` are
+  delivered
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API + Editor + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   `STY-261` (hard),
-  `STY-265` (hard),
+  `STY-312` (hard),
   `STY-266` (hard),
+  `STY-265` (hard),
   `STY-267` (hard),
-  `STY-268` (hard)
+  `STY-268` (hard),
+  `STY-314` (hard),
+  `STY-313` (hard — final pre-real-data access review, secret rotation and audit-log
+  reconciliation)
 - **Binding ADRs**: ADR-018, ADR-019 §Platform operators, §STY-102 amendments, §STY-104 /
   STY-259 amendments & §STY-269 amendments, ADR-020, ADR-021
 
@@ -24,7 +29,8 @@ reach the real `dhcw` tenant that `STY-122` creates.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-265`–`STY-268` are delivered and proven, to settle:
+Promotes to `Needs grilling` once `STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`,
+`STY-314` and `STY-313` are delivered and proven, to settle:
 
 1. **When testing ends**, and who decides.
 2. **What happens to backups and recovery logs taken during testing**: they hold testers' real
@@ -42,18 +48,19 @@ Promotes to `Needs grilling` once `STY-265`–`STY-268` are delivered and proven
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle, in this order:_
 
-1. **Check the gates**: `STY-265`–`STY-268` run live in `pre-prod` (including `STY-121`
-   D8, D9, D15 and D17's operator re-qualification, temporary-file and evidence deletion,
-   fresh post-revocation inventory diff, `google-client-secret` rotation and continuous
-   cross-project audit-log review, plus `STY-265` D6–D7's platform-team ancestor checks),
-   and `STY-267`'s `audit-logs` bucket is locked at 730 days with its project lien
-   (formal Phase 1 DPIA sign-off in
-   `CHO-149` gates `prod`
-   go-live in `STY-122`, not this temporary `pre-prod` test tenant; D5).
+1. **Check the gates**: `STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`, `STY-314`
+   and `STY-313` run live in `pre-prod` (including `STY-121` D8, D9, D15 and D17's
+   operator re-qualification, temporary-file and evidence deletion, fresh post-revocation
+   inventory diff, `google-client-secret` rotation and continuous cross-project audit-log
+   review, plus `STY-313` S3's expanded platform-team ancestor checks), and `STY-267`'s
+   `audit-logs` bucket is locked at 730 days with its project lien (formal Phase 1 DPIA
+   sign-off in `CHO-149` gates `prod` go-live in `STY-122`, not this temporary `pre-prod`
+   test tenant; D5).
 2. **Last reset before real data**: restore `STY-264`'s clean backup with `STY-261`'s runbook,
    then check who and what has access. The clean backup is the one `STY-264` recorded, and
-   nobody holds `cloudsql.instances.restoreBackup`, inherited grants included. Settle what
-   happens to `STY-266`'s earlier backups, which hold synthetic data only.
+   nobody holds `cloudsql.instances.restoreBackup`, `cloudsql.backupRuns.get`,
+   `cloudsql.instances.clone` or `cloudsql.instances.export`, inherited grants included.
+   Settle what happens to `STY-266`'s earlier backups, which hold synthetic data only.
 3. **Refuse an uninvited account**: a DHCW Google account with no invitation signs in, sees
    "You haven't been invited", and leaves no person, identity or session row.
 4. **Create the test tenant**: run `roadmaps-create-tenant` with a disposable slug, never
@@ -76,8 +83,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
    standing `projectIamAdmin` into `STY-268`'s `projectIamAdmin` PAM entitlement (`STY-268`
    D7), and remove its temporary `policy-check` exception (`STY-268` S1). Record from a
    fresh access inventory, before `STY-122` creates `dhcw`, that all are absent and nobody
-   holds standing `cloudsql.instances.restoreBackup` or `projectIamAdmin`, inherited grants
-   included.
+   holds standing `cloudsql.instances.restoreBackup`, `cloudsql.backupRuns.get`,
+   `cloudsql.instances.clone`, `cloudsql.instances.export` or `projectIamAdmin`, inherited
+   grants included.
 
 Any account used here that also operates or approves deploys signs in only from a browser no
 agent session can reach (`STY-121` D2).
@@ -112,6 +120,15 @@ agent session can reach (`STY-121` D2).
   owner explicitly accepts otherwise). Application Google OIDC sign-in stays untouched and
   ignores IAP's identity, and the owner confirms this is not material to the 2026-12-15
   Phase 1 cyber sign-off (`identity-threat-model.md` §7 untouched).
+
+- **D7** (owner, 2026-12-30, `STY-265` & `STY-266` grilling R1–R2, with Opus): gate step 1
+  on all split pre-real-data stories (`STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`,
+  `STY-314` and closing gate `STY-313`, which carries `STY-265` D4/D6/D7's host
+  re-qualification, secret rotation, continuous audit-log reconciliation and platform-team
+  ancestor checks); and after every clean-baseline restore in steps 2 and 6, immediately
+  re-apply `infra/envs/pre-prod/` `backup_configuration` (`STY-266` D5, since Cloud SQL
+  in-place restore resets backup settings to defaults), verify `location = europe-west2`,
+  run the currently promoted `api-migrate` image and take a fresh backup.
 
 ## Out of scope
 

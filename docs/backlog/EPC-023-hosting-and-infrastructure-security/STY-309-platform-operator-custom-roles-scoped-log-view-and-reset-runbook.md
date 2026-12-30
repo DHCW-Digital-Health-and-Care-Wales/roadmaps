@@ -169,6 +169,11 @@ read` commands;
   real test tenant once `STY-265`–`STY-268` pass, mandate signing in to IAP on the editor
   host before opening any invitation link (fragment protection), and record `STY-261`'s
   zero-real-data ancestor-check waiver (`STY-265` D7 remains mandatory before real data).
+- **D5** (agent, 2026-12-30, from `STY-265` & `STY-266` grilling R1–R2, with Opus): amends
+  D4 and S4's runbook wording note — after `STY-265`'s split, the temporary-IAP runbook
+  section should name the full real-data gate set (`STY-312`, `STY-266`, `STY-265`,
+  `STY-267`, `STY-268`, `STY-314` and `STY-313`) and cite `STY-313` (carrying former
+  `STY-265` D7) for the mandatory pre-real-data ancestor-IAM check.
 
 ## Starting point
 

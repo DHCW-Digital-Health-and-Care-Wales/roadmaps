@@ -64,7 +64,8 @@ clean-reset proof (`STY-261`; deferred live Cloud CDN `200` and IAP retirement s
 
 [`pre-prod` editor with DHCW Google sign-in](pre-prod-editor-with-google-sign-in.md) runs in
 parallel and shares every record below. Any real sign-in, in any tenant, waits for
-`STY-261`'s reset and every real-data gate in `STY-265`–`STY-268`.
+`STY-261`'s reset and every real-data gate in `STY-312`, `STY-266`, `STY-265`, `STY-267`,
+`STY-268`, `STY-314` and `STY-313`.
 
 Sizing settled on 2026-12-23 (owner, refine-sizing 1a, 2a, 3a; `STY-260` grilling R2 #2a):
 `STY-104` splits into `STY-262`, `STY-104` and `STY-263`; `STY-258` splits into `STY-264`

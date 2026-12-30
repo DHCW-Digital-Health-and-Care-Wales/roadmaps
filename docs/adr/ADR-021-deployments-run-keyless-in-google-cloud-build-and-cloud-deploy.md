@@ -1,79 +1,78 @@
 # ADR-021: Deployments run keyless in Google Cloud Build and Cloud Deploy, from Terraform, across three projects
 
 - Status: Accepted (owner, 2026-12-01 and 2026-12-02, EPC-023 planning)
-- Date: 2026-12-01 (last amended 2026-12-29, STY-291)
+- Date: 2026-12-01 (last amended 2026-12-30, STY-265 / STY-266 / STY-312–STY-314)
 
 ## Binding rules
 
-_Synced through: STY-291 amendments; sections below are authoritative on conflict._
+_Synced through: STY-265 / STY-266 / STY-312–STY-314 amendments; sections below are
+authoritative on conflict._
 
 - **Keyless GCP, zero GitHub creds**: Cloud Build builds and Cloud Build/Deploy promotes
   under keyless user-managed SAs (Terraform under `infra/`). GitHub Actions runs CI only
-  (WIF, GitHub SA keys, PR `terraform plan` rejected). Cloud Build never runs on PRs,
-  uses 2nd-gen `europe-west2` repos (1st gen rejected) with out-of-band repo-scoped
-  GitHub App/Secret Manager token (expiring self-refreshing browser token if narrower
-  than classic `repo` PAT under per-secret `secretAccessor`/refresh-only
-  `secretVersionAdder`, else classic PAT), Google-managed encryption (no CMEK).
-- **Three `europe-west2` projects**: `dev` holds fake data only, no public endpoint (NHS
-  Wales `wales.nhs.uk` Workspace IAP allow-list only; no internal-only ingress), two
-  ephemeral `0..1` Cloud Run services with seeded sidecar DB: `roadmaps` (`editor`,
-  `dev-oidc`) and `roadmaps-public` (`public`, `dev-seed` `/health`, no
-  `mock_oidc`/cookies, `roadmaps_site_reader_login`), sharing `dev-runtime` (no extra
-  project grants), no `public-site` bundle. `pre-prod` mirrors `prod` (real data, DHCW
-  Workspace sign-in, edge, approval, Phase 1 sign-off); `prod` is live.
-- **Edge, promotion and approval**: Prove edge (custom domain, load balancer, Cloud
-  Armor) on `pre-prod` before real data; promote images by digest with verified
-  provenance, never rebuilt. Owner approves `pre-prod`/`prod` promotions in GCP outside
-  GitHub; since the owner merges, keep the approver outside agent sessions (`STY-121` D2).
-  `pre-prod`: a GitHub release webhook (manual if policy refuses its API key) only starts
-  checks; approval precedes migration (`STY-265`). No `pre-prod` HA (`STY-266`).
-- **Bootstrap vs `dev` boundary**: `infra/bootstrap/` (own state) owns 7 SAs, project
-  IAM, `actAs`/self-sign grants, audit configs (Secret Manager, Cloud Build, GCS,
-  `iap.googleapis.com` `DATA_WRITE`-only), `infra-apply`/`policy-check` triggers, GCS
-  `policy_check.py`, relay, 7 alerts and project IAP; `infra/envs/dev/` holds resource
-  infra only. `dev-infra-apply` lacks `projectIamAdmin`, `serviceAccountAdmin`,
-  `connectionAdmin`, `denyAdmin` and IAP-write, reading `dev.tfvars.json` alone; org
-  admins apply IAM Deny where permitted.
-- **Parallel `dev` pipeline and relay**: Per-commit parallel `^main$` triggers:
-  `infra-apply` (`-lock-timeout`/older-commit guard), `build-prod`, `build-dev-tools`.
-  Bootstrap's Eventarc+Workflows relay (`dev-build-relay`: workflow-start/wake-topic
-  publish only, no `actAs`) forwards `cloud-builds` completions to `policy-check` (every
-  terminal `infra-apply`, plus schedule) and `deploy-dev` (upstream builds); no trigger
-  reads `cloud-builds` or self-wakes; `policy-check`'s alert watches relay
-  edits/deletions. `deploy-dev` re-reads all 4 builds from Cloud Build API, deploys only
-  the newest `^main$` descendant (`etag`/post-update check), verifying SLSA v1.0 DSSE
-  signatures/payload against a repo-pinned key (never `keyid`).
-- **Fail-closed `policy-check`, SA keys and waivers**: `dev-policy-checker` gets
-  `storage.objectViewer` on `policy_check.py` alone; inline `filesha256`
-  (`sha256sum -c`) blocks `main` tampering. Project-scoped in `dev` (no folder/org IAM
-  reads; org admins audit ancestor IAM out-of-band at bootstrap/folder moves), it
-  inventories Cloud Run services/Cloud Build triggers across all Cloud Run
-  regions+`global` (all pages; fails closed on extras, unreachable regions, missing `dev`
-  region/services), forbids user SA keys (6th alert on create/upload; key-create grants
-  watched like `actAs`), and skips `waived_org_policies` (one `dev` policy in private
-  vars; none in `pre-prod`/`prod`; private DHCW record).
-- **IAP `allow_http_options` and 7th alert**: Bootstrap sets project IAP
-  `allow_http_options=false` via `gcloud iap settings set` (`google_iap_settings` drops
-  `false`). `policy-check` checks `dev` services, asserting project
-  `allow_http_options=false` with lower levels (`iap_web`, `iap_web/cloud_run-<region>`,
-  services) unset/false via `roadmapsIapPolicyReader` `getSettings`. 7th alert:
-  `UpdateIapSettings` (`serviceName`/`methodName`, no `logName`).
-- **Accepted risks and transition gates**: Dropped relay events neither alert nor retry
-  (independent topic delivery stops `deploy-dev` blocking `policy-check`; `deploy-dev`
-  stays closed until scheduled `policy-check`, `DEF-047` D5). Public checks expose `dev`
-  project ID/trigger name (`STY-119` D6); Cloud-Build-only regions go unread
-  (`STY-126`); token outcomes stay in DHCW's private governance record (`STY-126` D8).
-  `pre-prod` and `prod` use `infra/bootstrap-env/`, per-environment `infra/org-policies.json`
-  (`run.allowedIngress = internal-and-cloud-load-balancing` with `invoker_iam_disabled = true`
-  except during temporary `pre-prod` IAP for `wales.nhs.uk` users or its Workspace customer,
-  `STY-291` D5, `dev`-only `run.managed.requireInvokerIam`, zero `pre-prod`/`prod` waivers),
-  provenance-verified digest copies into each project's own immutable Artifact Registry,
-  split VPC egress (`roadmaps-public` and `api:migrate` sealed off from the internet;
-  editor `PRIVATE_RANGES_ONLY` accepted as a named residual risk until
-  any environment holds real data or Entra is added), and passwordless IAM Data API `bootstrap.sql` (ephemeral
-  `postgres` password fallback; `STY-120` D5, D10, D11, D13). `pre-prod` awaits Phase 1
-  sign-off before API deploy (`STY-120` D2) and `STY-265`–`STY-268` before
-  real data (`prod`: `STY-121`, `STY-122`); ADR-007 serves GitHub Pages until EPC-028.
+  (WIF, SA keys, PR `terraform plan` rejected). No Cloud Build PR triggers; 2nd-gen
+  `europe-west2` repos (1st gen rejected) with out-of-band repo-scoped GitHub App/Secret
+  Manager token (expiring self-refreshing browser token if narrower than classic `repo` PAT
+  under per-secret `secretAccessor`/refresh-only `secretVersionAdder`, else classic PAT),
+  Google-managed encryption (no CMEK).
+- **Three `europe-west2` projects**: `dev` holds fake data only, no public endpoint
+  (`wales.nhs.uk` IAP allow-list; no internal-only ingress), two ephemeral `0..1` Cloud Run
+  services with seeded sidecar DB: `roadmaps` (`editor`, `dev-oidc`) and `roadmaps-public`
+  (`public`, `dev-seed` `/health`, no `mock_oidc`/cookies, `roadmaps_site_reader_login`),
+  sharing `dev-runtime` (no extra project grants), no `public-site` bundle. `pre-prod`
+  mirrors `prod` (real data, DHCW Workspace sign-in, edge, approval, Phase 1 sign-off; no
+  HA, 7d UK backups + 7d PITR, `STY-266`); `prod` is live.
+- **Edge, promotion and approval**: Prove edge (custom domain, LB, Cloud Armor) on
+  `pre-prod` before real data; promote verified digests, never rebuilt. Owner approves
+  `pre-prod`/`prod` promotions in GCP from an account outside agent sessions (`STY-121` D2).
+  In `pre-prod` (`STY-265`): owner publishes a `main` commit SHA to `promote-check-start`
+  (no webhook/API key); `promote-check` (narrow read-only `dev` grants, zero pre-approval
+  `actAs`) verifies `dev` revisions, SLSA v1.0 provenance, Trivy scan (archived SBOM, no
+  separate signed attestation), `policy-check` and platform/purge currency, copies digest +
+  DSSE envelope into `pre-prod`, and wakes `promote-deploy` (Cloud Build `approvalRequired`,
+  96h freshness, offline provenance, `api-migrate` before digest patch).
+- **Bootstrap boundaries**: `infra/bootstrap/` (`dev`) owns 7 SAs, project IAM,
+  `actAs`/self-sign grants, audit configs (Secret Manager, Cloud Build, GCS,
+  `iap.googleapis.com` `DATA_WRITE`), `infra-apply`/`policy-check` triggers, GCS
+  `policy_check.py`, relay, 7 alerts and project IAP; `infra/envs/dev/` holds resources
+  only (`dev-infra-apply` lacks `projectIamAdmin`, `serviceAccountAdmin`, `connectionAdmin`,
+  `denyAdmin`, IAP-write, reading `dev.tfvars.json` alone; org admins apply IAM Deny where
+  permitted). `infra/bootstrap-env/` (`pre-prod`/`prod`, `STY-312`) owns shared 6h
+  `policy-check` (zero waivers, GA `roles/iap.viewer`, per-backend `iap_backends` +
+  explicit invocation mode, project/SA watched IAM), permanent `iap.googleapis.com`/audit/
+  alerts, `security-alerts`, secret shells/IAM (`google-client-secret`,
+  `platform-operator-output`), and bounded `<env>-infra-apply` (custom `getAccessToken`,
+  no `restoreBackup`/deletes; `pre-prod` bounds complete at `STY-268`; bypass/indirect
+  secret-read risk accepted in `TM-63`).
+- **Parallel `dev` pipeline and relay**: Parallel `^main$` triggers (`infra-apply` with
+  `-lock-timeout`/older-commit guard, `build-prod`, `build-dev-tools`). Bootstrap's
+  Eventarc+Workflows relay (`dev-build-relay`, no `actAs`) wakes `policy-check` (every
+  terminal `infra-apply` + schedule) and `deploy-dev` (upstream builds); no trigger reads
+  `cloud-builds` or self-wakes; alert watches relay edits/deletions. `deploy-dev` re-reads
+  all 4 builds, deploys only newest `^main$` descendant (`etag`/post-update), verifying
+  SLSA v1.0 DSSE against a repo-pinned key (never `keyid`).
+- **Fail-closed `policy-check`, SA keys and IAP settings**: `policy-check` fetches
+  `policy_check.py` under inline `filesha256`, stays project-scoped (org admins audit
+  ancestor IAM out-of-band), inventories all Cloud Run regions+`global` (failing closed on
+  extras, unreachable regions or missing declared services/triggers), forbids user SA keys
+  (alert on create/upload), and skips `waived_org_policies` (`dev` alone, private record;
+  none in `pre-prod`/`prod`). `dev` sets project `allow_http_options=false` via `gcloud`
+  and checks all 4 IAP levels via `roadmapsIapPolicyReader` (`UpdateIapSettings` alert).
+- **Accepted risks and transition gates**: Dropped `dev` relay events neither alert nor
+  retry (`DEF-047` D5); public checks expose `dev` project ID/trigger (`STY-119` D6);
+  Cloud-Build-only regions unread (`STY-126`); token outcomes private (`STY-126` D8).
+  `pre-prod`/`prod` enforce per-environment `infra/org-policies.json`
+  (`run.allowedIngress = internal-and-cloud-load-balancing`, `invoker_iam_disabled = true`
+  except during temporary `pre-prod` IAP per `STY-291` D5 / `STY-312` `iap_backends`,
+  `dev`-only `run.managed.requireInvokerIam`, zero waivers), runtime pulls from own
+  immutable registry
+  (`pre-prod-checker` alone reads `dev`), split VPC egress (public/migrate sealed; editor
+  moves to static Google OIDC endpoints + `private.googleapis.com` `ALL_TRAFFIC` in
+  `STY-314`, fallback `PRIVATE_RANGES_ONLY` until Entra), and passwordless IAM Data API
+  `bootstrap.sql` (ephemeral `postgres` fallback). `pre-prod` awaits Phase 1 sign-off
+  before API deploy and `STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`, `STY-314`,
+  `STY-313` before real data (`prod`: `STY-121`, `STY-122`); ADR-007 serves GitHub Pages
+  until EPC-028.
 
 ## Context
 
@@ -324,6 +323,54 @@ accounts, every account in the Workspace customer that owns `wales.nhs.uk`
 still authenticates users itself. Ingress, disabled default URLs, organisation
 policy checks and the normal `STY-120` rules outside this mode stand.
 
+### STY-265 / STY-266 / STY-312–STY-314 amendments
+
+From the owner's `STY-265` and `STY-266` grilling (2026-12-30, R1–R2, with Opus),
+superseding the GitHub release webhook, Cloud Deploy and `STY-265`–`STY-268` gate-list parts
+of _STY-265 / STY-266 amendments_ above; the rest of _Decision_ and earlier amendments
+stands.
+
+- **Manual Pub/Sub start and two-trigger Cloud Build approval in `pre-prod` (`STY-265`
+  D9–D10)**: the owner starts promotion from their isolated `STY-121` D2 host by publishing
+  a 40-character `main` commit SHA to `promote-check-start` (`roles/pubsub.publisher` on
+  that topic alone, zero API key, zero webhook secret, zero `builds.create` or `actAs`).
+  `promote-check` (`pre-prod-checker`, zero `actAs` on deployer/runtime/migrate) runs all
+  checks and publishes to `promote-deploy-wake`, creating a `PENDING` `promote-deploy`
+  Cloud Build run (`approval_config { approval_required = true }`, inline bootstrap-owned
+  script, zero Eventarc/Workflows relay, zero Skaffold/Cloud Deploy drift). The owner
+  approves in Cloud Console (within 96 hours of `promote-check`'s `finishTime`, enforced in
+  code; `promote-deploy` verifies its own `APPROVED` state and verifies the stored DSSE
+  provenance offline without reading `dev`, then runs `api-migrate` and patches only image
+  digest + `roadmaps-commit` label on `roadmaps` and `roadmaps-public`).
+- **Narrow read-only `dev` grants for `pre-prod-checker` alone (`STY-265` D11)**: amends
+  the earlier no-cross-project-read rule for `pre-prod-checker` alone (repo-scoped
+  `roles/artifactregistry.reader` on `dev`'s `roadmaps` repo,
+  `roles/containeranalysis.occurrences.viewer`, and service-scoped `roles/run.viewer` on
+  `dev`'s two services, with `triggerUri` pinned). Runtime services still pull solely from
+  their own project's immutable Artifact Registry.
+- **Archived Trivy SBOM (`STY-265` D12)**: `promote-check` generates and archives an
+  SPDX/CycloneDX SBOM in `pre-prod` with no separate signed SBOM attestation (owner
+  confirmed non-material to Phase 1 cyber sign-off).
+- **Guard rails, GA `roles/iap.viewer`, per-backend IAP and bounded `infra-apply`
+  (`STY-312` D1–D5)**: `infra/bootstrap-env/` owns shared 6-hourly `policy-check` (zero
+  waivers, predefined GA `roles/iap.viewer` settling `STY-121` D7, per-backend
+  `iap_backends` + explicit invocation mode when off), permanent `iap.googleapis.com`
+  enablement, `DATA_WRITE` audit logging and tamper alerts in both `pre-prod` and `prod`,
+  and bounded `<env>-infra-apply` SAs impersonated via custom
+  `iam.serviceAccounts.getAccessToken` (no `restoreBackup`/deletes; `google-client-secret`
+  and `platform-operator-output` containers/IAM in `infra/bootstrap-env/`; promotion-bypass
+  residual accepted in `TM-63`).
+- **`pre-prod` backups and editor egress (`STY-266` D4–D5, `STY-314` D1)**: 7 daily
+  automated UK backups + 7-day PITR with end-to-end PITR clone→restore drill and mandatory
+  post-restore Terraform `backup_configuration` re-apply; editor egress pursues static
+  Google OIDC endpoints + `ALL_TRAFFIC` `private.googleapis.com` (`199.36.153.8/30`) over
+  Cloud NAT + Cloud NGFW Standard (falling back to `PRIVATE_RANGES_ONLY` until Entra if
+  token exchange fails).
+- **Four-story pre-real-data split (`STY-265` D15)**: `STY-312` (guard rails, bounded apply,
+  `prod` bootstrap, budget), `STY-265` (promotion pipeline), `STY-314` (editor egress) and
+  `STY-313` (pre-real-data access review, secret rotation and continuous audit-log
+  reconciliation).
+
 ## Consequences
 
 - The Cloud Build 2nd-gen GitHub connection holds one stored credential (an expiring,
@@ -339,8 +386,9 @@ policy checks and the normal `STY-120` rules outside this mode stand.
   sessions is the control (`STY-121` D2).
 - `pre-prod` carries production's controls, and its cost except a standby database
   (`STY-266` D2). It waits for Phase 1 sign-off before its first API deployment (`STY-120`
-  D2), and for change control, recovery, purges, security-event export and alerting
-  (`STY-265`–`STY-268`) before real data.
+  D2), and for guard rails, recovery, promotion, purges, security-event export, alerting,
+  editor egress and access review (`STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`,
+  `STY-314`, `STY-313`) before real data.
 - ADR-007 still deploys the editor and public site to GitHub Pages until EPC-028's
   switch-over. `TM-63` in `docs/analysis/identity-threat-model.md` records the
   infrastructure controls.

@@ -49,20 +49,25 @@ That slice's _Path_ holds their settled rules. Two milestones follow:
 
 - **After Step 6** the editor answers at its `pre-prod` address with TLS and its Google
   client configured, but no tenant exists and nobody can sign in.
-- **After Step 13** the first Admin has signed in to the test tenant.
+- **After Step 16** the first Admin has signed in to the test tenant.
 
-Steps 9–13 (`STY-265`–`STY-269`) were split from `STY-121` and `STY-122` so `pre-prod` does
-not wait for `prod`. Steps 9–12 can be written alongside Steps 7–8, except the parts that act
-on `STY-260`'s jobs and secret, which follow Step 7. They go live after Step 8, on synthetic
-data only. Step 13 comes last and starts with one more reset, which clears that data.
+Steps 9–16 (`STY-312`, `STY-266`, `STY-265`, `STY-267`, `STY-268`, `STY-314`, `STY-313`
+and `STY-269`) were split from `STY-121` and `STY-122` so `pre-prod` does not wait for
+`prod`. Steps 9–14 go live after Step 8, on synthetic data only (`STY-313`'s rolling
+audit-log captures start immediately ahead of `2027-01-22`/`2027-01-23` and close last in
+Step 15). Step 16 comes last and starts with one more reset (re-applying
+`backup_configuration`), which clears that data.
 
 Slice rules settled on 2026-12-23 (owner):
 
 - **Every gate stays** (`STY-265` D1): the split changes who delivers a control, not whether
   it runs before a real person signs in. The split needs no new Phase 1 sign-off.
-- **A release starts a deploy and the owner approves it** (`STY-265` D2): publishing a GitHub
-  release picks an image `dev` already ran; checks run; nothing changes in `pre-prod` until
-  the owner approves in Google Cloud.
+- **Owner starts and approves every `pre-prod` promotion** (`STY-265` D9–D13, superseding
+  D2 on 2026-12-30): the owner publishes a `main` commit SHA to one Pub/Sub topic from an
+  isolated host (no webhook or API key); `promote-check` verifies `dev` revisions, SLSA
+  v1.0 provenance, Trivy scan (archiving an SBOM), `policy-check` and platform/purge
+  currency; nothing changes in `pre-prod` until the owner approves `promote-deploy` in
+  Cloud Console within 96 hours.
 - **No standby database in `pre-prod`** (`STY-266` D2); backups and recovery are enough for a
   test environment.
 - **Alerts go to the owner and a second person on day 1** (`STY-268` D2); DHCW security
@@ -100,11 +105,14 @@ and [Google Cloud hosting](../../operations/google-cloud-hosting.md); API record
 | 6 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-258` | Shared, live: image, Google client, migration, load balancer, DNS and certificates proven end to end |
 | 7 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-260`, `STY-270`, `STY-309` | Shared: the reusable `pre-prod` platform-operator jobs Terraform module + `audit-logs` bucket (`STY-260`), the stdlib-only Python operator wrapper (`STY-270`), and the bootstrap custom roles, `_Default` `platform-job-stdout` log view, wrapper view query and reset runbook (`STY-309`) |
 | 8 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-261` | Shared, live: operator jobs proven on a throwaway tenant behind temporary IAP, then `pre-prod` reset (deferred CDN `200` / IAP retirement moves to `STY-310` ahead of `prod`) |
-| 9 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-265` | `pre-prod` change control: checked, owner-approved deploys, controlled `terraform apply`, `policy-check` and editor egress. In `prod`'s project too, whose DNS zone delegates `pre-prod`'s name: access and DNS change alerts, DNS re-apply rules and access review |
-| 10 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-266` | `pre-prod` recovery: UK backups, point-in-time recovery and a restore drill on synthetic data |
-| 11 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-267` | `pre-prod` retention: 6-hourly DB purges, 12-hourly unread-output clean-up (`>12h`), bootstrap log-bucket move and 730-day locked export with project lien |
-| 12 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `CHO-148`, `STY-268` | `pre-prod` security alerts and PAM start rights: `authz.refused` and `platform.person_created` API events (`CHO-148`), bootstrap-consolidated security controls, alerts to owner and second person (in `pre-prod` and `prod`), and tiered tag-conditioned PAM entitlements |
-| 13 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-269` | Live, once Steps 9–12 are proven: reset, uninvited sign-in test, test tenant, then the first Admin's invitation, Google sign-in and sign-out. After testing, reset again and retire the clean backup and reset role |
+| 9 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-312` | `pre-prod` guard rails & `prod` bootstrap (host-isolation entry gate): shared 6h `policy-check` (zero waivers, GA `roles/iap.viewer`, per-backend `iap_backends`), first version of `security-alerts` (permanent IAP logging/alerts, IAM, DNS, approval/trigger, backup/PITR), bounded `<env>-infra-apply` SAs, budget alerts and `prod`'s initial `infra/bootstrap-env/` + bounded `infra/dns/` |
+| 10 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-266` | `pre-prod` recovery (before first promotion): 7d/7d UK backups + PITR, full end-to-end PITR clone→restore drill on synthetic history, clean-baseline confirmation and post-restore `backup_configuration` re-apply / access-revocation replay runbook |
+| 11 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-265` | `pre-prod` owner-approved promotion pipeline: narrow read-only `dev` grants for `pre-prod-checker`, manual Pub/Sub start, archived Trivy SBOM, two-trigger Cloud Build approval (96h freshness, offline provenance, zero pre-approval `actAs`), `api-migrate` + digest-only rollout, platform/purge lag check and scoped `ignore_changes` |
+| 12 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-267` | `pre-prod` retention (live proof outside the restore drill): 6-hourly DB purges, 12-hourly unread-output clean-up (`>12h`), bootstrap log-bucket move and 730-day locked export with project lien |
+| 13 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `CHO-148`, `STY-268` | `pre-prod` security alerts and PAM start rights: `authz.refused` and `platform.person_created` API events (`CHO-148`), bootstrap-consolidated security controls, extended `security-alerts` to owner and second person (in `pre-prod` and `prod`), and tiered tag-conditioned + apply PAM entitlements |
+| 14 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-314` | `pre-prod` editor egress: static Google OIDC endpoints in code + `ALL_TRAFFIC` Private Google Access (`private.googleapis.com`, zero Cloud NAT, zero `0.0.0.0/0` route), proven live with a bogus OAuth code (`invalid_grant`) |
+| 15 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-313` | Pre-real-data assurance gate (rolling `CHO-147` captures begin immediately ahead of `2027-01-22`/`2027-01-23`): host re-qualification, fresh inventory diff, isolated-host `google-client-secret` rotation, continuous cross-scope + all-principal `audit-logs` reconciliation and platform-team ancestor confirmation |
+| 16 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-269` | Live, once Steps 9–15 are proven: reset (with `backup_configuration` re-apply), uninvited sign-in test, test tenant, then the first Admin's invitation, Google sign-in and sign-out. After testing, reset again and retire the clean backup, reset role and standing `projectIamAdmin` |
 
 ## Bypassed by this slice
 

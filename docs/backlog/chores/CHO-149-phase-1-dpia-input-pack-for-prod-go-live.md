@@ -101,6 +101,13 @@ memberships).
   and Cloud Run Execution resources (`europe-west2`, up to 1,000 retained per job across
   database resets) — alongside `STY-269`'s execution-cleanup decision.
 
+- **D3** (owner, 2026-12-30, `STY-266` grilling R1 #1, with Opus): `STY-266` settled
+  `pre-prod` automated backups at **7 daily backups + 7 days PITR transaction logs**
+  (`europe-west2`, Google-managed encryption), giving effective maximum retention of purged
+  rows of ~8 days (sign-in transactions), ~37 days (ended sessions) and ~97 days (terminal
+  invitations) for the DPIA inventory (on-demand backups never auto-expire and are deleted
+  explicitly).
+
 ## Out of scope
 
 - Blocking `pre-prod`'s temporary test tenant (`STY-269`) or `STY-267`'s `pre-prod` bucket

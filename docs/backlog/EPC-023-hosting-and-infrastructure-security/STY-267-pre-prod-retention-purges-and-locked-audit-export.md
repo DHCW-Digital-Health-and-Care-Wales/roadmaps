@@ -208,6 +208,20 @@ verifies `locked: true` and `retentionDays: 730`, and records evidence privately
   enablement and `DATA_WRITE` audit configuration into `infra/bootstrap-env/`
   (`var.environment == "pre-prod"` only, keeping `prod` free of IAP) is tracked in
   `STY-268` D13 before `envs/pre-prod` drops `projectIamAdmin`.
+- **D11** (agent, 2026-12-30, from `STY-265` & `STY-266` grilling R1–R2, with Opus): amends
+  D10 and S5's live notes — `STY-312` now owns moving `iap.googleapis.com` and its
+  `DATA_WRITE` audit configuration permanently into `infra/bootstrap-env/` for **both**
+  `pre-prod` and `prod` (superseding D10's `STY-268` / `pre-prod`-only note); if S5's
+  clean-baseline restore runs after `STY-266` enables automated backups and PITR, the
+  operator immediately re-applies `backup_configuration` (`STY-266` D5); if S5 runs
+  **before** `STY-265`'s first approved promotion, S5 must align `migration_image` and
+  `service_image` (and the initial Stage 4/Stage 6 baseline digest + commit SHA in
+  `pre-prod.tfvars.json`) to the same `>= 97624fd9b` digest as `platform_image` and
+  `purge_image` (before `STY-265` adds `ignore_changes`) so the 11 jobs match the serving
+  digest when `STY-265` starts — or else run S5 after `STY-265`'s first promotion; and if
+  S5 installs Stage 6 (`purge_image`) after `STY-265` lands, S5 confirms advancing
+  `purge_image` leaves `api-migrate`, `roadmaps` and `roadmaps-public` untouched (`STY-265`
+  S4, S6).
 
 ## Starting point
 

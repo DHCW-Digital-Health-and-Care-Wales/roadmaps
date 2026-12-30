@@ -36,3 +36,12 @@ how often the check was on time or how it handles a stuck worker. For the
 next comparison, separate checks due from workers already finished, and
 distinguish early, late, missed and deferred checks. Record orchestrators'
 own launches separately from reviewers launched by delivery agents.
+
+2026-12-30. The [Review changes run](../delivery-runs/2026-12-30-review-changes-header.md#relevant-observations)
+did separate them. Five stories contributed their own observations and
+the summary added one for seven orchestrator launches. The orchestrator
+scheduled a timer for each and checked each start. The second round on
+STY-304 was checked at about two minutes. All launches reported here
+succeeded, so the evidence still leaves stuck-worker recovery untested
+in delivery. Retain the timing rule and count checks by attempt when
+comparing timing.

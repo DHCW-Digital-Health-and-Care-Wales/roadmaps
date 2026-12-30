@@ -23,6 +23,12 @@ from the dry run in three groups outside the wrapper. Neither figure isolates
 the effect of scheduling. STY-281 also saw two API test runs collide during
 database setup in one worktree.
 
+At `61a3ef74`, the [Review changes run](../../analysis/delivery-runs/2026-12-30-review-changes-header.md#what-helped-or-caused-avoidable-cost)
+reports timeouts on STY-305 and STY-303 when suites overlapped other work.
+Both passed when rerun alone. Include retries in elapsed time. STY-304
+and STY-308 each cancelled two gates after review changes. Record those
+separately so moving verification later cannot look like a scheduling gain.
+
 ## Acceptance criteria
 
 ### S1: Compare equivalent work

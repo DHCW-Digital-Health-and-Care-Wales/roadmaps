@@ -41,6 +41,15 @@ no credit.
 
 ## Outcomes and decisions
 
-2026-12-30. Pending. The observations concern Opus. The default delivery lane
-uses Gemini Neon high on Antigravity. Pin the model, cases, costs and stop
-conditions before requesting a trial. No spend authorised.
+2026-12-30. Pending. The observations concern Opus. After PR #922 the
+delivery lane uses Claude Opus 5.6 high. Pin the provider, cases, costs and
+stop conditions before requesting a trial. No spend authorised.
+
+2026-12-30. The [Review changes run](../delivery-runs/2026-12-30-review-changes-header.md#comparison-with-comparable-runs)
+named layout risks in advance, yet STY-308 still had focus findings in the
+final pass and recheck. Its 480 browser combinations verified the last fix.
+Pre-review checks were not measured. Distinguish receiving a list of risks
+from exercising the transitions before review. On STY-306 the accepted
+phone truncation contradicted an existing assertion in both languages.
+Include a case where inspecting an existing test can settle a proposed
+trade-off even when browser suites run only in CI.

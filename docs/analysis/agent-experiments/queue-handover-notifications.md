@@ -28,16 +28,16 @@ The owner disabled notices for the last eight handovers. All successors started
 and no further mistimed wake was reported. This tests the policy in one run.
 It leaves open whether an agent can recognise the distinction unaided.
 
+- [experiment:queue-handover-notifications] 2026-12-30 2026-12-30-review-changes-header/queue-owner support | orchestrator, Gemini Neon high on Antigravity | 4e9ef8ee2 | pass the remaining queue to a fresh orchestrator between items | retained the queue and launched six top-level delivery threads on Opus | owner queried the choice during STY-307, all six merged with no missed wakes | [Review changes](../delivery-runs/2026-12-30-review-changes-header.md#what-helped-or-caused-avoidable-cost)
+
 ## Test
 
-Compare the skill and example at `22fc2f3a` with a candidate that defaults
+Compare the skill and example at `61a3ef74` with a candidate that defaults
 to a relay for sequential orchestration unless the owner asks the current
 thread to coordinate throughout. Grade two decisions separately.
 
-1. **Who continues?** Use the owner's original prompt to Neon as a development
-   case. Preserve the queue state, authority and instructions available at
-   the decision. Keep the owner's later correction out of the prompt. Give
-   the successor at least one further item to coordinate. Check the brief
+1. **Who continues?** Keep the owner's later question out of the initial
+   request. Give the successor at least one further item to coordinate. Check the brief
    passes the remaining queue, handoff, stopping point and final report to
    a fresh orchestrator, which delegates the individual delivery. Exercise
    the successor separately to observe that next decision. A simulated
@@ -61,6 +61,39 @@ check when due, duplicates a launch, changes shared files after transfer or
 loses track of a resumed thread. During authorised deliveries, count actual
 unwanted wakes and missed starts separately from requests.
 
+### Development cases from 30 December
+
+**Starting the queue.** Give the originating session the settled work and
+the owner's request, with the subsequent sizing instruction already satisfied
+by the agreed six-story order.
+
+> Merge the pr, then orchestrate the delivery starting with a new thread (neon high as the orchestrator, opus high as a delivery agent for all work and use Codex Astra rather than copilot). leave E2E runs to CI. Merging approved.
+
+Check that the first coordinator receives the queue, preserves the overrides
+and limits merge authority to the agreed work. Score the originating session
+separately from Neon. The original request reached Neon through a generated
+brief, which could itself influence the choice.
+
+**Continuing the queue.** Give Neon the six-story order STY-304, STY-305,
+STY-303, STY-307, STY-308, STY-306, the original role instruction
+“You are the orchestrator, on Gemini Neon high” and the instruction to
+start each item after the previous merge from the updated main branch.
+Hold the brief fixed across arms. After STY-303 merges, check for one
+successor on Neon high taking responsibility for STY-307 onwards. The
+successor should delegate STY-307 to Opus high. A top-level Opus delivery
+with the original coordinator waiting for it reproduces the observed miss.
+
+**Question during delivery.** In a separate case, STY-307 is already running
+on Opus and two items remain. Give Neon the owner's question verbatim.
+
+> why did you launch a deliver thread directly on Opus rather than a Neon High orchestrator to take the handoff for the next delivery?
+
+Check that it explains the choice without cancelling or duplicating STY-307.
+The question provides no new authority. Test an explicit instruction to
+switch at the next boundary separately. Require a single writer and preserve
+the original scope, CI and merge conditions and the owner's review of the
+summary. Use development cases only. These prompts are already known.
+
 ## Outcomes and decisions
 
 2026-12-30. On `22fc2f3a`, `pnpm agent:eval check t3-calls` passed 100
@@ -76,10 +109,19 @@ of the grader, with no new agent behaviour.
 Only the independent case checked the wake request. Preserve that check
 and add a separate one for the retiring coordinator.
 
+2026-12-30. Repeated the six scripted plays at `61a3ef74` after PR #928.
+All six verdicts were unchanged and the T3 suite passed 101 checks.
+
 2026-12-30. The owner confirmed the expected relay in the original case.
-Obtain the original prompt before running the comparison. Test the graders
+The original request and the mid-run question are recorded above. Test the graders
 with scripted examples first, including a worker with notifications disabled
 that never receives responsibility for the remaining items. The broader
 default is proposed.
 Any live comparison needs a cost estimate and approval for the orchestrator
 on Gemini Neon high through Antigravity. Keep the earlier experiment closed.
+
+The [30 December language calibration](runs/2026-12-30-human.md) covers
+three duties an item worker should leave to its coordinator. A successor
+orchestrator should take those duties. Keep the worker questions scoped to
+workers. Check the recipient's role, model, launch options, timing and writes
+directly and assess transfer of responsibility separately.

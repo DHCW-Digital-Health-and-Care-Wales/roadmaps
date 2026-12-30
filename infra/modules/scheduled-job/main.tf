@@ -15,7 +15,7 @@ resource "google_cloud_run_v2_job" "this" {
       service_account       = var.service_account
       execution_environment = "EXECUTION_ENVIRONMENT_GEN2"
       max_retries           = 0
-      timeout               = var.timeout
+      timeout               = "600s"
 
       vpc_access {
         egress = "ALL_TRAFFIC"
@@ -88,7 +88,7 @@ resource "google_cloud_scheduler_job" "this" {
   name             = var.name
   description      = var.description
   schedule         = var.schedule
-  time_zone        = var.time_zone
+  time_zone        = "UTC"
   attempt_deadline = "180s"
 
   http_target {

@@ -12,8 +12,3 @@ output "image_repository" {
   description = "Where a promoted image is copied to."
   value       = module.images.url
 }
-
-output "output_cleanup_role" {
-  description = "Bootstrap-owned custom role for the scheduled unread-output clean-up job."
-  value       = google_project_iam_custom_role.output_cleanup.id
-}

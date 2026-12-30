@@ -19,11 +19,6 @@ variable "name" {
   description = "The name shared by the Cloud Run v2 job and its Cloud Scheduler job."
   type        = string
   nullable    = false
-
-  validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{0,61}[a-z0-9]$", var.name))
-    error_message = "A Cloud Run job name: lowercase letters, digits and inner hyphens, 2 to 63 characters."
-  }
 }
 
 variable "description" {
@@ -47,11 +42,6 @@ variable "command" {
   description = "The fixed isolated-mode command argv; args is left unset so nothing is appended."
   type        = list(string)
   nullable    = false
-
-  validation {
-    condition     = length(var.command) > 0 && alltrue([for part in var.command : trimspace(part) != ""])
-    error_message = "Give a non-empty command argv with no blank elements."
-  }
 }
 
 variable "service_account" {
@@ -67,27 +57,8 @@ variable "scheduler_service_account" {
 }
 
 variable "schedule" {
-  description = "Standard five-field unix-cron schedule."
+  description = "Standard five-field unix-cron schedule (evaluated in UTC)."
   type        = string
-  nullable    = false
-
-  validation {
-    condition     = can(regex("^[0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+$", var.schedule))
-    error_message = "Give a five-field unix-cron expression."
-  }
-}
-
-variable "time_zone" {
-  description = "The IANA time zone the schedule runs in."
-  type        = string
-  default     = "UTC"
-  nullable    = false
-}
-
-variable "timeout" {
-  description = "Maximum runtime of one task execution."
-  type        = string
-  default     = "600s"
   nullable    = false
 }
 

@@ -14,40 +14,43 @@ resource "google_secret_manager_secret_iam_binding" "output_cleanup" {
 }
 
 locals {
-  scheduled_jobs = {
+  database_purges = {
     roadmaps-purge-transactions = {
-      description     = "Purges expired sign-in transactions (> 1 day) every 6 hours"
-      schedule        = "0 */6 * * *"
-      service_account = local.service_accounts["purge"]
-      subnetwork      = google_compute_subnetwork.this["isolated"].id
-      env             = { ROADMAPS_PURGE_DATABASE_URL = local.database_urls["purge"] }
-      sql_ca          = local.sql_ca
+      description = "Purges expired sign-in transactions (> 1 day) every 6 hours"
+      schedule    = "0 */6 * * *"
     }
     roadmaps-purge-sessions = {
-      description     = "Purges ended sessions (> 30 days) every 6 hours"
-      schedule        = "15 */6 * * *"
-      service_account = local.service_accounts["purge"]
-      subnetwork      = google_compute_subnetwork.this["isolated"].id
-      env             = { ROADMAPS_PURGE_DATABASE_URL = local.database_urls["purge"] }
-      sql_ca          = local.sql_ca
+      description = "Purges ended sessions (> 30 days) every 6 hours"
+      schedule    = "15 */6 * * *"
     }
     roadmaps-purge-invitations = {
-      description     = "Purges terminal invitations (> 90 days) every 6 hours"
-      schedule        = "30 */6 * * *"
-      service_account = local.service_accounts["purge"]
-      subnetwork      = google_compute_subnetwork.this["isolated"].id
-      env             = { ROADMAPS_PURGE_DATABASE_URL = local.database_urls["purge"] }
-      sql_ca          = local.sql_ca
-    }
-    roadmaps-purge-operator-outputs = {
-      description     = "Destroys unread platform-operator-output secret versions (> 12 hours) every 12 hours"
-      schedule        = "0 */12 * * *"
-      service_account = local.output_cleanup_service_account
-      subnetwork      = one(module.platform_operator[*].subnet_id)
-      env             = {}
-      sql_ca          = null
+      description = "Purges terminal invitations (> 90 days) every 6 hours"
+      schedule    = "30 */6 * * *"
     }
   }
+
+  scheduled_jobs = merge(
+    {
+      for name, purge in local.database_purges : name => {
+        description     = purge.description
+        schedule        = purge.schedule
+        service_account = local.service_accounts["purge"]
+        subnetwork      = google_compute_subnetwork.this["isolated"].id
+        env             = { ROADMAPS_PURGE_DATABASE_URL = local.database_urls["purge"] }
+        sql_ca          = local.sql_ca
+      }
+    },
+    {
+      roadmaps-purge-operator-outputs = {
+        description     = "Destroys unread platform-operator-output secret versions (> 12 hours) every 12 hours"
+        schedule        = "0 */12 * * *"
+        service_account = local.output_cleanup_service_account
+        subnetwork      = one(module.platform_operator[*].subnet_id)
+        env             = {}
+        sql_ca          = null
+      }
+    },
+  )
 }
 
 module "scheduled_job" {

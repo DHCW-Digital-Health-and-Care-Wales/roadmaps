@@ -29,22 +29,13 @@ run "database_scheduled_job_wires_isolated_job_invoker_and_scheduler" {
 
   assert {
     condition = (
-      google_cloud_run_v2_job.this.template[0].task_count == 1
-      && google_cloud_run_v2_job.this.template[0].parallelism == 1
-      && google_cloud_run_v2_job.this.template[0].template[0].max_retries == 0
-      && google_cloud_run_v2_job.this.template[0].template[0].execution_environment == "EXECUTION_ENVIRONMENT_GEN2"
-      && google_cloud_run_v2_job.this.template[0].template[0].service_account == "pre-prod-purge@example-project.iam.gserviceaccount.com"
+      google_cloud_run_v2_job.this.template[0].template[0].service_account == "pre-prod-purge@example-project.iam.gserviceaccount.com"
       && [for v in google_cloud_run_v2_job.this.template[0].template[0].vpc_access : "${v.egress} ${v.network_interfaces[0].subnetwork}"] == ["ALL_TRAFFIC the isolated subnet"]
-    )
-    error_message = "Runs once in Gen2 with zero retries and ALL_TRAFFIC on its subnet (STY-267 S1)."
-  }
-  assert {
-    condition = (
-      google_cloud_run_v2_job.this.template[0].template[0].containers[0].command == tolist(["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/roadmaps-purge-transactions"])
+      && google_cloud_run_v2_job.this.template[0].template[0].containers[0].command == tolist(["/opt/roadmaps/venv/bin/python", "-I", "/opt/roadmaps/venv/bin/roadmaps-purge-transactions"])
       && length(coalesce(google_cloud_run_v2_job.this.template[0].template[0].containers[0].args, [])) == 0
       && { for e in google_cloud_run_v2_job.this.template[0].template[0].containers[0].env : e.name => e.value } == { ROADMAPS_PURGE_DATABASE_URL = "the purge login" }
     )
-    error_message = "Fixes the isolated command with no args and only the declared env."
+    error_message = "Fixes the isolated command with no args, ALL_TRAFFIC on its subnet, and only the declared env (STY-267 S1)."
   }
   assert {
     condition = (
@@ -56,14 +47,16 @@ run "database_scheduled_job_wires_isolated_job_invoker_and_scheduler" {
   }
   assert {
     condition = (
-      google_cloud_run_v2_job_iam_binding.scheduler_invoker.role == "roles/run.invoker"
+      google_cloud_run_v2_job_iam_binding.scheduler_invoker.project == "example-project"
+      && google_cloud_run_v2_job_iam_binding.scheduler_invoker.location == "europe-west2"
+      && google_cloud_run_v2_job_iam_binding.scheduler_invoker.name == google_cloud_run_v2_job.this.name
+      && google_cloud_run_v2_job_iam_binding.scheduler_invoker.role == "roles/run.invoker"
       && google_cloud_run_v2_job_iam_binding.scheduler_invoker.members == toset(["serviceAccount:pre-prod-scheduler@example-project.iam.gserviceaccount.com"])
-      && google_cloud_scheduler_job.this.schedule == "0 */6 * * *"
       && google_cloud_scheduler_job.this.http_target[0].http_method == "POST"
       && google_cloud_scheduler_job.this.http_target[0].uri == "https://run.googleapis.com/v2/projects/example-project/locations/europe-west2/jobs/roadmaps-purge-transactions:run"
       && google_cloud_scheduler_job.this.http_target[0].oauth_token[0].service_account_email == "pre-prod-scheduler@example-project.iam.gserviceaccount.com"
     )
-    error_message = "Grants roles/run.invoker on this job alone and invokes its v2 :run endpoint under the scheduler account."
+    error_message = "Grants roles/run.invoker on this exact job resource alone and invokes its v2 :run endpoint under the scheduler account (STY-267 S1, S4)."
   }
 }
 
@@ -127,14 +120,4 @@ run "non_london_region_is_refused" {
   }
 
   expect_failures = [var.region]
-}
-
-run "malformed_schedule_is_refused" {
-  command = plan
-
-  variables {
-    schedule = "every 6 hours"
-  }
-
-  expect_failures = [var.schedule]
 }

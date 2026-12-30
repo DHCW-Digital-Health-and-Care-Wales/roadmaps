@@ -1,7 +1,7 @@
 # `pre-prod`'s own network, and no default one (EPC-023 F3). Cloud Run sends from the two
-# subnets here and the platform operator jobs' own (modules/platform-operator/), and Cloud
-# SQL is peered in on a private range. There is no Cloud NAT and no external address
-# (ADR-021 STY-120 amendments).
+# subnets here and the `platform` subnet (modules/platform-operator/, shared with the
+# unread-output clean-up job), and Cloud SQL is peered in on a private range. There is no
+# Cloud NAT and no external address (ADR-021 STY-120 amendments).
 
 resource "google_compute_network" "this" {
   name                    = "roadmaps"
@@ -21,7 +21,7 @@ resource "google_compute_subnetwork" "this" {
     # Google's sign-in, goes straight to the internet, unrestricted: a named residual risk
     # until the project holds real data or Entra is added (STY-120 D13).
     editor = "10.10.0.0/26"
-    # Sends everything this way (roadmaps-public and api-migrate).
+    # Sends everything this way (roadmaps-public, api-migrate and the three DB purge jobs).
     isolated = "10.10.0.64/26"
   }
 

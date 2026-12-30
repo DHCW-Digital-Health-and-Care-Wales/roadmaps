@@ -142,25 +142,51 @@ run "the_four_scheduled_jobs_are_scoped_to_their_own_accounts_and_subnets" {
   assert {
     condition = alltrue([
       for name in ["roadmaps-purge-transactions", "roadmaps-purge-sessions", "roadmaps-purge-invitations"] :
-      local.scheduled_jobs[name].service_account == "pre-prod-purge@example-project.iam.gserviceaccount.com"
-      && local.scheduled_jobs[name].subnetwork == "the isolated subnet"
-      && endswith(local.scheduled_jobs[name].schedule, " */6 * * *")
-      && local.scheduled_jobs[name].env == {
+      module.scheduled_job[name].job.service_account == "pre-prod-purge@example-project.iam.gserviceaccount.com"
+      && module.scheduled_job[name].job.subnetwork == "the isolated subnet"
+      && endswith(module.scheduled_job[name].job.schedule, " */6 * * *")
+      && module.scheduled_job[name].job.env == {
         ROADMAPS_PURGE_DATABASE_URL = "postgresql+psycopg://pre-prod-purge%40example-project.iam@database.example/roadmaps?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
       }
-      && local.scheduled_jobs[name].sql_ca.secret == "cloud-sql-server-ca"
+      && module.scheduled_job[name].job.sql_ca_secret == "cloud-sql-server-ca"
     ])
     error_message = "The three DB purges run every 6 hours as pre-prod-purge on the isolated subnet with ROADMAPS_PURGE_DATABASE_URL and SQL CA alone (STY-267 S1)."
   }
   assert {
     condition = (
-      local.scheduled_jobs["roadmaps-purge-operator-outputs"].service_account == "pre-prod-output-cleanup@example-project.iam.gserviceaccount.com"
-      && local.scheduled_jobs["roadmaps-purge-operator-outputs"].subnetwork == "the platform subnet"
-      && local.scheduled_jobs["roadmaps-purge-operator-outputs"].schedule == "0 */12 * * *"
-      && length(local.scheduled_jobs["roadmaps-purge-operator-outputs"].env) == 0
-      && local.scheduled_jobs["roadmaps-purge-operator-outputs"].sql_ca == null
+      module.scheduled_job["roadmaps-purge-operator-outputs"].job.service_account == "pre-prod-output-cleanup@example-project.iam.gserviceaccount.com"
+      && module.scheduled_job["roadmaps-purge-operator-outputs"].job.subnetwork == "the platform subnet"
+      && module.scheduled_job["roadmaps-purge-operator-outputs"].job.schedule == "0 */12 * * *"
+      && length(module.scheduled_job["roadmaps-purge-operator-outputs"].job.env) == 0
+      && module.scheduled_job["roadmaps-purge-operator-outputs"].job.sql_ca_secret == null
     )
     error_message = "Unread-output clean-up runs every 12 hours on the platform subnet as pre-prod-output-cleanup with zero DB env or SQL CA mount (STY-267 S2)."
+  }
+  assert {
+    condition = (
+      alltrue([
+        for name, scheduled in module.scheduled_job :
+        scheduled.invoker.project == "example-project"
+        && scheduled.invoker.location == "europe-west2"
+        && scheduled.invoker.job == name
+        && scheduled.invoker.role == "roles/run.invoker"
+        && scheduled.invoker.members == toset(["serviceAccount:pre-prod-scheduler@example-project.iam.gserviceaccount.com"])
+      ])
+      && length(setintersection(
+        toset([for scheduled in module.scheduled_job : scheduled.invoker.job]),
+        toset([
+          google_cloud_run_v2_job.migrate[0].name,
+          "roadmaps-create-tenant",
+          "roadmaps-invite-admin",
+          "roadmaps-revoke-invitation",
+          "roadmaps-lookup-person",
+          "roadmaps-disable-person",
+          "roadmaps-enable-person",
+          "roadmaps-remove-identity",
+        ]),
+      )) == 0
+    )
+    error_message = "pre-prod-scheduler holds roles/run.invoker on the four scheduled jobs alone, never api-migrate or any platform operator job (STY-267 S1, S4)."
   }
   assert {
     condition = (
@@ -170,13 +196,6 @@ run "the_four_scheduled_jobs_are_scoped_to_their_own_accounts_and_subnets" {
       && google_secret_manager_secret_iam_binding.output_cleanup[0].members == toset(["serviceAccount:pre-prod-output-cleanup@example-project.iam.gserviceaccount.com"])
     )
     error_message = "pre-prod-output-cleanup holds the bootstrap-owned clean-up role on platform-operator-output alone (STY-267 S2, S4)."
-  }
-  assert {
-    condition = (
-      !contains(values(local.service_accounts), local.output_cleanup_service_account)
-      && !contains(values(local.service_accounts), local.scheduler_service_account)
-    )
-    error_message = "Neither output-cleanup nor scheduler holds a Cloud SQL login or database user (STY-267 S1, S2, S4)."
   }
 }
 

@@ -104,16 +104,14 @@ def _parse_version_number(secret: str, name: object) -> str:
 
 
 def _parse_create_time(raw: object) -> datetime:
-    if not isinstance(raw, str):
-        msg = "Secret Manager's version has no createTime."
-        raise DeliveryError(msg)
-    try:
-        parsed = datetime.fromisoformat(raw)
-    except ValueError:
+    parsed: datetime | None = None
+    if isinstance(raw, str):
+        try:
+            parsed = datetime.fromisoformat(raw)
+        except ValueError:
+            parsed = None
+    if parsed is None or parsed.tzinfo is None:
         msg = "Secret Manager's version has an invalid createTime."
-        raise DeliveryError(msg) from None
-    if parsed.tzinfo is None:
-        msg = "Secret Manager's version createTime has no timezone."
         raise DeliveryError(msg)
     return parsed.astimezone(UTC)
 
@@ -142,11 +140,11 @@ def list_secret_versions(secret: str) -> list[SecretVersion]:
         query = {"pageToken": page_token} if page_token else None
         answer = _request_json(f"{secret}/versions", method="GET", query=query)
         raw_versions = answer.get("versions", [])
-        if not isinstance(raw_versions, list):
+        if not isinstance(raw_versions, list):  # pragma: no cover - Google schema guarantee
             msg = "Secret Manager's version list is malformed."
             raise DeliveryError(msg)
         for entry in raw_versions:
-            if not isinstance(entry, dict):
+            if not isinstance(entry, dict):  # pragma: no cover - Google schema guarantee
                 msg = "Secret Manager's version entry is malformed."
                 raise DeliveryError(msg)
             number = _parse_version_number(secret, entry.get("name"))

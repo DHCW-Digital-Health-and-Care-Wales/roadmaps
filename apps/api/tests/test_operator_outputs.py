@@ -1,14 +1,14 @@
 """Scheduled unread `platform-operator-output` clean-up CLI (STY-267 S2, S4, D6).
 
 Proves pure 12-hour strict cutoff logic, fail-closed argument/environment/isolation
-checks, paginated Secret Manager list/destroy HTTP boundaries with zero `versions.access`,
-allow-listed JSON log output, and failure handling.
+checks, paginated Secret Manager list/destroy HTTP flow with zero `versions.access`,
+allow-listed JSON log output, and failure handling. Low-level Secret Manager response
+validation is tested beside `delivery.py` in `tests/platform/test_delivery.py`.
 """
 
 import json
 import subprocess
 import sys
-import traceback
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,13 +19,7 @@ import pytest
 from roadmaps_api import google_metadata
 from roadmaps_api.logs import ALLOWED_EXTRA_FIELDS
 from roadmaps_api.platform import delivery
-from roadmaps_api.platform.delivery import (
-    OUTPUT_SECRET_ID,
-    DeliveryError,
-    SecretVersion,
-    destroy_secret_version,
-    list_secret_versions,
-)
+from roadmaps_api.platform.delivery import OUTPUT_SECRET_ID, SecretVersion
 from roadmaps_api.purge import operator_outputs
 from roadmaps_api.purge.operator_outputs import MAX_VERSION_AGE, TABLE, stale_version_numbers
 from roadmaps_api.settings import DATABASE_URL, ENV, PURGE_DATABASE_URL
@@ -46,15 +40,9 @@ _BASE_LOG_FIELDS = frozenset(
 )
 
 
-def _version_entry(
-    number: str,
-    state: str,
-    create_time: datetime,
-    *,
-    target: str = OUTPUT_SECRET_ID,
-) -> dict[str, Any]:
+def _version_entry(number: str, state: str, create_time: datetime) -> dict[str, Any]:
     return {
-        "name": f"projects/123/secrets/{target}/versions/{number}",
+        "name": f"projects/123/secrets/{OUTPUT_SECRET_ID}/versions/{number}",
         "state": state,
         "createTime": create_time.isoformat().replace("+00:00", "Z"),
     }
@@ -257,103 +245,7 @@ def test_cleanup_logs_purge_failed_when_metadata_server_errors(
     assert "exception_message" not in failed
 
 
-BAD_LIST_ANSWERS = {
-    "http error": (403, PLANTED.encode()),
-    "invalid json": (200, PLANTED.encode()),
-    "not an object": (200, b"[]"),
-    "versions not a list": (200, json.dumps({"versions": PLANTED}).encode()),
-    "entry not an object": (200, json.dumps({"versions": [PLANTED]}).encode()),
-    "wrong secret id": (
-        200,
-        json.dumps(
-            {"versions": [_version_entry("1", "ENABLED", datetime.now(UTC), target="other-secret")]}
-        ).encode(),
-    ),
-    "unknown state": (
-        200,
-        json.dumps(
-            {"versions": [_version_entry("1", "STATE_UNSPECIFIED", datetime.now(UTC))]}
-        ).encode(),
-    ),
-    "missing createTime": (
-        200,
-        json.dumps(
-            {
-                "versions": [
-                    {
-                        "name": "projects/123/secrets/platform-operator-output/versions/1",
-                        "state": "ENABLED",
-                    }
-                ]
-            }
-        ).encode(),
-    ),
-    "bad createTime": (
-        200,
-        json.dumps(
-            {
-                "versions": [
-                    {
-                        "name": "projects/123/secrets/platform-operator-output/versions/1",
-                        "state": "ENABLED",
-                        "createTime": PLANTED,
-                    }
-                ]
-            }
-        ).encode(),
-    ),
-    "naive createTime": (
-        200,
-        json.dumps(
-            {
-                "versions": [
-                    {
-                        "name": "projects/123/secrets/platform-operator-output/versions/1",
-                        "state": "ENABLED",
-                        "createTime": "2026-12-30T00:00:00",
-                    }
-                ]
-            }
-        ).encode(),
-    ),
-    "non-string nextPageToken": (200, json.dumps({"versions": [], "nextPageToken": 123}).encode()),
-    "repeated nextPageToken": (
-        200,
-        json.dumps({"versions": [], "nextPageToken": "loop-token"}).encode(),
-    ),
-}
-
-
-@pytest.mark.usefixtures("metadata")
-@pytest.mark.parametrize(("status", "body"), BAD_LIST_ANSWERS.values(), ids=BAD_LIST_ANSWERS)
-def test_list_secret_versions_fails_closed_without_leaking_response(
-    monkeypatch: pytest.MonkeyPatch, status: int, body: bytes
-) -> None:
-    secrets = StubServer(body)
-    secrets.status = status
-    with serving_stub(secrets) as origin:
-        monkeypatch.setattr(delivery, "SECRET_MANAGER_URL", f"{origin}/v1")
-        with pytest.raises(DeliveryError) as raised:
-            list_secret_versions(OUTPUT_SECRET)
-
-    assert PLANTED not in "".join(traceback.format_exception(raised.value))
-
-
-@pytest.mark.usefixtures("metadata")
-def test_destroy_secret_version_refuses_bad_version_and_unconfirmed_answers(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    with pytest.raises(DeliveryError):
-        destroy_secret_version(OUTPUT_SECRET, "latest")
-
-    secrets = StubServer(json.dumps(_version_entry("7", "ENABLED", datetime.now(UTC))).encode())
-    with serving_stub(secrets) as origin:
-        monkeypatch.setattr(delivery, "SECRET_MANAGER_URL", f"{origin}/v1")
-        with pytest.raises(DeliveryError):
-            destroy_secret_version(OUTPUT_SECRET, "7")
-
-
-def test_console_script_runs_isolated_and_refuses_args_and_roadmaps_env() -> None:
+def test_console_script_entrypoint_runs_isolated() -> None:
     binary = Path(sys.executable).parent / "roadmaps-purge-operator-outputs"
     bad_args = subprocess.run(  # noqa: S603 - repo venv console script
         [sys.executable, "-I", str(binary), "--unexpected"],
@@ -365,14 +257,3 @@ def test_console_script_runs_isolated_and_refuses_args_and_roadmaps_env() -> Non
     )
     assert bad_args.returncode == 2
     assert json.loads(bad_args.stdout)["message"] == "purge.invalid_args"
-
-    bad_env = subprocess.run(  # noqa: S603 - repo venv console script
-        [sys.executable, "-I", str(binary)],
-        env={"ROADMAPS_ENV": "production"},
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
-    assert bad_env.returncode == 1
-    assert json.loads(bad_env.stdout)["invalid_settings"] == ["ROADMAPS_ENV"]

@@ -17,6 +17,7 @@ from sqlalchemy import TextClause
 from roadmaps_api.database import JOB_DEADLINES, create_database_engine
 from roadmaps_api.database_url import DatabaseMode, load_database_url
 from roadmaps_api.logs import log_config
+from roadmaps_api.platform.launch import reported_names
 from roadmaps_api.settings import (
     PURGE_DATABASE_URL,
     SettingsError,
@@ -31,7 +32,8 @@ def _validated_purge_url(environ: Mapping[str, str]) -> tuple[str, DatabaseMode]
     invalid: list[str] = []
     mode = cli_database_mode(environ, invalid=invalid)
     # `ROADMAPS_ENV` is unexpected too: one already refused as invalid is named once.
-    unexpected = sorted(
+    # Sanitise names so a caller value typed as a variable name never enters locked logs.
+    unexpected = reported_names(
         key
         for key in environ
         if key.startswith("ROADMAPS_") and key != PURGE_DATABASE_URL and key not in invalid

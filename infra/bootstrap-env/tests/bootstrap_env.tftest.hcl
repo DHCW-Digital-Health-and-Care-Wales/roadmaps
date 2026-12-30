@@ -34,15 +34,11 @@ run "pre_prod_identities_apis_and_custom_cleanup_role" {
     error_message = "Cloud Scheduler API is enabled by bootstrap-env (STY-267 S1)."
   }
   assert {
-    condition = (
-      toset(google_project_iam_custom_role.output_cleanup.permissions) == toset([
-        "secretmanager.versions.destroy",
-        "secretmanager.versions.get",
-        "secretmanager.versions.list",
-      ])
-      && !contains(google_project_iam_custom_role.output_cleanup.permissions, "secretmanager.versions.access")
-      && !contains(google_project_iam_custom_role.output_cleanup.permissions, "secretmanager.versions.add")
-    )
+    condition = toset(google_project_iam_custom_role.output_cleanup.permissions) == toset([
+      "secretmanager.versions.destroy",
+      "secretmanager.versions.get",
+      "secretmanager.versions.list",
+    ])
     error_message = "The clean-up custom role holds list/get/destroy alone — never access or add (STY-267 S2, S4)."
   }
   assert {

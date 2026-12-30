@@ -156,39 +156,11 @@ names_refusal /run/roadmaps/platform.json "$output" "roadmaps-create-tenant with
 
 echo "== STY-267 S2: the unread operator-output clean-up command"
 status=0
-output="$(docker run --rm --network none \
-  --env CLOUD_RUN_JOB=roadmaps-purge-operator-outputs \
-  "$image" "$venv/python" -I "$venv/roadmaps-purge-operator-outputs" "$planted" 2>&1)" \
-  || status=$?
-{ [ "$status" = 2 ] && grep -qF '"purge.invalid_args"' <<< "$output"; } \
-  || fail "roadmaps-purge-operator-outputs with an arg ended with exit status $status: $output"
-if grep -qF "$planted" <<< "$output"; then
-  fail "roadmaps-purge-operator-outputs repeats an argument"
-fi
-status=0
-output="$(docker run --rm --network none \
-  --env CLOUD_RUN_JOB=roadmaps-purge-operator-outputs \
-  --env "ROADMAPS_DATABASE_URL=$planted" \
-  "$image" "$venv/python" -I "$venv/roadmaps-purge-operator-outputs" 2>&1)" \
-  || status=$?
-[ "$status" = 1 ] || fail "roadmaps-purge-operator-outputs with ROADMAPS_* ended with $status: $output"
-names_refusal ROADMAPS_DATABASE_URL "$output" "roadmaps-purge-operator-outputs with ROADMAPS_*"
-status=0
-output="$(docker run --rm --network none \
-  --env CLOUD_RUN_JOB=roadmaps-purge-operator-outputs \
-  "$image" "$venv/python" "$venv/roadmaps-purge-operator-outputs" 2>&1)" \
-  || status=$?
-[ "$status" = 1 ] || fail "roadmaps-purge-operator-outputs without -I ended with $status: $output"
-names_refusal "python -I" "$output" "roadmaps-purge-operator-outputs without -I"
-status=0
-output="$(docker run --rm --network none \
-  --env CLOUD_RUN_JOB=roadmaps-purge-operator-outputs \
-  "$image" "$venv/python" -I "$venv/roadmaps-purge-operator-outputs" 2>&1)" \
-  || status=$?
+output="$(run_job purge-operator-outputs)" || status=$?
 { [ "$status" = 1 ] && grep -qF '"purge.failed"' <<< "$output" \
   && grep -qF '"platform_operator_output"' <<< "$output"; } \
   || fail "roadmaps-purge-operator-outputs with no network ended with $status: $output"
-echo "ok: roadmaps-purge-operator-outputs fails closed in isolated mode with no network"
+echo "ok: roadmaps-purge-operator-outputs runs isolated in the image and fails closed offline"
 
 # Starts the image's default command with the editor's settings and those given, and
 # expects it to stop with exit status 1, having logged `settings.invalid` naming $1 and

@@ -54,7 +54,8 @@ data "google_project" "this" {
 
 # Two-step rollout (STY-267 D5): starts unlocked at 30 days (`lock_audit_logs = false`) for
 # synthetic proof of every log class, then locks irreversibly at 730 days (`lock_audit_logs
-# = true`) alongside the project deletion lien below.
+# = true`). Depends on the project deletion lien so a failed lien creation leaves retention
+# unlocked rather than locking the bucket without project-deletion protection.
 resource "google_logging_project_bucket_config" "audit" {
   project        = var.project_id
   location       = var.region
@@ -67,7 +68,10 @@ resource "google_logging_project_bucket_config" "audit" {
     prevent_destroy = true
   }
 
-  depends_on = [google_project_service.this]
+  depends_on = [
+    google_project_service.this,
+    google_resource_manager_lien.audit_logs,
+  ]
 }
 
 resource "google_logging_project_sink" "audit" {
@@ -77,7 +81,8 @@ resource "google_logging_project_sink" "audit" {
   filter      = local.audit_sink_filter
 }
 
-# Excludes Data Access from `_Default` only once `audit-logs` takes it (STY-260).
+# A project's exclusions apply to `_Default` alone. Waits for the sink above, or a failed
+# apply could leave Data Access entries going nowhere: Google never routes them again.
 resource "google_logging_project_exclusion" "audit" {
   project     = var.project_id
   name        = "audit-logs"
@@ -87,6 +92,9 @@ resource "google_logging_project_exclusion" "audit" {
   depends_on = [google_logging_project_sink.audit]
 }
 
+# Authoritative for unconditional `roles/logging.viewAccessor` on `_AllLogs`: the next
+# apply removes any unconditional reader added by hand, while leaving conditional
+# time-limited operator grants and other roles untouched.
 resource "google_logging_log_view_iam_binding" "audit_readers" {
   parent   = "projects/${var.project_id}"
   location = google_logging_project_bucket_config.audit.location
@@ -96,7 +104,8 @@ resource "google_logging_log_view_iam_binding" "audit_readers" {
   members  = var.audit_log_readers
 }
 
-# Protects the project from deletion while locked audit logs exist (STY-267 D5).
+# Protects the project from deletion while locked audit logs exist (STY-267 D5). Created
+# before `audit-logs` locks above.
 resource "google_resource_manager_lien" "audit_logs" {
   count = var.lock_audit_logs ? 1 : 0
 
@@ -109,10 +118,7 @@ resource "google_resource_manager_lien" "audit_logs" {
     prevent_destroy = true
   }
 
-  depends_on = [
-    google_logging_project_bucket_config.audit,
-    google_project_service.this,
-  ]
+  depends_on = [google_project_service.this]
 }
 
 # Raw request logs stay unlocked at 30 days (STY-267 D5).
@@ -134,7 +140,8 @@ resource "google_logging_project_sink" "requests" {
   filter      = local.request_logs
 }
 
-# Excludes request logs from `_Default` only once `request-logs` takes them (CHO-145).
+# Waits for the sink above, or a failed apply could leave request logs going nowhere:
+# Google never routes them again (CHO-145).
 resource "google_logging_project_exclusion" "requests" {
   project     = var.project_id
   name        = "request-logs"
@@ -144,6 +151,8 @@ resource "google_logging_project_exclusion" "requests" {
   depends_on = [google_logging_project_sink.requests]
 }
 
+# Authoritative for unconditional `roles/logging.viewAccessor` on `_AllLogs`, leaving
+# conditional time-limited operator grants and other roles untouched.
 resource "google_logging_log_view_iam_binding" "request_readers" {
   parent   = "projects/${var.project_id}"
   location = google_logging_project_bucket_config.requests.location

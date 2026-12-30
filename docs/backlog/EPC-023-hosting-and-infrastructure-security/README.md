@@ -543,9 +543,20 @@ flowchart LR
   D085["DEF-085: Cloud Armor hidden-probes capture group"] --> S258
   S257 --> S258
   S259 --> S258
-  S258 --> S261["STY-261: Live pre-prod CLI, CDN 200 & reset proof"]
+  S258 --> S261["STY-261: Live pre-prod CLI & reset proof"]
   S260 --> S261
   S270 --> S261
+  S255 --> S309["STY-309: Operator roles, log view & reset runbook"]
+  S260 --> S309
+  S270 --> S309
+  S291 --> S309
+  S309 --> S261
+  S309 --> S268
+  S309 --> S122
+  S261 --> S310["STY-310: prod invocation policy & deferred CDN 200 proof"]
+  S291 --> S310
+  S310 --> S121
+  S310 --> S122
   S270 --> S268
   S270 --> S122
   S240 --> S121
@@ -649,7 +660,8 @@ flowchart LR
     provenance-verified digest containing all seven platform CLIs, wires the `pre-prod`
     OAuth client/secret (gated on owner's §7 Phase 1 sign-off), runs `api:migrate`, and
     runs end-to-end edge proofs (holding zero real data and zero invitations; the live
-    `200` CDN proof moves to `STY-261`).
+    `200` CDN proof moved first to `STY-261`, then to `STY-310` while temporary IAP stays
+    active).
 - **Every gate runs in an environment before it holds real data**: real data and DHCW Google
   Workspace sign-in need the custom domain, HTTPS Load Balancer and Cloud Armor (ADR-020),
   owner-recorded Phase 1 cyber security sign-off (`STY-102` §7), change control and recovery,
@@ -678,8 +690,9 @@ flowchart LR
     tenant, then resets `pre-prod` and retires the clean backup, reset role/entitlement and
     standing `projectIamAdmin` (into PAM) ahead of `STY-122`. Formal Phase 1 DPIA sign-off
     (`CHO-149`) gates `prod` go-live (`STY-122`), not `pre-prod`'s temporary test tenant.
-- **`STY-260`, `STY-270` and `STY-261` bring `pre-prod` platform jobs, Python wrapper, CDN
-  `200` proof and clean reset forward ahead of `STY-121`**:
+- **`STY-260`, `STY-270`, `STY-309`, `STY-261` and `STY-310` bring `pre-prod` platform
+  jobs, Python wrapper, custom roles/log view, live CLI/reset proof and `prod` invocation
+  decision forward**:
   - **`STY-260`** (depends on `STY-254`, `STY-256`, `STY-257` plus
     `EPC-024`'s `STY-104`, `STY-263` and `STY-259`) extracts the reusable
     `infra/modules/platform-operator/` Terraform module (seven single-command Cloud Run
@@ -691,12 +704,24 @@ flowchart LR
   - **`STY-270`** (after `STY-104`, `STY-263` and `STY-259`) adds the executable
     stdlib-only Python operator wrapper (`infra/scripts/run_platform_job.py`), direct-data unit
     tests, and operator invocation, recovery and raw `gcloud` runbook sections.
-  - **`STY-261`** (depends on `STY-258`, `STY-260` and `STY-270`) proves the
-    hosted platform CLI jobs live in `pre-prod` inside `STY-258`'s zero-real-data boundary
-    on a disposable smoke tenant (pulling `STY-258`'s live `200` Cloud CDN cache-hit and
-    `?x=1`/`?x=2` proof forward from `STY-122`), checks `RunJob` `--email` capture for the
-    DPIA, and proves the `pre-prod`-only Cloud SQL clean-empty baseline reset (retired in
-    `STY-269` once testing on the temporary tenant ends).
+  - **`STY-309`** (after `STY-255`, `STY-260`, `STY-270` and `STY-291`) declares the split
+    operator custom roles (`roadmapsPlatformJobRunner`, `roadmapsExecutionReader`), the
+    `pre-prod`-only `roadmapsPreProdDatabaseReset` role and the scoped `_Default`
+    `platform-job-stdout` custom log view in `infra/bootstrap-env/`, updates
+    `run_platform_job.py` to query that view, and finishes the REST policy-v3 job IAM and
+    manual `pre-prod` reset runbook with zero live GCP apply.
+  - **`STY-261`** (depends on `STY-258`, `STY-260`, `STY-270` and `STY-309`) proves the
+    hosted platform CLI jobs live in `pre-prod` behind `STY-291` temporary IAP on one
+    disposable smoke tenant (zero people, zero real data), checks `RunJob` `execution_id`
+    attribution and `--email` capture for the DPIA, verifies origin `200` and
+    `/invitations/lookup` past IAP, and proves the `pre-prod`-only Cloud SQL clean-empty
+    baseline reset (retired in `STY-269` once testing on the temporary tenant ends).
+  - **`STY-310`** (after `STY-258`, `STY-291` and `STY-261`) settles `prod`'s long-term
+    Cloud Run invocation / IAP path and executes the deferred anonymous public-read, live
+    Cloud CDN `200` cache-hit / `?x=1`/`?x=2` normalisation, >5-minute TTL wipe and
+    `STY-258` D10 raw-path proofs, gating `STY-121`'s `prod` application stack, `STY-122`
+    and `EPC-028` without blocking any `pre-prod` editor work (`STY-261`, `STY-265`–`STY-269`)
+    or `prod`'s initial bootstrap controls (`STY-265`, `STY-268`).
 - **`STY-122` before real data in `prod` and production cut-over**: carries cross-epic hard
   dependencies on `STY-104`, `STY-263` and `STY-259`
   ([EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform operator

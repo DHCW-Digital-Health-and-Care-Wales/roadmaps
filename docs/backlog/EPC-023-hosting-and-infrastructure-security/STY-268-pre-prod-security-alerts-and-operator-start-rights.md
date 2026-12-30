@@ -15,7 +15,10 @@
   `STY-267` (hard — its purge
   and unread-secret alerts and bootstrap log-bucket move),
   `STY-261` (hard for the
-  live half)
+  live half),
+  `STY-309` (hard — already declares `roadmapsPlatformJobRunner`,
+  `roadmapsExecutionReader`, `pre-prod`-only `roadmapsPreProdDatabaseReset` and the
+  `platform-job-stdout` `_Default` log view in `infra/bootstrap-env/`)
 - **Binding ADRs**: ADR-018 §Records and retention, ADR-019 §Platform operators, §STY-102
   amendments, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020, ADR-021
 - **Delivered**: _(PR link in merge history)_
@@ -322,6 +325,26 @@ entitlement grants, confirms refusal after expiry, and records zero standing
   logs written to `audit-logs`, its threshold private as the others' are. `STY-267` locks
   that bucket for 730 days, so lines a signed-in person floods it with cannot be deleted
   early, and the edge's per-address limits slow a flood without capping its total.
+- **D13** (owner, 2026-12-30, `STY-261` grilling R1 #1a, #4a, #6a & R2 #1a, #2a, with
+  Opus): amends S1, S2, S3, S5, D6 and D10 — (i) S1's job-runner role is split into
+  `roadmapsPlatformJobRunner` (`run.jobs.get`, `run.jobs.run`, `run.jobs.runWithOverrides`)
+  and `roadmapsExecutionReader` (`run.executions.get`, `run.executions.list`), already
+  declared alongside `pre-prod`-only `roadmapsPreProdDatabaseReset` in
+  `infra/bootstrap-env/` by `STY-309` (zero cross-stack state move; `policy-check` asserts
+  all of their exact permission sets); (ii) S2's operator log access uses
+  `roles/logging.viewAccessor` conditioned by `resource.name` on `_Default`'s
+  `platform-job-stdout` view rather than project-level `logging.logEntries.list`, and
+  `reset` pairs `roadmapsPreProdDatabaseReset` with `roles/run.invoker` on tag `migrate`
+  plus `roadmapsExecutionReader`; (iii) S5 item 3 / D10's conditional Cloud Run Job IAM
+  binding trial runs directly on `pre-prod` during `STY-261` (using Cloud Run's v2 REST
+  API at IAM policy version 3); and (iv) while `pre-prod` runs behind `STY-291` temporary
+  IAP without waiting on `STY-310`, move `pre-prod`'s conditional `iap.googleapis.com` API
+  enablement and `DATA_WRITE` audit configuration from `infra/envs/pre-prod/edge.tf` into
+  `infra/bootstrap-env/` (`var.environment == "pre-prod"` only, keeping `prod` free of
+  IAP) via state move before `envs/pre-prod` drops `projectIamAdmin`, and extend S3's
+  tamper alerts to cover `UpdateIapSettings` (a Data Access entry, so gated on S5 item 5),
+  `iap.googleapis.com` in `DisableService`, and IAP backend `SetIamPolicy` changes (with
+  synthetic `auth.*`/`authz.*` triggers in S6 sent via browser past IAP).
 
 ## Starting point
 

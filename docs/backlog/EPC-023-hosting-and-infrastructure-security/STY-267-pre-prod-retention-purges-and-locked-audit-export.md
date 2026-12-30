@@ -194,6 +194,16 @@ verifies `locked: true` and `retentionDays: 730`, and records evidence privately
 - **D9** (agent, 2026-12-24, `CHO-148` delivery): `CHO-148` landed first, so the API already
   writes `authz.refused` and `platform.person_created`, and this story proves the sink copies
   both. `platform.person_created` needs its own branch: neither `auth.*` nor `authz.*` matches it.
+- **D10** (owner, 2026-12-30, `STY-261` grilling R1 #1a & R2 #1a, with Opus): amends S5 for
+  `pre-prod` proceeding behind `STY-291` temporary IAP without blocking on `STY-310` —
+  synthetic `auth.*` and `authz.*` proof triggers in S5 run through a browser past IAP,
+  and S5 relies on `STY-261` D10's proven `RunJob` `execution_id` join (any `--email`
+  observed by `STY-261` stays for 730 days once locked). Because S1–S4 (`97624fd9b`) kept
+  `google_project_iam_audit_config.iap` in `infra/envs/pre-prod/edge.tf`, moving
+  `pre-prod`'s conditional `iap.googleapis.com` API enablement and `DATA_WRITE` audit
+  configuration into `infra/bootstrap-env/` (`var.environment == "pre-prod"` only, keeping
+  `prod` free of IAP) is tracked in `STY-268` D13 before `envs/pre-prod` drops
+  `projectIamAdmin`.
 
 ## Starting point
 

@@ -22,7 +22,9 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
   (federated credential vs certificate), and authentication context (`acrs`) for step-up
   on access changes and redaction (ADR-018)
 - Cut-over dates: switching deployed editor & public site to the API (including the `ADR-015`
-  Option 2 static-site take-down latency amendment), and announcing Google sign-in retirement
+  Option 2 static-site take-down latency amendment, and `EPC-023` `STY-310`'s long-term
+  Cloud Run invocation / IAP decision ahead of `prod`, which may reshape `apps/public-site`
+  sync if IAP stays long-term), and announcing Google sign-in retirement
   after Entra linking completes
 - Data protection assessment sign-off confirming retention periods (ADR-018 Option 17;
   Phase 1 input pack tracked in

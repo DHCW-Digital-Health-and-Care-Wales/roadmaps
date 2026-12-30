@@ -1799,8 +1799,8 @@ are in place if Path B needs another grant. This stack never grants `allUsers`.
    normalised form's Cloud Armor rule in `request-logs` (priority `100` `404` deny, or
    priority `2000` `429` under a burst for `//api/v1/auth/sign-in`) or returns the
    application's `404`. If any probe bypasses its rule to reach an unintended route,
-   restore the temporary IAP bridge and raise a defect. Complete the cache-hit and reset
-   checks with `STY-261`'s test tenant.
+   restore the temporary IAP bridge and raise a defect. Complete the live `200` cache-hit,
+   `?x=1`/`?x=2` normalisation and wipe/invalidation checks in `STY-310` (`STY-261` D4).
 
 ### Set the rate limits
 
@@ -2550,6 +2550,16 @@ enabling an API, or a resource Terraform will adopt or remove. Strike an entry t
 once Terraform has. An IAM grant made by hand in any project, a policy change or a
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
+
+- **2026-12-30, `dev`**, an agent, with the owner's permission (`STY-261` grilling R2 #3a,
+  ahead of `STY-309`): granted the active operator account time-bound `roles/logging.admin`
+  (15-minute expiry, zero IAM grants added to any log view) to verify Cloud Logging's
+  custom log-view filter rules on `_Default`. Confirmed `_Default` lives at `global` (30d),
+  that a parenthesised `AND (... OR ...)` filter is refused (`INVALID_ARGUMENT: Filter
+exceeds the view filter nesting depth limit of 1`), and that a flat anchored RE2 filter
+  matching the seven platform jobs' `run.googleapis.com/stdout` is accepted; deleted the
+  throwaway view immediately, removed the temporary binding, and confirmed `dev`'s project
+  IAM policy matched before and after.
 
 - **2026-12-25 & 2026-12-29, `pre-prod` (and `dev` read-only image copy)**, the owner and
   an agent (`STY-258` D11, D12, D14):

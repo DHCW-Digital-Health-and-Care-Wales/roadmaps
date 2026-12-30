@@ -71,6 +71,12 @@ Slice rules settled on 2026-12-23 (owner):
   sign-in first. When testing ends, `pre-prod` returns to its empty backup, and the backup
   and reset role retire before `STY-122` creates `dhcw`. That reset needs no new Phase 1
   sign-off (`STY-269` D4).
+- **All `pre-prod` editor steps run behind temporary IAP without waiting on `STY-310`**
+  (`STY-261` D4, D11; `STY-269` D6, owner, 2026-12-30): `STY-261` and `STY-265`–`STY-269`
+  proceed with `STY-291` temporary IAP enabled (requiring IAP sign-in on the editor host
+  before opening an invitation link; owner confirmed not material to the 2026-12-15 Phase 1
+  sign-off); `STY-310` settles the long-term invocation / IAP path and deferred live CDN
+  `200` / raw-path proofs before `prod`'s application stack (`STY-121`).
 
 Parent `NS` delegation is live, the `pre-prod`/`prod` organisation-policy preflight
 completed on 2026-12-23 (Step 3), PAM prerequisites are verified privately by the owner
@@ -92,8 +98,8 @@ and [Google Cloud hosting](../../operations/google-cloud-hosting.md); API record
 | 4 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-257`, `STY-291` | Shared: load balancer, DNS records, TLS certificates and rate limits (`STY-257`), plus `pre-prod`'s temporary opt-in Load Balancer IAP toggle (`STY-291`, pausing `public-read` CDN while administrators settle the long-term invocation policy), as Terraform |
 | 5 | [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) | `STY-262`, `STY-104`, `STY-263`, `STY-259` | Shared, beside Steps 2–4: member promotion (`STY-262`), then the operator commands. `create-tenant` (`STY-104`) adds a tenant and its first Admin invitation; `invite-admin` and `revoke-invitation` (`STY-263`) replace and withdraw one; `lookup-person`, `disable-person`, `enable-person` and `remove-identity` (`STY-259`) act on a person; `STY-258` waits for all four |
 | 6 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-258` | Shared, live: image, Google client, migration, load balancer, DNS and certificates proven end to end |
-| 7 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-260`, `STY-270` | Shared, in parallel: the reusable `pre-prod` platform-operator jobs Terraform module + `audit-logs` bucket (`STY-260`) and the stdlib-only Python operator wrapper (`STY-270`) |
-| 8 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-261` | Shared, live: operator jobs proven on a throwaway tenant, then `pre-prod` reset |
+| 7 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-260`, `STY-270`, `STY-309` | Shared: the reusable `pre-prod` platform-operator jobs Terraform module + `audit-logs` bucket (`STY-260`), the stdlib-only Python operator wrapper (`STY-270`), and the bootstrap custom roles, `_Default` `platform-job-stdout` log view, wrapper view query and reset runbook (`STY-309`) |
+| 8 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-261` | Shared, live: operator jobs proven on a throwaway tenant behind temporary IAP, then `pre-prod` reset (deferred CDN `200` / IAP retirement moves to `STY-310` ahead of `prod`) |
 | 9 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-265` | `pre-prod` change control: checked, owner-approved deploys, controlled `terraform apply`, `policy-check` and editor egress. In `prod`'s project too, whose DNS zone delegates `pre-prod`'s name: access and DNS change alerts, DNS re-apply rules and access review |
 | 10 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-266` | `pre-prod` recovery: UK backups, point-in-time recovery and a restore drill on synthetic data |
 | 11 | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) | `STY-267` | `pre-prod` retention: 6-hourly DB purges, 12-hourly unread-output clean-up (`>12h`), bootstrap log-bucket move and 730-day locked export with project lien |

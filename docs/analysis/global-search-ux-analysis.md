@@ -1,6 +1,6 @@
 # Global search — UX analysis
 
-**30 December 2026 · Pass 1 · Decisions open · Base `b2965dd5e`**
+**30 December 2026 · Pass 1 · Decided · Base `b2965dd5e`**
 
 [Open the design options](global-search-ux-analysis/global-search-ux-prototypes.html):
 eight working mock-ups on one page, at desktop and phone sizes, in English and Welsh, light
@@ -185,3 +185,10 @@ further, but every keystroke is a request, and it could match words differently.
 | 12  | Must a shared search survive signing in?                                    | **a** Yes: keep it in the browser tab while the person signs in · **b** No, they search again                                                                 | **a**       |
 | 13  | Should every item have its own link?                                        | **a** Yes, one that survives signing in · **b** No, a result opens the top of its roadmap                                                                     | **a**       |
 | 14  | Two tags ticked: which items?                                               | **a** Either tag, as with every other filter · **b** Both tags                                                                                                | **a**       |
+
+## Outcome
+
+On 30 December 2026 the owner accepted the recommended answer, **a**, to all 14 questions:
+**E with F's results page**, searching shared drafts in the browser, with the public site
+switch to follow. No epic or story exists yet. The epic will record these answers as its
+decisions and name the stories that carry them. _Not tested_ above still applies.

@@ -1,11 +1,11 @@
 # Can the interviewer settle engineering details while preserving owner choices?
 
-- Status: Closed
+- Status: Proposed
 - Role: Interviewer using grilling-slim
 - Impact: Avoidable owner questions can delay a decision round.
 - Development: Both models went from 0/3 to 3/3 on the scheduling interview after replay.
 - Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials across all questions. Projected $50, completed at $57.10 estimated list cost.
-- Reviewed: none
+- Reviewed: STY-295/offline-warning
 
 ## Hypothesis
 
@@ -44,7 +44,15 @@ would survive. The consultation identified a possible interruption. The
 interviewer treated that as a missing decision. We have no usage data on how
 often this happens.
 
-A useful comparison for triage is whether the interviewer can apply a safe,
-settled default to an unlikely inconvenience while still asking about an
-unresolved risk of exposing another person's work or losing edits. Skipping
-either genuine decision would count against any reduction in questions.
+### Reopened for triage
+
+2026-12-30. The owner reopened this experiment after STY-295. The earlier
+trial covered engineering choices. Here the choice was visible to users,
+but the owner's answers already determined what should happen.
+
+Compare the current guidance with a prompt to apply settled decisions to
+unlikely, low-impact cases before asking for an exception. Use paired cases
+where the same unusual event either causes a brief interruption or leaves a
+genuine choice about exposing another person's work or losing edits. Count
+avoidable questions. Reject any improvement that skips a genuine decision
+or silently changes an agreed rule. No new trial or budget is authorised.

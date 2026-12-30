@@ -11,6 +11,7 @@ import { ask, mounts } from "./clis.ts"
 import { type ModelName, models, state } from "./config.ts"
 import { coverage, readRules, requireDevelopment } from "./coverage.ts"
 import { caseName, pilotKey, results } from "./grades.ts"
+import { languageCase } from "./language.ts"
 import { score } from "./judge.ts"
 import pilots from "./pilots.json" with { type: "json" }
 import {
@@ -32,7 +33,7 @@ pnpm agent:eval run [--arm <ref>[@<model>]]... [--set dev|held-out|smoke] [--onl
                     [--trials <n>] [--parallel <n>] [--seed <n>] [--claim] [--yes]
 pnpm agent:eval run --resume <run> [--yes]
 pnpm agent:eval coverage [<run>]
-pnpm agent:eval judge <development-run> --model <name> [--max-calls <count> --yes]
+pnpm agent:eval judge <development-run> --model <name> [--legacy] [--max-calls <count> --yes]
 pnpm agent:eval report <run> [--failures] [--save <slug>]`
 
 const judging = process.argv[2] === "judge"
@@ -169,8 +170,12 @@ async function planned(): Promise<Run> {
   const batches = [{ arms: arms.map(({ name }) => name), cases, trials }]
   const pins = await pinsOf({ arms, batches })
   const piloted = cases
-    .filter((id) =>
-      asked.every((model) => Object.hasOwn(pilots, pilotKey(id, model, pins))),
+    .filter(
+      (id) =>
+        !languageCase(id) &&
+        asked.every((model) =>
+          Object.hasOwn(pilots, pilotKey(id, model, pins)),
+        ),
     )
     .map(caseName)
   if (values.claim)

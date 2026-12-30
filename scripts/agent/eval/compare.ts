@@ -109,7 +109,9 @@ const byBehaviour = <Value>(
   value: (entry: Entry) => Value,
 ): Value[][] => {
   const met = cases.filter((entry) =>
-    arms.every((arm) => count(results, arm, entry).of > 0),
+    arms.every((arm) =>
+      trialsOf(results, arm, entry).some((t) => t.result !== "lost"),
+    ),
   )
   return [...new Set(met.map(({ behaviour }) => behaviour))].map((name) =>
     met.filter(({ behaviour }) => behaviour === name).map(value),

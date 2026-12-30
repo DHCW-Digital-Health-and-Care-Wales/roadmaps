@@ -3,6 +3,13 @@ import { globSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { catalogue } from "./catalogue.ts"
+import {
+  applyLanguage,
+  type Decisions,
+  developmentOnly,
+  languageCase,
+  languagePanel,
+} from "./language.ts"
 import { breaches } from "./checks.ts"
 import { caps, type ModelName, models } from "./config.ts"
 import {
@@ -20,7 +27,8 @@ import { hash, hashOf } from "./workspace.ts"
 
 /** A trial's last attempt, and what came of it. */
 export interface Graded extends Attempt {
-  result: "pass" | "fail" | "lost"
+  result: "pass" | "fail" | "lost" | "unscored"
+  language?: Decisions
   /** Neither is there for a lost trial. */
   outcome?: Outcome
   checks?: Checks
@@ -72,7 +80,7 @@ const evidence = "3"
 export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
   evidence,
   graders: hashOf(
-    "{{checks,grades,compare,stats,record,config,scenario}.ts,kits/!(*.test).ts}",
+    "{{checks,grades,compare,stats,record,config,scenario,language,judge}.ts,kits/!(*.test).ts}",
   ),
   ...Object.fromEntries(
     cases.map(folderOf).map((folder) => {
@@ -111,6 +119,17 @@ export function pilotKey(id: CaseId, model: ModelName, pins: Run["pins"]) {
 
 /** Reads a run's folder, finished or not, and grades it. */
 export function results(folder: string): Results {
+  const found = scriptedResults(folder)
+  if (!developmentOnly(found) || !found.trials.some(languageCase)) return found
+  const judge = languagePanel(folder, "neon")
+  return {
+    ...found,
+    trials: found.trials.map((trial) => applyLanguage(trial, judge)),
+  }
+}
+
+/** The judge command needs the original script decisions even after grading. */
+export function scriptedResults(folder: string): Results {
   const read = (...path: string[]) =>
     JSON.parse(readFileSync(join(folder, ...path), "utf8")) as unknown
   const run = read("run.json") as Run
@@ -179,6 +198,7 @@ export const trialsOf = ({ trials }: Results, arm: string, id?: CaseId) =>
 /** How an arm did in a case. A lost trial is in no rate. */
 export function count(results: Results, arm: string, id: CaseId): Count {
   const ended = trialsOf(results, arm, id).map(({ result }) => result)
+  if (ended.includes("unscored")) return { passed: 0, of: 0 }
   return {
     passed: ended.filter((result) => result === "pass").length,
     of: ended.filter((result) => result !== "lost").length,

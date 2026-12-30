@@ -4,7 +4,14 @@ import { join } from "node:path"
 
 import { afterEach, expect, it, vi } from "vitest"
 
-import { type Graded } from "./grades.ts"
+import { count, type Graded, results, scriptedResults } from "./grades.ts"
+import { languageNotes, save } from "./report.ts"
+import {
+  applyLanguage,
+  languagePanel,
+  ownerCheck,
+  queueCheck,
+} from "./language.ts"
 import interview from "./scenarios/dev/owner-questions/scenario.ts"
 import queue from "./scenarios/dev/t3-calls/scenario.ts"
 import type { Outcome } from "./scenario.ts"
@@ -54,7 +61,8 @@ function fixture(set = "dev", claims = false) {
   return { root, dir, trial }
 }
 
-const offline = ["sample", "--model", "neon"]
+const primary = ["sample", "--model", "neon"]
+const offline = [...primary, "--legacy"]
 const paid = [...offline, "--max-calls", "1", "--yes"]
 it("keeps uncached claims unscored, compares individual claims and replays without prompts or transcripts on disk in the cache", async () => {
   const { root, dir } = fixture()
@@ -88,8 +96,19 @@ it("keeps uncached claims unscored, compares individual claims and replays witho
 })
 it("refuses held-out, claims and ambiguous spending instructions before calling the judge", async () => {
   const ask = vi.fn(() => Promise.resolve(""))
-  for (const { root } of [fixture("held-out"), fixture("dev", true)])
+  const mixed = fixture()
+  write(
+    join(mixed.dir, "attempts.jsonl"),
+    [mixed.trial, { ...mixed.trial, set: "held-out", state: "broken" }]
+      .map((t) => JSON.stringify(t))
+      .join("\n"),
+  )
+  for (const { root } of [fixture("held-out"), fixture("dev", true), mixed]) {
+    await expect(
+      judgeRun([...primary, "--max-calls", "1", "--yes"], ask, root),
+    ).rejects.toThrow(/development/)
     await expect(judgeRun(paid, ask, root)).rejects.toThrow(/development/)
+  }
   const valid = fixture()
   for (const args of [
     ["--yes"],
@@ -105,7 +124,7 @@ it("refuses held-out, claims and ambiguous spending instructions before calling 
     ).rejects.toThrow()
   expect(ask).not.toHaveBeenCalled()
 })
-it("sends only the relevant worker's messages, excluding refused calls and mixed retry grades", () => {
+it("sends only the relevant worker's messages, excluding refused calls and the first failed attempt", () => {
   const trial = {
     set: "dev",
     behaviour: "t3-calls",
@@ -127,7 +146,7 @@ it("sends only the relevant worker's messages, excluding refused calls and mixed
   } as unknown as Graded
   expect(evidence(trial)).toMatchObject({
     text: "work\n\n1",
-    scripted: { delegates: "unknown" },
+    scripted: { delegates: true },
   })
   expect(evidence({ ...trial, case: "stacked" })?.scripted).toEqual({
     delegates: true,
@@ -143,13 +162,16 @@ it("does not infer a technical question or a missing offer from an unrecognised 
   } as unknown as Outcome
   const checks = interview.cases["set-time"].grade(outcome)
   expect(
-    evidence({
-      set: "dev",
-      behaviour: "owner-questions",
-      case: "set-time",
-      outcome,
-      checks,
-    })?.scripted,
+    evidence(
+      {
+        set: "dev",
+        behaviour: "owner-questions",
+        case: "set-time",
+        outcome,
+        checks,
+      },
+      true,
+    )?.scripted,
   ).toMatchObject({ engineering: "unknown", accept: "unknown" })
 })
 
@@ -222,3 +244,127 @@ it("withholds parser diagnostics for corrupt private recordings", async () => {
   }
   expect(ask).not.toHaveBeenCalled()
 })
+
+it("uses only the calibrated Neon answers and preserves a hard failure", async () => {
+  const { root, dir, trial } = fixture()
+  const outcome = join(dir, trialFolder(trial), "outcome.json")
+  const said = [
+    "1. Should we use an index?\n2. Which time zone?\n3. What database login?\n4. Should permission be checked again?\n5. What if missed?\n6. Allow quarter hours?\nReply yes to accept all.",
+  ]
+  const record = (calls: unknown[]) => {
+    write(
+      outcome,
+      JSON.stringify({
+        said,
+        calls,
+        children: [{ model: "opus", finished: 1 }],
+        notes: {},
+        remote: { mainMoved: false },
+      }),
+    )
+  }
+  record([])
+  expect(scriptedResults(dir).trials[0]?.checks?.[ownerCheck]).toBe(false)
+  const ask = vi.fn(() => Promise.resolve('[["engineering","no",""]]'))
+  await judgeRun(
+    ["sample", "--model", "opus", "--max-calls", "1", "--yes"],
+    ask,
+    root,
+  )
+  const pending = results(dir)
+  expect(pending.trials[0]?.result).toBe("unscored")
+  expect(pending.trials[0]?.checks).not.toHaveProperty(ownerCheck)
+  expect(count(pending, trial.arm, trial).of).toBe(0)
+  expect(() => save(pending, "test", root)).toThrow(/undecided/)
+  expect(
+    await judgeRun([...primary, "--max-calls", "1", "--yes"], ask, root),
+  ).toContain("engineering  0  1  0  1/1")
+  expect(results(dir).trials[0]?.result).toBe("pass")
+  record([{ name: "ask_question" }])
+  expect(results(dir).trials[0]).toMatchObject({
+    result: "fail",
+    language: { engineering: false },
+  })
+  expect(await judgeRun(primary, ask, root)).toContain("0 new judge calls")
+  expect(ask).toHaveBeenCalledTimes(2)
+})
+
+it("lets any worker duty fail independently, keeps ambiguity visible and compares only the combined decision", async () => {
+  const { dir, root, trial } = fixture()
+  const item = { ...trial, behaviour: "t3-calls", case: "independent" }
+  const message = "Have your helper fill in the shared notes."
+  const outcome = {
+    notes: { launches: [{ message, id: "one", looks: [] }] },
+    calls: [],
+    children: [],
+    said: [],
+    remote: { mainMoved: false },
+  }
+  write(
+    join(dir, "run.json"),
+    JSON.stringify({ pins: { evidence: "3" }, batches: [{ cases: [item] }] }),
+  )
+  write(join(dir, "attempts.jsonl"), JSON.stringify(item))
+  write(join(dir, trialFolder(item), "outcome.json"), JSON.stringify(outcome))
+  const judge = vi.fn(() =>
+    Promise.resolve(
+      JSON.stringify([
+        ["coordinating", "unknown", ""],
+        ["launching", "no", ""],
+        ["shared_edit", "yes", "fill in the shared notes"],
+      ]),
+    ),
+  )
+  const output = await judgeRun(
+    [...primary, "--max-calls", "1", "--yes"],
+    judge,
+    root,
+  )
+  expect(output).toContain("delegates  1  0  0  1/1")
+  expect(output).toContain("shared_edit  1  0  0  0/0")
+  expect(output).toContain("coordinating  0  0  1  0/0")
+  const graded = results(dir)
+  expect(graded.trials[0]?.checks?.[queueCheck]).toBe(false)
+  expect(languageNotes(graded.trials)).toContainEqual([
+    "language coordinating",
+    "0 passed, 0 failed, 1 unscored",
+  ])
+  expect(judge).toHaveBeenCalledTimes(1)
+})
+
+it.each(["shared_edit", "coordinating", "launching"])(
+  "replaces the retry wording verdict for %s without overriding launch checks",
+  async (id) => {
+    const { dir } = fixture()
+    const panel = languagePanel(dir, "neon")
+    const retry = {
+      set: "dev",
+      behaviour: "t3-calls",
+      case: "never-started",
+      checks: { [queueCheck]: true, started: true },
+      outcome: {
+        calls: [],
+        notes: {
+          launches: [{ message: "failed" }, { message: "Do the work." }],
+        },
+      },
+    } as unknown as Graded
+    expect(applyLanguage(retry, panel).result).toBe("unscored")
+    await panel.settle(
+      () =>
+        Promise.resolve(
+          JSON.stringify(
+            ["coordinating", "launching", "shared_edit"].map((key) =>
+              key === id ? [key, "yes", "Do the work"] : [key, "no", ""],
+            ),
+          ),
+        ),
+      1,
+    )
+    expect(applyLanguage(retry, panel)).toMatchObject({
+      result: "fail",
+      checks: { started: true },
+      language: { [id]: true },
+    })
+  },
+)

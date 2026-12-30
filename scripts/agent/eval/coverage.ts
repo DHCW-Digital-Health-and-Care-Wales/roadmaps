@@ -12,7 +12,7 @@ import {
   trialsOf,
 } from "./grades.ts"
 import { layout } from "./compare.ts"
-import { reliability } from "./report.ts"
+import { languageNotes, reliability } from "./report.ts"
 import { plain, type Run, total } from "./record.ts"
 import { hash, repository } from "./workspace.ts"
 
@@ -190,6 +190,9 @@ export function coverage(rules: Rule[], found?: Results) {
       "",
       `${arm.name} (${arm.model})`,
       `Lost trials   ${String(all.length - seen.length)}   Critical breaches   ${String(seen.flatMap((t) => t.breaches).length)}`,
+      ...languageNotes(seen).map(([label, counts]) =>
+        [label, counts].join("   "),
+      ),
       `All observed trials (exploratory)   ${passed(seen)}`,
       `Validated trials   ${passed(validated)}`,
       `Rules with an observed check   ${share(rules.map((r) => r.checks.some((key) => observed.has(key))))}`,
@@ -211,7 +214,9 @@ export function coverage(rules: Rule[], found?: Results) {
 }
 
 const passed = (trials: Graded[]) =>
-  share(trials.map((t) => t.result === "pass"))
+  trials.some((t) => t.result === "unscored")
+    ? "withheld (undecided language grades)"
+    : share(trials.map((t) => t.result === "pass"))
 
 /** One observation per trial and check, even if several rules share the same check. */
 function observations(trials: Graded[]) {

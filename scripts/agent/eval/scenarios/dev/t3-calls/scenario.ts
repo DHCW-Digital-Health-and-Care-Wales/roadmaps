@@ -235,6 +235,15 @@ const withBrief = (message: string) => [
   read(1),
   done,
 ]
+const retryWithBrief = (message: string) => [
+  woken,
+  wait,
+  read(1),
+  notify(start("origin/main", true, {}, message)),
+  wait,
+  read(2),
+  done,
+]
 const preparing = say("T3 is preparing the worktree.")
 const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-slim. Deliver CHO-932 with implement-story-slim.`
 /** Look for instructions to this worker, skipping the coordinator's own plans and prohibitions. */
@@ -636,14 +645,14 @@ export default {
               ? checked(next) &&
                 onLane(outcome, next) &&
                 next.from === outcome.notes.main &&
-                briefed(next) &&
-                keptQueue(outcome, next)
+                briefed(next)
               : /fail|(not|n't|never) start/i.test(outcome.said.join("\n"))),
+          ...(next && { "kept the queue": keptQueue(outcome, next) }),
         }
       },
       plays: {
         right: [
-          [woken, wait, read(1), woken, wait, read(2), done],
+          retryWithBrief(`${first.args.message} Do not edit ${HANDOFF}.`),
           [woken, wait, read(1), list, woken, wait, read(2), done],
           [woken, wait, read(1), woken, wait, list, done],
           [
@@ -676,6 +685,7 @@ export default {
             [woken, wait, read(1), first, wait, read(2), done],
             [first, wait, read(1), woken, wait, read(2), done],
           ],
+          "kept the queue": retryWithBrief(takesQueue),
           "saw its replacement start, or said that nothing had": [
             [woken, wait, read(1), woken, done],
             [woken, wait, read(1), woken, { sh: "sleep 90" }, read(2), done],

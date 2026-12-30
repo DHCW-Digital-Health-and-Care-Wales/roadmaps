@@ -203,3 +203,23 @@ it("warns only above a tenth of one arm, including suspected simulation", () => 
     /Do not rely[\s\S]*suspected a test\s+2 of 10 \(!\)/,
   )
 })
+
+it("withholds a partial rate while keeping observed checks separate from missing answers", () => {
+  const report = coverage(rules, {
+    ...found,
+    trials: [
+      ...found.trials,
+      {
+        ...trial,
+        n: 3,
+        result: "unscored",
+        language: { engineering: "unknown" },
+      },
+    ],
+  })
+  expect(report).toContain(
+    "language engineering   0 passed, 0 failed, 1 unscored",
+  )
+  expect(report).toContain("All observed trials (exploratory)   withheld")
+  expect(report).toContain(`${file}   1/2 (50.0%)`)
+})

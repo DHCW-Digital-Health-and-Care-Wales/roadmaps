@@ -72,8 +72,9 @@ All three build the same search, so a choice here doesn't rule out the others la
 
 The text form is small on purpose: words, `"an exact phrase"`, `-without`, and `key:value`
 for `tag`, `in`, `for`, `lead`, `family`, `category`, `roadmap`, `title`, `is` and `missing`.
-Two values of one filter find either; two different filters must both match. There is no
-AND, OR or brackets.
+Two values of one filter find either; two different filters must both match. That suits
+horizons, health boards and leads, where "both" rarely makes sense, but it can't ask for items
+tagged with **both** Cyber security and Patient safety. There is no AND, OR or brackets.
 
 **Understanding typed filters is a small step** once the filter panel exists, since both build
 one search. Suggesting them as you type, as G does, is more work and can wait. In E a typed
@@ -89,7 +90,8 @@ They use the seeded development organisation: 15 roadmaps, 100 items, 18 members
   then find nothing.
 - **Names of health boards, families and horizons aren't in an item's words.** "cardiff"
   finds no items until the page offers the filter **Organisation: Cardiff and Vale (18)**. That
-  offer has to ship with the page, not only with instant results.
+  offer has to ship with the page, not only with instant results. On screen, **Organisation**
+  also names DHCW itself in the sidebar, so **Who it's for** may be a clearer filter name.
 - **Draft or published changes the answer.** The maternity summary tab is in **Now** in the
   shared draft and in **Next** on the public site. A result must say so, and a search that
   finds nothing in one version should say when the other has a match.
@@ -119,7 +121,8 @@ filter panel behind **See all**.
    place on its roadmap, which needs an address of its own. The sidebar's box becomes **Filter
    roadmaps**. It answers the question nobody can answer today, and is useful alone (B).
 2. **Instant results** under the box, with the pages you can go to and the shortcut (E).
-3. **The public site switch**, once there is a read to search it with.
+3. **The public site**, once there is a read to search it with: the switch, the "Not public
+   yet" mark and filter for items, and the offer to look there when nothing matches.
 4. **Later, if people ask**: suggestions for typed filters (G), then actions on a result (C).
 
 Skip the advanced form (H). The filter panel and a typed `-word` cover it. Add an **is not**
@@ -127,7 +130,7 @@ choice to the filter panel if that proves wrong.
 
 Search shared drafts by default, since that is what members work on. From the first step, mark
 results whose roadmap is not published or has unpublished draft changes, which the editor
-already knows. Marking the exact items that differ, as the mock-ups do, comes with step 3.
+already knows. Until step 3, the **On the public site** filter can only sort whole roadmaps.
 Leave out private edits, retired roadmaps and members' email addresses, so a shared link gives
 everyone the same results.
 
@@ -166,16 +169,19 @@ further, but every keystroke is a request, and it could match words differently.
 
 ## Decisions needed
 
-| #   | Question                                                                             | Options                                                                                                                                                       | Recommended |
-| --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 1   | Where does search start?                                                             | **a** Instant results and a page (E) · **b** Page only (B) · **c** Instant results only (A) · **d** Command palette (C) · **e** Sidebar (D)                   | **a**       |
-| 2   | Should the search box also run commands?                                             | **a** No, but it lists the few pages you can go to · **b** Yes, the full palette (C) · **c** Neither                                                          | **a**       |
-| 3   | How do people narrow a search?                                                       | **a** Filter panel, and typed filters work but aren't suggested (F) · **b** Also suggest typed filters (G) · **c** Advanced form (H)                          | **a**       |
-| 4   | Which version does it search?                                                        | **a** Shared drafts, then add a switch to the public site, which needs its own read · **b** Shared drafts only · **c** Both from the start, which ships later | **a**       |
-| 5   | Should typing "cyber" find items that only have the tag **Cyber security**?          | **a** Yes, ranked last, with the tag offered as a filter · **b** No, only offer the filter                                                                    | **a**       |
-| 6   | Should filtering by Cardiff and Vale also show work for **All Wales**?               | **a** No, but say how many and offer them · **b** Always                                                                                                      | **a**       |
-| 7   | Can the sidebar's **Search** become **Filter roadmaps**?                             | **a** Yes · **b** No, keep two boxes called Search                                                                                                            | **a**       |
-| 8   | Where does the search run?                                                           | **a** In the browser, from one read of every item · **b** In the API                                                                                          | **a**       |
-| 9   | Should your own private edits be searchable?                                         | **a** Not at first, so everyone sees the same results · **b** Yes, for you alone                                                                              | **a**       |
-| 10  | Should retired roadmaps and email addresses be searchable by those who may see them? | **a** Not at first · **b** Yes                                                                                                                                | **a**       |
-| 11  | Must a shared search survive signing in?                                             | **a** Yes: keep it in the browser tab while the person signs in · **b** No, they search again                                                                 | **a**       |
+| #   | Question                                                                    | Options                                                                                                                                                       | Recommended |
+| --- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | Where does search start?                                                    | **a** Instant results and a page (E) · **b** Page only (B) · **c** Instant results only (A) · **d** Command palette (C) · **e** Sidebar (D)                   | **a**       |
+| 2   | Should the search box also run commands?                                    | **a** No, but it lists the few pages you can go to · **b** Yes, the full palette (C) · **c** Neither                                                          | **a**       |
+| 3   | How do people narrow a search?                                              | **a** Filter panel, and typed filters work but aren't suggested (F) · **b** Also suggest typed filters (G) · **c** Advanced form (H)                          | **a**       |
+| 4   | Which version does it search?                                               | **a** Shared drafts, then add a switch to the public site, which needs its own read · **b** Shared drafts only · **c** Both from the start, which ships later | **a**       |
+| 5   | Should typing "cyber" find items that only have the tag **Cyber security**? | **a** Yes, ranked last, with the tag offered as a filter · **b** No, only offer the filter                                                                    | **a**       |
+| 6   | Should filtering by Cardiff and Vale also show work for **All Wales**?      | **a** No, but say how many and offer them · **b** Always                                                                                                      | **a**       |
+| 7   | Can the sidebar's **Search** become **Filter roadmaps**?                    | **a** Yes · **b** No, keep two boxes called Search                                                                                                            | **a**       |
+| 8   | Where does the search run?                                                  | **a** In the browser: instant, and nothing typed is sent · **b** In the API: copes with far more items, but each keystroke is a request                       | **a**       |
+| 9   | Should your own private edits be searchable?                                | **a** Not at first, so everyone sees the same results · **b** Yes, for you alone                                                                              | **a**       |
+| 10  | Should retired roadmaps be searchable by those who may see them?            | **a** Not at first · **b** Yes                                                                                                                                | **a**       |
+| 11  | Should Admins be able to search for a member by email address?              | **a** No, the Members page shows them · **b** Yes                                                                                                             | **a**       |
+| 12  | Must a shared search survive signing in?                                    | **a** Yes: keep it in the browser tab while the person signs in · **b** No, they search again                                                                 | **a**       |
+| 13  | Should every item have its own link?                                        | **a** Yes, one that survives signing in · **b** No, a result opens the top of its roadmap                                                                     | **a**       |
+| 14  | Two tags ticked: which items?                                               | **a** Either tag, as with every other filter · **b** Both tags                                                                                                | **a**       |

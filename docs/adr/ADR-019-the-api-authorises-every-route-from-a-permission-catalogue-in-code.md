@@ -51,17 +51,17 @@ _Synced through: STY-309 amendments (2026-12-30); sections below are authoritati
   tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
   `disable-person`), mount Terraform-pinned `/run/roadmaps/platform.json` (never `latest`;
   zero standing write rights), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver
-  Admin links and `lookup-person` metadata via `europe-west2` `platform-operator-output`
-  (`execution_id`, `command`, write-only adder IAM, never `stdout`/`stderr`), omit emails
-  from `platform_audit_log.details`, join execution IDs to Cloud Audit Logs in restricted
-  `audit-logs` (2-year locked, `STY-267`), and use `run_platform_job.py` (no auto-opening
-  unrelated versions; output-only leftover warnings). `infra/bootstrap-env/` owns split
-  `roadmapsPlatformJobRunner` (`run.jobs.get`/`run`/`runWithOverrides`),
-  `roadmapsExecutionReader` (`run.executions.get`/`list`), `pre-prod`-only
-  `roadmapsPreProdDatabaseReset`, and `_Default` (`global`) `platform-job-stdout` (empty
-  authoritative `roles/logging.viewAccessor`, queried by `run_platform_job.py` instead of
-  project-level `logging.logEntries.list`). No DB gate blocks `invite-admin`; JIT/two-person
-  IAM, audit logs and `EPC-023` alerts bound abuse; `pre-prod` resets end before `dhcw`
+  Admin links and `lookup-person` metadata via same-project `europe-west2`
+  `platform-operator-output` (`execution_id`, `command`, write-only adder IAM, never
+  `stdout`/`stderr`), omit emails from `platform_audit_log.details`, join execution IDs to
+  Cloud Audit Logs in restricted `audit-logs` (2-year locked, `STY-267`), and use
+  `run_platform_job.py` (no auto-opening unrelated versions; output-only leftover
+  warnings). `infra/bootstrap-env/` owns split `roadmapsPlatformJobRunner`,
+  `roadmapsExecutionReader`, `pre-prod`-only `roadmapsPreProdDatabaseReset`, and `_Default`
+  (`global`) `platform-job-stdout` (empty authoritative `roles/logging.viewAccessor`,
+  queried by `run_platform_job.py` instead of project-level `logging.logEntries.list`). No
+  DB gate blocks `invite-admin`; JIT/two-person IAM, audit logs and `EPC-023` alerts
+  (`platform_audit_log`, job changes) bound abuse; `pre-prod` resets end before `dhcw`
   (`STY-269`).
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
@@ -473,8 +473,10 @@ stands.
   declares `roadmapsPlatformJobRunner` (`run.jobs.get`, `run.jobs.run`,
   `run.jobs.runWithOverrides` alone — zero `run.jobs.update`, `run.executions.delete`,
   `logging.*` or `secretmanager.*`) and `roadmapsExecutionReader` (`run.executions.get`,
-  `run.executions.list` alone) in both `pre-prod` and `prod`, keeping all custom operator
-  roles in the bootstrap trust boundary ahead of `STY-268` PAM entitlements. Splitting
+  `run.executions.list` alone) in both `pre-prod` and `prod`, keeping these three new
+  operator custom roles in the bootstrap trust boundary ahead of `STY-268` PAM entitlements
+  (`roadmapsPlatformOutputReader` remains in `infra/modules/platform-operator/secrets.tf`
+  until `STY-268` S1 moves it into `infra/bootstrap-env/`). Splitting
   execution reading from job starting lets execution polling fall back to project level
   without widening `run.jobs.run` to `api-migrate`, and lets `pre-prod` clean-empty
   baseline resets reuse `roadmapsExecutionReader` alongside per-job `roles/run.invoker` on

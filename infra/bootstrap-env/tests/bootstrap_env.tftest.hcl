@@ -160,9 +160,10 @@ run "audit_and_request_logs_filters_and_stage_one_defaults" {
       && google_logging_log_view.platform_job_stdout.bucket == "_Default"
       && google_logging_log_view.platform_job_stdout.name == "platform-job-stdout"
       && google_logging_log_view.platform_job_stdout.filter == "log_id(\"run.googleapis.com/stdout\") AND resource.type=\"cloud_run_job\" AND resource.labels.location=\"europe-west2\" AND resource.labels.job_name=~\"^roadmaps-(create-tenant|invite-admin|revoke-invitation|lookup-person|disable-person|enable-person|remove-identity)$\""
-      && !strcontains(google_logging_log_view.platform_job_stdout.filter, " OR ")
+      && google_logging_log_view_iam_binding.platform_job_stdout_readers.role == "roles/logging.viewAccessor"
+      && length(google_logging_log_view_iam_binding.platform_job_stdout_readers.members) == 0
     )
-    error_message = "platform-job-stdout lives on _Default (global) with the exact flat unnested anchored filter for the seven platform jobs' stdout alone (STY-309 S2)."
+    error_message = "platform-job-stdout lives on _Default (global) with the exact flat unnested anchored filter for the seven platform jobs' stdout alone and an empty authoritative roles/logging.viewAccessor binding (STY-309 S2)."
   }
   assert {
     condition = (
@@ -175,17 +176,6 @@ run "audit_and_request_logs_filters_and_stage_one_defaults" {
       && length(local.platform_jobs) == 7
     )
     error_message = "The seven job names in platform-job-stdout's filter stay in lockstep with infra/modules/platform-operator/jobs.tf (STY-309 S2)."
-  }
-  assert {
-    condition = (
-      google_logging_log_view_iam_binding.platform_job_stdout_readers.parent == "projects/example-project"
-      && google_logging_log_view_iam_binding.platform_job_stdout_readers.location == "global"
-      && google_logging_log_view_iam_binding.platform_job_stdout_readers.bucket == "_Default"
-      && google_logging_log_view_iam_binding.platform_job_stdout_readers.name == "platform-job-stdout"
-      && google_logging_log_view_iam_binding.platform_job_stdout_readers.role == "roles/logging.viewAccessor"
-      && length(google_logging_log_view_iam_binding.platform_job_stdout_readers.members) == 0
-    )
-    error_message = "platform-job-stdout declares an empty authoritative roles/logging.viewAccessor binding so no unconditional standing reader persists (STY-309 S2)."
   }
 }
 

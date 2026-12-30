@@ -226,10 +226,13 @@ GCP calls.
   v2 REST IAM policy-v3 read/write commands (`-H @"$d/header"`, `etag`), scoped log-view
   grants, temporary IAP fragment-protection rule and `STY-261` D6 waiver, and manual
   `pre-prod` clean-empty baseline reset procedure.
-- `STY-268` and `STY-122`: all reusable operator custom roles and `platform-job-stdout`
-  already sit in `infra/bootstrap-env/` across both `pre-prod` and `prod` (with
-  `roadmapsPreProdDatabaseReset` excluded from `prod`), requiring no cross-stack state
-  move.
+- `STY-268` and `STY-122`: the three new operator custom roles (`roadmapsPlatformJobRunner`,
+  `roadmapsExecutionReader` and `pre-prod`-only `roadmapsPreProdDatabaseReset`) and
+  `platform-job-stdout` already sit in `infra/bootstrap-env/` across both `pre-prod` and
+  `prod` (with `roadmapsPreProdDatabaseReset` excluded from `prod`), requiring no
+  cross-stack state move for them. `roadmapsPlatformOutputReader` remains in
+  `infra/modules/platform-operator/secrets.tf` and still needs `STY-268` S1's move into
+  `infra/bootstrap-env/`.
 - `STY-310`: `_Retire temporary IAP_` in `docs/operations/google-cloud-hosting.md`
   records the zero-real-data precondition (`STY-310` D1).
 

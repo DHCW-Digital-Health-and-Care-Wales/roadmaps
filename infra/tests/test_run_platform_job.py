@@ -186,16 +186,14 @@ class GivenToGcloudTest(unittest.TestCase):
 
         jobs_block = re.search(r"for_each\s*=\s*toset\(\[(.*?)\]\)", jobs_tf, re.DOTALL)
         self.assertIsNotNone(jobs_block)
+        assert jobs_block is not None
         tf_jobs = re.findall(r'"(roadmaps-[a-z-]+)"', jobs_block.group(1))
         self.assertEqual(set(tf_jobs), set(JOBS))
         self.assertEqual(len(tf_jobs), len(JOBS))
 
-        view_jobs_block = re.search(r"platform_jobs\s*=\s*\[(.*?)\]", logs_tf, re.DOTALL)
-        self.assertIsNotNone(view_jobs_block)
-        view_jobs = re.findall(r'"(roadmaps-[a-z-]+)"', view_jobs_block.group(1))
-        self.assertEqual(set(view_jobs), set(JOBS))
-        self.assertEqual(len(view_jobs), len(JOBS))
-
+        # `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` verifies the evaluated
+        # `platform_job_stdout.filter` job names stay in lockstep with `jobs.tf`; here we
+        # verify the wrapper's view coordinates match the Terraform view declaration.
         view_block = re.search(
             r'resource\s+"google_logging_log_view"\s+"platform_job_stdout"\s*\{(.*?)\n\}',
             logs_tf,
@@ -206,8 +204,6 @@ class GivenToGcloudTest(unittest.TestCase):
         self.assertRegex(view_block.group(1), rf'\bbucket\s*=\s*"{re.escape(LOG_BUCKET)}"')
         self.assertRegex(view_block.group(1), rf'\blocation\s*=\s*"{re.escape(LOG_LOCATION)}"')
         self.assertRegex(view_block.group(1), rf'\bname\s*=\s*"{re.escape(LOG_VIEW)}"')
-        self.assertRegex(view_block.group(1), r"\bfilter\s*=\s*local\.platform_job_stdout_filter\b")
-        self.assertIn("for job in local.platform_jobs", logs_tf)
 
 
 class DescribedRunTest(unittest.TestCase):

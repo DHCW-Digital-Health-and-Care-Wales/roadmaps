@@ -12,9 +12,10 @@ locals {
   # This exact expression stays a standalone top-level OR branch of the sink (STY-260 D5).
   audit_data_access = "log_id(\"cloudaudit.googleapis.com/data_access\")"
 
-  # All seven platform operator jobs and all four scheduled purge/clean-up jobs.
-  # `api-migrate` is omitted: it writes no security-audit events.
-  audited_jobs = [
+  # All seven platform operator jobs; kept in lockstep with
+  # `infra/modules/platform-operator/jobs.tf` and `infra/scripts/run_platform_job.py`
+  # (asserted in both Terraform and Python tests; STY-309 S2).
+  platform_jobs = [
     "roadmaps-create-tenant",
     "roadmaps-invite-admin",
     "roadmaps-revoke-invitation",
@@ -22,11 +23,23 @@ locals {
     "roadmaps-disable-person",
     "roadmaps-enable-person",
     "roadmaps-remove-identity",
+  ]
+
+  # All four scheduled retention purge and unread-output clean-up jobs (STY-267).
+  purge_jobs = [
     "roadmaps-purge-transactions",
     "roadmaps-purge-sessions",
     "roadmaps-purge-invitations",
     "roadmaps-purge-operator-outputs",
   ]
+
+  # All seven platform operator jobs and all four scheduled purge/clean-up jobs.
+  # `api-migrate` is omitted: it writes no security-audit events.
+  audited_jobs = concat(local.platform_jobs, local.purge_jobs)
+
+  # Flat, unnested anchored RE2 filter verified live on `_Default`: Cloud Logging refuses
+  # parenthesised `AND (... OR ...)` view filters past nesting depth 1 (STY-309 D3).
+  platform_job_stdout_filter = "log_id(\"run.googleapis.com/stdout\") AND resource.type=\"cloud_run_job\" AND resource.labels.location=\"${var.region}\" AND resource.labels.job_name=~\"^roadmaps-(${join("|", [for job in local.platform_jobs : trimprefix(job, "roadmaps-")])})$\""
 
   # Top-level OR branches only: in Cloud Logging filter syntax, OR binds tighter than AND,
   # so every compound branch is parenthesised whole (STY-260, STY-267 D7, D9).
@@ -160,4 +173,31 @@ resource "google_logging_log_view_iam_binding" "request_readers" {
   name     = "_AllLogs"
   role     = "roles/logging.viewAccessor"
   members  = var.request_log_readers
+}
+
+# Scoped custom log view on GCP's built-in `_Default` bucket (`location = "global"`,
+# referenced by name without managing `_Default` itself; STY-309 D3). Lets platform
+# operators read their seven jobs' stdout alone via `roles/logging.viewAccessor`, never
+# `_Required` (including `system_event` copies of `RunJob`), `request-logs`, `audit-logs`,
+# `stderr`, `api-migrate`, scheduled purge jobs or API logs.
+resource "google_logging_log_view" "platform_job_stdout" {
+  parent      = "projects/${var.project_id}"
+  location    = "global"
+  bucket      = "_Default"
+  name        = "platform-job-stdout"
+  description = "Platform operator Cloud Run job stdout alone"
+  filter      = local.platform_job_stdout_filter
+
+  depends_on = [google_project_service.this]
+}
+
+# Authoritative for unconditional `roles/logging.viewAccessor` on `platform-job-stdout`:
+# keeps standing readers empty while leaving conditional time-bound operator grants intact.
+resource "google_logging_log_view_iam_binding" "platform_job_stdout_readers" {
+  parent   = google_logging_log_view.platform_job_stdout.parent
+  location = google_logging_log_view.platform_job_stdout.location
+  bucket   = google_logging_log_view.platform_job_stdout.bucket
+  name     = google_logging_log_view.platform_job_stdout.name
+  role     = "roles/logging.viewAccessor"
+  members  = []
 }

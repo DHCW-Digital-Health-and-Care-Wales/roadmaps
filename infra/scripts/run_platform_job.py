@@ -57,6 +57,10 @@ JOBS: dict[str, str | None] = {
 # These hand their link over before they commit, so a failed run may have left a dead one.
 DELIVERS_BEFORE_COMMIT = {"roadmaps-create-tenant", "roadmaps-invite-admin"}
 OUTPUT_SECRET = "platform-operator-output"
+# Scoped custom log view on `_Default` (`infra/bootstrap-env/logs.tf`, STY-309 D3).
+LOG_BUCKET = "_Default"
+LOG_LOCATION = "global"
+LOG_VIEW = "platform-job-stdout"
 
 # What a job logs before it changes anything, and what it logs when it cannot tell.
 REFUSALS = ("platform.refused", "platform.invalid_arguments", "settings.invalid")
@@ -287,6 +291,17 @@ def log_filter(project: str, region: str, run: Run) -> str:
     return " AND ".join(clauses)
 
 
+def log_read_arguments(project: str, region: str, run: Run) -> list[str]:
+    """Arguments to `gcloud logging read` against the scoped platform-job stdout view."""
+    return [
+        log_filter(project, region, run),
+        f"--bucket={LOG_BUCKET}",
+        f"--location={LOG_LOCATION}",
+        f"--view={LOG_VIEW}",
+        "--limit=20",
+    ]
+
+
 # What Google answers
 
 
@@ -505,8 +520,7 @@ class Cloud:
                 event = self._json(
                     "reading the logs",
                     "logging read",
-                    log_filter(self.project, self.region, run),
-                    "--limit=20",
+                    *log_read_arguments(self.project, self.region, run),
                     read=lambda entries: logged_event(entries, run),
                 )
             except GcloudError as error:

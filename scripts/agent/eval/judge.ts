@@ -164,12 +164,18 @@ function decisions(
 }
 
 function panelCache(file: string): Record<string, unknown> {
-  if (!existsSync(file)) return {}
   try {
     const saved: unknown = JSON.parse(readFileSync(file, "utf8"))
     if (saved && typeof saved === "object" && !Array.isArray(saved))
       return saved as Record<string, unknown>
-  } catch {
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "ENOENT"
+    )
+      return {}
     // A parse error may include private text. Do not turn an unreadable cache into paid misses.
   }
   throw new Error("Cannot read judge cache.")

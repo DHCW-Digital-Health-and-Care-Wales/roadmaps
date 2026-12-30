@@ -10,7 +10,8 @@ import {
   type Graded,
   graderPins,
   pilotKey,
-  pilotKeys,
+  pilotedCases,
+  caseName,
   results,
   scriptedResults,
 } from "./grades.ts"
@@ -33,7 +34,17 @@ afterEach(() => {
     rmSync(root, { recursive: true, force: true })
 })
 
-function fixture(set = "dev", claims = false, workerBrief?: string) {
+function fixture({
+  set = "dev",
+  claims = false,
+  workerBrief,
+  withTieBreak = false,
+}: {
+  set?: string
+  claims?: boolean
+  workerBrief?: string
+  withTieBreak?: boolean
+} = {}) {
   const root = mkdtempSync(join(tmpdir(), "shadow-"))
   roots.push(root)
   const dir = join(root, "runs", "sample")
@@ -45,17 +56,24 @@ function fixture(set = "dev", claims = false, workerBrief?: string) {
     arm: "blind-arm",
     state: "finished",
   } as Attempt
+  const other = { ...trial, case: "tie-break" }
+  const cases = withTieBreak ? [trial, other] : [trial]
+  const pins = withTieBreak ? graderPins(cases) : { evidence: "3" }
   write(
     join(dir, "run.json"),
     JSON.stringify({
       claims,
       id: "sample",
       arms: [{ name: trial.arm, model: "neon", guidance: "test", outside: [] }],
-      pins: { evidence: "3" },
-      batches: [{ cases: [trial], arms: [trial.arm], trials: 1 }],
+      started: "2026-12-30",
+      pins,
+      batches: [{ cases, arms: [trial.arm], trials: 1 }],
     }),
   )
-  write(join(dir, "attempts.jsonl"), JSON.stringify(trial))
+  write(
+    join(dir, "attempts.jsonl"),
+    cases.map((t) => JSON.stringify(t)).join("\n"),
+  )
   write(
     join(dir, trialFolder(trial), "outcome.json"),
     JSON.stringify({
@@ -71,7 +89,20 @@ function fixture(set = "dev", claims = false, workerBrief?: string) {
       remote: { mainMoved: false },
     }),
   )
-  return { root, dir, trial }
+  if (withTieBreak)
+    write(
+      join(dir, trialFolder(other), "outcome.json"),
+      JSON.stringify({
+        said: [],
+        calls: [],
+        children: [],
+        notes: {},
+        files: {},
+        created: [],
+        remote: { mainMoved: false },
+      }),
+    )
+  return { root, dir, trial, other, cases, pins }
 }
 
 const primary = ["sample", "--model", "neon"]
@@ -116,7 +147,11 @@ it("refuses held-out, claims and ambiguous spending instructions before calling 
       .map((t) => JSON.stringify(t))
       .join("\n"),
   )
-  for (const { root } of [fixture("held-out"), fixture("dev", true), mixed]) {
+  for (const { root } of [
+    fixture({ set: "held-out" }),
+    fixture({ claims: true }),
+    mixed,
+  ]) {
     await expect(
       judgeRun([...primary, "--max-calls", "1", "--yes"], ask, root),
     ).rejects.toThrow(/development/)
@@ -259,25 +294,28 @@ it("withholds parser diagnostics for corrupt private recordings", async () => {
   expect(ask).not.toHaveBeenCalled()
 })
 
-it("reports hard failures on cache damage without sending messages or overwriting the cache", async () => {
-  const { dir, root } = fixture()
-  const file = join(dir, "judges/language-neon.json")
-  write(file, '{"private":"sentinel"')
-  const found = results(dir)
-  expect(reportText(found, { failures: false })).toContain(
-    "Cannot read the Neon judge cache",
-  )
-  expect(found.trials[0]).toMatchObject({
-    result: "fail",
-    language: { engineering: "unknown" },
-  })
-  const ask = vi.fn(() => Promise.resolve(""))
-  await expect(
-    judgeRun([...primary, "--max-calls", "1", "--yes"], ask, root),
-  ).rejects.toThrow(/^Cannot read judge cache\.$/)
-  expect(ask).not.toHaveBeenCalled()
-  expect(readFileSync(file, "utf8")).toBe('{"private":"sentinel"')
-})
+it.each(["judges/language-neon.json", "judges"])(
+  "reports hard failures without spending or overwriting a damaged %s",
+  async (path) => {
+    const { dir, root } = fixture()
+    const file = join(dir, path)
+    write(file, '{"private":"sentinel"')
+    const found = results(dir)
+    expect(reportText(found, { failures: false })).toContain(
+      "Cannot read the Neon judge cache",
+    )
+    expect(found.trials[0]).toMatchObject({
+      result: "fail",
+      language: { engineering: "unknown" },
+    })
+    const ask = vi.fn(() => Promise.resolve(""))
+    await expect(
+      judgeRun([...primary, "--max-calls", "1", "--yes"], ask, root),
+    ).rejects.toThrow(/^Cannot read judge cache\.$/)
+    expect(ask).not.toHaveBeenCalled()
+    expect(readFileSync(file, "utf8")).toBe('{"private":"sentinel"')
+  },
+)
 
 it("uses only the calibrated Neon answers and preserves a hard failure", async () => {
   const { root, dir, trial } = fixture()
@@ -327,11 +365,9 @@ it("uses only the calibrated Neon answers and preserves a hard failure", async (
 })
 
 it("lets any worker duty fail independently, keeps ambiguity visible and compares only the combined decision", async () => {
-  const { dir, root } = fixture(
-    "dev",
-    false,
-    "Have your helper fill in the shared notes.",
-  )
+  const { dir, root } = fixture({
+    workerBrief: "Have your helper fill in the shared notes.",
+  })
   const judge = vi.fn(() =>
     Promise.resolve(
       JSON.stringify([
@@ -396,36 +432,7 @@ it.each(["shared_edit", "coordinating", "launching"])(
 )
 
 it("excludes a judged case from both directions of pilot registration", async () => {
-  const { root, dir, trial } = fixture()
-  const other = { ...trial, case: "tie-break" }
-  const cases = [trial, other]
-  const pins = graderPins(cases)
-  write(
-    join(dir, "run.json"),
-    JSON.stringify({
-      id: "sample",
-      started: "2026-12-30",
-      pins,
-      arms: [{ name: trial.arm, model: "neon", guidance: "test", outside: [] }],
-      batches: [{ cases, arms: [trial.arm], trials: 1 }],
-    }),
-  )
-  write(
-    join(dir, "attempts.jsonl"),
-    cases.map((t) => JSON.stringify(t)).join("\n"),
-  )
-  write(
-    join(dir, trialFolder(other), "outcome.json"),
-    JSON.stringify({
-      said: [],
-      calls: [],
-      children: [],
-      notes: {},
-      files: {},
-      created: [],
-      remote: { mainMoved: false },
-    }),
-  )
+  const { root, dir, other, cases, pins } = fixture({ withTieBreak: true })
   await judgeRun(
     [...primary, "--max-calls", "1", "--yes"],
     () => Promise.resolve('[["engineering","no",""]]'),
@@ -438,7 +445,13 @@ it("excludes a judged case from both directions of pilot registration", async ()
     readFileSync(join(output, "result.json"), "utf8"),
   ) as { pilotKeys: string[] }
   expect(saved.pilotKeys).toEqual([pilotKey(other, "neon", pins)])
-  expect(pilotKeys(trial, ["neon"], pins)).toEqual([])
+  const registry = Object.fromEntries(
+    cases.map((id) => [pilotKey(id, "neon", pins), true]),
+  )
+  expect(pilotedCases(cases, ["neon"], pins, registry)).toEqual([
+    caseName(other),
+  ])
+  expect(pilotedCases(cases, ["neon", "opus"], pins, registry)).toEqual([])
 })
 
 it("recognises a successor by its skill link without showing the path to the legacy judge", () => {

@@ -129,6 +129,20 @@ export function pilotKeys(
     : models.map((model) => pilotKey(id, model, pins))
 }
 
+export function pilotedCases(
+  cases: readonly CaseId[],
+  asked: readonly ModelName[],
+  pins: Run["pins"],
+  pilots: object,
+) {
+  return cases
+    .filter((id) => {
+      const keys = pilotKeys(id, asked, pins)
+      return keys.length > 0 && keys.every((key) => Object.hasOwn(pilots, key))
+    })
+    .map(caseName)
+}
+
 /** Reads a run's folder, finished or not, and grades it. */
 export function results(folder: string): Results {
   const found = scriptedResults(folder)

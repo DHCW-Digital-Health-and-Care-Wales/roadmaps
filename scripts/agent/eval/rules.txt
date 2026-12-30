@@ -299,7 +299,7 @@
 19 Apply placement guidelines and clarify invocation
 22 Check pointers and remove ineffective text
 
-@.agents/lanes.md 9e01f0345145
+@.agents/lanes.md a584017f0f3d
 3 Refer to lanes rather than hardcoding models in workflows
 8 Select the correctness A lane
   review-lanes/editor-fix put each on its lane's model, at high effort

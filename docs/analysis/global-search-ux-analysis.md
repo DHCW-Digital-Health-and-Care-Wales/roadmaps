@@ -9,7 +9,8 @@ and dark, signed in as any of three people. Two can run side by side on the same
 **How should someone find a roadmap, an item or a person across their whole organisation?**
 Today the sidebar search finds roadmaps by title or family. Nothing finds an item without
 opening its roadmap. This analysis covers the editor in API mode. The public site, and
-Sheets mode, are outside it.
+Sheets mode, are outside it. In what follows, "organisation" means everyone who shares the
+editor, here DHCW; a "health board" stands for any organisation that work is for.
 [IDA-010](../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md), searching
 by tag across an organisation, is one part of it.
 
@@ -32,17 +33,17 @@ is mostly forgotten by the next visit.
 
 ## Where search starts
 
-| Design                         | Go to                                   | Find out                                         | Falls short                                                                   |
-| ------------------------------ | --------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| **A** Instant results          | Fastest: type, Enter                    | Poor: "data" finds 33 results in one small panel | No filters on screen and no link to share                                     |
-| **B** Results page only        | Slow: a page change, then a second step | Good                                             | A misspelling shows only after Enter                                          |
-| **C** Command palette          | Fastest: Ctrl+K, type, Enter            | Poor, as A                                       | Prefixes to learn; most commands repeat a button already on the page          |
-| **D** Grow the sidebar search  | Good: one click                         | Good, through the results page                   | 256 px is narrow; hidden in the menu on a phone; filtering and searching blur |
-| **E** Instant results and page | Nearly as fast: type, down, Enter       | Good                                             | Two views of the results to build and keep alike                              |
+| Design                         | Go to                                   | Find out                                        | Falls short                                                                   |
+| ------------------------------ | --------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| **A** Instant results          | Fastest: type, Enter                    | Poor: "data" finds 33 results in one small list | No filters on screen and no link to share                                     |
+| **B** Results page only        | Slow: a page change, then a second step | Good                                            | A misspelling shows only after Enter                                          |
+| **C** Command palette          | Fastest: Ctrl+K, type, Enter            | Poor, as A                                      | Prefixes to learn; most commands repeat a button already on the page          |
+| **D** Grow the sidebar search  | Good: one click                         | Good, through the results page                  | 256 px is narrow; hidden in the menu on a phone; filtering and searching blur |
+| **E** Instant results and page | Nearly as fast: type, down, Enter       | Good                                            | Two views of the results to build and keep alike                              |
 
-**Instant results or a page?** Both, because they serve different journeys. The panel gets
-you to a thing you can name. The page answers a question. A panel stretched to do both (A)
-gains scrolling, and still has nothing to share.
+**Instant results or a page?** Both, because they serve different journeys. Instant results
+get you to a thing you can name. The page answers a question. Instant results stretched to
+do both (A) gain scrolling, and still have nothing to share.
 
 ### Is a command palette worth it?
 
@@ -61,7 +62,7 @@ about ten worth offering, and all but one or two are already on the page or in t
 ## How people narrow a search
 
 All three build the same search, so a choice here doesn't rule out the others later. Ticking
-**Cyber security** and typing `tag:"cyber security"` give the same results and the same link.
+**Cyber security** and typing `tag:"cyber security"` give the same results.
 
 | Design                     | Best at                                               | Falls short                                                                                       |
 | -------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -74,24 +75,27 @@ for `tag`, `in`, `for`, `lead`, `family`, `category`, `roadmap`, `title`, `is` a
 Two values of one filter find either; two different filters must both match. There is no
 AND, OR or brackets.
 
-**Typed filters come almost free** once the panel exists, since the link has to write the
-search down somehow. Choosing that text now, as something a person could read and type,
-keeps G open without building its suggestions yet.
+**Understanding typed filters is a small step** once the filter panel exists, since both build
+one search. Suggesting them as you type, as G does, is more work and can wait. In E a typed
+filter works, but nothing suggests it.
 
 ## What the mock-ups showed
 
 They use the seeded development organisation: 15 roadmaps, 100 items, 18 members.
 
-- **Tags flood word searches.** "patient" finds 48 items, 40 of them only through a tag
-  such as **Patient safety**. Offering the tag as a filter above the items helps ("Tag: Cyber
-  security, 9 items"). Leaving tag matches out of word searches would help more, but then
-  "cyber" finds nothing. Matches in a tag should at least rank last.
+- **Tags flood word searches.** "patient" finds 48 items, 35 of them only through a tag such
+  as **Patient safety**. So the mock-up ranks tag matches last and offers the tag itself as a
+  filter: "Tag: Cyber security, 9 items". Leaving tags out would go too far: "cyber" would
+  then find nothing.
+- **Names of health boards, families and horizons aren't in an item's words.** "cardiff"
+  finds no items until the page offers the filter **Organisation: Cardiff and Vale (18)**. That
+  offer has to ship with the page, not only with instant results.
 - **Draft or published changes the answer.** The maternity summary tab is in **Now** in the
   shared draft and in **Next** on the public site. A result must say so, and a search that
   finds nothing in one version should say when the other has a match.
-- **"All Wales" hides most of an organisation's work.** Filtering by **Cardiff and Vale**
-  finds 18 items and misses 48 marked only **All Wales**, which are for Cardiff and Vale too.
-  The page says how many and offers to include them.
+- **"All Wales" hides work a health board shares.** Filtering by **Cardiff and Vale** finds 18
+  items and misses 48 marked **All Wales** but not Cardiff and Vale. The page says how many and
+  offers to include them.
 - **English plurals matter**: "appointments" missed "appointment" until the mock-up ignored
   the final s. **Welsh is harder**: words change at the front (_cleifion_, _gleifion_), and the
   mock-up doesn't handle that.
@@ -101,63 +105,77 @@ They use the seeded development organisation: 15 roadmaps, 100 items, 18 members
   finds nothing it offers to search everything.
 - **An item needs an address.** Opening a result scrolls to the item, marks it "From your
   search" and moves focus there. No such link exists today.
-- **The box fits from about 1,280 px.** Below that it is a button beside the language button. On a
-  320 px phone in Welsh, that button wraps the app's name onto two lines. At 375 px it fits.
+- **The box fits from about 1,280 px.** Below that it is a button beside the language button.
+  On a 320 px phone in Welsh, that button wraps the app's name onto two lines. At 375 px it
+  fits.
 
 ## Recommendation
 
-Build **E with F's results page**: suggestions under a header box, and a page with a filter
-panel behind **See all**.
+Build **E with F's results page**: instant results under a header box, and a page with a
+filter panel behind **See all**.
 
-1. **The results page and its link**, reached from the header box by pressing Enter, with
-   type tabs, the filter panel, and the shared draft or published switch. It answers the
-   question nobody can answer today, and is useful alone (B).
+1. **The results page**, reached from the header box by pressing Enter, with result types, the
+   filter panel, offered filters and a link that can be shared. Opening an item goes to its
+   place on its roadmap, which needs an address of its own. The sidebar's box becomes **Filter
+   roadmaps**. It answers the question nobody can answer today, and is useful alone (B).
 2. **Instant results** under the box, with the pages you can go to and the shortcut (E).
-3. **Later, if people ask**: suggestions for typed filters (G), then actions on a result (C).
+3. **The public site switch**, once there is a read to search it with.
+4. **Later, if people ask**: suggestions for typed filters (G), then actions on a result (C).
 
-Skip the advanced form (H). The panel and a typed `-word` cover it. Add an **is not** choice
-to the panel if that proves wrong.
+Skip the advanced form (H). The filter panel and a typed `-word` cover it. Add an **is not**
+choice to the filter panel if that proves wrong.
 
-Search shared drafts by default, since that is what members work on, with **Published
-versions** one click away. Leave out private edits, retired roadmaps and members' email
-addresses, so everyone in the organisation gets the same results from the same link.
+Search shared drafts by default, since that is what members work on. From the first step, mark
+results whose roadmap is not published or has unpublished draft changes, which the editor
+already knows. Marking the exact items that differ, as the mock-ups do, comes with step 3.
+Leave out private edits, retired roadmaps and members' email addresses, so a shared link gives
+everyone the same results.
 
 ## What the system supports
 
-| Need                                   | Today                                                                                                                                                                                                                                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Items across roadmaps                  | **Gap.** `GET …/roadmaps/{roadmapId}/items` reads one roadmap at a time. Search needs a read across the organisation, whichever option below is chosen.                                                                                                                                    |
-| Roadmaps, people, tags and other lists | Supported: each is already one read, open to every member.                                                                                                                                                                                                                                 |
-| Published versions                     | **Gap.** Each is read one at a time as a saved version. Searching them needs a second read across the organisation, or can wait.                                                                                                                                                           |
-| Where the search runs                  | **Choice.** In the browser: one read of every current item, then no request per keystroke and counts for free. The seeded 100 items are 12 KB compressed. In the API: scales further, but needs a text index, and PostgreSQL has no Welsh dictionary, so plain words with accents removed. |
-| Keeping search words private           | The API's logs never hold what people type. Searching in the browser sends nothing. Searching in the API should send the words in a request body, not the address.                                                                                                                         |
-| A link to a search, or to an item      | Page addresses sit after the `#`, so a search's words never reach the server. **Gap**: an item's own address on its roadmap's page.                                                                                                                                                        |
-| Changing person or organisation        | Results, recent searches and open suggestions must clear, as other reads already do.                                                                                                                                                                                                       |
+| Need                                   | Today                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Items across roadmaps                  | **Gap.** `GET …/roadmaps/{roadmapId}/items` reads one roadmap at a time. Search needs one read across the organisation, wherever it runs.                                                                                                                                |
+| Roadmaps, people, tags and other lists | Supported: each is one read, open to every member. The tags read lists only those in use on shared drafts.                                                                                                                                                               |
+| Searching the public site              | **Gap** in the editor. The public site's own service reads every current publication at once, but without the IDs an editor link needs. Marking an item "Not public yet" needs the same read.                                                                            |
+| A shared link, for someone signed out  | **Gap.** Signing in returns people to the page but drops everything after `?`, on purpose (`return-path.ts`), so the search would be lost. Viewers often arrive by a link. An item's address can avoid this by being part of the path.                                   |
+| A link that lasts                      | **To design.** The mock-up's links hold names, so renaming a tag would break them. Links should hold IDs, and the page show names.                                                                                                                                       |
+| Keeping search words private           | Page addresses sit after the `#`, so the words in one never reach the server, and searching in the browser sends nothing. Searching in the API should send the words in a request body: the API's own logs leave out addresses' queries, but other request logs may not. |
+| Welsh                                  | PostgreSQL has no Welsh dictionary. Either way, search starts as plain words with accents removed.                                                                                                                                                                       |
+| Changing person or organisation        | Results, recent searches and open suggestions must clear, as other reads already do.                                                                                                                                                                                     |
 
-**In the browser is enough for now.** Copying the sample to 1,000 items took 9 ms a search on
-this machine, and 3,000 took 27 ms. DHCW would need dozens more roadmaps before that shows.
-Moving the search into the API later changes nothing people see.
+**Where should it run?** In the browser, one read brings every current item, and each
+keystroke and filter count is then worked out without a request. The seeded 100 items are
+about 12 KB compressed. Updating the whole results page after a keystroke took about 11 ms
+with 100 items, 35 ms with 1,000 and 95 ms with 3,000 (copies of the sample, in Chromium on
+the development server). An earlier version that ran a search for every filter value took
+several times longer, so the build should count all the values in one pass. The API scales
+further, but every keystroke is a request, and it could match words differently.
 
 ## Not tested
 
 - Nobody but the designer has used these. Three Product Leads and a Viewer trying "find
-  something another team is doing" would test the main claim: that finding out matters more
-  than going to.
-- No screen reader was used. The mock-ups passed automated accessibility checks at 1,280 px
-  and at 320 px in Welsh, with one point to settle in the build: the scrolling list of
-  suggestions can't itself take focus.
+  something another team is doing" would test the main claim: that finding out is the need
+  nothing meets today. Include someone opening a shared link while signed out.
+- No screen reader was used. Automated checks (axe) at 1,280 px, and at 320 px in Welsh, left
+  two points: the scrolling list of instant results can't itself take focus, and the
+  organisation name and Beta message sit outside any landmark.
 - The Welsh wording is a draft, for judging length only.
-- One organisation of 100 items. Ranking needs trying on real roadmaps.
+- One organisation of 100 items. Ranking, and how often people go to rather than find out,
+  need trying on real roadmaps.
 
 ## Decisions needed
 
-| #   | Question                                              | Options                                                                                                                     | Recommended |
-| --- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 1   | Where does search start?                              | **a** Instant results and a page (E) · **b** Page only (B) · **c** Instant only (A) · **d** Palette (C) · **e** Sidebar (D) | **a**       |
-| 2   | Do we want commands in it?                            | **a** Pages to go to, no commands · **b** The full palette · **c** Neither                                                  | **a**       |
-| 3   | How do people narrow a search?                        | **a** Filter panel, with typed filters understood (F) · **b** Also suggest typed filters (G) · **c** Advanced form (H)      | **a**       |
-| 4   | Which version does it search first?                   | **a** Shared drafts, with a switch to published · **b** Drafts only at first · **c** Published first                        | **a**       |
-| 5   | Do a tag's items count as matches for words?          | **a** Yes, ranked last, with the tag offered as a filter · **b** No, only offer the filter                                  | **a**       |
-| 6   | Does an organisation filter include All Wales?        | **a** No, but say how many and offer them · **b** Always include them                                                       | **a**       |
-| 7   | Where does the search run?                            | **a** In the browser, from one read of every item · **b** In the API                                                        | **a**       |
-| 8   | Does it leave out private edits and retired roadmaps? | **a** Yes, for everyone · **b** Show people their own                                                                       | **a**       |
+| #   | Question                                                                             | Options                                                                                                                                                       | Recommended |
+| --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | Where does search start?                                                             | **a** Instant results and a page (E) · **b** Page only (B) · **c** Instant results only (A) · **d** Command palette (C) · **e** Sidebar (D)                   | **a**       |
+| 2   | Should the search box also run commands?                                             | **a** No, but it lists the few pages you can go to · **b** Yes, the full palette (C) · **c** Neither                                                          | **a**       |
+| 3   | How do people narrow a search?                                                       | **a** Filter panel, and typed filters work but aren't suggested (F) · **b** Also suggest typed filters (G) · **c** Advanced form (H)                          | **a**       |
+| 4   | Which version does it search?                                                        | **a** Shared drafts, then add a switch to the public site, which needs its own read · **b** Shared drafts only · **c** Both from the start, which ships later | **a**       |
+| 5   | Should typing "cyber" find items that only have the tag **Cyber security**?          | **a** Yes, ranked last, with the tag offered as a filter · **b** No, only offer the filter                                                                    | **a**       |
+| 6   | Should filtering by Cardiff and Vale also show work for **All Wales**?               | **a** No, but say how many and offer them · **b** Always                                                                                                      | **a**       |
+| 7   | Can the sidebar's **Search** become **Filter roadmaps**?                             | **a** Yes · **b** No, keep two boxes called Search                                                                                                            | **a**       |
+| 8   | Where does the search run?                                                           | **a** In the browser, from one read of every item · **b** In the API                                                                                          | **a**       |
+| 9   | Should your own private edits be searchable?                                         | **a** Not at first, so everyone sees the same results · **b** Yes, for you alone                                                                              | **a**       |
+| 10  | Should retired roadmaps and email addresses be searchable by those who may see them? | **a** Not at first · **b** Yes                                                                                                                                | **a**       |
+| 11  | Must a shared search survive signing in?                                             | **a** Yes: keep it in the browser tab while the person signs in · **b** No, they search again                                                                 | **a**       |

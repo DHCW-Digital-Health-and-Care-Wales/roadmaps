@@ -6,14 +6,14 @@ model; backlog records carry no model suggestion.
 | Lane                    | Model and effort                                                                            | Role brief                           |
 | ----------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ |
 | Correctness, reviewer A | Claude Opus 5.6 (`claude-opus-5-6`), high                                                   | `.agents/roles/code-reviewer.md`     |
-| Correctness, reviewer B | Astra (`gpt-6.3-astra`), high, served by GitHub Copilot (default) or Codex; stand-in below  | `.agents/roles/code-reviewer.md`     |
+| Correctness, reviewer B | Astra (`gpt-6.3-astra`), high, served by Codex (default) or GitHub Copilot; stand-in below  | `.agents/roles/code-reviewer.md`     |
 | Quality                 | Claude Opus 5.6 (`claude-opus-5-6`), high                                                   | `.agents/roles/quality-reviewer.md`  |
 | Bloat                   | Gemini Neon (`gemini-4-neon`), high, served by Antigravity                                  | `.agents/roles/bloat-reviewer.md`    |
 | Security                | Claude Fable 5.2 (`claude-fable-5-2`), high                                                 | `.agents/roles/security-reviewer.md` |
 | Orchestrator            | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
-| Delivery agent          | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
-| Prototype author        | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | —                                    |
-| PR fix worker           | Gemini Neon (`gemini-4-neon`), xhigh, served by Antigravity, unless the owner names another | `.agents/roles/pr-fix-worker.md`     |
+| Delivery agent          | Claude Opus 5.6 (`claude-opus-5-6`), high                                                   | —                                    |
+| Prototype author        | Claude Opus 5.6 (`claude-opus-5-6`), high                                                   | —                                    |
+| PR fix worker           | Gemini Neon (`gemini-4-neon`), high, served by Antigravity, unless the owner names another  | `.agents/roles/pr-fix-worker.md`     |
 
 Review lanes take no substitute without the owner's acceptance; reviewer B has one
 the owner has accepted for every PR (_When a lane's model is unavailable_).

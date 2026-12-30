@@ -149,10 +149,26 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   (replaced by `STY-268`'s module); `envs/pre-prod` drops `logging.admin` in `STY-267` and
   `projectIamAdmin`/`roleAdmin` in `STY-268` once those controls move; accepts `TM-63`
   residual risk of owner standing `projectIamAdmin` through `STY-269` (retired into PAM).
-- **D6** (agent, 2026-12-29, from `STY-121` D17 and `STY-258` D11): extend D4's checks
-  to each `STY-258` session under the host exception. A separate operator on a clean
-  host captures each window before its 30-day retention expires. Complete the
-  cross-scope review and re-qualification before any real data enters `pre-prod`.
+- **D6** (agent, 2026-12-29; updated 2026-12-30, from `STY-121` D17 and `STY-258` D11,
+  D14, D15): extend D4's pre-real-data gate to `STY-258`'s host exception in strict order
+  — confirm host re-qualification under `STY-121` D2 (verified `gcloud`/ADC revocation,
+  host browser sign-out, private temporary directories and saved plans deleted, and staged
+  evidence moved off the host and deleted), take a fresh post-revocation `pre-prod`
+  inventory diff, rotate `pre-prod`'s `google-client-secret` from an isolated host after
+  revocation (Stage 4 temporarily held `roles/secretmanager.admin`, so v1 is treated as
+  exposed), and complete an independent `CHO-147` cross-scope audit-log review across the
+  continuous window from `2026-12-25` through verified revocation (initial capture by
+  `2027-01-23` before 30-day retention expires), listing every `AccessSecretVersion` on
+  `google-client-secret` by any principal across the window (reconciled against expected
+  `roadmaps` service starts) and reconciling every Cloud Run job execution's service
+  account and command.
+- **D7** (owner, 2026-12-30, from `STY-258` D15): before any real data enters `pre-prod`,
+  confirm with the platform team that: (a) no unexpected inherited ancestor
+  folder/organisation principals can read `google-client-secret` or hold IAP accessor or
+  Cloud Run invoker rights on `pre-prod`; (b) no ancestor folder/organisation IAP setting
+  enables `allowHttpOptions` while temporary IAP is active; and (c) no ancestor
+  folder/organisation aggregated log sink copies `pre-prod` request logs out of
+  `europe-west2` or to a broader reader set.
 
 ## Out of scope
 

@@ -176,10 +176,10 @@ after review and merge, not from a PR or `infra-apply`. This enables Cloud DNS a
 creates public zones only: no API code, Cloud Run service, real data or live traffic.
 Use an operator account with no live `gcloud` or browser credential on any agent host
 (`STY-121` D2). The owner's one-time empty-project exceptions to host isolation
-(`STY-240` D5 on 2026-12-17 and `STY-264` D11 on 2026-12-24; recorded in `STY-121` D8
-and D15) have both ended. `STY-121` D17 records a separate exception for
-`STY-258`'s empty-project sessions only. Confirm its scope with the owner.
-It never covers DNS re-applies, stage 4, `prod` bootstrap or later work.
+(`STY-240` D5, `STY-264` D11 and `STY-258` D11/D14; recorded in `STY-121` D8, D15 and D17)
+cover those empty-project sessions alone and never cover DNS re-applies, `prod` bootstrap
+or later work; `STY-121` D17 and `STY-265` D6 gate host re-qualification before any real
+data enters `pre-prod`.
 
 1. **Take the baseline in both projects** before granting any apply role. Have the
    platform team use its existing access — or follow the read-only fallback under
@@ -759,26 +759,31 @@ promotion pipeline exists (`STY-265` for `pre-prod`, `STY-121` for `prod`), an o
 copies one by hand under the same host and account rules. The copy deploys nothing: the
 first deployment still waits for Phase 1 sign-off.
 
-1. **Grant the operator, each expiring within two hours**: on `$ENV`'s `roadmaps`
-   repository alone, `roles/artifactregistry.writer`; on `dev`'s, `roles/artifactregistry.reader`;
-   and on the `dev` project, `roles/containeranalysis.occurrences.viewer` and
-   `roles/cloudbuild.builds.viewer`. For the first:
+1. **Grant the operator, each expiring within two hours**: on `$PROJECT_ID`,
+   `roles/artifactregistry.writer`; and on `dev`, `roles/artifactregistry.reader`,
+   `roles/containeranalysis.occurrences.viewer`, `roles/cloudbuild.builds.viewer` and
+   `roles/serviceusage.serviceUsageConsumer` (so `--show-provenance` bills `dev`, where
+   Container Analysis is enabled, rather than `$PROJECT_ID`). For the first:
 
    ```sh
-   gcloud artifacts repositories add-iam-policy-binding roadmaps --project="$PROJECT_ID" \
-     --location="$REGION" --member="<operator-member>" --role=roles/artifactregistry.writer \
+   gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+     --member="<operator-member>" --role=roles/artifactregistry.writer \
      --condition='title=image-copy,expression=request.time < timestamp("<within two hours>")'
    ```
 
-   No one has yet seen a condition hold on a repository. If Google refuses it on either,
-   grant the same role on that repository's project with the same expiry, and never a role
-   with no expiry.
+   An operator holding `roles/resourcemanager.projectIamAdmin` alone lacks
+   `artifactregistry.repositories.setIamPolicy`, so project-level time-bound bindings
+   are the proven route (`STY-258`); never grant a role with no expiry. Where an
+   administrator holds repository IAM rights, they may narrow the Artifact Registry roles
+   to each project's `roadmaps` repository with the same two-hour expiry.
 
 2. **Verify, scan and copy**, from a clean checkout of `main`. `$COMMIT` is the full
    commit `dev`'s services run, which someone who can read them confirms ([Roll out
-   `roadmaps-public`](#roll-out-roadmaps-public-sty-159), step 4); `$DEV_PROJECT_ID` and
-   `$DEV_PROJECT_NUMBER` are `dev`'s. The block stops at the first check that fails, so
-   nothing unverified is copied:
+   `roadmaps-public`](#roll-out-roadmaps-public-sty-159), step 4 — on `dev`, `roadmaps`
+   has sidecar containers, so read the production image by matching the
+   `roadmaps/roadmaps@` repository prefix rather than `containers[0]`); `$DEV_PROJECT_ID`
+   and `$DEV_PROJECT_NUMBER` are `dev`'s. The block stops at the first check that fails,
+   so nothing unverified is copied:
 
    ```bash
    (
@@ -805,6 +810,7 @@ first deployment still waits for Phase 1 sign-off.
      trigger=$(gcloud builds triggers describe build-prod --region="$REGION" \
        --project="$DEV_PROJECT_ID" --format='value(id)')
      gcloud artifacts docker images describe "$source@$digest" --show-provenance \
+       --project="$DEV_PROJECT_ID" --billing-project="$DEV_PROJECT_ID" \
        --format=json > "$work/image.json"
      python3 infra/cloudbuild/scripts/verify_production_image.py --digest "$digest" \
        --commit "$COMMIT" \
@@ -828,8 +834,8 @@ first deployment still waits for Phase 1 sign-off.
    digest, never the tag: if the last check fails, the tag names an unverified image, so
    record it privately and return to the owner.
 
-3. **Remove all four grants**, whether or not the copy succeeded, confirm they are gone from
-   both projects and both repositories, and revoke both credentials.
+3. **Remove every grant from step 1**, whether or not the copy succeeded, confirm they
+   are gone from both projects and both repositories, and revoke both credentials.
 
 ## Set up `pre-prod`'s network, database and services
 
@@ -856,7 +862,9 @@ this project's own repository, and any run while an organisation policy is not e
 1. **Grant the operator, each expiring within two hours**:
    `roles/orgpolicy.policyViewer`, `roles/serviceusage.serviceUsageConsumer` (needed when
    application-default credentials carry `$PROJECT_ID` as their quota project after
-   `infra/bootstrap-env/`'s `roles/serviceusage.serviceUsageAdmin` is removed),
+   `infra/bootstrap-env/`'s `roles/serviceusage.serviceUsageAdmin` is removed; run
+   `gcloud auth application-default set-quota-project "$PROJECT_ID"` only after this
+   binding has propagated),
    `roles/storage.objectAdmin` on the `$PROJECT_ID-pre-prod-state` and `$PROJECT_ID-config`
    buckets (an operator holding `roles/resourcemanager.projectIamAdmin` alone lacks
    `storage.buckets.setIamPolicy`: either grant `roles/storage.admin` with the same expiry
@@ -864,7 +872,8 @@ this project's own repository, and any run while an organisation policy is not e
    in `STY-264`, or grant project-level `roles/storage.objectAdmin` with one conditional
    binding per bucket combining exact bucket/object matching and expiry in parentheses —
    `(resource.name == "projects/_/buckets/$PROJECT_ID-<bucket>" || resource.name.startsWith("projects/_/buckets/$PROJECT_ID-<bucket>/objects/")) && request.time < timestamp("…")`
-   — not yet tried live; Cloud Storage IAM propagation can take one to two minutes), `roles/compute.networkAdmin`, `roles/compute.securityAdmin`,
+   — proven live in `STY-258`; Cloud Storage and IAP IAM propagation can take 60 to 90
+   seconds), `roles/compute.networkAdmin`, `roles/compute.securityAdmin`,
    `roles/cloudsql.admin`, `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`,
    `roles/resourcemanager.projectIamAdmin` and `roles/logging.admin`. A plan reads all that
    earlier stages made, so each stage's own roles are needed in every later apply too.
@@ -872,8 +881,8 @@ this project's own repository, and any run while an organisation policy is not e
    revoke credentials on agent hosts. From then on, use only an isolated operator
    account and host for every privileged step, including planning and recovery.
    [Secret Manager Admin](https://docs.cloud.google.com/iam/docs/roles-permissions/secretmanager)
-   can read secret versions. The `STY-258` D11 exception cannot keep the secret
-   out of agent reach with these roles on an agent host.
+   can read secret versions. Keep these roles off agent hosts once the OAuth secret
+   exists.
    Stage 3 adds `roles/run.admin`, `roles/artifactregistry.reader` on the `roadmaps`
    repository, and `roles/iam.serviceAccountUser` on the three runtime accounts alone.
    Stage 4 adds, for the edge, `roles/compute.loadBalancerAdmin`,
@@ -910,6 +919,13 @@ this project's own repository, and any run while an organisation policy is not e
 
    Refuse any deletion or replacement except those listed for
    [IAP retirement](#retire-temporary-iap) or [stage 5](#apply-the-platform-operator-jobs).
+   While automated backups are off (`STY-266`), Cloud SQL returns an empty backup location
+   and every plan shows a harmless in-place update of `backup_configuration[0].location`
+   alone — verify no other attribute of the instance is changing before approving.
+   If a Cloud Run v2 service fails its first startup probe and is marked tainted while
+   `deletion_protection = true` (the provider default), run `terraform untaint` on that
+   service after fixing the image so the next apply updates it in place rather than
+   failing on destroy (`STY-258`).
    Stage 1 makes one network with two subnets, two firewall rules and Cloud SQL's private
    range; one database server with one database and five logins; two service accounts; five
    `roles/cloudsql.instanceUser` grants; two secrets, each with its readers, and one
@@ -1421,8 +1437,8 @@ invocation policy is being settled (`STY-291`). Leave `temporary_iap_members` un
 host, private evidence, baseline comparison and cleanup even on failure as for
 [the apply](#apply-infraenvspre-prod). Stage 4 uses the OAuth secret, so keep
 operator and browser credentials out of agent reach throughout. Keep real data
-and invitations out. For `STY-258`, obtain explicit owner approval before each
-apply and revoke credentials even at a pause (D11).
+and invitations out, obtain explicit owner approval before each apply, and remove
+temporary grants and revoke credentials on exit or pause.
 
 1. **Prepare the project before planning.** In addition to the stage 4 roles, grant
    `roles/serviceusage.serviceUsageAdmin` to enable the API and create its service
@@ -1549,8 +1565,14 @@ are in place if Path B needs another grant. This stack never grants `allUsers`.
    To restore the bridge, reapply the private allow-list and verify all grants and
    both IAP challenges again. Record the manual changes and close operator access.
 3. **Repeat the deferred checks.** Verify anonymous public `404`, CDN
-   `USE_ORIGIN_HEADERS`, zero stale serving and no query strings in cache keys.
-   Complete the cache-hit and reset checks with `STY-261`'s test tenant.
+   `USE_ORIGIN_HEADERS`, zero stale serving and no query strings in cache keys, plus
+   `STY-258` D10's four raw-path probes (`/./health`, `/%2e/health`, `/x/../health` and
+   `//api/v1/auth/sign-in` via `curl --path-as-is`): confirm each either matches its
+   normalised form's Cloud Armor rule in `request-logs` (priority `100` `404` deny, or
+   priority `2000` `429` under a burst for `//api/v1/auth/sign-in`) or returns the
+   application's `404`. If any probe bypasses its rule to reach an unintended route,
+   restore the temporary IAP bridge and raise a defect. Complete the cache-hit and reset
+   checks with `STY-261`'s test tenant.
 
 ### Set the rate limits
 
@@ -2297,6 +2319,33 @@ enabling an API, or a resource Terraform will adopt or remove. Strike an entry t
 once Terraform has. An IAM grant made by hand in any project, a policy change or a
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
+
+- **2026-12-25 & 2026-12-29, `pre-prod` (and `dev` read-only image copy)**, the owner and
+  an agent (`STY-258` D11, D12, D14):
+  - Granted temporary time-bound least-privilege roles (never `roles/owner`) on `dev`
+    (read-only image verification, provenance check and copy) and `pre-prod` (baseline
+    pre-check, Stage 3, `D8`/`D9` isolated-subnet probes, `DEF-086` read-only readiness
+    diagnostic, Stage 4 under `STY-291` temporary IAP, `request-logs` verification and
+    after-inventory), removing every temporary binding on exit (`0` conditional bindings
+    remaining).
+  - Removed two owner-confirmed expired `audit-log-review` bindings found during `D6`
+    baseline pre-check, and removed three temporary Console OAuth-setup bindings after the
+    owner created the Internal Google Workspace OAuth client and uploaded
+    `google-client-secret` v1 directly out of band.
+  - ~~Enabled `iap.googleapis.com`~~ (adopted by `infra/envs/pre-prod/` Stage 4 under
+    `STY-291`) and created the project's IAP service agent (zero project-wide roles).
+  - Untainted `roadmaps` and `roadmaps-public` in Terraform state after `DEF-086` landed so
+    both updated in place under `deletion_protection = true` with zero destroys.
+  - Ran temporary read-only diagnostic Cloud Run jobs (`D8` token-scope check, `D9`
+    isolated-subnet egress check, `DEF-086` `/ready` ownership check) using the verified
+    image digest with command overrides and deleted each immediately after execution.
+  - Verified clean standing IAM and full after-inventory privately (`0` conditional
+    bindings, `0` user-managed keys, `2` Cloud Run services, `1` Cloud Run job, `0`
+    Compute VMs, `0` `0.0.0.0/0` VPC routes, `DISALLOW_DATA_API`, six expected SQL users,
+    clean-empty baseline backup intact, zero real data/tenants/users/invitations);
+    pre-real-data host re-qualification, fresh post-revocation inventory diff,
+    `google-client-secret` rotation from an isolated host and continuous `CHO-147`
+    cross-scope audit-log review are gated in `STY-121` D17 and `STY-265` D6.
 
 - **2026-12-24, `pre-prod`**, the owner and an agent (`STY-264` D11):
   - Granted temporary time-bound least-privilege roles to the operator account (never

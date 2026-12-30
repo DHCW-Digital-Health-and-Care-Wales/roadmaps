@@ -18,12 +18,16 @@ Operators apply four stacks by hand:
   or [build notification relay](bootstrap/relay/). Merging those files alone won’t
   update a project.
 - [Non-`dev` bootstrap](bootstrap-env/) sets up `pre-prod`, and later `prod`: APIs,
-  state and config buckets, runtime service accounts and a repository for images
-  promoted by digest.
+  state and config buckets, runtime, scheduler and unread-output clean-up service
+  accounts, the `roadmapsPlatformOutputCleaner` custom role, Data Access audit
+  configurations, the restricted `audit-logs` (two-step 730-day lock with project lien)
+  and `request-logs` (30-day unlocked) buckets, sinks and `_Default` exclusions, and a
+  repository for images promoted by digest.
 - [`pre-prod`](envs/pre-prod/) holds its network, private database, services, migration job,
-  secrets, audit logs, [edge](modules/edge/) (the load balancer, rate limits, cache and
-  request logs) and [platform operator jobs](modules/platform-operator/), which create
-  tenants and act on people. Each part waits for the step before it, in the
+  secrets, [edge](modules/edge/) (the load balancer, rate limits and cache),
+  [platform operator jobs](modules/platform-operator/) (which create tenants and act on
+  people) and [scheduled jobs](modules/scheduled-job/) (6-hourly retention purges and
+  12-hourly unread-output clean-up). Each part waits for the step before it, in the
   [runbook's order](../docs/operations/google-cloud-hosting.md#set-up-pre-prods-network-database-and-services).
 - [DNS](dns/) manages the public zones for pre-production and production. Delegate
   using the assigned nameservers, without granting access between projects.

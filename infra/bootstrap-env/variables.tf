@@ -29,3 +29,34 @@ variable "region" {
     error_message = "Every resource lives in europe-west2 (ADR-021)."
   }
 }
+
+variable "lock_audit_logs" {
+  description = "Gates the irreversible 730-day lock on audit-logs and the project deletion lien (STY-267 D5). Keep false during synthetic proof at 30 days; flip to true only after every log class is verified."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "audit_log_readers" {
+  description = "Who may always read the audit logs: `user:` or `group:` members. Empty while operators take time-bound grants."
+  type        = set(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for member in var.audit_log_readers : can(regex("^(user|group):[^@]+@[^@]+$", member))])
+    error_message = "Name people or groups, never a whole domain, a basic role's holders or everyone."
+  }
+}
+
+variable "request_log_readers" {
+  description = "Who may always read the request logs, which hold addresses and sign-in codes: `user:` or `group:` members. Empty while operators take time-bound grants."
+  type        = set(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for member in var.request_log_readers : can(regex("^(user|group):[^@]+@[^@]+$", member))])
+    error_message = "Name people or groups, never a whole domain, a basic role's holders or everyone."
+  }
+}

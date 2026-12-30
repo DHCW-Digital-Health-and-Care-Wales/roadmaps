@@ -1,17 +1,17 @@
-# The load balancer in front of both services, and their request logs. It waits for
-# service_image, as they do: each backend is a service that must already exist.
+# The load balancer in front of both services. Request logs live in infra/bootstrap-env/
+# (STY-267 D8). It waits for service_image, as they do: each backend is a service that
+# must already exist.
 module "edge" {
   source = "../../modules/edge"
   count  = var.service_image == null ? 0 : 1
 
-  project_id          = var.project_id
-  region              = local.region
-  dns_zone            = "roadmaps" # infra/dns/ makes it.
-  editor              = { host = var.editor_host, service = module.service["roadmaps"].name }
-  public_read         = { host = var.public_host, service = module.service["roadmaps-public"].name }
-  rate_limits         = var.rate_limits
-  virtual_patches     = var.virtual_patches
-  request_log_readers = var.request_log_readers
+  project_id      = var.project_id
+  region          = local.region
+  dns_zone        = "roadmaps" # infra/dns/ makes it.
+  editor          = { host = var.editor_host, service = module.service["roadmaps"].name }
+  public_read     = { host = var.public_host, service = module.service["roadmaps-public"].name }
+  rate_limits     = var.rate_limits
+  virtual_patches = var.virtual_patches
 
   temporary_iap_members = var.temporary_iap_members
 
@@ -38,4 +38,18 @@ resource "google_project_service" "iap" {
   disable_on_destroy = false
 
   depends_on = [terraform_data.org_policies_enforced]
+}
+
+# Log IAP settings writes before either grant. Reads would log each person's access
+# by address, so leave them out as in dev (STY-162 D3, STY-291).
+#trivy:ignore:AVD-GCP-0079
+resource "google_project_iam_audit_config" "iap" {
+  count = local.temporary_iap ? 1 : 0
+
+  project = var.project_id
+  service = google_project_service.iap[0].service
+
+  audit_log_config {
+    log_type = "DATA_WRITE"
+  }
 }

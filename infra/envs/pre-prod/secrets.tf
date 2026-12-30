@@ -6,7 +6,7 @@
 
 locals {
   secret_readers = {
-    cloud-sql-server-ca  = ["editor-runtime", "public-runtime", "migrate", "platform"]
+    cloud-sql-server-ca  = ["editor-runtime", "public-runtime", "migrate", "platform", "purge"]
     google-client-secret = ["editor-runtime"]
   }
 }

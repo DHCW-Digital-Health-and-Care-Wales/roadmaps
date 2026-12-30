@@ -165,6 +165,6 @@ resource "google_compute_global_forwarding_rule" "this" {
   port_range            = each.value.port
   target                = each.value.target
 
-  # No request is served before its log has somewhere restricted to go.
-  depends_on = [google_logging_project_sink.requests, google_logging_project_exclusion.requests]
+  # `infra/bootstrap-env/` provisions the restricted `request-logs` sink and `_Default`
+  # exclusion before any environment stack applies (STY-267 D8).
 }

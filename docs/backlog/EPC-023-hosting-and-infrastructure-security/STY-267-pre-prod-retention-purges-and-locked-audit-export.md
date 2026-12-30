@@ -1,7 +1,8 @@
 # STY-267: `pre-prod` retention purges and locked audit export
 
-- **Status**: Proposed — grilled with owner (2026-12-24, R1–R2, with Opus); ready once
-  prerequisites are delivered
+- **Status**: In progress — S1–S4 code, Terraform, tests and runbook delivered on
+  `feat/pre-prod-retention-purges-audit-export`; S5 live proof awaits `STY-261` and an
+  isolated operator session
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -223,3 +224,53 @@ Audited at `c57c05868`:
 - Formal Phase 1 DPIA sign-off for `prod` go-live
   (`CHO-149`) and
   zero-membership person retention (`EPC-028`).
+
+## Delivery
+
+### Departures
+
+- **Stage 6 image variable (`purge_image`)** (agent): `infra/envs/pre-prod/variables.tf`
+  gates all four scheduled jobs and the `output_cleanup` Secret Manager binding on a
+  nullable `purge_image` variable (default `null`, requiring `migration_image != null` and
+  `platform_image != null`, validated to the project's own Artifact Registry digest),
+  matching `migration_image`, `service_image` and `platform_image` so Stages 1–5 (including
+  `STY-261`) continue planning cleanly until a digest holding
+  `roadmaps-purge-operator-outputs` is promoted.
+- **Temporary IAP audit config remains beside `local.temporary_iap`** (agent):
+  `google_project_iam_audit_config.iap` moved from the removed `audit-logs.tf` into
+  `infra/envs/pre-prod/edge.tf` at the same resource address, since `STY-291`'s temporary
+  `pre-prod`-only IAP toggle is retired outside `infra/bootstrap-env/`.
+- **Staggered 6-hour DB purge minutes** (agent): the three DB purges run every 6 hours at
+  `:00` (`transactions`), `:15` (`sessions`) and `:30` (`invitations`) UTC so expired
+  sign-in transactions clear before session/invitation FK-aware purges run and cold DB
+  connections do not burst together.
+
+### Contract for dependents
+
+- `STY-268`:
+  - `roadmaps-purge-operator-outputs` emits `WARNING` `purge.operator_output_destroyed`
+    (`table = "platform_operator_output"`, `secret_version`) for each destroyed stale
+    version, `INFO` `purge.done` (`table = "platform_operator_output"`, `deleted_count`),
+    `ERROR` `purge.failed` (`table`, optional `secret_version`), `ERROR`
+    `purge.invalid_args` (`table`), and `ERROR` `settings.invalid` (`invalid_settings`).
+  - Bootstrap custom clean-up role ID is `roadmapsPlatformOutputCleaner`
+    (`projects/<project>/roles/roadmapsPlatformOutputCleaner`) holding exact permissions
+    `secretmanager.versions.destroy`, `secretmanager.versions.get`,
+    `secretmanager.versions.list`.
+  - Scheduled job names are `roadmaps-purge-transactions`, `roadmaps-purge-sessions`,
+    `roadmaps-purge-invitations` and `roadmaps-purge-operator-outputs`.
+- `STY-122`: `infra/modules/scheduled-job/` is reusable for `prod`; `infra/bootstrap-env/`
+  already creates `prod-scheduler`, `prod-output-cleanup`, `roadmapsPlatformOutputCleaner`,
+  `audit-logs` (gated on `lock_audit_logs`), `request-logs` and all five Data Access audit
+  configs.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 ✅ | `infra/modules/scheduled-job/tests/scheduled_job.tftest.hcl`, `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (`cloudscheduler.googleapis.com`, `pre-prod-scheduler`), `infra/envs/pre-prod/tests/pre_prod.tftest.hcl` (`each_login_and_secret_reader_is_named`, `the_four_scheduled_jobs_are_scoped_to_their_own_accounts_and_subnets`) |
+| S2 ✅ | `apps/api/tests/test_operator_outputs.py`, `scripts/container/verify-image.sh`, `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (`roadmapsPlatformOutputCleaner`), `infra/envs/pre-prod/tests/pre_prod.tftest.hcl`, `docs/operations/google-cloud-hosting.md` (unrevoked-invitation warning) |
+| S3 ✅ | `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (`audit_and_request_logs_filters_and_stage_one_defaults`, `stage_two_locks_audit_logs_at_730_days_with_project_lien`, `broad_log_readers_are_refused`), `terraform graph` on backend-free copies, `docs/operations/google-cloud-hosting.md` (state moves and removal of `roles/logging.admin` from `envs/pre-prod`) |
+| S4 ✅ | `pnpm api:test`, `pnpm infra:verify`, `pnpm repo:test`, `pnpm test:docs` |
+| S5 ⏳ | Runbook procedure documented in `docs/operations/google-cloud-hosting.md`; live synthetic proof and irreversible 730-day lock wait for `STY-261` and an isolated operator session |

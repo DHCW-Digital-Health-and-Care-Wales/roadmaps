@@ -45,7 +45,13 @@ run "with_no_image_no_api_code_is_planned" {
   command = plan
 
   assert {
-    condition     = length(module.service) == 0 && length(google_cloud_run_v2_job.migrate) == 0 && length(module.platform_operator) == 0
+    condition = (
+      length(module.service) == 0
+      && length(google_cloud_run_v2_job.migrate) == 0
+      && length(module.platform_operator) == 0
+      && length(module.scheduled_job) == 0
+      && length(google_secret_manager_secret_iam_binding.output_cleanup) == 0
+    )
     error_message = "Before Phase 1 sign-off the stack plans nothing that runs the API (STY-120 D2)."
   }
 }
@@ -97,34 +103,92 @@ run "each_login_and_secret_reader_is_named" {
         "serviceAccount:pre-prod-public-runtime@example-project.iam.gserviceaccount.com",
         "serviceAccount:pre-prod-migrate@example-project.iam.gserviceaccount.com",
         "serviceAccount:pre-prod-platform@example-project.iam.gserviceaccount.com",
+        "serviceAccount:pre-prod-purge@example-project.iam.gserviceaccount.com",
       ])
       google-client-secret = toset(["serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com"])
     }
-    error_message = "The editor alone reads the sign-in client's secret, and the purge account reads neither."
+    error_message = "The editor alone reads the sign-in client's secret; the five database logins (purge included) read the SQL CA; output-cleanup and scheduler hold neither (STY-267 S1, S2)."
   }
 }
 
-run "what_default_leaves_out_the_audit_bucket_takes" {
+run "the_four_scheduled_jobs_are_scoped_to_their_own_accounts_and_subnets" {
   command = plan
 
+  override_resource {
+    target          = module.platform_operator[0].google_compute_subnetwork.this
+    override_during = plan
+    values          = { id = "the platform subnet" }
+  }
+  override_resource {
+    target          = module.platform_operator[0].google_secret_manager_secret.this["platform-operator-output"]
+    override_during = plan
+    values          = { id = "projects/example-project/secrets/platform-operator-output" }
+  }
+
+  variables {
+    migration_image   = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    platform_image    = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    purge_image       = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    editor_host       = "editor.example"
+    google_allowed_hd = "example.com"
+  }
+
   assert {
-    condition     = google_logging_project_sink.audit.filter == google_logging_project_exclusion.audit.filter
-    error_message = "Whatever _Default leaves out, the audit-logs bucket keeps (STY-260 D5). To keep more, add to the sink with OR alone: Google reads `a OR b AND c` as `(a OR b) AND c`."
+    condition = toset(keys(module.scheduled_job)) == toset(flatten(
+      regexall("(?m)^(roadmaps-purge-[a-z-]+) = \"roadmaps_api[.]purge[.]", file("${path.module}/../../../apps/api/pyproject.toml"))
+    )) && length(module.scheduled_job) == 4
+    error_message = "All four purge/clean-up CLIs in apps/api/pyproject.toml are wired as scheduled jobs (STY-267 S1, S2)."
   }
   assert {
-    condition     = length(google_logging_log_view_iam_binding.audit_readers.members) == 0
-    error_message = "With nobody named, nobody has a standing right to read them."
+    condition = alltrue([
+      for name in ["roadmaps-purge-transactions", "roadmaps-purge-sessions", "roadmaps-purge-invitations"] :
+      local.scheduled_jobs[name].service_account == "pre-prod-purge@example-project.iam.gserviceaccount.com"
+      && local.scheduled_jobs[name].subnetwork == "the isolated subnet"
+      && endswith(local.scheduled_jobs[name].schedule, " */6 * * *")
+      && local.scheduled_jobs[name].env == {
+        ROADMAPS_PURGE_DATABASE_URL = "postgresql+psycopg://pre-prod-purge%40example-project.iam@database.example/roadmaps?sslmode=verify-ca&sslrootcert=/run/cloud-sql/server-ca.pem"
+      }
+      && local.scheduled_jobs[name].sql_ca.secret == "cloud-sql-server-ca"
+    ])
+    error_message = "The three DB purges run every 6 hours as pre-prod-purge on the isolated subnet with ROADMAPS_PURGE_DATABASE_URL and SQL CA alone (STY-267 S1)."
+  }
+  assert {
+    condition = (
+      local.scheduled_jobs["roadmaps-purge-operator-outputs"].service_account == "pre-prod-output-cleanup@example-project.iam.gserviceaccount.com"
+      && local.scheduled_jobs["roadmaps-purge-operator-outputs"].subnetwork == "the platform subnet"
+      && local.scheduled_jobs["roadmaps-purge-operator-outputs"].schedule == "0 */12 * * *"
+      && length(local.scheduled_jobs["roadmaps-purge-operator-outputs"].env) == 0
+      && local.scheduled_jobs["roadmaps-purge-operator-outputs"].sql_ca == null
+    )
+    error_message = "Unread-output clean-up runs every 12 hours on the platform subnet as pre-prod-output-cleanup with zero DB env or SQL CA mount (STY-267 S2)."
+  }
+  assert {
+    condition = (
+      length(google_secret_manager_secret_iam_binding.output_cleanup) == 1
+      && google_secret_manager_secret_iam_binding.output_cleanup[0].secret_id == "projects/example-project/secrets/platform-operator-output"
+      && google_secret_manager_secret_iam_binding.output_cleanup[0].role == "projects/example-project/roles/roadmapsPlatformOutputCleaner"
+      && google_secret_manager_secret_iam_binding.output_cleanup[0].members == toset(["serviceAccount:pre-prod-output-cleanup@example-project.iam.gserviceaccount.com"])
+    )
+    error_message = "pre-prod-output-cleanup holds the bootstrap-owned clean-up role on platform-operator-output alone (STY-267 S2, S4)."
+  }
+  assert {
+    condition = (
+      !contains(values(local.service_accounts), local.output_cleanup_service_account)
+      && !contains(values(local.service_accounts), local.scheduler_service_account)
+    )
+    error_message = "Neither output-cleanup nor scheduler holds a Cloud SQL login or database user (STY-267 S1, S2, S4)."
   }
 }
 
-run "an_audit_reader_that_is_everyone_is_refused" {
+run "scheduled_jobs_without_platform_image_are_refused" {
   command = plan
 
   variables {
-    audit_log_readers = ["domain:example.com"]
+    migration_image = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    purge_image     = "europe-west2-docker.pkg.dev/example-project/roadmaps/roadmaps@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
 
-  expect_failures = [var.audit_log_readers]
+  expect_failures = [var.purge_image]
 }
 
 run "the_migration_comes_before_the_services" {

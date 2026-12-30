@@ -254,39 +254,12 @@ run "the_public_read_alone_is_cached_and_never_stale" {
   }
 }
 
-run "what_the_restricted_bucket_takes_the_default_one_leaves" {
+run "every_backend_logs_every_request" {
   command = plan
 
-  assert {
-    condition = (
-      google_logging_project_sink.requests.filter == google_logging_project_exclusion.requests.filter
-      && strcontains(google_logging_project_sink.requests.filter, "resource.type=\"http_load_balancer\"")
-      && strcontains(google_logging_project_sink.requests.filter, "log_id(\"run.googleapis.com/requests\")")
-    )
-    error_message = "Both streams go to the restricted bucket and neither to _Default (STY-120 D14)."
-  }
   assert {
     condition     = alltrue([for b in google_compute_backend_service.this : b.log_config[0].enable && b.log_config[0].sample_rate == 1])
     error_message = "Every backend logs every request, the one that refuses unknown hosts included."
-  }
-  assert {
-    condition     = length(google_logging_log_view_iam_binding.readers.members) == 0
-    error_message = "With nobody named, nobody has a standing right to read them."
-  }
-}
-
-run "the_named_readers_are_the_only_ones" {
-  command = plan
-
-  variables {
-    request_log_readers = ["group:operators@example.com"]
-  }
-
-  assert {
-    condition = [
-      for b in [google_logging_log_view_iam_binding.readers] : [b.bucket, b.name, b.role, one(b.members)]
-    ] == [["request-logs", "_AllLogs", "roles/logging.viewAccessor", "group:operators@example.com"]]
-    error_message = "The readers are bound to this bucket's view, not to the project."
   }
 }
 
@@ -348,16 +321,6 @@ run "a_missing_limit_is_refused" {
   }
 
   expect_failures = [var.rate_limits]
-}
-
-run "a_reader_that_is_everyone_is_refused" {
-  command = plan
-
-  variables {
-    request_log_readers = ["domain:example.com"]
-  }
-
-  expect_failures = [var.request_log_readers]
 }
 
 run "allow_the_workspace_domain_alone_for_iap" {

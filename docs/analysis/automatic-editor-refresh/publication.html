@@ -56,6 +56,7 @@
       }
       #study p {
         flex-basis: 100%;
+        min-height: 2lh;
         text-wrap: pretty;
       }
       #study :focus-visible,
@@ -515,9 +516,8 @@
         preview.scrollLeft = 0
         pin()
         save.disabled = false
-        save.textContent = "Rhys saves a draft"
         instructions.textContent =
-          "Offline simulation. Choose “Rhys saves a draft” before or after opening “Publish this draft…”. Other editor controls are static."
+          "Offline demo. Try “Rhys saves a draft” before or during confirmation."
         showChange()
       }
       function showChange() {
@@ -536,22 +536,21 @@
         newest = drafts[1]
         pin()
         save.disabled = true
-        save.textContent = "Rhys saved at 09:41"
         if (!overlay.hidden) {
           get("publication-scope").classList.add("newer")
           instructions.textContent =
-            "The confirmation stays open for the 09:35 draft. Try publishing it or cancel to review Rhys’s changes."
+            "Publish the 09:35 draft or cancel to review Rhys’s changes."
           get("cancel").focus({ preventScroll: true })
         } else {
           instructions.textContent =
-            "Try dismissing the warning and publishing the 09:35 draft, or review the latest draft instead."
+            "Try dismissing the warning or reviewing the latest draft."
         }
       }
       get("dismiss").onclick = () => {
         notice.hidden = true
         reading.focus({ preventScroll: true })
         instructions.textContent =
-          "You’re still reviewing the 09:35 draft. You can also switch drafts next to the publish button."
+          "Still reviewing 09:35. Switch drafts next to the publish button."
       }
       get("latest").onclick = reviewLatest
       function reviewLatest() {
@@ -592,7 +591,7 @@
         get("cancel").focus()
         instructions.textContent = save.disabled
           ? "Check which version would be published. This simulation is offline."
-          : "Choose “Rhys saves a draft” to simulate a change while this confirmation is open."
+          : "Choose “Rhys saves a draft” to simulate a change during confirmation."
       }
       launch.onclick = openConfirmation
       function cancel() {

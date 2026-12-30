@@ -1420,8 +1420,7 @@
         const changed = () => text.value.trim() !== original
         const overlaps = () => clash && changed() && text.value.trim() !== other
         function showBoard(summary = "", action = "") {
-          const count =
-            4 + Number(saved !== original) + Number(remoteReminder !== previous)
+          const count = 4 + Number(saved !== original)
           board.innerHTML = `<h1 class="text-heading-l sm:text-heading-xl">NHS Wales App</h1>
       <p class="text-body-xs">Assigned leads <strong>Carys Evans, Rhys Pritchard</strong></p>
       <p class="text-body-xs text-status-success-fg">Published · 10 December 2026 · No unpublished draft changes</p>

@@ -100,12 +100,21 @@ a touch in `services/sessions.py`.
 Propose an owner-approved exception for passive checks. Carry their purpose
 through query, repository and HTTP client to the API, for example with a
 GET-only header that can only **suppress** activity. Include retries, dependent
-reads and session rechecks caused by a poll. Preserve authentication, asserted
-person, tenant policy and expiry on every request. Keep the editor clock in
-step. Decide explicitly how to treat user-initiated navigation sharing an
+reads and session rechecks caused by a poll. Preserve authentication, tenant
+policy and expiry. Keep the editor clock in step. Decide explicitly how to treat user-initiated navigation sharing an
 in-flight passive read. A dedicated non-touching probe alone still leaves the
 follow-up GETs. Record the ADR decision and review the session threat model
 before enabling periodic requests.
+
+**Check who answered.** Today `buildRequestHeaders` asserts the person on
+signed-in writes and `require_asserted_person` exempts reads. Another tab can
+change the shared cookie while this one is visible, even between a successful
+`/me` and the next read. A local cache key cannot verify who the API saw.
+Before adding passive tenant reads, bind them to the expected person on the
+server or verify the responding identity before any cache update. Test two
+windows open on the same organisation as different people in succession.
+Keep the existing mismatch disposal path and recheck
+[TM-24](identity-threat-model.md) when settling the contract.
 
 ### 2. Reuse the query cache and check only what matters
 

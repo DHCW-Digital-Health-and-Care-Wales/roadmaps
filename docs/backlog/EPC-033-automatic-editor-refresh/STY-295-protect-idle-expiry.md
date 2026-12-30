@@ -20,4 +20,5 @@ ADR-018 counts API requests as activity. Settle the treatment of unattended chec
 _Not acceptance criteria._
 
 - Keep the API and editor clocks consistent, including checks on return, retries, multiple tabs and the absolute limit.
+- Bind automatic reads to the expected person even when a second tab changes the shared session between checks.
 - Prove expiry with uninterrupted automatic checks, a real user action and a sign-in by someone else. Record any agreed ADR change.

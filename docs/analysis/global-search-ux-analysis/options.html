@@ -297,6 +297,24 @@
         background: var(--paper);
         position: relative;
       }
+      #screen {
+        background: var(--subtle);
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      #frame.desktop {
+        width: 1360px;
+        zoom: var(--scale);
+      }
+      #lab #size {
+        gap: 6px;
+      }
+      #lab #zoom[hidden] {
+        display: none;
+      }
+      #lab #zoom {
+        flex: 0 1 auto;
+      }
       #frame.phone {
         max-width: 390px;
         box-shadow: var(--popup);
@@ -865,6 +883,38 @@
         #lab .row {
           gap: 8px;
         }
+        #lab > .row > .row {
+          display: contents;
+        }
+        #lab strong .quiet,
+        #zoom span,
+        #hint span {
+          display: none;
+        }
+        #theme,
+        #reset {
+          order: -1;
+        }
+        #lab strong {
+          order: -2;
+        }
+        #lab #size {
+          flex-basis: 100%;
+        }
+        #lab #size button,
+        #lab #size select {
+          padding-inline: 7px;
+        }
+        #lab #size #zoom {
+          flex: 1 1 82px;
+        }
+        #lab .tabs button {
+          padding-inline: 7px;
+        }
+        #lab .tabs button svg {
+          display: none;
+        }
+
         #lab .tabs {
           display: grid;
           grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -906,7 +956,30 @@
                 <option>Admin</option>
               </select></label
             >
-            <button class="btn" id="phone" aria-pressed="false">Phone</button>
+            <div
+              class="row wrap"
+              id="size"
+              role="group"
+              aria-label="Editor viewport"
+            >
+              <button class="btn" data-size="auto" aria-pressed="true">
+                Auto
+              </button>
+              <button class="btn" data-size="phone" aria-pressed="false">
+                Phone
+              </button>
+              <button class="btn" data-size="desktop" aria-pressed="false">
+                Desktop
+              </button>
+              <label id="zoom" hidden
+                ><span>1360 px</span>
+                <select id="scale" aria-label="Desktop zoom">
+                  <option value="fit">Fit</option>
+                  <option value="double">2× fit</option>
+                  <option value="actual">Actual size</option>
+                </select>
+              </label>
+            </div>
             <button class="btn" id="theme" aria-pressed="false">Dark</button>
             <button class="link" id="reset">Start blank</button>
           </div>
@@ -914,28 +987,30 @@
         <div class="row wrap tabs" id="variants"></div>
         <div class="small" id="hint" aria-live="polite"></div>
       </section>
-      <div id="frame">
-        <div id="shell">
-          <aside></aside>
-          <div class="fill">
-            <header class="row"></header>
-            <div id="beta" class="row small">
-              <span class="tag">Beta</span
-              ><span class="fill"
-                >This is a new service. Your feedback will help us improve
-                it.</span
-              ><button id="dismiss" aria-label="Dismiss banner">✕</button>
+      <div id="screen">
+        <div id="frame">
+          <div id="shell">
+            <aside></aside>
+            <div class="fill">
+              <header class="row"></header>
+              <div id="beta" class="row small">
+                <span class="tag">Beta</span
+                ><span class="fill"
+                  >This is a new service. Your feedback will help us improve
+                  it.</span
+                ><button id="dismiss" aria-label="Dismiss banner">✕</button>
+              </div>
+              <main></main>
             </div>
-            <main></main>
           </div>
-        </div>
-        <div id="layer" hidden>
-          <div
-            id="dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Search and commands"
-          ></div>
+          <div id="layer" hidden>
+            <div
+              id="dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Search and commands"
+            ></div>
+          </div>
         </div>
       </div>
     </div>
@@ -1721,9 +1796,11 @@ SOFTWARE.
       }
       function launch() {
         if (variant >= 3) {
+          if (view === "results") q = $("#queryText").value
           mode = q.startsWith(">") ? "commands" : "all"
           palette()
         } else if (variant === 2) {
+          if (view === "results") q = $("#queryText").value
           if (view !== "advanced") advanced()
           const field = $("#manualText") || $("#value")
           field.focus({ preventScroll: true })
@@ -1860,7 +1937,11 @@ SOFTWARE.
         if (view !== "detail") {
           origin = {
             view,
-            query: target?.previous ?? q,
+            query:
+              view === "advanced"
+                ? ($("#manualText")?.value ?? serialize(draft))
+                : (target?.previous ?? q),
+            manual: !!$("#manualText"),
             y: window.scrollY,
             filters: $("#facets")?.open,
             hit: records.indexOf(x),
@@ -1913,8 +1994,10 @@ SOFTWARE.
           $(`#results [data-hit="${origin.hit}"]`)?.focus({
             preventScroll: true,
           })
-        } else if (origin.view === "advanced") advanced()
-        else {
+        } else if (origin.view === "advanced") {
+          advanced()
+          if (origin.manual && !$("#manualText")) typed(q)
+        } else {
           home()
           if (q) launch()
         }
@@ -1984,7 +2067,7 @@ SOFTWARE.
         if (e.target.id === "top") {
           q = e.target.value
           quickResults()
-        } else if ($("#popup") && !e.target.closest("#quick")) {
+        } else if ($("#popup") && !e.target.closest("#quick, #size")) {
           $("#popup").hidden = true
         }
       })
@@ -2019,7 +2102,7 @@ SOFTWARE.
           const value = $("#value").value.trim().replace(/[“”]/g, '"')
           if (value.includes('"')) {
             $("#value").setCustomValidity(
-              "Choose Exact phrase and enter the words without quotes.",
+              "Enter the words without quotation marks.",
             )
             $("#value").reportValidity()
             return
@@ -2087,7 +2170,7 @@ SOFTWARE.
       })
       document.addEventListener("click", (e) => {
         const b = e.target.closest("button")
-        if ($("#popup") && !e.target.closest("#quick"))
+        if ($("#popup") && !e.target.closest("#quick, #size"))
           $("#popup").hidden = true
         if (e.target.id === "layer") {
           leavePalette()
@@ -2100,10 +2183,9 @@ SOFTWARE.
           $("#journey").selectedIndex = journeys.length - 1
           journey()
         }
-        if (b.id === "theme" || b.id === "phone") {
-          const enabled = $(
-            b.id === "theme" ? "#study" : "#frame",
-          ).classList.toggle(b.id === "theme" ? "dark" : "phone")
+        if (d.size) setViewport(d.size)
+        if (b.id === "theme") {
+          const enabled = $("#study").classList.toggle("dark")
           b.setAttribute("aria-pressed", enabled)
           if (variant === 0 && q && view === "home") quickResults()
         }
@@ -2209,6 +2291,41 @@ SOFTWARE.
           results()
         }
       })
+      function fitDesktop() {
+        const screen = $("#screen"),
+          frame = $("#frame")
+        if (!frame.classList.contains("desktop")) return
+        const fit = Math.min(screen.clientWidth / 1360, 1)
+        const zoom = $("#scale").value
+        const scale = zoom === "fit" ? fit : zoom === "double" ? fit * 2 : 1
+        frame.style.setProperty("--scale", scale)
+        screen.scrollLeft = Math.max(
+          0,
+          (screen.scrollWidth - screen.clientWidth) / 2,
+        )
+      }
+      function setViewport(size) {
+        document
+          .querySelectorAll("[data-size]")
+          .forEach((b) =>
+            b.setAttribute("aria-pressed", b.dataset.size === size),
+          )
+        $("#frame").className = size
+        $("#zoom").hidden = size !== "desktop"
+        $("#scale").value = "fit"
+        $("#screen").scrollLeft = 0
+        fitDesktop()
+        if ($("#facets")) $("#facets").open = $("#frame").clientWidth >= 640
+      }
+      $("#scale").onchange = fitDesktop
+      let lastWidth = 0
+      new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width === lastWidth) return
+        lastWidth = entry.contentRect.width
+        fitDesktop()
+      }).observe($("#screen"))
+      if (new URLSearchParams(location.search).get("viewport") === "desktop")
+        setViewport("desktop")
       $("#journey").innerHTML = journeys
         .map(([label]) => `<option>${label}</option>`)
         .join("")

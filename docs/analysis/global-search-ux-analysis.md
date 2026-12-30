@@ -5,8 +5,13 @@
 [Try the five designs](global-search-ux-analysis/options.html). Open the HTML file in
 a browser from this checkout. Choose a task under **Try**, then change designs to carry
 the same search across. **Start blank** lets you judge how easy each entry point is to
-find. Try **Phone**, **Dark** or another role. The controls above the editor belong to
-the comparison.
+find. Try **Dark** or another role. The controls above the editor belong to the
+comparison.
+
+**On a phone**, choose **Desktop** to fit the whole 1360 px editor across the screen.
+Choose **2× fit** or **Actual size** and swipe sideways to inspect a detail. The
+comparison controls stay at phone size. **Auto** follows the available width and
+**Phone** caps the editor at 390 px on wider screens.
 
 **My recommendation is A into B.** Give someone who remembers a title a short route
 straight to it. Give someone asking a question across products a full list they can
@@ -52,7 +57,7 @@ A is strongest when the title is distinctive. A result can also match body text
 outside the top five. Enter without a selection opens all results. A first-hit default
 would make it too easy to open the similarly named product instead. On a real phone
 check how many rows remain above the software keyboard and keep the route to all
-matches reachable. The prototype's phone switch changes width only.
+matches reachable. The viewport controls simulate layout, without a software keyboard.
 
 ### Answer a cross-product question
 

@@ -89,10 +89,14 @@ have no fixed shape, so search for the ones you know too.
 | `$APEX`           | The current zone's fully qualified `dns_name`                                                       |
 | `$CHILD_APEX`     | The verified `pre-prod` apex for the referral check on `prod`                                       |
 | `$NS`             | One of the current zone's four assigned nameservers                                                 |
-| `$JOB`            | A platform operator job's name                                                                      |
+| `$JOB`            | A Cloud Run job's name (one of the seven platform operator jobs, or `api-migrate`)                  |
 | `$EXECUTION`      | One run of a job, by the name Cloud Run gave it                                                     |
 | `$VERSION`        | The number of one version of a secret                                                               |
 | `$BACKUP_ID`      | The ID of a Cloud SQL backup                                                                        |
+| `$ROLE`           | An IAM role name (`roles/…` or `projects/$PROJECT_ID/roles/…`)                                      |
+| `$MEMBER`         | An IAM principal (`user:…` or `group:…`)                                                            |
+| `$TITLE`          | A short title for a time-bound IAM condition                                                        |
+| `$EXPIRY`         | An RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) at most two hours ahead                          |
 | `$OPERATOR`       | The email address of the operator whose session is reviewed                                         |
 | `$OTHER_PROJECT`  | Another project's ID, in the same command                                                           |
 | `$FOLDER_ID`      | The number of a folder above a project                                                              |
@@ -1319,11 +1323,13 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
    - Confirm `$PROJECT_ID` is `pre-prod` and that the active operator holds **zero**
      Cloud SQL grants on `prod` (confirming against `prod`'s project IAM policy before
      starting, or with an operator account that holds no `prod` Cloud SQL access).
+   - If `pre-prod` holds real tester data (`STY-269`), confirm that testing has ended,
+     **no security incident is open** (`STY-267` D5, `STY-269` D5 — never erase database
+     evidence or PITR logs during an open incident), and `STY-267`'s 730-day locked
+     `audit-logs` copy holds the test period's events first.
    - Confirm zero `ENABLED` versions remain in `platform-operator-output` (during the
      preceding proof's clean-up or with time-bound `roles/secretmanager.viewer`) and that
-     all required pre-reset audit-join evidence is recorded privately (for `STY-269`'s
-     final reset, confirm `STY-267`'s 730-day locked `audit-logs` copy holds the test
-     period's events first):
+     all required pre-reset audit-join evidence is recorded privately:
 
      ```sh
      gcloud secrets versions list platform-operator-output --project="$PROJECT_ID" \
@@ -1358,13 +1364,20 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
    > the restore point.
 
    In `gcloud` 595.0.0, `gcloud sql backups restore` prompts with generic data-loss text
-   that names **no** project, instance or backup ID. Print all three values immediately
-   before running the restore, compare every character against DHCW's private governance
-   record, and only then confirm the interactive prompt (never pass `--quiet`):
+   that names **no** project, instance or backup ID. First print all three values and
+   compare every character against DHCW's private governance record:
 
    ```sh
    printf 'project=%s instance=roadmaps backup=%s\n' "$PROJECT_ID" "$BACKUP_ID"
-   gcloud sql backups restore "$BACKUP_ID" --restore-instance=roadmaps --project="$PROJECT_ID"
+   ```
+
+   Only once all three match, run the interactive restore with prompts explicitly forced
+   on (`CLOUDSDK_CORE_DISABLE_PROMPTS=false`, overriding any `core/disable_prompts`
+   setting; never pass `--quiet`) and confirm:
+
+   ```sh
+   CLOUDSDK_CORE_DISABLE_PROMPTS=false gcloud sql backups restore "$BACKUP_ID" \
+     --restore-instance=roadmaps --project="$PROJECT_ID"
    ```
 
 4. **Re-run database migrations** and wait for `migrate.done`:
@@ -1382,18 +1395,23 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
      `roles/storage.objectViewer` on `$PROJECT_ID-pre-prod-state` and
      `$PROJECT_ID-config`, `roles/orgpolicy.policyViewer`,
      `roles/serviceusage.serviceUsageConsumer`, `roles/compute.viewer`,
+     `roles/servicenetworking.viewer` (for `google_service_networking_connection.cloud_sql`),
      `roles/cloudsql.viewer`, `roles/secretmanager.viewer`, `roles/iam.securityReviewer`,
      `roles/run.viewer`, `roles/certificatemanager.viewer`, `roles/dns.reader`, and
      `roles/logging.viewAccessor` on `audit-logs/_AllLogs` (plus `roles/cloudscheduler.viewer`
      once stage 6 is applied). Run a read-only `terraform plan -lock=false` on
-     `infra/envs/pre-prod/` (no state-bucket write right required) and confirm zero
-     unexpected drift (at most the known cosmetic `backup_configuration[0].location` diff
-     while automated backups remain off until `STY-266`):
+     `infra/envs/pre-prod/` from a clean checkout of `main` (no state-bucket write right
+     required) and confirm zero unexpected drift (at most the known cosmetic
+     `backup_configuration[0].location` diff while automated backups remain off until
+     `STY-266`):
 
      ```bash
      (
        set -euo pipefail
        umask 077
+       git fetch origin main
+       test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+       test -z "$(git status --porcelain)"
        work=$(mktemp -d)
        trap 'rm -rf -- "$work"' EXIT
        export TF_DATA_DIR="$work/data"
@@ -1431,14 +1449,19 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
 If [`bootstrap.sql`](../../apps/api/src/roadmaps_api/bootstrap.sql) or the database logins
 change before `STY-269` retires resets:
 
-1. **Restore the existing clean-empty baseline and close reset grants.** Run steps 1–3 of
+1. **Restore the existing clean-empty baseline and close reset grants.** Complete every
+   pre-reset gate (including confirming testing has ended and **no security incident is
+   open** whenever real tester data is present, `STY-267` D5 / `STY-269` D5), run steps
+   1–3 of
    [Reset `pre-prod` to the clean-empty baseline](#reset-pre-prod-to-the-clean-empty-baseline)
    (skipping step 4's `api-migrate` so zero application tables or rows enter the new
    baseline), then **immediately complete step 5** to remove every reset grant before
    opening any apply or database-administrator session.
 2. **If database logins changed in Terraform**, review and apply `infra/envs/pre-prod/`
    from a clean checkout of `main` to reconcile `google_sql_user.service_account` logins
-   (the restored backup carries the older login set), then remove every apply grant.
+   (the restored backup carries the older login set); if a login was already removed from
+   Terraform before this refresh and reappears from the old backup, delete it by hand with
+   `gcloud sql users delete` before step 3, then remove every apply grant.
 3. **Re-run [Set up the database](#set-up-the-database)** from a clean checkout of `main`
    (updating the role-grant list and expected login count if logins changed):
    - its steps 2–3 apply `bootstrap.sql`, grant caller roles, close the Data API back to
@@ -1602,22 +1625,26 @@ one command. `STY-261` runs them live for the first time, and
    read the job's current policy at version 3, preserve existing bindings, `etag` and any
    other policy fields, and write back `{"policy": {"version": 3, "etag": …, "bindings": […]}}`
    (requiring `roles/run.admin` only during the grant/revoke step, removed immediately
-   afterwards). Set `$JOB` (for example `roadmaps-invite-admin` or `api-migrate`), `$ROLE`,
-   `$MEMBER`, `$TITLE` and `$EXPIRY` (RFC 3339 UTC `YYYY-MM-DDTHH:MM:SSZ` strictly in the
-   future and at most two hours ahead). Pass `ACTION=remove` to revoke; the script exits
-   non-zero if no matching binding for `$MEMBER` is found:
+   afterwards). Set `$JOB`, `$ROLE`, `$MEMBER`, `$TITLE` and `$EXPIRY` (RFC 3339 UTC
+   `YYYY-MM-DDTHH:MM:SSZ`, strictly in the future and at most two hours ahead). Edit
+   `action`, `mode` and `allow_unconditional` on the first lines **inside** the subshell
+   so overrides never persist in your outer shell (change `action=remove` to revoke; the
+   script prints the operation to stderr before writing and exits non-zero if no matching
+   binding for `$MEMBER` is found):
 
    ```bash
    (
      set -euo pipefail
+     action=add                 # add | remove
+     mode=conditional           # conditional | unconditional (fallback only)
+     allow_unconditional=''     # set to 'yes' only with mode=unconditional
      d=$(umask 077; mktemp -d)
      trap 'rm -rf -- "$d"' EXIT
      printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
      chmod 600 "$d/header"
      base="https://run.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/jobs/$JOB"
      curl -fsS -H @"$d/header" "$base:getIamPolicy?options.requestedPolicyVersion=3" > "$d/current.json"
-     # MODE=conditional (default) uses TITLE/EXPIRY; MODE=unconditional requires ALLOW_UNCONDITIONAL=yes.
-     ACTION="${ACTION:-add}" MODE="${MODE:-conditional}" ALLOW_UNCONDITIONAL="${ALLOW_UNCONDITIONAL:-}" \
+     ACTION="$action" MODE="$mode" ALLOW_UNCONDITIONAL="$allow_unconditional" \
        ROLE="$ROLE" MEMBER="$MEMBER" TITLE="${TITLE:-}" EXPIRY="${EXPIRY:-}" \
        python3 -I - "$d/current.json" "$d/request.json" <<'PY'
    import json, os, re, sys
@@ -1673,6 +1700,8 @@ one command. `STY-261` runs them live for the first time, and
    with open(sys.argv[2], "w", encoding="utf-8") as fh:
        json.dump({"policy": updated}, fh)
    PY
+     printf 'setIamPolicy job=%s action=%s mode=%s role=%s member=%s\n' \
+       "$JOB" "$action" "$mode" "$ROLE" "$MEMBER" >&2
      curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
        --data-binary @"$d/request.json" "$base:setIamPolicy"
      echo
@@ -1680,10 +1709,10 @@ one command. `STY-261` runs them live for the first time, and
    ```
 
    If Google refuses conditional bindings on Cloud Run Job IAM policies (`STY-261` D9),
-   rerun the same block with `MODE=unconditional ALLOW_UNCONDITIONAL=yes` for a
-   session-scoped per-job grant, revoke it immediately at clean-up with
-   `ACTION=remove MODE=unconditional ALLOW_UNCONDITIONAL=yes` (which fails non-zero if not
-   found), and verify zero bindings remain via
+   rerun the same block with `mode=unconditional` and `allow_unconditional=yes` set inside
+   the subshell for a session-scoped per-job grant, revoke it immediately at clean-up with
+   `action=remove`, `mode=unconditional` and `allow_unconditional=yes` inside the subshell
+   (which fails non-zero if not found), and verify zero bindings remain via
    `getIamPolicy?options.requestedPolicyVersion=3` (never fall back to project-level
    `run.jobs.run`).
 
@@ -2244,12 +2273,14 @@ data. The one provider to invite with is `google`.
   conditional bindings through Cloud Logging's v2 REST API (`POST :getIamPolicy` with
   `{"options":{"requestedPolicyVersion":3}}`, then `POST :setIamPolicy` with `version: 3`
   and `etag`, using a `0600` temp header file `-H @"$d/header"` and `roles/logging.admin`
-  only for the grant/revoke step). Pass `ACTION=remove` to revoke (exits non-zero if no
-  matching binding is found):
+  only for the grant/revoke step). Edit `action` on the first line **inside** the subshell
+  (`action=remove` to revoke; exits non-zero if no matching binding is found):
 
   ```bash
   (
     set -euo pipefail
+    action=add                  # add | remove
+    title="${TITLE:-platform-job-stdout}"
     d=$(umask 077; mktemp -d)
     trap 'rm -rf -- "$d"' EXIT
     printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
@@ -2257,7 +2288,7 @@ data. The one provider to invite with is `google`.
     base="https://logging.googleapis.com/v2/projects/$PROJECT_ID/locations/global/buckets/_Default/views/platform-job-stdout"
     curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
       --data '{"options":{"requestedPolicyVersion":3}}' "$base:getIamPolicy" > "$d/current.json"
-    ACTION="${ACTION:-add}" MEMBER="$MEMBER" TITLE="${TITLE:-platform-job-stdout}" EXPIRY="${EXPIRY:-}" \
+    ACTION="$action" MEMBER="$MEMBER" TITLE="$title" EXPIRY="${EXPIRY:-}" \
       python3 -I - "$d/current.json" "$d/request.json" <<'PY'
   import json, os, re, sys
   from datetime import UTC, datetime, timedelta
@@ -2307,6 +2338,8 @@ data. The one provider to invite with is `google`.
   with open(sys.argv[2], "w", encoding="utf-8") as fh:
       json.dump({"policy": updated}, fh)
   PY
+    printf 'setIamPolicy view=platform-job-stdout action=%s role=roles/logging.viewAccessor member=%s\n' \
+      "$action" "$MEMBER" >&2
     curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
       --data-binary @"$d/request.json" "$base:setIamPolicy"
     echo

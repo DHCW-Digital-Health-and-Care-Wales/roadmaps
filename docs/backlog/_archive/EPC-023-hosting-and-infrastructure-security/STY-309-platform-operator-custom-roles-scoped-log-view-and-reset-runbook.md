@@ -244,3 +244,7 @@ GCP calls.
 | S2 ✅    | `infra/bootstrap-env/logs.tf`, `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (exact flat filter, empty authoritative `viewAccessor` binding, `jobs.tf` lockstep), `infra/tests/test_run_platform_job.py` (`JOBS` lockstep), `terraform graph` edge check |
 | S3 ✅    | `infra/scripts/run_platform_job.py` (`log_read_arguments`, `Cloud.event`), `infra/tests/test_run_platform_job.py` (`test_reads_logs_from_the_scoped_platform_job_stdout_view`)                                                                                  |
 | S4 ✅    | `docs/operations/google-cloud-hosting.md`, `docs/adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md`, `infra/README.md`, `pnpm repo:test`, `pnpm test:docs`, `pnpm format:check`                                                 |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2026-12-30 STY-309/r1-r2-startup-checks counter | delivery agent, Gemini Neon high | main 8083a6fed | schedule 3-minute startup check at each worker launch and read status once for non-reporting workers | scheduled 180s timers at R1 batch launch, R1 Codex retry launch and R2 recheck launch; checked non-reporting workers on time in all three | all running workers verified healthy with zero stall | STY-309

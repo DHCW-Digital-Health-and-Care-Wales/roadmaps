@@ -293,6 +293,98 @@ describe("RoadmapComparisonPage (STY-278)", () => {
     })
   })
 
+  it.each([
+    {
+      role: "menuitemradio",
+      name: "Before and after",
+      now: "Before and after",
+    },
+    { role: "menuitem", name: "Show what's the same", now: "Marked up" },
+  ])(
+    "still does what was chosen in View, $name, where the bar opens out before the menu has closed (STY-307 S4)",
+    async ({ role, name, now }) => {
+      const user = userEvent.setup()
+      const makeRoom = giveRoom(400)
+      vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800)
+      await renderPage()
+      const banner = within(await findBanner())
+      await user.click(banner.getByRole("button", { name: "View: Marked up" }))
+      const chosen = await screen.findByRole(role, { name })
+      // The menu never finishes closing.
+      const closing = { finished: new Promise(() => undefined) }
+      Element.prototype.getAnimations = () => [closing as unknown as Animation]
+      onTestFinished(() => {
+        Reflect.deleteProperty(Element.prototype, "getAnimations")
+      })
+      await user.click(chosen)
+      expect(
+        banner.getByRole("button", { name: "View: Marked up", hidden: true }),
+      ).toBeInTheDocument()
+
+      makeRoom(900)
+      const inUse = await banner.findByRole("button", { name: now })
+      await waitFor(() => {
+        expect(inUse).toHaveFocus()
+      })
+      expect(inUse).toHaveAttribute("aria-pressed", "true")
+      expect(
+        banner.getByRole("button", {
+          name:
+            role === "menuitem"
+              ? "Hide what's the same"
+              : "Show what's the same",
+        }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it("offers no show what's the same where nothing is, in the bar or in View (STY-307 S3, S4)", async () => {
+    const user = userEvent.setup()
+    const makeRoom = giveRoom(900)
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800)
+    await renderPage({
+      published: loaded({
+        ...PUBLISHED,
+        // Every product detail these two hold.
+        roadmap: {
+          ...PUBLISHED.roadmap,
+          title: { en: "NHS App", cy: "" },
+          statusLabel: { en: "Beta", cy: "" },
+          productLead: "Rhys Pritchard",
+          family: { en: "Digital services", cy: "" },
+          familyId: "fam-2",
+          category: { en: "Staff", cy: "" },
+          categoryId: "cat-2",
+        },
+        items: PUBLISHED.items.slice(0, 1),
+      }),
+      draft: loaded({ ...DRAFT, items: DRAFT.items.slice(0, 1) }),
+    })
+    const banner = within(await findBanner())
+    expect(banner.getByRole("button", { name: "Marked up" })).toBeVisible()
+    expect(main().queryByRole("button", { name: /the same$/ })).toBeNull()
+
+    makeRoom(400)
+    await user.click(banner.getByRole("button", { name: "View: Marked up" }))
+    const menu = within(await screen.findByRole("menu"))
+    expect(menu.getAllByRole("menuitemradio")).toHaveLength(2)
+    expect(menu.queryByRole("menuitem")).toBeNull()
+    expect(menu.queryByRole("separator")).toBeNull()
+  })
+
+  it("has no bar where only Last updated changed (STY-307 S3)", async () => {
+    await renderPage({
+      draft: loaded({
+        ...DRAFT,
+        items: PUBLISHED.items,
+        roadmap: { ...PUBLISHED.roadmap, lastUpdated: "2027-03-18" },
+      }),
+    })
+    const banner = within(await findBanner())
+    expect(banner.queryByRole("button", { name: "Marked up" })).toBeNull()
+    expect(banner.queryByRole("button", { name: "Next change" })).toBeNull()
+  })
+
   it("says so when the two hold the same, with nothing to open or close (S6)", async () => {
     await renderPage({ draft: loaded({ ...DRAFT, items: PUBLISHED.items }) })
     await findBanner()
@@ -608,7 +700,19 @@ describe("stepping through the changes (STY-287)", () => {
       fireEvent(window, new Event("resize"))
       await nextFrames()
     }
-    return { growWindow, nextFrames, scrollThrough, scrollIntoView, glide }
+    /** Makes the page `by` shorter, as folding part of it away does. */
+    const shortenPage = async (by: number) => {
+      foot -= by
+      await scrollThrough(scrollY)
+    }
+    return {
+      growWindow,
+      shortenPage,
+      nextFrames,
+      scrollThrough,
+      scrollIntoView,
+      glide,
+    }
   }
 
   const button = (name: string) => main().getByRole("button", { name })
@@ -750,6 +854,22 @@ describe("stepping through the changes (STY-287)", () => {
     expect(main().getByText("7 changes")).toBeInTheDocument()
     expect(button("Next change")).toHaveAttribute("aria-disabled", "false")
   })
+
+  it.each(["growWindow", "shortenPage"] as const)(
+    "counts no change the reader hasn't scrolled to as the page's end comes to them: %s (STY-307 S6)",
+    async (bringEnd) => {
+      const page = layOut({ height: 8000 })
+      await renderPage({ draft: loaded(EDITED) })
+      await findBanner()
+      await page.scrollThrough(300)
+      await page[bringEnd](FOOT - 200)
+      expect(window.scrollY).toBe(200)
+      expect(main().getByText("7 changes")).toBeInTheDocument()
+
+      await page.scrollThrough(100, 200)
+      expect(main().getByText("Change 7 of 7")).toBeInTheDocument()
+    },
+  )
 
   it("keeps the change below a taller header when another resize arrives during reflow (DEF-088)", async () => {
     const user = userEvent.setup()

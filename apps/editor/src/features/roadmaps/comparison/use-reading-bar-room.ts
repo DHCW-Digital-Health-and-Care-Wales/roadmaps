@@ -5,13 +5,21 @@ import { useMeasure } from "@/lib/use-measure"
 
 /**
  * Whether the full `ReadingBar` fits on one row in the page as it is now, measured on the
- * element it gives `sizeRef`, which holds that bar at its widest. `content` is what else
- * than the language can change how wide that is.
+ * element it gives `sizeRef`, which holds that bar at its widest. What it takes, with the
+ * language, is all that changes how wide that is, as that element keeps its own size
+ * whatever it holds. There is no bar where `total`, the changes to step through, is 0.
  */
-export function useReadingBarRoom(content: string) {
+export function useReadingBarRoom({
+  hasSame,
+  total,
+}: {
+  hasSame: boolean
+  total: number
+}) {
   const language = useLanguage()
   const sizeRef = useRef<HTMLDivElement>(null)
-  const full = useMeasure(sizeRef, `${language} ${content}`, fitsInside, true)
+  const content = [language, hasSame, total].join(" ")
+  const full = useMeasure(sizeRef, content, fitsInside, true)
   return { sizeRef, full }
 }
 

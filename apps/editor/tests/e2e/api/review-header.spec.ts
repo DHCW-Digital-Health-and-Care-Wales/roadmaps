@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 
-import { boxesOf, scrollsSideways } from "../fixtures/layout"
+import { boxesOf, boxOf, scrollsSideways, shareRow } from "../fixtures/layout"
 import { useLanguage } from "../fixtures/look"
 import {
   NHS_WALES_APP_DRAFT_SNAPSHOT,
@@ -80,10 +80,7 @@ test("on the narrowest phone, its tabs are equal and on one row, its buttons sha
   expect(viewBox.right).toBeLessThanOrEqual(count.x)
   expect(count.right).toBeLessThanOrEqual(previous.x)
   expect(previous.right).toBeLessThanOrEqual(next.x)
-  for (const box of [viewBox, count, previous]) {
-    expect(box.y).toBeLessThan(next.bottom)
-    expect(box.bottom).toBeGreaterThan(next.y)
-  }
+  expect(shareRow(viewBox, count, previous, next)).toBe(true)
 
   await page.mouse.move(160, 600)
   await page.mouse.wheel(0, 20_000)
@@ -95,7 +92,7 @@ test("on the narrowest phone, its tabs are equal and on one row, its buttons sha
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("beside the widest navigation, its tabs keep to one row and its buttons go under the versions, then in a column beside them as the window widens, its reading bar opens out as the navigation narrows, and the keyboard stops comparing from the foot of the menu (cy, STY-303 S2, S7, S8, STY-307 S4)", async ({
+test("beside the widest navigation, its tabs keep to one row and its buttons go under the versions, then in a column beside them as the window widens, its reading bar opens out as the navigation narrows and pins at its new height, and the keyboard stops comparing from the foot of the menu (cy, STY-303 S2, S7, S8, STY-307 S4)", async ({
   page,
   api,
 }) => {
@@ -133,13 +130,26 @@ test("beside the widest navigation, its tabs keep to one row and its buttons go 
   await expect(view.locator("svg").first()).toBeVisible()
   await page.getByRole("separator").press("Home")
   await expect(view).toHaveCount(0)
-  const [viewSwitch, same, nextStep] = await boxesOf(
+  const opened = await boxesOf(
     top.getByRole("button", { name: "Wedi'u marcio" }),
     top.getByRole("button", { name: "Dangos beth sydd yr un fath" }),
     top.getByRole("button", { name: "Y newid nesaf" }),
   )
-  expect(same.y).toBe(viewSwitch.y)
-  expect(nextStep.y).toBe(viewSwitch.y)
+  expect(shareRow(...opened)).toBe(true)
+  // With motion on, a button still changing size as the header is measured would leave
+  // the old height kept clear until it pins.
+  const kept = await page.evaluate(
+    () => getComputedStyle(document.documentElement).scrollPaddingTop,
+  )
+  await page.mouse.move(800, 600)
+  await page.mouse.wheel(0, 20_000)
+  const pinned = page.locator(
+    '[data-slot="snapshot-sticky-header"][data-stuck="true"]',
+  )
+  await expect(pinned).toBeVisible()
+  expect(`${String((await boxOf(pinned)).height)}px`).toBe(kept)
+  await page.mouse.wheel(0, -20_000)
+  await expect(pinned).toHaveCount(0)
 
   await compare.press("Enter")
   await expect(page.getByRole("menuitem").first()).toBeFocused()

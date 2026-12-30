@@ -36,7 +36,7 @@ export function ChangeSteps({
         className={cn(
           COUNT_CLASSES,
           "grow",
-          named ? "text-right" : "text-center",
+          named ? "text-right whitespace-nowrap" : "text-center",
         )}
       >
         {at < 0

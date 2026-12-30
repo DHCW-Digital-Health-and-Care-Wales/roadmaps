@@ -88,12 +88,14 @@ None. Three choices the scenarios leave open:
 
 - **What fits is measured, not read from the window's width.** The full bar needs 819 px in English
   and 850 in Welsh with five changes, so it shows from a window of about 1160 or 1190 px beside the
-  navigation at its starting width. It is measured at its widest, so neither the count nor
+  navigation at its starting width, and between about 900 or 930 px and 1024, where the navigation
+  is out of the way. It is measured at its widest, so neither the count nor
   **Hide what's the same** ever folds it.
 - **The sliders icon shows from a phone about 350 px wide.** At 320 px a count with two digits on
   both sides takes two lines beside its buttons, on the same row.
-- **The end of the page counts only once the page has scrolled**, so a comparison that fits the
-  window whole still starts above its first change.
+- **The end of the page counts only as the reader scrolls down to it**, not as a taller window or a
+  shorter page brings it to them. So a comparison that fits the window whole still starts above its
+  first change.
 
 ### Contract for dependents
 
@@ -102,15 +104,18 @@ For STY-308, under `apps/editor/src/features/roadmaps/comparison/`:
 - **`ReadingBar` is the whole bar**, handed to `ComparisonBanner` as its `toolbar`. It can be drawn
   elsewhere: it needs only the width of what holds it.
 - **`useReadingBarRoom` says which form it takes**, from the unseen copy of the full bar that
-  `ReadingBar` gives `sizeRef`. A control added to the full bar goes in that copy too.
+  `ReadingBar` gives `sizeRef`. A control added to the full bar goes in that copy too,
+  and what decides whether it shows goes in what `useReadingBarRoom` takes.
   `LoadedComparisonView` calls it because the pinned header's height goes by the form
   (`slimContent`): 32 px for the full bar and 40 for the other.
 - **`ViewMenu` holds its choices until the menu has closed**, since they lay the page out afresh.
-  STY-308 adds the pages there.
+  STY-308 adds the pages there. Where the bar opens out first, `ReadingBar` runs what was chosen.
 - **Focus on the view, the toggle or the menu goes with them** when the form changes. The steps are
   the same two buttons in both.
 - **`changeReadAt` decides which change the reader is at.** Its rule for the end of the page uses the
   window's `innerHeight`, which grows as a phone's browser hides its own bars.
+- **A `Button` takes a new size at once**, in every use of it: it no longer animates its height, so a
+  header measured as its form changes is measured right.
 - **Height pinned**, before and after, on **Changes** at 1280, 1024, 375 and 320 px: 208 to 208,
   250 to 216, 253 to 211 and 273 to 231 in English. In Welsh a phone's goes from 253 to 211, and
   from 311 to 269.
@@ -120,12 +125,14 @@ For STY-308, under `apps/editor/src/features/roadmaps/comparison/`:
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S3 | `roadmap-comparison-page.test.tsx` (one bar in the header, and none where the versions are the same). Its place under the briefing is STY-308's |
-| S4 | `roadmap-comparison-page.test.tsx` (what **View** holds and is called, and focus from one form to the other), `review-header.spec.ts` (one row at 320 px, and the full bar as the navigation narrows), `accessibility.spec.ts` (by the keyboard, and the open menu in both themes) |
-| S6 | `roadmap-comparison-page.test.tsx` (the end of the page, a step there, and a page that fits the window), `review-header.spec.ts` (the end of a real page), `accessibility.spec.ts` (the same place in the other view) |
+| S3 | `roadmap-comparison-page.test.tsx` (one bar in the header, none where the versions are the same or differ only in **Last updated**, and no **Show what's the same** where nothing is). Its place under the briefing is STY-308's |
+| S4 | `roadmap-comparison-page.test.tsx` (what **View** holds and is called, what was chosen as the bar opens out, and focus from one form to the other), `review-header.spec.ts` (one row at 320 px, and the full bar, pinned at its own height, as the navigation narrows), `accessibility.spec.ts` (by the keyboard, and the open menu in both themes) |
+| S6 | `roadmap-comparison-page.test.tsx` (the end of the page, a step there, a page that fits the window, and an end that comes to the reader), `review-header.spec.ts` (the end of a real page), `accessibility.spec.ts` (the same place in the other view) |
 | S8 | `review-header.spec.ts` and `accessibility.spec.ts` (Welsh at 320 px); observed run: eight widths from 320 to 1280 px in both languages, pinned and not, and the navigation dragged from 256 to 400 px and back |
 
 ### Observations
 
 - **Twice the text size no longer scrolls the page sideways** at 768 or 1024 px, which STY-303 noted.
-  At 320 px it still does.
+  At 320 px it still does, by up to 33 px, as other pages do (the roadmap list by 178 in Welsh). It
+  has no defect of its own: WCAG asks for each size alone (1.4.4, 1.4.10), not for both at once.
+- [experiment:timely-startup-checks] 2026-12-30 STY-307/round-one-reviewers counter | delivery agent, Claude Opus 5.6, high | 98ec6be2f | read each new worker's status three minutes after its launch | round 1's four launched together and were read together a little after three minutes, across a compaction of the session | none, every worker had started | STY-307 Delivery

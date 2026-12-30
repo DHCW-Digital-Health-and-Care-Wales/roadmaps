@@ -4,6 +4,8 @@ import { useState } from "react"
 export interface MenuChoice<T> {
   /** Holds `choice` for when the menu has closed: call it from the item's `onClick`. */
   choose: (choice: T) => void
+  /** Whether a choice is held. */
+  pending: boolean
   /** The menu's `onOpenChangeComplete`, which runs the choice once it has closed. */
   onOpenChangeComplete: (open: boolean) => void
 }
@@ -19,6 +21,7 @@ export function useMenuChoice<T>(run: (choice: T) => void): MenuChoice<T> {
     choose: (choice) => {
       setChosen({ choice })
     },
+    pending: chosen !== null,
     onOpenChangeComplete: (open) => {
       if (open || !chosen) return
       setChosen(null)

@@ -80,9 +80,10 @@ export function LoadedComparisonView({
 
   const differs = comparison.lastUpdated === null
   const hasSame = panelIds.length > 0
-  const room = useReadingBarRoom(
-    [differs, hasSame, comparison.changes.length].join(" "),
-  )
+  const room = useReadingBarRoom({
+    hasSame,
+    total: comparison.changes.length,
+  })
 
   const shown = { from, to, panels, jump, onOpenHistory: history.open }
 

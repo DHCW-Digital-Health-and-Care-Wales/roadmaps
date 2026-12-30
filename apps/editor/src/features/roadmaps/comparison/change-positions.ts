@@ -102,18 +102,27 @@ export function drawnAs(id: string | null, top: number): Drawn {
 }
 
 /**
- * The id of the change the reader is at: the last of `changes` to have reached the pinned
- * header, if any has, or the last of all once it shows at the end of a page scrolled that
- * far, where it may never reach the header (STY-307 S6).
+ * The id of the change the reader is at, who was at `from`: the last of `changes` to have
+ * reached the pinned header, if any has, or the last of all once they scroll to the end of
+ * the page with it in view, where it may never reach the header (STY-307 S6). They do that
+ * only as the page has `movedDown`, not as it gets shorter or the window taller.
  */
 export function changeReadAt(
   changes: readonly VersionChange[],
   top: number,
+  from: string | null,
+  movedDown = false,
 ): string | null {
   const ids = changes.map(changeTargetId)
   const last = ids.at(-1)
-  if (last !== undefined && scrolledToEnd() && showsUnder(last, top))
+  if (
+    last !== undefined &&
+    (movedDown || from === last) &&
+    scrolledToEnd() &&
+    showsUnder(last, top)
+  ) {
     return last
+  }
   const reached = ids.findLast((id) => {
     const target = document.getElementById(id)
     return target !== null && restOf(target, top) <= window.scrollY + LEEWAY

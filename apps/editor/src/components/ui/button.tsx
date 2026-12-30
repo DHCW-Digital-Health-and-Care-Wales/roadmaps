@@ -20,6 +20,8 @@
 // focus-visible:focus-fill for upstream's ring, and no `dark:` overrides, which would beat
 // the focus fill in the dark theme. Hovers are --primary-hover, --secondary-hover, --muted
 // and --destructive-hover (the fill is --destructive-fill, as --destructive is the text red);
+// `transition` for upstream's `transition-all`, so that a button given another size has it
+// at once, and what is measured around it (a pinned header) is measured right.
 // aria-invalid shows only the destructive border. Pressed moves the button 1px, as DHCW's;
 // DHCW's darker pressed fill is not ported.
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
@@ -27,7 +29,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent font-bold transition-all outline-none select-none focus-visible:focus-fill active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none aria-invalid:border-destructive data-disabled:pointer-events-none data-disabled:opacity-50 data-disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent font-bold transition outline-none select-none focus-visible:focus-fill active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none aria-invalid:border-destructive data-disabled:pointer-events-none data-disabled:opacity-50 data-disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

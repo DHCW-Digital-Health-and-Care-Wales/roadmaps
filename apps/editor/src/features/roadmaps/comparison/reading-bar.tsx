@@ -20,7 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { VersionChange } from "@/domain/roadmap/compare-versions"
-import { useMenuChoice } from "@/lib/use-menu-choice"
+import { type MenuChoice, useMenuChoice } from "@/lib/use-menu-choice"
 import { cn } from "@/lib/utils"
 
 import { SegmentedSwitch } from "../components/segmented-switch"
@@ -60,18 +60,27 @@ export function ReadingBar({
 }: ReadingBarProps) {
   const inUseRef = useRef<HTMLButtonElement>(null)
   const focusedRef = useRef(false)
+  const menu = useMenuChoice((chosen: ComparisonView | "same") => {
+    if (chosen === "same") shown.same?.toggleAll()
+    else shown.onChooseView(chosen)
+  })
   useLayoutEffect(() => {
+    // The menu went before it had closed, and what was chosen there still counts.
+    if (full && menu.pending) {
+      menu.onOpenChangeComplete(false)
+      return
+    }
     if (focusedRef.current && document.activeElement === document.body) {
       inUseRef.current?.focus({ preventScroll: true })
     }
-  }, [full])
+  })
   return (
     <div className="@container relative">
       <div
         className={cn(
-          "flex items-center gap-y-2",
+          "flex items-center",
           // Wrapped only in text too large for one row to hold.
-          full ? "gap-x-4" : "flex-wrap gap-x-3",
+          full ? "gap-x-4" : "flex-wrap gap-x-3 gap-y-2",
         )}
       >
         <div
@@ -97,7 +106,12 @@ export function ReadingBar({
               )}
             </>
           ) : (
-            <ViewMenu {...shown} triggerRef={inUseRef} />
+            <ViewMenu
+              view={shown.view}
+              same={shown.same}
+              menu={menu}
+              triggerRef={inUseRef}
+            />
           )}
         </div>
         <ChangeSteps changes={changes} jump={jump} named={full} />
@@ -183,17 +197,14 @@ function SameWords({ allOpen }: { allOpen: boolean }) {
 /** What is chosen waits for the menu to close, as the page is laid out afresh for it. */
 function ViewMenu({
   view,
-  onChooseView,
   same,
+  menu: { choose, onOpenChangeComplete },
   triggerRef,
-}: ShownProps & { triggerRef: Ref<HTMLButtonElement> }) {
+}: Pick<ShownProps, "view" | "same"> & {
+  menu: MenuChoice<ComparisonView | "same">
+  triggerRef: Ref<HTMLButtonElement>
+}) {
   const { t } = useTranslation()
-  const { choose, onOpenChangeComplete } = useMenuChoice(
-    (chosen: ComparisonView | "same") => {
-      if (chosen === "same") same?.toggleAll()
-      else onChooseView(chosen)
-    },
-  )
   return (
     <DropdownMenu onOpenChangeComplete={onOpenChangeComplete}>
       <DropdownMenuTrigger
@@ -201,7 +212,7 @@ function ViewMenu({
         aria-label={t("roadmaps.comparison.view.menuInUse", {
           view: t(`roadmaps.comparison.view.${view}`),
         })}
-        // Small enough to leave the count one line at 320px, and as tall as the steps.
+        // Small enough to leave "1 of 5" on one line at 320px, and as tall as the steps.
         render={
           <Button variant="secondary" size="sm" wrap className="self-stretch" />
         }

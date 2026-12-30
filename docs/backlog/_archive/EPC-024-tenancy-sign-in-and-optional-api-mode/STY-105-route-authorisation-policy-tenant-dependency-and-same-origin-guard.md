@@ -248,6 +248,10 @@ session_id)` or raising `401 auth.unauthenticated` (default stub raises `401` in
   `tenant_member`, `tenant_permission(...)` and a tenant write route), failing immediately
   if any newly added route lacks an entry in the suite's call-spec table (or allow-listed
   OIDC callback exemption for S4).
+- **D16** (owner, 2026-12-30, STY-295 D1): when STY-295 ships, retire
+  D4's exception for activity updates on authenticated reads. Even a
+  same-origin `GET /api/v1/me` must leave the session deadlines unchanged.
+  Keep the existing protections against cross-site requests and domain writes.
 
 ## Out of scope
 

@@ -2,11 +2,11 @@
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling); supersedes
   ADR-003 for the API data source (ADR-003 stands for Sheets until switch-over)
-- Date: 2026-11-21 (last amended 2026-12-23, STY-104 / STY-259)
+- Date: 2026-11-21 (last amended 2026-12-30, STY-295)
 
 ## Binding rules
 
-_Synced through: STY-104 / STY-259 amendments; sections below are authoritative on conflict._
+_Synced through: STY-295 amendments; sections below are authoritative on conflict._
 
 - **OIDC client**: Confidential client (PKCE `S256`, `state`, `nonce`, top-level
   `response_mode=query`, `openid email profile`), no stored tokens; fixed issuer
@@ -42,9 +42,13 @@ _Synced through: STY-104 / STY-259 amendments; sections below are authoritative 
   absolute) use `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, no-expiry
   cookies; only local plain-HTTP loopback off Cloud Run drops `__Host-`/`Secure`
   (`Settings.cookie_secure`; port-scoped locally). Requests re-read session/person
-  (refusing disabled); mutations check asserted person; sign-out revokes app session
-  only (no `Clear-Site-Data`/provider sign-out). Editor holds no token, warns pre-idle,
-  re-signs in new tab (same person keeps forms); switcher awaits `EPC-030`.
+  (refusing disabled). Mutations check asserted person. Sign-out revokes app session
+  only (no `Clear-Site-Data`/provider sign-out). Editor holds no token. Requests count
+  until STY-295 requires deliberate interaction across tabs and person-bound
+  automatic reads. Warn two minutes before either limit. Expiry preserves local
+  work. Sign-out or disablement hides it. Reauthenticate in a new tab.
+  Restore same-person forms only. Reconfirm shared, public or access changes.
+  Switcher awaits `EPC-030`.
 - **Mock provider**: One OIDC path, excluded from prod; refused on Cloud Run except
   `ROADMAPS_ENV=dev` (no Google/Entra, literal loopback mock/DB URLs, `dev`-only image;
   `pre-prod`/`prod` refuse `dev`/mock/sidecars). Binds `127.0.0.1` locally except
@@ -653,6 +657,43 @@ updated_at)` on `memberships` (`UPDATE` `USING (ended_at IS NULL) WITH CHECK (tr
   A command that changes someone refuses unless exactly one person matches, and matches
   again once it holds their `people` row, since a sign-in may have changed the email. This
   only finds a person: no identity is linked, and no access granted, by email.
+
+### STY-295 amendments
+
+From the owner's EPC-033 R1 Q2 and STY-295 R1 Q1–Q6 and R2 Q1–Q3
+(2026-12-30, STY-295 D1, D3–D8, D11–D13). These rules replace request-based
+activity and refine expiry and sign-out in _Sessions_ and _The editor_.
+The server still enforces both limits and checks access on every request.
+The current implementation counts requests until STY-295 ships.
+
+- **Idle time follows deliberate interaction.** Typing, navigating, clicking,
+  touching or scrolling in the editor counts even without a data request.
+  Ordinary requests, including automatic checks, retries, private sync and
+  follow-up reads, cannot extend a session by themselves. Neither pointer
+  movement nor returning to a tab counts. Bind automatic reads to the
+  expected person even if the shared sign-in changes after an identity check.
+- **One sign-in shares one deadline across tabs.** Two minutes before idle
+  expiry, every visible editor shows the modal above its open work.
+  Dismissing it alone grants no time. **Stay signed in** can extend only to
+  the 10-hour limit. When that limit is next, the two-minute warning offers
+  **Sign in again** without taking focus.
+- **Expiry retains the existing local view and editing rules.** Hide Account
+  details and restricted member information. Confirmed idle expiry prompts
+  once per open tab with **Sign in again** or **Not now**. After dismissal,
+  keep a visible notice. At the 10-hour limit while typing or offline past
+  the deadline, show the notice without taking focus. Check on reconnect.
+  Defer the prompt until return or an action needing sign-in, and only
+  after confirming expiry.
+- **Sign-out and disablement hide the workspace on discovery.** This
+  includes signing out in another tab and **Sign out everywhere** on
+  another device. Until an offline device reconnects it may still show
+  loaded work. Keep recoverable unsynced work hidden in its original tab's
+  memory only for the same person with continued access. A change of person
+  discards held work unsent. Existing access-loss disposal rules still apply.
+- **Signing back in never submits a waiting shared, public or access
+  change.** Recheck the target and permissions and require fresh submission.
+  Safe reads and eligible private sync can resume. STY-295 S1–S13 cover the
+  API and editor behaviour, including expiry and changes of person across tabs.
 
 ## Consequences
 

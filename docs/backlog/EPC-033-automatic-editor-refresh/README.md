@@ -71,8 +71,8 @@ public version. Separate review shows the actual result before publication.
 
 Use the existing ports, authenticated client, generated API contract and scoped
 caches. Stop obsolete reads and ignore late results after a person, organisation
-or session change. Respect access loss immediately. Apply STY-295 D1’s interaction rule
-across screens. Amend ADR-018 before rollout.
+or session change. Respect access loss immediately. Apply ADR-018’s STY-295 amendment
+across screens, including when a session resumes.
 
 ### Freshness and interruptions
 

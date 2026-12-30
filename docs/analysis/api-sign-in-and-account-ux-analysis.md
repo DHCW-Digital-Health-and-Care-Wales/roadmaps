@@ -75,11 +75,19 @@ and prototype rounds remain below._
   one-line role summary, `Sign-in methods` showing per-identity email with room for future
   Entra linking, `Sessions` with `"Sign out everywhere"` confirmation) inside the full
   authenticated shell (header-only shell for zero-membership `/account`).
-- **Session expiry (`4A`)**: 2-minute idle warning (`Stay signed in`), 2-minute
-  pre-absolute-limit warning (`Sign in again (opens in a new tab)`), post-expiry / `401`
-  new-tab re-sign-in preserving open edits, and destructive red notice on different-person
-  edit discard.
-- **Decisions live in**: `STY-106`, `STY-108`, `STY-109` and `STY-113` (`Members` slot).
+- **Session expiry (`4A`, refined by STY-295 D3–D8 and D11–D13)**. Two minutes before
+  idle expiry, show **Stay signed in** in a modal above all work in each
+  visible editor. Two minutes before the 10-hour limit, offer **Sign in
+  again** without taking focus. Confirmed idle expiry offers **Sign in
+  again** or **Not now** once per tab. Keep the notice visible after
+  dismissal. At the 10-hour limit while typing or offline past the deadline,
+  defer the modal until return or a protected action and confirmed expiry.
+  New-tab sign-in preserves work for the same authorised person. Sign-out
+  elsewhere or account disablement hides the workspace on discovery.
+  A different person triggers a destructive red notice if edits were
+  discarded. See [Outcome](#outcome).
+- **Decisions** are in `STY-106`, `STY-108`, `STY-109`, `STY-113` (`Members`
+  slot) and `STY-295` (session warnings and recovery).
 
 ## Readers and where they are
 
@@ -337,6 +345,21 @@ journeys:
 | 1, 2, 3, 4, 5, 6, 9, 10 | Settled in [STY-108](../backlog/_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-108-ux-prototypes-for-sign-in-account-invitation-acceptance-and-members-management.md) D11, [STY-109](../backlog/_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md) D6, and [STY-113](../backlog/_archive/EPC-025-tenant-members-and-invitations/STY-113-editor-members-and-invitations-management.md) D3 (`Members` slot placement)        |
 | 7, 8                    | Settled in [STY-109](../backlog/_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md#decisions) (`D10`, `D11`)                                                                                                                                                                                                                                                                                                                            |
 | 11                      | `STY-106`'s contract items (five refusal codes, `prompt=select_account`, `/me` `lastSignInAt`) settled in [STY-106](../backlog/_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-106-oidc-sign-in-server-side-sessions-local-mock-provider-and-me.md#decisions) (`D9`, `D10`, `D13`); remaining UI/routing/copy items settled in [STY-109](../backlog/_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md#decisions) (`D9–D20`) |
+
+On 30 December 2026 the owner refined Journey 4 in STY-295 R1 Q1–Q6
+(D3–D8, ADR-018). The earlier prototype shows a modal at both limits.
+The 10-hour warning now calls for a persistent countdown without a focus
+change. Local work remains available on expiry. Explicit sign-out in another
+tab hides unsynced work until the same person signs back in with access.
+A waiting shared, public or access change needs a fresh submission.
+
+STY-295 R2 Q1–Q3 (D11–D13) settle what follows the countdown. An open
+idle warning becomes the expiry dialog in place. On return after timeout,
+check the session before announcing expiry. **Not now** leaves a visible
+notice and the existing local editing options. Neither the 10-hour limit
+mid-edit nor an inconclusive offline check interrupts typing. The editor
+hides work when it learns of remote sign-out or account disablement, even
+if an expiry notice was dismissed.
 
 Items under _Not yet drawn_ (dark theme verification, `/auth/callback` spinner,
 `person_disabled` refusal, URL-tenant-removed discard notice, zero-membership `/account`,

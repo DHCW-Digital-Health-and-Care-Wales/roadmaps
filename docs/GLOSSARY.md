@@ -492,11 +492,16 @@ _Avoid_: Log out, sign out
 In Sheets mode, the period during which the app holds a valid access token; it ends by
 disconnecting or by expiring. In API mode, the server-side session the API keeps after a
 person signs in, held by a cookie page scripts cannot read; it ends on signing out, after
-60 minutes without a request or 10 hours after sign-in (ADR-018).
+60 minutes idle or 10 hours after sign-in. STY-295 changes the measure of activity
+from API requests to deliberate interaction across tabs sharing that sign-in (ADR-018).
 
 **Expired session**:
-A session whose access token has lapsed or was rejected by the data source; the user
-reconnects to continue.
+In Sheets mode, a session whose access token has lapsed or been rejected by the
+data source. Reconnect to continue. In API mode, a session that has reached its
+idle or absolute limit. The same person signs in again in a new tab to resume
+server actions.
+STY-295 keeps the local view on expiry and hides it on learning of sign-out
+elsewhere or account disablement.
 _Avoid_: Logged out, timed out
 
 **Reconnect**:
@@ -508,8 +513,10 @@ screen. The roadmaps on screen stay; a renewal that fails leaves the session to 
 _Avoid_: Refresh (the app holds no refresh token), extend
 
 **Session warning**:
-The dialog two minutes before a session ends, counting down and offering to renew the
-session or disconnect.
+The countdown two minutes before a session ends. Sheets offers to renew or disconnect.
+In API mode, the idle warning offers **Stay signed in** or **Sign out**. At the 10-hour
+limit only a new sign-in can give more time. STY-295 keeps the idle warning modal
+and shows the 10-hour warning without taking focus.
 _Avoid_: Timeout, logout warning
 
 **Access token**:
@@ -542,7 +549,7 @@ is to ask its owner for access. In API mode, the signed-in person's role in the 
 does not hold the permission the action needs, or, without `roadmaps:edit-any`, an edit is
 to a roadmap they hold no assignment for (`authz.forbidden`, ADR-019); a tenant they are
 not a member of answers as not found.
-_Avoid_: Unauthorised (which means an expired session)
+_Avoid_: Unauthorised (a missing or invalid session)
 
 ### Languages
 

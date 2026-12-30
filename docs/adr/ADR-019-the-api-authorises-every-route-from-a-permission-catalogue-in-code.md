@@ -1,11 +1,11 @@
 # ADR-019: The API authorises every route by a declared policy, from a permission catalogue in code and three shipped roles
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-23, STY-260 / STY-270)
+- Date: 2026-11-21 (last amended 2026-12-30, STY-309)
 
 ## Binding rules
 
-_Synced through: STY-260 / STY-270 amendments (2026-12-23); sections below are authoritative on conflict._
+_Synced through: STY-309 amendments (2026-12-30); sections below are authoritative on conflict._
 
 - **Catalogue and shipped roles**: typed `Permission` enum (`check_permissions.py` forbids
   literals outside `authz/permissions.py`); checks test permissions, never role names. Three
@@ -40,25 +40,29 @@ _Synced through: STY-260 / STY-270 amendments (2026-12-23); sections below are a
 - **Access hygiene**: removing or demoting the last admin fails under lock (platform job
   replaces a lost sole admin); six-monthly reviews show last sign-in and log `'access'`
   confirmations.
-- **Platform operators (_STY-102_, _STY-104 / STY-259_, _STY-260 / STY-270_)**: `create-tenant`,
-  `invite-admin`, `revoke-invitation`, `lookup-person`, `disable-person`,
+- **Platform operators (_STY-102_, _STY-104 / STY-259_, _STY-260 / STY-270_, _STY-309_)**:
+  `create-tenant`, `invite-admin`, `revoke-invitation`, `lookup-person`, `disable-person`,
   `enable-person`, `remove-identity` and redaction escalations are single-command
   IAM-gated Cloud Run jobs (no web UI, impersonation or tenant-content access) with a
   dedicated SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures.
   Hosted jobs run isolated (`python -I` in immutable `command`, `args` unset, refusing
   unless `sys.flags.isolated == 1`), refuse `ROADMAPS_*` env vars, allow-list exact Cloud
-  Run runtime vars (`HOME=/nonexistent`) plus baked image vars, write `'access'` change
-  sets on tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
-  `disable-person`), mount Terraform-managed pinned-version `/run/roadmaps/platform.json`
-  (never `latest`; zero standing runtime/operator write rights), read `CLOUD_RUN_EXECUTION`
-  strictly (no CLI flag), deliver Admin links and `lookup-person` metadata via same-project
-  `europe-west2` `platform-operator-output` (`execution_id`, `command`, write-only adder
-  IAM, never `stdout`/`stderr`, tested), omit emails from `platform_audit_log.details`,
-  join execution IDs to Cloud Audit Logs in dedicated restricted `audit-logs` (2-year
-  locked in `STY-267`), and use `run_platform_job.py` (no auto-opening unrelated versions;
-  output-only leftover warnings). No DB gate blocks `invite-admin`; JIT/two-person IAM,
-  audit logs and `EPC-023` alerts (`platform_audit_log`, job changes) bound abuse.
-  `pre-prod` resets end before `dhcw` (`STY-269`).
+  Run vars (`HOME=/nonexistent`) plus baked image vars, write `'access'` change sets on
+  tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
+  `disable-person`), mount Terraform-pinned `/run/roadmaps/platform.json` (never `latest`;
+  zero standing write rights), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver
+  Admin links and `lookup-person` metadata via same-project `europe-west2`
+  `platform-operator-output` (`execution_id`, `command`, write-only adder IAM, never
+  `stdout`/`stderr`), omit emails from `platform_audit_log.details`, join execution IDs to
+  Cloud Audit Logs in restricted `audit-logs` (2-year locked, `STY-267`), and use
+  `run_platform_job.py` (no auto-opening unrelated versions; output-only leftover
+  warnings). `infra/bootstrap-env/` owns split `roadmapsPlatformJobRunner`,
+  `roadmapsExecutionReader`, `pre-prod`-only `roadmapsPreProdDatabaseReset`, and `_Default`
+  (`global`) `platform-job-stdout` (empty authoritative `roles/logging.viewAccessor`,
+  queried by `run_platform_job.py` instead of project-level `logging.logEntries.list`). No
+  DB gate blocks `invite-admin`; JIT/two-person IAM, audit logs and `EPC-023` alerts
+  (`platform_audit_log`, job changes) bound abuse; `pre-prod` resets end before `dhcw`
+  (`STY-269`).
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
   `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty
@@ -458,6 +462,41 @@ rest stands.
   recovery version after metadata-only listing) — never automatically opening unrelated
   `ENABLED` versions — and restricts before/after metadata-only leftover warnings to the
   three output-producing commands so audit-only operators need zero Secret Manager IAM.
+
+### STY-309 amendments (2026-12-30)
+
+From the owner's `STY-261` grilling (`STY-309` D1–D3, 2026-12-30, with Opus). Where these
+bullets refine _Platform operators_ and _STY-260 / STY-270 amendments_, they hold; the rest
+stands.
+
+- **Split bootstrap-owned operator custom roles (`STY-309` D2)**: `infra/bootstrap-env/`
+  declares `roadmapsPlatformJobRunner` (`run.jobs.get`, `run.jobs.run`,
+  `run.jobs.runWithOverrides` alone — zero `run.jobs.update`, `run.executions.delete`,
+  `logging.*` or `secretmanager.*`) and `roadmapsExecutionReader` (`run.executions.get`,
+  `run.executions.list` alone) in both `pre-prod` and `prod`, keeping these three new
+  operator custom roles in the bootstrap trust boundary ahead of `STY-268` PAM entitlements
+  (`roadmapsPlatformOutputReader` remains in `infra/modules/platform-operator/secrets.tf`
+  until `STY-268` S1 moves it into `infra/bootstrap-env/`). Splitting
+  execution reading from job starting lets execution polling fall back to project level
+  without widening `run.jobs.run` to `api-migrate`, and lets `pre-prod` clean-empty
+  baseline resets reuse `roadmapsExecutionReader` alongside per-job `roles/run.invoker` on
+  `api-migrate` alone and the `pre-prod`-only `roadmapsPreProdDatabaseReset` custom role
+  (`cloudsql.instances.restoreBackup`, `cloudsql.instances.get`, `cloudsql.backupRuns.get`,
+  `cloudsql.backupRuns.list`; never declared in `prod`). Enforced by mocked Terraform tests
+  in `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl`.
+- **Scoped `_Default` `platform-job-stdout` custom log view (`STY-309` D3)**: operators no
+  longer take project-level `logging.logEntries.list` to read a platform job's outcome.
+  `infra/bootstrap-env/logs.tf` declares a `google_logging_log_view` (`platform-job-stdout`)
+  on GCP's built-in `_Default` bucket (`location = "global"`) with a flat, unnested
+  anchored RE2 filter matching `log_id("run.googleapis.com/stdout")` for the seven platform
+  operator jobs alone (never `api-migrate`, scheduled purge jobs, `stderr`, API logs,
+  `request-logs`, `audit-logs` or `_Required` including `system_event` copies of `RunJob`),
+  paired with an empty authoritative `roles/logging.viewAccessor` binding so no
+  unconditional standing reader persists while conditional time-bound grants stay intact.
+  `infra/scripts/run_platform_job.py` queries `--bucket=_Default --location=global
+--view=platform-job-stdout`, and both Terraform and Python tests enforce seven-job
+  lockstep across `logs.tf`, `infra/modules/platform-operator/jobs.tf` and
+  `run_platform_job.py`.
 
 ## Consequences
 

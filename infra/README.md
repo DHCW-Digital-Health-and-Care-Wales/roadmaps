@@ -19,10 +19,13 @@ Operators apply four stacks by hand:
   update a project.
 - [Non-`dev` bootstrap](bootstrap-env/) sets up `pre-prod`, and later `prod`: APIs,
   state and config buckets, runtime, scheduler and unread-output clean-up service
-  accounts, the `roadmapsPlatformOutputCleaner` custom role, Data Access audit
-  configurations, the restricted `audit-logs` (two-step 730-day lock with project lien)
-  and `request-logs` (30-day unlocked) buckets, sinks and `_Default` exclusions, and a
-  repository for images promoted by digest.
+  accounts, custom IAM roles (`roadmapsPlatformOutputCleaner`,
+  `roadmapsPlatformJobRunner`, `roadmapsExecutionReader`, and `pre-prod`-only
+  `roadmapsPreProdDatabaseReset`), Data Access audit configurations, the restricted
+  `audit-logs` (two-step 730-day lock with project lien) and `request-logs` (30-day
+  unlocked) buckets, sinks and `_Default` exclusions, the scoped `_Default`
+  `platform-job-stdout` custom log view (with an empty authoritative
+  `roles/logging.viewAccessor` binding), and a repository for images promoted by digest.
 - [`pre-prod`](envs/pre-prod/) holds its network, private database, services, migration job,
   secrets, [edge](modules/edge/) (the load balancer, rate limits and cache),
   [platform operator jobs](modules/platform-operator/) (which create tenants and act on

@@ -31,6 +31,9 @@ need beyond it.
   success events, options, refusal events, output fields and the two that hand a link over
   before they commit. A change to any of these in `apps/api/src/roadmaps_api/platform/` or
   `infra/modules/platform-operator/` changes its `JOBS`, `NAMED_SETTINGS`, `REFUSALS` or
-  `DELIVERS_BEFORE_COMMIT` with it.
+  `DELIVERS_BEFORE_COMMIT` with it — and adding or renaming a job also changes
+  `platform_jobs` in `infra/bootstrap-env/logs.tf`. Apply `infra/bootstrap-env/` before
+  running any newly added platform job, or `platform-job-stdout` will hide its `stdout`
+  from the wrapper.
 - **Cloud Run checks a template without changing the service**: a v2 `services.patch`
   with `validateOnly=true` answers as an update would, where a `terraform plan` cannot.

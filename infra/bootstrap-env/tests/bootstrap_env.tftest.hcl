@@ -42,6 +42,40 @@ run "pre_prod_identities_apis_and_custom_cleanup_role" {
     error_message = "The clean-up custom role holds list/get/destroy alone — never access or add (STY-267 S2, S4)."
   }
   assert {
+    condition = (
+      google_project_iam_custom_role.platform_job_runner.role_id == "roadmapsPlatformJobRunner"
+      && toset(google_project_iam_custom_role.platform_job_runner.permissions) == toset([
+        "run.jobs.get",
+        "run.jobs.run",
+        "run.jobs.runWithOverrides",
+      ])
+    )
+    error_message = "roadmapsPlatformJobRunner holds run.jobs.get/run/runWithOverrides alone — zero update, execution delete, logging or Secret Manager rights (STY-309 S1)."
+  }
+  assert {
+    condition = (
+      google_project_iam_custom_role.execution_reader.role_id == "roadmapsExecutionReader"
+      && toset(google_project_iam_custom_role.execution_reader.permissions) == toset([
+        "run.executions.get",
+        "run.executions.list",
+      ])
+    )
+    error_message = "roadmapsExecutionReader holds run.executions.get/list alone (STY-309 S1)."
+  }
+  assert {
+    condition = (
+      length(google_project_iam_custom_role.pre_prod_database_reset) == 1
+      && google_project_iam_custom_role.pre_prod_database_reset[0].role_id == "roadmapsPreProdDatabaseReset"
+      && toset(google_project_iam_custom_role.pre_prod_database_reset[0].permissions) == toset([
+        "cloudsql.backupRuns.get",
+        "cloudsql.backupRuns.list",
+        "cloudsql.instances.get",
+        "cloudsql.instances.restoreBackup",
+      ])
+    )
+    error_message = "roadmapsPreProdDatabaseReset is declared in pre-prod with the four Cloud SQL restore/poll permissions alone (STY-309 S1)."
+  }
+  assert {
     condition     = length(module.images.writers) == 0 && length(module.images.readers) == 0
     error_message = "No one holds a standing grant on the promoted images (STY-255 S2)."
   }
@@ -119,6 +153,30 @@ run "audit_and_request_logs_filters_and_stage_one_defaults" {
     )
     error_message = "request-logs stays 30 days unlocked, excluding both request streams from _Default, with zero standing readers (STY-267 S3, S4)."
   }
+  assert {
+    condition = (
+      google_logging_log_view.platform_job_stdout.parent == "projects/example-project"
+      && google_logging_log_view.platform_job_stdout.location == "global"
+      && google_logging_log_view.platform_job_stdout.bucket == "_Default"
+      && google_logging_log_view.platform_job_stdout.name == "platform-job-stdout"
+      && google_logging_log_view.platform_job_stdout.filter == "log_id(\"run.googleapis.com/stdout\") AND resource.type=\"cloud_run_job\" AND resource.labels.location=\"europe-west2\" AND resource.labels.job_name=~\"^roadmaps-(create-tenant|invite-admin|revoke-invitation|lookup-person|disable-person|enable-person|remove-identity)$\""
+      && google_logging_log_view_iam_binding.platform_job_stdout_readers.role == "roles/logging.viewAccessor"
+      && length(google_logging_log_view_iam_binding.platform_job_stdout_readers.members) == 0
+    )
+    error_message = "platform-job-stdout lives on _Default (global) with the exact flat unnested anchored filter for the seven platform jobs' stdout alone and an empty authoritative roles/logging.viewAccessor binding (STY-309 S2)."
+  }
+  assert {
+    condition = (
+      toset([
+        for suffix in split("|", regex("resource\\.labels\\.job_name=~\"\\^roadmaps-\\(([a-z|-]+)\\)\\$\"", google_logging_log_view.platform_job_stdout.filter)[0]) :
+        "roadmaps-${suffix}"
+        ]) == toset(flatten(
+        regexall("\"(roadmaps-[a-z-]+)\"", file("${path.module}/../modules/platform-operator/jobs.tf"))
+      ))
+      && length(local.platform_jobs) == 7
+    )
+    error_message = "The seven job names in platform-job-stdout's filter stay in lockstep with infra/modules/platform-operator/jobs.tf (STY-309 S2)."
+  }
 }
 
 run "stage_two_locks_audit_logs_at_730_days_with_project_lien" {
@@ -166,6 +224,15 @@ run "prod_reuses_the_stack_under_its_own_names" {
   assert {
     condition     = output.buckets["prod-state"] == "example-project-prod-state" && alltrue([for sa in google_service_account.this : startswith(sa.account_id, "prod-")])
     error_message = "prod's state bucket and accounts are named for prod."
+  }
+  assert {
+    condition = (
+      google_project_iam_custom_role.platform_job_runner.role_id == "roadmapsPlatformJobRunner"
+      && google_project_iam_custom_role.execution_reader.role_id == "roadmapsExecutionReader"
+      && google_logging_log_view.platform_job_stdout.name == "platform-job-stdout"
+      && length(google_project_iam_custom_role.pre_prod_database_reset) == 0
+    )
+    error_message = "prod declares the split operator roles and platform-job-stdout view, and plans zero roadmapsPreProdDatabaseReset role (STY-309 S1, S2)."
   }
 }
 

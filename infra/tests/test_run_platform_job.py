@@ -9,12 +9,14 @@ import contextlib
 import io
 import json
 import os
+import re
 import signal
 import tempfile
 import unittest
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, TextIO
 
 import support  # noqa: F401 # puts the scripts on the path
@@ -26,6 +28,9 @@ from run_platform_job import (
     EXIT_REFUSED,
     EXIT_UNKNOWN,
     JOBS,
+    LOG_BUCKET,
+    LOG_LOCATION,
+    LOG_VIEW,
     Cloud,
     GcloudError,
     Outcome,
@@ -41,6 +46,7 @@ from run_platform_job import (
     flags_file,
     leftover_warning,
     log_filter,
+    log_read_arguments,
     logged_event,
     main,
     parse,
@@ -145,6 +151,59 @@ class GivenToGcloudTest(unittest.TestCase):
                 ' OR "settings.invalid" OR "platform.failed")',
             ],
         )
+
+    def test_reads_logs_from_the_scoped_platform_job_stdout_view(self) -> None:
+        run = a_run()
+        expected = [
+            log_filter(PROJECT, REGION, run),
+            "--bucket=_Default",
+            "--location=global",
+            "--view=platform-job-stdout",
+            "--limit=20",
+        ]
+        self.assertEqual(log_read_arguments(PROJECT, REGION, run), expected)
+
+        recorded: list[tuple[str, str, tuple[str, ...]]] = []
+        issued = line("platform.invitation_issued", run, secret_version="7")
+
+        class RecordingCloud(Cloud):
+            def _gcloud(
+                self, doing: str, command: str, *arguments: str, stdin: bytes = b""
+            ) -> bytes:
+                recorded.append((doing, command, arguments))
+                return json.dumps(entries(issued)).encode()
+
+        self.assertEqual(RecordingCloud(PROJECT, REGION).event(run), issued)
+        self.assertEqual(
+            recorded,
+            [("reading the logs", "logging read", ("--format=json", *expected))],
+        )
+
+    def test_jobs_and_log_view_stay_in_lockstep_with_terraform(self) -> None:
+        infra = Path(__file__).resolve().parents[1]
+        jobs_tf = (infra / "modules" / "platform-operator" / "jobs.tf").read_text(encoding="utf-8")
+        logs_tf = (infra / "bootstrap-env" / "logs.tf").read_text(encoding="utf-8")
+
+        jobs_block = re.search(r"for_each\s*=\s*toset\(\[(.*?)\]\)", jobs_tf, re.DOTALL)
+        self.assertIsNotNone(jobs_block)
+        assert jobs_block is not None
+        tf_jobs = re.findall(r'"(roadmaps-[a-z-]+)"', jobs_block.group(1))
+        self.assertEqual(set(tf_jobs), set(JOBS))
+        self.assertEqual(len(tf_jobs), len(JOBS))
+
+        # `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` verifies the evaluated
+        # `platform_job_stdout.filter` job names stay in lockstep with `jobs.tf`; here we
+        # verify the wrapper's view coordinates match the Terraform view declaration.
+        view_block = re.search(
+            r'resource\s+"google_logging_log_view"\s+"platform_job_stdout"\s*\{(.*?)\n\}',
+            logs_tf,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(view_block)
+        assert view_block is not None
+        self.assertRegex(view_block.group(1), rf'\bbucket\s*=\s*"{re.escape(LOG_BUCKET)}"')
+        self.assertRegex(view_block.group(1), rf'\blocation\s*=\s*"{re.escape(LOG_LOCATION)}"')
+        self.assertRegex(view_block.group(1), rf'\bname\s*=\s*"{re.escape(LOG_VIEW)}"')
 
 
 class DescribedRunTest(unittest.TestCase):

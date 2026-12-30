@@ -1,17 +1,16 @@
 # STY-309: Platform operator custom IAM roles, scoped log view and reset runbook
 
-- **Status**: Proposed — split from `STY-261` grilling (2026-12-30, R1–R2, with Opus);
-  ready to deliver
+- **Status**: Done — delivered in code and docs; live `pre-prod` apply and proof run in `STY-261`
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-255](../_archive/EPC-023-hosting-and-infrastructure-security/STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
-  [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
-  [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
-  [STY-291](../_archive/EPC-023-hosting-and-infrastructure-security/STY-291-temporary-iap-toggle-for-pre-prod-load-balancer-backends.md) (hard)
-- **Binding ADRs**: ADR-015, ADR-019 §Platform operators, §STY-104 / STY-259 & §STY-260 /
-  STY-270 amendments, ADR-021
+  [STY-255](STY-255-reusable-non-dev-bootstrap-org-policy-split-and-pre-prod-registry.md) (hard),
+  [STY-260](STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
+  [STY-270](STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
+  [STY-291](STY-291-temporary-iap-toggle-for-pre-prod-load-balancer-backends.md) (hard)
+- **Binding ADRs**: ADR-015, ADR-019 §Platform operators, §STY-104 / STY-259, §STY-260 /
+  STY-270 & §STY-309 amendments, ADR-021
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
@@ -208,3 +207,44 @@ change):
   clean baseline reset (`STY-261`).
 - PAM entitlements, Resource Manager job tags and security alerts (`STY-268`).
 - Retiring temporary IAP and live Cloud CDN `200` / raw-path proofs (`STY-310`).
+
+## Delivery
+
+### Departures
+
+None. All four scenarios (S1–S4) were delivered in code and documentation with zero live
+GCP calls.
+
+### Contract for dependents
+
+- `STY-261`: `infra/bootstrap-env/` declares `roadmapsPlatformJobRunner`,
+  `roadmapsExecutionReader`, `pre-prod`-only `roadmapsPreProdDatabaseReset`, and the
+  `_Default` (`location = "global"`) `platform-job-stdout` custom log view with its empty
+  authoritative `roles/logging.viewAccessor` binding; `infra/scripts/run_platform_job.py`
+  passes `--bucket=_Default`, `--location=global` and `--view=platform-job-stdout` to
+  `gcloud logging read`; `docs/operations/google-cloud-hosting.md` carries the Cloud Run
+  v2 REST IAM policy-v3 read/write commands (`-H @"$d/header"`, `etag`), scoped log-view
+  grants, temporary IAP fragment-protection rule and `STY-261` D6 waiver, and manual
+  `pre-prod` clean-empty baseline reset procedure.
+- `STY-268` and `STY-122`: the three new operator custom roles (`roadmapsPlatformJobRunner`,
+  `roadmapsExecutionReader` and `pre-prod`-only `roadmapsPreProdDatabaseReset`) and
+  `platform-job-stdout` already sit in `infra/bootstrap-env/` across both `pre-prod` and
+  `prod` (with `roadmapsPreProdDatabaseReset` excluded from `prod`), requiring no
+  cross-stack state move for them. `roadmapsPlatformOutputReader` remains in
+  `infra/modules/platform-operator/secrets.tf` and still needs `STY-268` S1's move into
+  `infra/bootstrap-env/`.
+- `STY-310`: `_Retire temporary IAP_` in `docs/operations/google-cloud-hosting.md`
+  records the zero-real-data precondition (`STY-310` D1).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 ✅    | `infra/bootstrap-env/service-accounts.tf`, `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (`pre-prod` exact permission sets, `prod` zero `roadmapsPreProdDatabaseReset`)                                                                                  |
+| S2 ✅    | `infra/bootstrap-env/logs.tf`, `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (exact flat filter, empty authoritative `viewAccessor` binding, `jobs.tf` lockstep), `infra/tests/test_run_platform_job.py` (`JOBS` lockstep), `terraform graph` edge check |
+| S3 ✅    | `infra/scripts/run_platform_job.py` (`log_read_arguments`, `Cloud.event`), `infra/tests/test_run_platform_job.py` (`test_reads_logs_from_the_scoped_platform_job_stdout_view`)                                                                                  |
+| S4 ✅    | `docs/operations/google-cloud-hosting.md`, `docs/adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md`, `infra/README.md`, `pnpm repo:test`, `pnpm test:docs`, `pnpm format:check`                                                 |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2026-12-30 STY-309/r1-r2-startup-checks counter | delivery agent, Gemini Neon high | main 8083a6fed | schedule 3-minute startup check at each worker launch and read status once for non-reporting workers | scheduled 180s timers at R1 batch launch, R1 Codex retry launch and R2 recheck launch; checked non-reporting workers on time in all three | all running workers verified healthy with zero stall | STY-309

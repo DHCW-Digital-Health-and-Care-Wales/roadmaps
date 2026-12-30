@@ -89,9 +89,14 @@ have no fixed shape, so search for the ones you know too.
 | `$APEX`           | The current zone's fully qualified `dns_name`                                                       |
 | `$CHILD_APEX`     | The verified `pre-prod` apex for the referral check on `prod`                                       |
 | `$NS`             | One of the current zone's four assigned nameservers                                                 |
-| `$JOB`            | A platform operator job's name                                                                      |
+| `$JOB`            | A Cloud Run job's name (one of the seven platform operator jobs, or `api-migrate`)                  |
 | `$EXECUTION`      | One run of a job, by the name Cloud Run gave it                                                     |
 | `$VERSION`        | The number of one version of a secret                                                               |
+| `$BACKUP_ID`      | The ID of a Cloud SQL backup                                                                        |
+| `$ROLE`           | An IAM role name (`roles/…` or `projects/$PROJECT_ID/roles/…`)                                      |
+| `$MEMBER`         | An IAM principal (`user:…` or `group:…`)                                                            |
+| `$TITLE`          | A short title for a time-bound IAM condition                                                        |
+| `$EXPIRY`         | An RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) at most two hours ahead                          |
 | `$OPERATOR`       | The email address of the operator whose session is reviewed                                         |
 | `$OTHER_PROJECT`  | Another project's ID, in the same command                                                           |
 | `$FOLDER_ID`      | The number of a folder above a project                                                              |
@@ -622,10 +627,14 @@ here.
 
 [`infra/bootstrap-env/`](../../infra/bootstrap-env/) sets up each project that is not
 `dev`: its APIs (including Cloud Scheduler), state and config buckets, image repository,
-runtime, scheduler and unread-output clean-up service accounts, the
-`roadmapsPlatformOutputCleaner` custom role, the Data Access audit configurations, and the
-restricted `audit-logs` and `request-logs` buckets, sinks, `_Default` exclusions and view
-bindings (plus the project deletion lien once `lock_audit_logs = true`). It makes no IAP,
+runtime, scheduler and unread-output clean-up service accounts, the custom IAM roles
+(`roadmapsPlatformOutputCleaner`, `roadmapsPlatformJobRunner`, `roadmapsExecutionReader`
+and, in `pre-prod` alone, `roadmapsPreProdDatabaseReset`), the Data Access audit
+configurations, the restricted `audit-logs` and `request-logs` buckets, sinks, `_Default`
+exclusions and view bindings (plus the project deletion lien once
+`lock_audit_logs = true`), and the scoped `platform-job-stdout` custom log view on
+`_Default` (`location = "global"`) with its empty authoritative
+`roles/logging.viewAccessor` binding. It makes no IAP,
 GitHub connection, build trigger or service account key, and grants no one standing access
 beyond any `audit_log_readers` or `request_log_readers` named in `bootstrap.tfvars.json`.
 An operator applies it, never a pipeline, on a host and from an account that no agent
@@ -697,12 +706,13 @@ governance record. Only that the check was done, and when, may be public.
    stays in the same bucket under its own prefix, `dns`.
 2. **Grant the operator**, after the policy check's baseline and each expiring within two
    hours, `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin`,
-   `roles/iam.serviceAccountAdmin`, `roles/iam.roleAdmin`, `roles/artifactregistry.admin`
-   and `roles/logging.admin`. The audit configuration also needs
-   `roles/resourcemanager.projectIamAdmin`; grant it the same way if the operator does not
-   already hold it. When flipping `lock_audit_logs = true` to create the project deletion
-   lien, also grant `roles/resourcemanager.lienModifier` with the same expiry. Never grant
-   `roles/owner`.
+   `roles/iam.serviceAccountAdmin`, `roles/iam.roleAdmin` (for the bootstrap custom roles),
+   `roles/artifactregistry.admin` and `roles/logging.admin` (for `audit-logs`,
+   `request-logs`, `platform-job-stdout` and their view bindings). The audit configuration
+   also needs `roles/resourcemanager.projectIamAdmin`; grant it the same way if the
+   operator does not already hold it. When flipping `lock_audit_logs = true` to create the
+   project deletion lien, also grant `roles/resourcemanager.lienModifier` with the same
+   expiry. Never grant `roles/owner`.
 3. **Review and apply one saved plan.** Sign in with `gcloud auth login` and
    `gcloud auth application-default login`. Write `bootstrap.tfvars.json` with `project_id`
    and `environment` (`$ENV`). In a Bash session at the checkout's root:
@@ -738,10 +748,17 @@ governance record. Only that the check was done, and when, may be public.
    Before typing `apply`, check that every name carries this project's ID and `$ENV`. A
    first plan creates the APIs, `$PROJECT_ID-$ENV-state`, `$PROJECT_ID-config`, five
    service accounts (`editor-runtime`, `public-runtime`, `migrate`, `scheduler`,
-   `output-cleanup`), the `roadmapsPlatformOutputCleaner` custom role, one image
-   repository, five Data Access audit configurations, and the `audit-logs` (unlocked,
-   30 days while `lock_audit_logs = false`) and `request-logs` (unlocked, 30 days)
-   buckets, sinks, `_Default` exclusions and `_AllLogs` view bindings. It updates
+   `output-cleanup`), the custom IAM roles (`roadmapsPlatformOutputCleaner`,
+   `roadmapsPlatformJobRunner`, `roadmapsExecutionReader` and, in `pre-prod` alone — never
+   `prod` — `roadmapsPreProdDatabaseReset`), one image repository, five Data Access audit
+   configurations, the `audit-logs` (unlocked, 30 days while `lock_audit_logs = false`)
+   and `request-logs` (unlocked, 30 days) buckets, sinks, `_Default` exclusions and
+   `_AllLogs` view bindings, and the `platform-job-stdout` custom log view on `_Default`
+   (`location = "global"`) with its empty authoritative `roles/logging.viewAccessor`
+   binding (`members = []`). Admit that empty authoritative `roles/logging.viewAccessor`
+   binding on `platform-job-stdout` (and on `audit-logs`/`request-logs` `_AllLogs` when
+   their reader lists are empty): it removes any unconditional standing reader while
+   leaving conditional time-bound operator grants intact. It updates
    `$PROJECT_ID-bootstrap-state` in place at most. Refuse a deletion, a replacement, any
    unexpected IAM member or binding, a key or anything else. The import changes
    Terraform's state alone, so stopping here leaves the project as it was.
@@ -833,7 +850,12 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
    Review and apply `infra/bootstrap-env/`'s saved plan. Confirm zero deletions or
    replacements — expect only:
    - creation of `cloudscheduler.googleapis.com`, the `scheduler` and `output-cleanup`
-     service accounts and the `roadmapsPlatformOutputCleaner` custom role;
+     service accounts, and the custom roles (`roadmapsPlatformOutputCleaner`,
+     `roadmapsPlatformJobRunner`, `roadmapsExecutionReader` and, in `pre-prod` alone,
+     `roadmapsPreProdDatabaseReset`);
+   - creation of the `platform-job-stdout` custom log view on `_Default`
+     (`location = "global"`) and its empty authoritative `roles/logging.viewAccessor`
+     binding (`members = []`, admitted in plan review);
    - an in-place `description` update on `google_logging_project_bucket_config.audit`
      (remaining unlocked at 30 days);
    - an in-place widened filter on `google_logging_project_sink.audit`;
@@ -1284,6 +1306,175 @@ Data API reads it only from a regional secret:
    shows only `allow-cloud-sql`, `deny-egress` and, after stage 5,
    `allow-secret-manager-vip`, and that no one holds `roles/iap.tunnelResourceAccessor`.
 
+### Reset `pre-prod` to the clean-empty baseline
+
+**`pre-prod` only — never `prod`.** `infra/bootstrap-env/` declares
+`roadmapsPreProdDatabaseReset` only when `environment = "pre-prod"`. Resets are permitted
+only before `dhcw` is created (`ADR-019` _STY-269 amendments_): once testing on
+`STY-269`'s temporary test tenant ends, one final reset removes that tenant and its rows,
+and both the baseline backup and `roadmapsPreProdDatabaseReset` are retired before
+`STY-122` creates `dhcw`.
+
+Run every command below by hand in an interactive shell. **Never** pass `--quiet` to
+`gcloud sql backups restore`, and **never** wrap a reset in a reusable script taking
+`--project`.
+
+1. **Pre-reset checks** (before granting any reset role):
+   - Confirm `$PROJECT_ID` is `pre-prod` and that the active operator holds **zero**
+     Cloud SQL grants on `prod` (confirming against `prod`'s project IAM policy before
+     starting, or with an operator account that holds no `prod` Cloud SQL access).
+   - If `pre-prod` holds real tester data (`STY-269`), confirm that testing has ended,
+     **no security incident is open** (`STY-267` D5, `STY-269` D5 — never erase database
+     evidence or PITR logs during an open incident), and `STY-267`'s 730-day locked
+     `audit-logs` copy holds the test period's events first.
+   - Confirm zero `ENABLED` versions remain in `platform-operator-output` (during the
+     preceding proof's clean-up or with time-bound `roles/secretmanager.viewer`) and that
+     all required pre-reset audit-join evidence is recorded privately:
+
+     ```sh
+     gcloud secrets versions list platform-operator-output --project="$PROJECT_ID" \
+       --filter='state=ENABLED' --format='table(name.basename(),createTime)'
+     ```
+
+   - Look up the clean-empty baseline `$BACKUP_ID` in DHCW's private governance record.
+2. **Take a separate time-bound reset window** (expiring within two hours), granting only:
+   - `projects/$PROJECT_ID/roles/roadmapsPreProdDatabaseReset` on `$PROJECT_ID`
+     (`cloudsql.instances.restoreBackup`, `cloudsql.instances.get`,
+     `cloudsql.backupRuns.get` and `cloudsql.backupRuns.list` alone — zero `run.jobs.*`,
+     zero `cloudsql.users.*`, zero Data API / `cloudsql.instances.update`, zero
+     `cloudsql.instances.delete` and zero `secretmanager.*`);
+   - `roles/run.invoker` on `api-migrate` alone (via
+     [Cloud Run's v2 REST API at IAM policy version 3](#apply-the-platform-operator-jobs),
+     never project-level `run.jobs.run`);
+   - `projects/$PROJECT_ID/roles/roadmapsExecutionReader` (`run.executions.get` and
+     `run.executions.list` alone), tried on `api-migrate` first (or granted read-only at
+     project level if per-job binding does not cover execution polling for `--wait`).
+3. **Confirm the baseline backup and restore manually.** Confirm `$BACKUP_ID` is
+   `SUCCESSFUL` in `europe-west2`:
+
+   ```sh
+   gcloud sql backups list --instance=roadmaps --project="$PROJECT_ID" \
+     --format='table(id,type,status,location,windowStartTime,endTime)'
+   ```
+
+   > [!WARNING]
+   > **Same-instance restore overwrites Cloud SQL point-in-time recovery (PITR) logs.**
+   > Restoring onto `roadmaps` discards all current database tables (including
+   > `platform_audit_log`) and overwrites PITR recovery logs so you cannot roll back across
+   > the restore point.
+
+   In `gcloud` 595.0.0, `gcloud sql backups restore` prompts with generic data-loss text
+   that names **no** project, instance or backup ID. First print all three values and
+   compare every character against DHCW's private governance record:
+
+   ```sh
+   printf 'project=%s instance=roadmaps backup=%s\n' "$PROJECT_ID" "$BACKUP_ID"
+   ```
+
+   Only once all three match, run the interactive restore with prompts explicitly forced
+   on (`CLOUDSDK_CORE_DISABLE_PROMPTS=false`, overriding any `core/disable_prompts`
+   setting; never pass `--quiet`) and confirm:
+
+   ```sh
+   CLOUDSDK_CORE_DISABLE_PROMPTS=false gcloud sql backups restore "$BACKUP_ID" \
+     --restore-instance=roadmaps --project="$PROJECT_ID"
+   ```
+
+4. **Re-run database migrations** and wait for `migrate.done`:
+
+   ```sh
+   gcloud run jobs execute api-migrate --project="$PROJECT_ID" --region="$REGION" --wait
+   ```
+
+5. **Remove every reset grant immediately** — whether the restore succeeded or failed —
+   before running verification: remove `roadmapsPreProdDatabaseReset`, `roles/run.invoker`
+   on `api-migrate` (via Cloud Run's v2 REST API at policy version 3 with `etag`), and
+   `roadmapsExecutionReader`.
+6. **Verify the restored state in a separate minimal read-only window:**
+   - Grant only read-only verification roles expiring within two hours:
+     `roles/storage.objectViewer` on `$PROJECT_ID-pre-prod-state` and
+     `$PROJECT_ID-config`, `roles/orgpolicy.policyViewer`,
+     `roles/serviceusage.serviceUsageConsumer`, `roles/compute.viewer`,
+     `roles/servicenetworking.viewer` (for `google_service_networking_connection.cloud_sql`),
+     `roles/cloudsql.viewer`, `roles/secretmanager.viewer`, `roles/iam.securityReviewer`,
+     `roles/run.viewer`, `roles/certificatemanager.viewer`, `roles/dns.reader`, and
+     `roles/logging.viewAccessor` on `audit-logs/_AllLogs` (plus `roles/cloudscheduler.viewer`
+     once stage 6 is applied). Run a read-only `terraform plan -lock=false` on
+     `infra/envs/pre-prod/` from a clean checkout of `main` (no state-bucket write right
+     required) and confirm zero unexpected drift (at most the known cosmetic
+     `backup_configuration[0].location` diff while automated backups remain off until
+     `STY-266`):
+
+     ```bash
+     (
+       set -euo pipefail
+       umask 077
+       git fetch origin main
+       test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+       test -z "$(git status --porcelain)"
+       work=$(mktemp -d)
+       trap 'rm -rf -- "$work"' EXIT
+       export TF_DATA_DIR="$work/data"
+       gcloud storage cp "gs://$PROJECT_ID-config/pre-prod.tfvars.json" "$work/pre-prod.tfvars.json"
+       terraform -chdir=infra/envs/pre-prod init -input=false -lockfile=readonly \
+         -backend-config="bucket=$PROJECT_ID-pre-prod-state"
+       terraform -chdir=infra/envs/pre-prod plan -input=false -lock=false \
+         -var-file="$work/pre-prod.tfvars.json"
+     )
+     ```
+
+   - Confirm `DISALLOW_DATA_API`, `ENCRYPTED_ONLY`, `GOOGLE_MANAGED_INTERNAL_CA`, the
+     expected private IP with zero public IP, unchanged server CA certificate matching
+     `cloud-sql-server-ca`, the six expected database logins alone (five service accounts
+     and `postgres`, zero leftover admin login), and that `audit-logs` still holds the
+     pre-reset `RunJob` entries:
+
+     ```sh
+     gcloud sql instances describe roadmaps --project="$PROJECT_ID" \
+       --format='json(settings.dataApiAccess,settings.ipConfiguration.sslMode,settings.ipConfiguration.serverCaMode,ipAddresses,serverCaCert.sha1Fingerprint)'
+     gcloud sql users list --instance=roadmaps --project="$PROJECT_ID"
+     ```
+
+   - Confirm the restored `platform` IAM login and `roadmaps_platform` grant cleanly
+     without writing (for example, running `roadmaps-disable-person` on an unknown UUID
+     under restricted operator grants and confirming `platform.refused` /
+     `person.not_found`, exit `1`).
+   - Remove all verification grants, confirm clean standing IAM (`0` conditional project
+     bindings; `0` per-job and `platform-job-stdout` bindings read back via REST at IAM
+     policy version 3), revoke credentials on exit, and log the reset under
+     [Changes made by hand](#changes-made-by-hand).
+
+#### Refresh the clean-empty baseline backup
+
+If [`bootstrap.sql`](../../apps/api/src/roadmaps_api/bootstrap.sql) or the database logins
+change before `STY-269` retires resets:
+
+1. **Restore the existing clean-empty baseline and close reset grants.** Complete every
+   pre-reset gate (including confirming testing has ended and **no security incident is
+   open** whenever real tester data is present, `STY-267` D5 / `STY-269` D5), run steps
+   1–3 of
+   [Reset `pre-prod` to the clean-empty baseline](#reset-pre-prod-to-the-clean-empty-baseline)
+   (skipping step 4's `api-migrate` so zero application tables or rows enter the new
+   baseline), then **immediately complete step 5** to remove every reset grant before
+   opening any apply or database-administrator session.
+2. **If database logins changed in Terraform**, review and apply `infra/envs/pre-prod/`
+   from a clean checkout of `main` to reconcile `google_sql_user.service_account` logins
+   (the restored backup carries the older login set); if a login was already removed from
+   Terraform before this refresh and reappears from the old backup, delete it by hand with
+   `gcloud sql users delete` before step 3, then remove every apply grant.
+3. **Re-run [Set up the database](#set-up-the-database)** from a clean checkout of `main`
+   (updating the role-grant list and expected login count if logins changed):
+   - its steps 2–3 apply `bootstrap.sql`, grant caller roles, close the Data API back to
+     `DISALLOW_DATA_API` and delete the temporary admin login;
+   - its **step 4** takes and verifies the single replacement `europe-west2` on-demand
+     backup — record that new `$BACKUP_ID` in DHCW's private governance record (do not
+     take a second backup);
+   - its steps 5–6 check the audit logs and remove every temporary grant.
+4. **Retire the superseded backup.** Only once the new baseline backup is verified
+   `SUCCESSFUL` and recorded privately, retire the old `$BACKUP_ID` from the private
+   record (deleting the superseded on-demand backup if no longer needed), and run
+   `api-migrate` if active testing resumes.
+
 ### Set or rotate the Google sign-in secret
 
 The editor reads its Google client's secret from `google-client-secret`, which Terraform
@@ -1400,17 +1591,27 @@ one command. `STY-261` runs them live for the first time, and
    Look too, in the answers for the project and above it and on each job, for who could
    already start or change one: any role for which `gcloud iam roles describe` lists
    `run.jobs.run`, `run.jobs.runWithOverrides` or `run.jobs.update`, such as
-   `roles/run.admin`, `roles/run.developer`, `roles/run.invoker` and
-   `roles/run.jobsExecutor`. Terraform makes no grant on a job and removes none:
+   `roles/run.admin`, `roles/run.developer`, `roles/run.invoker`, `roles/run.jobsExecutor`
+   and `roadmapsPlatformJobRunner`. Terraform makes no grant on a job and removes none.
+   In `gcloud` 595.0.0, `gcloud run jobs get-iam-policy` does not request IAM policy
+   version 3 (so conditional bindings are omitted or flattened); read and write Cloud Run
+   Job IAM policies through Cloud Run's v2 REST API with `options.requestedPolicyVersion=3`
+   and `etag`, passing the bearer token via a `0600` temp header file (`-H @"$d/header"`,
+   never in `curl` argv):
 
-   ```sh
+   ```bash
    (
-     set -eu
+     set -euo pipefail
+     d=$(umask 077; mktemp -d)
+     trap 'rm -rf -- "$d"' EXIT
+     printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
+     chmod 600 "$d/header"
      for job in create-tenant invite-admin revoke-invitation lookup-person disable-person \
        enable-person remove-identity; do
        echo "roadmaps-$job"
-       gcloud run jobs get-iam-policy "roadmaps-$job" --project="$PROJECT_ID" \
-         --region="$REGION" --format=json
+       curl -fsS -H @"$d/header" \
+         "https://run.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/jobs/roadmaps-$job:getIamPolicy?options.requestedPolicyVersion=3"
+       echo
      done
      echo 'ALL SEVEN JOBS READ'
    )
@@ -1419,6 +1620,101 @@ one command. `STY-261` runs them live for the first time, and
    It stops at the first job it cannot read, so go on only if it ends with
    `ALL SEVEN JOBS READ`. Report any other standing holder of any of these rights to the
    owner privately, and start no job until the owner has had it removed or accepted it.
+
+   **Granting or removing a conditional Cloud Run Job binding (v2 REST, policy version 3):**
+   read the job's current policy at version 3, preserve existing bindings, `etag` and any
+   other policy fields, and write back `{"policy": {"version": 3, "etag": …, "bindings": […]}}`
+   (requiring `roles/run.admin` only during the grant/revoke step, removed immediately
+   afterwards). Set `$JOB`, `$ROLE`, `$MEMBER`, `$TITLE` and `$EXPIRY` (RFC 3339 UTC
+   `YYYY-MM-DDTHH:MM:SSZ`, strictly in the future and at most two hours ahead). Edit
+   `action`, `mode` and `allow_unconditional` on the first lines **inside** the subshell
+   so overrides never persist in your outer shell (change `action=remove` to revoke; the
+   script prints the operation to stderr before writing and exits non-zero if no matching
+   binding for `$MEMBER` is found):
+
+   ```bash
+   (
+     set -euo pipefail
+     action=add                 # add | remove
+     mode=conditional           # conditional | unconditional (fallback only)
+     allow_unconditional=''     # set to 'yes' only with mode=unconditional
+     d=$(umask 077; mktemp -d)
+     trap 'rm -rf -- "$d"' EXIT
+     printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
+     chmod 600 "$d/header"
+     base="https://run.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/jobs/$JOB"
+     curl -fsS -H @"$d/header" "$base:getIamPolicy?options.requestedPolicyVersion=3" > "$d/current.json"
+     ACTION="$action" MODE="$mode" ALLOW_UNCONDITIONAL="$allow_unconditional" \
+       ROLE="$ROLE" MEMBER="$MEMBER" TITLE="${TITLE:-}" EXPIRY="${EXPIRY:-}" \
+       python3 -I - "$d/current.json" "$d/request.json" <<'PY'
+   import json, os, re, sys
+   from datetime import UTC, datetime, timedelta
+
+   action, mode = os.environ["ACTION"], os.environ["MODE"]
+   if action not in {"add", "remove"}:
+       sys.exit(f"unsupported ACTION: {action}")
+   if mode not in {"conditional", "unconditional"}:
+       sys.exit(f"unsupported MODE: {mode}")
+   if mode == "unconditional" and os.environ["ALLOW_UNCONDITIONAL"] != "yes":
+       sys.exit("MODE=unconditional requires ALLOW_UNCONDITIONAL=yes")
+   role, member, title = os.environ["ROLE"], os.environ["MEMBER"], os.environ["TITLE"]
+   if mode == "conditional" and not title:
+       sys.exit("TITLE is required when MODE=conditional")
+
+   with open(sys.argv[1], encoding="utf-8") as fh:
+       policy = json.load(fh)
+   bindings, removed = [], False
+   for binding in policy.get("bindings", []):
+       cond = binding.get("condition")
+       matches = binding.get("role") == role and (
+           (mode == "unconditional" and not cond)
+           or (mode == "conditional" and isinstance(cond, dict) and cond.get("title") == title)
+       )
+       if matches and member in binding.get("members", []):
+           removed = True
+           remaining = [m for m in binding["members"] if m != member]
+           if remaining:
+               bindings.append({**binding, "members": remaining})
+       else:
+           bindings.append(binding)
+
+   if action == "remove" and not removed:
+       sys.exit("no matching binding found for MEMBER")
+   if action == "add":
+       new_binding = {"role": role, "members": [member]}
+       if mode == "conditional":
+           expiry = os.environ["EXPIRY"]
+           if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", expiry):
+               sys.exit("EXPIRY must be RFC 3339 UTC (YYYY-MM-DDTHH:MM:SSZ)")
+           now = datetime.now(UTC)
+           until = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
+           if not (now < until <= now + timedelta(hours=2)):
+               sys.exit("EXPIRY must be in the future and at most two hours ahead")
+           new_binding["condition"] = {
+               "title": title,
+               "expression": f'request.time < timestamp("{expiry}")',
+           }
+       bindings.append(new_binding)
+
+   updated = {**policy, "version": 3, "etag": policy["etag"], "bindings": bindings}
+   with open(sys.argv[2], "w", encoding="utf-8") as fh:
+       json.dump({"policy": updated}, fh)
+   PY
+     printf 'setIamPolicy job=%s action=%s mode=%s role=%s member=%s\n' \
+       "$JOB" "$action" "$mode" "$ROLE" "$MEMBER" >&2
+     curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
+       --data-binary @"$d/request.json" "$base:setIamPolicy"
+     echo
+   )
+   ```
+
+   If Google refuses conditional bindings on Cloud Run Job IAM policies (`STY-261` D9),
+   rerun the same block with `mode=unconditional` and `allow_unconditional=yes` set inside
+   the subshell for a session-scoped per-job grant, revoke it immediately at clean-up with
+   `action=remove`, `mode=unconditional` and `allow_unconditional=yes` inside the subshell
+   (which fails non-zero if not found), and verify zero bindings remain via
+   `getIamPolicy?options.requestedPolicyVersion=3` (never fall back to project-level
+   `run.jobs.run`).
 
 4. **Remove every grant made for the apply**, as its last step does, and before testing what
    an operator who only starts jobs may do, or the test proves nothing.
@@ -1664,9 +1960,18 @@ invocation policy is being settled (`STY-291`). Leave `temporary_iap_members` un
 `null` for normal access. Never use it in `prod`. Keep the same isolated operator
 host, private evidence, baseline comparison and cleanup even on failure as for
 [the apply](#apply-infraenvspre-prod). Stage 4 uses the OAuth secret, so keep
-operator and browser credentials out of agent reach throughout. Keep real data
-and invitations out, obtain explicit owner approval before each apply, and remove
-temporary grants and revoke credentials on exit or pause.
+operator and browser credentials out of agent reach throughout (zero browser session
+on any agent host). Keep real data out until `STY-312`, `STY-266`, `STY-265`, `STY-267`,
+`STY-268`, `STY-314` and `STY-313` pass: `STY-261`'s synthetic invitations (one
+disposable smoke tenant, never accepted, zero people, zero real data) and `STY-269`'s
+real test tenant (once those real-data gates pass) are permitted under temporary IAP
+(`STY-261` D11, `STY-309` D4–D5). Always complete a
+**fresh IAP sign-in on the editor host immediately _before_ opening any invitation link**
+— if opened without an active IAP session, IAP redirects the browser to Google sign-in
+and can drop or expose the `#/invitations/accept?token=...` fragment (if that happens,
+revoke the invitation with `roadmaps-revoke-invitation` and reissue it). Obtain explicit
+owner approval before each apply, and remove temporary grants and revoke both `gcloud`
+and application-default credentials on exit or pause (`STY-261` D5).
 
 1. **Prepare the project before planning.** In addition to the stage 4 roles, grant
    `roles/serviceusage.serviceUsageAdmin` to enable the API and create its service
@@ -1717,6 +2022,11 @@ temporary grants and revoke credentials on exit or pause.
    then check each backend once created. Stop if effective `allowHttpOptions` is
    true or cannot be verified. It would admit unauthenticated preflight requests.
    Use the time-bound role above, never a custom role with `TESTING` permissions.
+   For `STY-261`'s zero-real-data smoke session alone, the owner accepted a waiver on
+   inherited folder/organisation ancestor IAM and IAP (`allowHttpOptions`) checks that
+   return `PERMISSION_DENIED` to a project-scoped operator (`STY-261` D6); `STY-313`'s
+   platform-team ancestor checklist (carrying former `STY-265` D7) remains mandatory
+   before any real data enters `pre-prod` (`STY-309` D5).
 
    ```sh
    gcloud iap settings get --project="$PROJECT_ID"
@@ -1754,6 +2064,11 @@ temporary grants and revoke credentials on exit or pause.
    and disabled default URLs as in `STY-258` S3.
 
 ### Retire temporary IAP
+
+**Zero-real-data precondition (`STY-310` D1):** retire temporary IAP on `pre-prod` only
+while `pre-prod` holds **zero real data** (either before `STY-269` step 4 or after
+`STY-269` step 6's clean reset). Retiring temporary IAP while real tester data sits in
+`pre-prod` requires explicit owner acceptance before exposing untested edge paths.
 
 For Path A, first confirm with the organisation administrators and a Cloud Run
 `validateOnly` update that both services can set `invoker_iam_disabled = true`.
@@ -1942,13 +2257,109 @@ data. The one provider to invite with is `google`.
 
 **What the operator needs**, granted by the owner to expire within two hours:
 
-- `run.jobs.get`, `run.jobs.run` and `run.jobs.runWithOverrides` on the one job, never on the
-  project, where they would reach `api-migrate` too;
-- `run.executions.get` and `run.executions.list`, and `logging.logEntries.list` to read the
-  project's logs;
-- for the three jobs with an output alone, `roadmapsPlatformOutputReader` on
-  `platform-operator-output`, which lists, reads and destroys its versions and can add none.
-  The other four need no right to any secret, so grant none.
+- `projects/$PROJECT_ID/roles/roadmapsPlatformJobRunner` (`run.jobs.get`, `run.jobs.run`
+  and `run.jobs.runWithOverrides`) on the **one job** via
+  [Cloud Run's v2 REST API at IAM policy version 3](#apply-the-platform-operator-jobs)
+  (never on the project, where it would reach `api-migrate` too);
+- `projects/$PROJECT_ID/roles/roadmapsExecutionReader` (`run.executions.get` and
+  `run.executions.list`), tried on the one job first, or granted read-only at project
+  level if per-job binding does not cover execution reads (without widening `run.jobs.run`
+  to `api-migrate`);
+- `roles/logging.viewAccessor` on the `_Default` bucket's `platform-job-stdout` custom
+  view alone — **never** project-level `logging.logEntries.list`, so operators cannot read
+  `_Required` (including `system_event` copies of `RunJob`), `request-logs`, `audit-logs`,
+  `stderr`, `api-migrate`, scheduled purge jobs or API logs. In `gcloud` 595.0.0,
+  `gcloud logging views get-iam-policy`, `add-iam-policy-binding` and
+  `remove-iam-policy-binding` omit IAM policy version 3, so read, grant and remove
+  conditional bindings through Cloud Logging's v2 REST API (`POST :getIamPolicy` with
+  `{"options":{"requestedPolicyVersion":3}}`, then `POST :setIamPolicy` with `version: 3`
+  and `etag`, using a `0600` temp header file `-H @"$d/header"` and `roles/logging.admin`
+  only for the grant/revoke step). Edit `action` on the first line **inside** the subshell
+  (`action=remove` to revoke; exits non-zero if no matching binding is found):
+
+  ```bash
+  (
+    set -euo pipefail
+    action=add                  # add | remove
+    title="${TITLE:-platform-job-stdout}"
+    d=$(umask 077; mktemp -d)
+    trap 'rm -rf -- "$d"' EXIT
+    printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
+    chmod 600 "$d/header"
+    base="https://logging.googleapis.com/v2/projects/$PROJECT_ID/locations/global/buckets/_Default/views/platform-job-stdout"
+    curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
+      --data '{"options":{"requestedPolicyVersion":3}}' "$base:getIamPolicy" > "$d/current.json"
+    ACTION="$action" MEMBER="$MEMBER" TITLE="$title" EXPIRY="${EXPIRY:-}" \
+      python3 -I - "$d/current.json" "$d/request.json" <<'PY'
+  import json, os, re, sys
+  from datetime import UTC, datetime, timedelta
+
+  action, role = os.environ["ACTION"], "roles/logging.viewAccessor"
+  member, title = os.environ["MEMBER"], os.environ["TITLE"]
+  if action not in {"add", "remove"}:
+      sys.exit(f"unsupported ACTION: {action}")
+  if not title:
+      sys.exit("TITLE is required")
+  with open(sys.argv[1], encoding="utf-8") as fh:
+      policy = json.load(fh)
+  bindings, removed = [], False
+  for binding in policy.get("bindings", []):
+      cond = binding.get("condition")
+      if (
+          binding.get("role") == role
+          and isinstance(cond, dict)
+          and cond.get("title") == title
+          and member in binding.get("members", [])
+      ):
+          removed = True
+          remaining = [m for m in binding["members"] if m != member]
+          if remaining:
+              bindings.append({**binding, "members": remaining})
+      else:
+          bindings.append(binding)
+  if action == "remove" and not removed:
+      sys.exit("no matching binding found for MEMBER")
+  if action == "add":
+      expiry = os.environ["EXPIRY"]
+      if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", expiry):
+          sys.exit("EXPIRY must be RFC 3339 UTC (YYYY-MM-DDTHH:MM:SSZ)")
+      now = datetime.now(UTC)
+      until = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
+      if not (now < until <= now + timedelta(hours=2)):
+          sys.exit("EXPIRY must be in the future and at most two hours ahead")
+      bindings.append({
+          "role": role,
+          "members": [member],
+          "condition": {
+              "title": title,
+              "expression": f'request.time < timestamp("{expiry}")',
+          },
+      })
+  updated = {**policy, "version": 3, "etag": policy["etag"], "bindings": bindings}
+  with open(sys.argv[2], "w", encoding="utf-8") as fh:
+      json.dump({"policy": updated}, fh)
+  PY
+    printf 'setIamPolicy view=platform-job-stdout action=%s role=roles/logging.viewAccessor member=%s\n' \
+      "$action" "$MEMBER" >&2
+    curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
+      --data-binary @"$d/request.json" "$base:setIamPolicy"
+    echo
+  )
+  ```
+
+  `infra/bootstrap-env/`'s empty authoritative `roles/logging.viewAccessor` binding removes
+  any unconditional reader on apply, while leaving conditional grants until explicitly
+  removed at clean-up;
+
+- for the three jobs with an output alone, `projects/$PROJECT_ID/roles/roadmapsPlatformOutputReader`
+  on `platform-operator-output`, which lists, reads and destroys its versions and can add
+  none. The other four need no right to any secret, so grant none.
+
+Remove every temporary job, execution-reader, log-view and secret binding once the run
+finishes, and confirm zero standing bindings remain — reading both Cloud Run job policies
+and `platform-job-stdout`'s policy back via REST at IAM policy version 3 (for the view,
+`POST https://logging.googleapis.com/v2/projects/$PROJECT_ID/locations/global/buckets/_Default/views/platform-job-stdout:getIamPolicy`
+with `{"options":{"requestedPolicyVersion":3}}` and `-H @"$d/header"`).
 
 ### Start a job
 
@@ -2081,14 +2492,16 @@ export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 CLOUDSDK_CORE_LOG_HTTP=false CLOUDSD
      --region="$REGION" --format='json(metadata.labels,metadata.creationTimestamp,status.conditions,status.completionTime)'
    ```
 
-3. **Read how it ended.** Give the filter the run's `creationTimestamp`, or `gcloud` looks
-   back one day only:
+3. **Read how it ended.** Query the scoped `platform-job-stdout` view on `_Default`
+   (`--bucket=_Default --location=global --view=platform-job-stdout`), and give the filter
+   the run's `creationTimestamp`, or `gcloud` looks back one day only:
 
    ```sh
    gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$JOB\"
      AND resource.labels.location=\"$REGION\"
      AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION\"
      AND log_id(\"run.googleapis.com/stdout\") AND timestamp>=\"<creationTimestamp>\"" \
+     --bucket=_Default --location=global --view=platform-job-stdout \
      --project="$PROJECT_ID" --format='json(jsonPayload)'
    ```
 

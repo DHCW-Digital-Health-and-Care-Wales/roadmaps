@@ -1961,10 +1961,11 @@ invocation policy is being settled (`STY-291`). Leave `temporary_iap_members` un
 host, private evidence, baseline comparison and cleanup even on failure as for
 [the apply](#apply-infraenvspre-prod). Stage 4 uses the OAuth secret, so keep
 operator and browser credentials out of agent reach throughout (zero browser session
-on any agent host). Keep real data out until `STY-265`–`STY-268` gates pass:
-`STY-261`'s synthetic invitations (one disposable smoke tenant, never accepted, zero
-people, zero real data) and `STY-269`'s real test tenant (once `STY-265`–`STY-268` pass)
-are permitted under temporary IAP (`STY-261` D11, `STY-309` D4). Always complete a
+on any agent host). Keep real data out until `STY-312`, `STY-266`, `STY-265`, `STY-267`,
+`STY-268`, `STY-314` and `STY-313` pass: `STY-261`'s synthetic invitations (one
+disposable smoke tenant, never accepted, zero people, zero real data) and `STY-269`'s
+real test tenant (once those real-data gates pass) are permitted under temporary IAP
+(`STY-261` D11, `STY-309` D4–D5). Always complete a
 **fresh IAP sign-in on the editor host immediately _before_ opening any invitation link**
 — if opened without an active IAP session, IAP redirects the browser to Google sign-in
 and can drop or expose the `#/invitations/accept?token=...` fragment (if that happens,
@@ -2023,9 +2024,9 @@ and application-default credentials on exit or pause (`STY-261` D5).
    Use the time-bound role above, never a custom role with `TESTING` permissions.
    For `STY-261`'s zero-real-data smoke session alone, the owner accepted a waiver on
    inherited folder/organisation ancestor IAM and IAP (`allowHttpOptions`) checks that
-   return `PERMISSION_DENIED` to a project-scoped operator (`STY-261` D6); `STY-265` D7's
-   platform-team ancestor checklist remains mandatory before any real data enters
-   `pre-prod`.
+   return `PERMISSION_DENIED` to a project-scoped operator (`STY-261` D6); `STY-313`'s
+   platform-team ancestor checklist (carrying former `STY-265` D7) remains mandatory
+   before any real data enters `pre-prod` (`STY-309` D5).
 
    ```sh
    gcloud iap settings get --project="$PROJECT_ID"

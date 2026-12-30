@@ -114,5 +114,6 @@ Branch `try/settled-decisions`. `.agents/skills/grilling-slim/SKILL.md`:
 +separately. Ask all the questions I can answer now.
 ```
 
-Open PRs #850 and #872 edit some of these files. If either merges first, pin the new
+Open PR #850 edits two of these files, the orchestrate and grilling skills. #872 changes
+the delegation guide beside them. If either merges first, pin the new
 baseline, rebase the diffs and repeat the first check.

@@ -1,9 +1,9 @@
 # STY-303: See at a glance what each control above the changes does
 
-- **Status**: Proposed — the owner chose the layout on 30 December 2026
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-032-comparing-versions-and-item-history](README.md)
+- **Epic**: EPC-032-comparing-versions-and-item-history
 - **Depends on**: STY-304 (hard), STY-305 (preferred order)
 - **Binding ADRs**: ADR-002, ADR-005, ADR-008, ADR-010, ADR-015 §Publication, ADR-019
 - **Delivered**: _(PR link in merge history)_
@@ -67,7 +67,7 @@ comparing** stays a link on the page.
 ## Decisions
 
 - **D1** (owner, 2026-12-30,
-  [question 1](../../analysis/review-changes-header-ux-analysis.md#outcome)): layout **B, Tabs
+  [question 1](../../../analysis/review-changes-header-ux-analysis.md#outcome)): layout **B, Tabs
   on the paper**. Sets S1 to S3.
 - **D2** (owner, 2026-12-30, request and question 2): **Compare with…** sits beside **Publish
   this draft…** on a phone, not in the phone menu. Publishing comes before the briefing there,
@@ -101,7 +101,7 @@ comparing** stays a link on the page.
 ## Starting point
 
 Audited at `b2965dd5e`, with the
-[prototype](../../analysis/review-changes-header-ux-analysis/options.html) set to B, which shows all
+[prototype](../../../analysis/review-changes-header-ux-analysis/options.html) set to B, which shows all
 three deliveries together.
 
 - **Only a review has tabs and publishing.** Any other pair keeps the same layout without them.
@@ -116,3 +116,45 @@ three deliveries together.
 - **The reading controls**: STY-307 and STY-308.
 - **What the confirmation says**: STY-304. **The Read only sticker**: STY-305.
 - **A roadmap's own More menu**: STY-306.
+
+## Delivery
+
+### Departures
+
+None. Two choices the scenarios leave open:
+
+- **Beside the versions means where there is room for it.** The two buttons are a column from 42rem of
+  paper, which a 768 px window has, as does a 1024 px one beside the navigation at its starting
+  width. On less, as beside a wider navigation, they are a row under the versions.
+- **At 320 px the two buttons' words take two lines**, as in the prototype, so that they still share
+  a row.
+
+### Contract for dependents
+
+- **Each page of a review is its own paper with its own tabs.** `FramedPaper` takes `tabs`
+  (`ReviewTabs`), draws them first in the pinned header and makes the rest of the paper their panel.
+  `DraftReview` in `compared-pair.tsx` holds which page is open, and gives focus to the open page's
+  tab after a switch. STY-308 moves the tabs into the strip from there.
+- **The header's own height counts the tab labels**, since a phone's can take two lines and
+  **Published version** can change its name.
+- `ComparisonBanner` takes what acts on the versions as one `actions`, publishing first.
+  `CompareWith` takes `stop` to offer **Stop comparing**.
+- `TabsList` has `layout="equal"`, for tabs of one width on one row of a phone.
+- **Height pinned**, before and after, at 1280, 1024, 375 and 320 px: 203 to 208, 245 to 250, 236 to
+  253 and 256 to 273 in English on **Changes**. In Welsh a phone's hardly changes: 254 to 253, and
+  312 to 311. STY-308 is what shortens it.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `roadmap-comparison-review.test.tsx` (the keyboard, focus and each page's panel), `review-header.spec.ts` (equal, on one row, above the heading), `accessibility.spec.ts` (coming back to the same place) |
+| S2 | `roadmap-comparison-review.test.tsx` (order, a reader, nothing differs), `review-header.spec.ts` (a row above the briefing, then a column) |
+| S7 | `compare-with.test.tsx` (last, where it goes, when it is offered, and the link without a menu), `review-header.spec.ts` (by the keyboard), `viewing-roadmap-snapshots.spec.ts` (against the API) |
+| S8 | `review-header.spec.ts` (English at 375 px, Welsh at 320 px and beside the widest navigation); observed run: thirteen sizes from 320 to 1280 px in both languages, pinned and not, with nothing sideways, past the paper or under the folded corner |
+
+### Observations
+
+- **At twice the text size the page still scrolls sideways** at 768 and 1024 px, by the previous and
+  next buttons. It did before this story. STY-307 replaces that row.

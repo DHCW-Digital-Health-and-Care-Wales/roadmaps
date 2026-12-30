@@ -71,7 +71,6 @@ const buttonVariants = cva(
       },
       join: {
         none: "",
-        both: "rounded-none",
         left: "rounded-l-none",
         right: "rounded-r-none",
         top: "rounded-t-none",
@@ -81,7 +80,6 @@ const buttonVariants = cva(
     compoundVariants: [
       { size: "default", wrap: true, className: "min-h-10 py-2" },
       { size: "sm", wrap: true, className: "min-h-8 py-1" },
-      { variant: "toggle", size: "sm", wrap: true, className: "max-sm:px-1.5" },
       { size: "default", iconBelow: "sm", className: "max-sm:w-10" },
       { size: "default", iconBelow: "md", className: "max-md:w-10" },
       { size: "default", iconBelow: "lg", className: "max-lg:w-10" },

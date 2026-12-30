@@ -19,17 +19,13 @@ const STAMP_CLASSES =
 export interface ComparisonBannerProps {
   /** The roadmap's title in the newer version. */
   title: LocalisedText
-  /** The verified review has its own heading even when its controls are hidden. */
+  /** A verified review has its own heading. */
   reviewing?: boolean
-  /** Switches between changes and either saved version. */
-  reviewSwitch?: ReactNode
-  /** Confirmation trigger for the latest draft on desktop. */
-  publish?: ReactNode
   from: ComparedVersion
   to: ComparedVersion
   /** Pinned to the top of the screen, where only the heading, days and `toolbar` show. */
   stuck: boolean
-  /** Changes or leaves the comparison. */
+  /** What acts on the versions, in order: publishes the draft, changes the comparison. */
   actions: ReactNode
   /** Controls for the changes below. */
   toolbar?: ReactNode
@@ -42,8 +38,6 @@ export interface ComparisonBannerProps {
 export function ComparisonBanner({
   title,
   reviewing,
-  reviewSwitch,
-  publish,
   from,
   to,
   stuck,
@@ -55,7 +49,7 @@ export function ComparisonBanner({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 pr-6 sm:pr-9">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 first:pr-6 sm:first:pr-9">
         <div
           className={cn(
             "inline-flex min-w-0 items-center gap-1.5 text-snapshot-frame sm:gap-2",
@@ -92,33 +86,32 @@ export function ComparisonBanner({
         )}
       </div>
 
-      {reviewSwitch}
       <div
-        className={cn(
-          stuck
-            ? "sr-only"
-            : "flex flex-wrap items-start justify-between gap-x-6 gap-y-2.5",
-        )}
+        className={stuck ? "sr-only" : "@container"}
         {...(stuck ? LEFT_OUT : {})}
       >
-        {wide ? (
-          <div className="flex min-w-0 flex-1 basis-xl items-start gap-x-6">
-            <VersionEnd end="from" version={from}>
-              <SavedByAndWhy version={from} />
-            </VersionEnd>
-            <ArrowRightIcon
-              aria-hidden="true"
-              className="mt-6 size-5 shrink-0 text-snapshot-frame"
-            />
-            <VersionEnd end="to" version={to}>
-              <SavedByAndWhy version={to} />
-              {publish}
-            </VersionEnd>
+        <div className="flex flex-col gap-x-6 gap-y-2.5 @2xl:flex-row @2xl:items-start">
+          {wide ? (
+            <div className="flex min-w-0 flex-1 items-start gap-x-6">
+              <VersionEnd end="from" version={from}>
+                <SavedByAndWhy version={from} />
+              </VersionEnd>
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="mt-6 size-5 shrink-0 text-snapshot-frame"
+              />
+              <VersionEnd end="to" version={to}>
+                <SavedByAndWhy version={to} />
+              </VersionEnd>
+            </div>
+          ) : (
+            <PhoneVersions from={from} to={to} />
+          )}
+          {/* One row on a phone, however narrow: a label wraps in its button first. */}
+          <div className="flex gap-2 *:min-w-0 *:shrink @2xl:shrink-0 @2xl:flex-col">
+            {actions}
           </div>
-        ) : (
-          <PhoneVersions from={from} to={to} />
-        )}
-        {actions}
+        </div>
       </div>
       {toolbar}
     </>

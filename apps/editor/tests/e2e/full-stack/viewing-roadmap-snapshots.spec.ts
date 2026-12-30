@@ -168,7 +168,11 @@ test("opens published snapshot via real API, restores scroll and focus on return
     .getByRole("link")
     .click()
   await expect(versionAdded).toHaveText([itemV2])
-  await main(otherPage).getByRole("link", { name: "Stop comparing" }).click()
+  await (
+    await openMenu(compareWith)
+  )
+    .getByRole("menuitem", { name: "Stop comparing" })
+    .click()
   await expect(otherPage).toHaveURL(copiedUrl)
 
   // The comparison's link still opens those two versions, not v3 (STY-278 S7).

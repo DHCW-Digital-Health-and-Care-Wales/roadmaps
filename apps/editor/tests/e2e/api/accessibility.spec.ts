@@ -792,7 +792,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
 
       // Reading the whole save keeps the open briefing and the reader's position.
-      const full = main.getByRole("button", { name: "Full draft" })
+      const full = main.getByRole("tab", { name: "Latest draft" })
       const y = await page.evaluate(() => window.scrollY)
       await full.focus()
       await page.keyboard.press("Enter")
@@ -811,14 +811,14 @@ for (const theme of THEMES) {
       await page.keyboard.press("Escape")
       await expect(publish).toBeFocused()
       // The hidden comparison must not receive the full save's placement jumps.
-      for (const version of ["Full draft", "Published version"]) {
-        await main.getByRole("button", { name: version, exact: true }).click()
+      for (const version of ["Latest draft", "Published version"]) {
+        await main.getByRole("tab", { name: version }).click()
         await main.getByRole("link", { name: /^Now\b/ }).click()
         const now = main.getByRole("heading", { name: /^Now\b/ })
         await expect(now).toBeFocused()
         await expect(now).toBeInViewport()
       }
-      const changes = main.getByRole("button", { name: "Changes", exact: true })
+      const changes = main.getByRole("tab", { name: "Changes" })
       await changes.click()
       await expect(changes).toBeFocused()
       await expect(

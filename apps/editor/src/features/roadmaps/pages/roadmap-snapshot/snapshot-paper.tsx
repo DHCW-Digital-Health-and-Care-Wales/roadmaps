@@ -9,6 +9,7 @@ import {
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { AssignedLeads } from "../../components/assigned-leads"
+import type { ReviewTabs } from "../../components/framed-paper"
 import { FramedPaperSnapshot } from "../../components/framed-paper-snapshot"
 import { ItemsViewSwitch } from "../../components/items-view-switch"
 import { ReadOnlyRoadmapItems } from "../../components/read-only-roadmap-items"
@@ -47,16 +48,14 @@ export function SnapshotPaper({
   onOpenHistory,
   bannerRef,
   actions,
-  reviewing,
-  reviewSwitch,
+  tabs,
   copyPath,
   children,
 }: SnapshotContentProps & {
   bannerRef: RefObject<HTMLDivElement | null>
   onOpenHistory?: (from: HTMLElement | null) => void
   actions: ReactNode
-  reviewing?: boolean
-  reviewSwitch?: ReactNode
+  tabs?: ReviewTabs
   copyPath?: string
   children?: ReactNode
 }) {
@@ -105,8 +104,7 @@ export function SnapshotPaper({
         }}
         onOpenHistory={onOpenHistory}
         actions={actions}
-        reviewing={reviewing}
-        reviewSwitch={reviewSwitch}
+        tabs={tabs}
         copyPath={copyPath}
         navigation={placementsShown ? navigation : undefined}
         itemsView={itemsView}

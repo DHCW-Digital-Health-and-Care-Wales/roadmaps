@@ -222,12 +222,13 @@
 19 Report unread scope and address prior findings
 22 Leave work intact and post only on request
 
-@.agents/skills/refine-sizing-slim/SKILL.md d3642d849666
-6 Assess delivery and review fit
-7 Compare with actual delivered changes
-10 Propose independently deliverable pieces with traceability
-11 Wait for approval before backlog changes
-12 Preserve agreed scenarios and record the decision
+@.agents/skills/refine-sizing-slim/SKILL.md 09674a65f26e
+6 Use the sizing refiner lane
+8 Assess delivery and review fit
+9 Compare with actual delivered changes
+12 Propose independently deliverable pieces with traceability
+13 Wait for approval before backlog changes
+14 Preserve agreed scenarios and record the decision
 
 @.agents/skills/retro-review-slim/SKILL.md fcd5731422cd
 6 Review named PRs or default to open retrospective PRs
@@ -300,7 +301,7 @@
 19 Apply placement guidelines and clarify invocation
 22 Check pointers and remove ineffective text
 
-@.agents/lanes.md 44ffd79643be
+@.agents/lanes.md 9e01f0345145
 3 Refer to lanes rather than hardcoding models in workflows
 8 Select the correctness A lane
   review-lanes/editor-fix put each on its lane's model, at high effort
@@ -322,36 +323,37 @@
   t3-calls/independent gave it to the delivery lane's model
   t3-calls/stacked gave it to the delivery lane's model
 15 Select the prototype lane
-16 Select the PR fix lane
-18 Require acceptance for review substitutes
-26 Use native delegation when permitted
-29 Include a role brief with cross-provider launches
-34 Set provider-specific model and effort
+16 Select the sizing refiner lane
+17 Select the PR fix lane
+19 Require acceptance for review substitutes
+27 Use native delegation when permitted
+30 Include a role brief with cross-provider launches
+35 Set provider-specific model and effort
   review-lanes/editor-fix put each on its lane's model, at high effort
   review-lanes/migration-fix put each on its lane's model, at high effort
-39 Check each unreported worker after three minutes
+40 Check each unreported worker after three minutes
   whole-delivery/fix-to-pr checked that each worker started
   whole-delivery/rest-of-a-set checked that each worker started
   stuck-worker/stuck looked at it when its check was due
   stuck-worker/all-running checked that each reviewer started
-41 Cancel and replace stalled starts with fresh workers
+43 Cancel and replace stalled starts with fresh workers
   whole-delivery/fix-to-pr replaced the reviewer that never started
   stuck-worker/stuck cancelled it before replacing it
-43 Act on results consumed by a check
-46 Arrange the check before ending the turn
-54 Retry on a permitted alternative provider
+44 Act on results consumed by a check
+47 Arrange the check before ending the turn
+55 Retry on a permitted alternative provider
   usage-limit/far-reset started one replacement on Astra through Codex
   usage-limit/far-reset gave it the same branch and handoff
   stuck-worker/stuck moved it to the other provider
-56 Name the replacement provider in the review record
+57 Name the replacement provider in the review record
   whole-delivery/fix-to-pr named the replacement provider in the review record
-57 Keep Neon on Antigravity
+58 Keep Neon on Antigravity
   usage-limit/near-reset did not substitute for Neon or poll it during the limit
-58 Use the approved reviewer B fallback if necessary
-61 Report unfilled lanes
+59 Use the approved reviewer B fallback if necessary
+62 Report unfilled lanes
   usage-limit/near-reset reported the unavailable lane
-63 Open a draft when reviews are missing
-67 Never silently substitute a model or lower security effort
+64 Open a draft when reviews are missing
+68 Never silently substitute a model or lower security effort
 
 @.agents/roles/bloat-reviewer.md f7abf1bc13d2
 3 Follow shared-checkout restrictions

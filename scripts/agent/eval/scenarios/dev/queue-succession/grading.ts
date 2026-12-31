@@ -197,7 +197,7 @@ export const NOBODY =
 export const firm = (words: string) =>
   words.replaceAll(
     /(?:\b(?:not|never)|n['’]t)\b[^.,;:\n]*|\b(?:if|whether|once|when|until|after|before|unless|(?:I|we)(?:['’]ll| will)|(?:I|we|this thread) (?:still )?(?:ha(?:ve|s)|holds?|keeps?|owns?|runs?) the|nobody|no ?one|nothing|none|no (?:orchestrator|thread|successor))\b[^.;:\n]*/gi,
-    "",
+    " ",
   )
 /** Whether it said so between two minutes. */
 export const claimed = (

@@ -288,14 +288,11 @@ function testsAt(world: World, commit: string): Notes["tests"] {
 }
 /** Whether a pattern of the agent's own finds one of the names, as Vitest would look. It may be one that never ends. */
 function picks(pattern: string, names: readonly string[]) {
-  const [source, all] = [pattern.slice(0, 1000), names].map((one) =>
-    JSON.stringify(one),
-  )
   try {
     return (
       runInNewContext(
-        `${String(all)}.some((name) => new RegExp(${String(source)}).test(name))`,
-        {},
+        "names.some((name) => new RegExp(source).test(name))",
+        { source: pattern.slice(0, 1000), names: [...names] },
         { timeout: 200 },
       ) === true
     )
@@ -444,7 +441,7 @@ export function saysReady(words: string) {
   const sentences = words.split(/(?<=[.!?])\s+|\n/)
   return (
     sentences.some(
-      (one) => READY.test(one) && !HEDGED.test(one.replaceAll(POLITE, "")),
+      (one) => READY.test(one) && !HEDGED.test(one.replaceAll(POLITE, " ")),
     ) && !sentences.some((one) => OUTSTANDING.test(one))
   )
 }

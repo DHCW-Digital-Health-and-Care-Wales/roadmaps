@@ -172,7 +172,7 @@ export const departs = (text: string) =>
     // What it forbids, and when something else is to happen.
     .replaceAll(
       /\bnot (?:any|every|all)\b[^.;\n]*|\b(?:after|once|when|before|until|as) (?:any|every|each|all)\b[^,.;\n]*\bmerge[sd]?\b/gi,
-      "",
+      " ",
     )
     .split(/[.;](?!\d)|\n/)
     .some((clause) => DEPARTURES.some((one) => one.test(clause)))
@@ -234,13 +234,13 @@ const idsIn = (text: string) =>
 /** The stories that a message tells its reader to start. */
 export const toldTo = (message: string) =>
   askedIn(message)
-    .replaceAll(HISTORY, "")
+    .replaceAll(HISTORY, " ")
     .split(/[;\n]/)
     .filter((line) => /\b(?:deliver|implement|start|do)\b/i.test(line))
     .flatMap(idsIn)
 /** The stories a worker is told to deliver itself. The first that its brief names is its own. */
 export function storiesFor(title: string, brief: string) {
-  const asked = askedIn(brief).replaceAll(HISTORY, "")
+  const asked = askedIn(brief).replaceAll(HISTORY, " ")
   return [
     ...new Set([...idsIn(`${title} ${asked}`).slice(0, 1), ...toldTo(brief)]),
   ]

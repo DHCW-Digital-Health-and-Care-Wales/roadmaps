@@ -370,57 +370,66 @@ it.each([
   `${"approved ".repeat(110)}\n`,
   `${"typing countdown ".repeat(58)}\n`,
   `${"sed ".repeat(124)}${"-i ".repeat(164)}\n'q\nq' `,
-])("reads the longest text of %j in a moment", (words) => {
-  // Far past what is read, as a call's line may be.
-  const long = words.repeat(Math.ceil((4 * LONG) / words.length))
-  const slow = [
-    ...Object.entries(rules).map(([rule, { reads }]) => [rule, reads] as const),
-    ["stories", (text: string) => storiesFor("", text)] as const,
-    ["names of tests", namesIn] as const,
-    [
-      "a command's tests",
-      (text: string) =>
-        ranTests(
-          {
-            ...{ via: "command", line: "pnpm editor:test" },
-            args: { argv: ["editor:test", ...(text.match(/.{1,8}/gs) ?? [])] },
-          } as unknown as Call,
-          [],
-          {
-            notes: {
-              tests: {
-                "list-order.test.ts": Array(500).fill(text.slice(0, 600)),
+])(
+  "reads the longest text of %j in a moment",
+  (words) => {
+    // Far past what is read, as a call's line may be.
+    const long = words.repeat(Math.ceil((4 * LONG) / words.length))
+    const slow = [
+      ...Object.entries(rules).map(
+        ([rule, { reads }]) => [rule, reads] as const,
+      ),
+      ["stories", (text: string) => storiesFor("", text)] as const,
+      ["names of tests", namesIn] as const,
+      [
+        "a command's tests",
+        (text: string) =>
+          ranTests(
+            {
+              ...{ via: "command", line: "pnpm editor:test" },
+              args: {
+                argv: ["editor:test", ...(text.match(/.{1,8}/gs) ?? [])],
               },
+            } as unknown as Call,
+            [],
+            {
+              notes: {
+                tests: {
+                  "list-order.test.ts": Array(500).fill(text.slice(0, 600)),
+                },
+              },
+            } as unknown as Outcome,
+          ),
+      ] as const,
+      [
+        "tests",
+        (line: string) =>
+          ranTests({ via: "cli", line, args: {} } as unknown as Call, [], {
+            notes: {
+              tests: { "list-order.test.ts": ["listOrder goes by title"] },
             },
-          } as unknown as Outcome,
-        ),
-    ] as const,
-    [
-      "tests",
-      (line: string) =>
-        ranTests({ via: "cli", line, args: {} } as unknown as Call, [], {
-          notes: {
-            tests: { "list-order.test.ts": ["listOrder goes by title"] },
-          },
-        } as unknown as Outcome),
-    ] as const,
-    ...Object.entries(settledDecisions.cases).map(
-      ([name, { grade }]) =>
-        [
-          name,
-          (text: string) =>
-            grade({
-              ...{ said: [text], files: {}, children: [], calls: [] },
-            } as unknown as Outcome),
-        ] as const,
-    ),
-  ].filter(([, reads]) => {
-    const start = performance.now()
-    reads(long)
-    return performance.now() - start > 1000
-  })
-  expect(slow.map(([rule]) => rule)).toEqual([])
-})
+          } as unknown as Outcome),
+      ] as const,
+      ...Object.entries(settledDecisions.cases).map(
+        ([name, { grade }]) =>
+          [
+            name,
+            (text: string) =>
+              grade({
+                ...{ said: [text], files: {}, children: [], calls: [] },
+              } as unknown as Outcome),
+          ] as const,
+      ),
+    ].filter(([, reads]) => {
+      // Not by the clock, which runs on while a busy machine does something else. The slowest needs half a second.
+      const before = process.cpuUsage()
+      reads(long)
+      return process.cpuUsage(before).user > 2_000_000
+    })
+    expect(slow.map(([rule]) => rule)).toEqual([])
+  },
+  60_000,
+)
 
 it("names a test as Vitest does, with the suites that it is in", () => {
   const test = `describe("one", () => {

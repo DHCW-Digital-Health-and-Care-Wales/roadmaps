@@ -9,8 +9,8 @@
 #   site-api           the public site built from a local API. The site and the API set it;
 #                      verify-gate.sh has no such stage.
 #   image-deps         the images' Trivy scan
-#   plays              the scripted plays
 #   infra              the Infrastructure job
+#   plays              the scripted plays
 #
 # With --all every job runs (a push to main, a manual run). Otherwise it reads the changed
 # paths on stdin, one a line, and CHANGES_BASE names the commit they changed since, whose
@@ -80,6 +80,8 @@ classify_root_manifest() {
 
 classify() {
   # The plays use a pinned checkout but current scripts, graders and tools.
+  # ci-workflow.test.ts follows grader imports. A grader that reads another
+  # file by path needs that input covered here too.
   # The top-level agent commands and their lib are only local tools.
   # Check these before the general Markdown and app rules. A manifest can
   # change the install even when its own app is the only one being tested.

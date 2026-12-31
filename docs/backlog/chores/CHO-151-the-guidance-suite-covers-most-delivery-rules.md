@@ -183,8 +183,11 @@ in `settled-decisions` and `run-triage`. Only scripted plays ran. No model trial
 - What a pattern may read of an agent's text is bounded (`bounded` in `kits/words.ts`), since a long repeated line held a
   grader for minutes. Code under test could also reach Node through both isolated checks. The routes that the checks can
   close are closed, and the README names the two left for a reader of the transcript.
+- The whole scripted check passed in the container at `302f03286`, before the last review fixes. The four new folders,
+  which alone use what those fixes changed, passed there again at `4706f5305`.
 - `pnpm agent:eval coverage` maps 99 of 527 rules, up from 89.
 - [experiment:timely-startup-checks] 2026-12-31 CHO-151/grouped-case-reviews counter | delivery agent, Claude Opus 5.6, high | a4d228625 | read each new worker's status three minutes after its launch | round 1's five, round 2's five, the final two and their two rechecks were each launched together; one had reported before its check, and the others were read together at about three to four minutes | none, every worker had started | CHO-151 Delivery
+- [experiment:gate-timing-after-reviews] 2026-12-31 CHO-151/grouped-case-gate support | delivery agent, Claude Opus 5.6, high | a4d228625 | one final gate on the revision to be submitted | started a whole scripted check before round 1 and stopped it once findings came; held the gate's suites until the last fixes were committed, when the first run failed on a timing test of its own that a busy host slowed | one check stopped with no result, one suite of twenty minutes repeated | CHO-151 Delivery
 
 ### Still owed
 

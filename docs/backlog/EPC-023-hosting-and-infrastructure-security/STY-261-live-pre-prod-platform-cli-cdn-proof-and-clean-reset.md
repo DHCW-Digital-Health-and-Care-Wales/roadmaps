@@ -9,8 +9,9 @@
   [STY-258](../_archive/EPC-023-hosting-and-infrastructure-security/STY-258-live-pre-prod-bootstrap-provenance-digest-copy-and-edge-proof.md) (hard),
   [STY-260](../_archive/EPC-023-hosting-and-infrastructure-security/STY-260-pre-prod-platform-operator-cloud-run-jobs-terraform-and-wrapper.md) (hard),
   [STY-270](../_archive/EPC-023-hosting-and-infrastructure-security/STY-270-platform-operator-cloud-run-job-python-wrapper.md) (hard),
-  `STY-309` (hard — custom roles, scoped `_Default` log view, wrapper view query and reset
-  runbook on `main`)
+  [STY-309](../_archive/EPC-023-hosting-and-infrastructure-security/STY-309-platform-operator-custom-roles-scoped-log-view-and-reset-runbook.md) (hard — custom roles, scoped `_Default` log view, wrapper view query and reset
+  runbook on `main`),
+  [DEF-092](../_archive/defects/DEF-092-hosted-platform-jobs-reject-cloud-run-gen2-pwd-env-var.md) (hard — `platform_image` must include the Cloud Run Gen 2 `PWD` fix)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §STY-104 / STY-259 amendments, ADR-019
   §Platform operators, §STY-104 / STY-259 & §STY-260 / STY-270 amendments, ADR-020,
   ADR-021
@@ -307,6 +308,12 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
   path live, unless the owner opts to promote a newer digest here); drop `CLOUD_RUN_JOB`
   from stop conditions (presence-only in `launch.py`), run unknown-UUID `disable-person`
   first, and keep `TM-57`/`TM-58`/`TM-60` at `Mitigated by design`.
+- **D13** (owner, 2026-12-31, `DEF-092` triage during S2): supersedes D12's reuse of
+  `63b2282e3` for `platform_image` — Cloud Run Gen 2 injects `PWD`, causing `63b2282e3`
+  (and any pre-`DEF-092` digest, including `97624fd9b`) to exit `1` with
+  `settings.invalid` (`invalid_settings=PWD`). Promote a freshly verified and
+  Trivy-scanned `main` digest that includes `DEF-092` into `pre-prod` and update Stage 5's
+  `platform_image` before resuming S2–S5.
 
 ## Starting point
 

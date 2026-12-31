@@ -45,9 +45,8 @@ PINNED: Final = {
     # More tasks would each run the command (D16).
     _TASK_COUNT: "1",
 }
-# Read by nothing here, or checked or replaced below: the base image's, and the rest of
-# what Cloud Run sets in a job (including Gen 2's runtime-supplied HOME and PWD, which
-# `launch` pins/clears before third-party imports; DEF-092).
+# Read by nothing here, or checked, replaced or removed below: the base image's, what Cloud
+# Run documents that it sets in a job, and the PWD its Gen 2 runtime also sets (DEF-092).
 _ALLOWED: Final = frozenset(
     {
         "PYTHON_VERSION",

@@ -556,6 +556,7 @@ flowchart LR
   S270 --> S309
   S291 --> S309
   S309 --> S261
+  D092["DEF-092: Allow and clear Gen 2 PWD"] --> S261
   S309 --> S268
   S309 --> S122
   S261 --> S310["STY-310: prod invocation policy & deferred CDN 200 proof"]

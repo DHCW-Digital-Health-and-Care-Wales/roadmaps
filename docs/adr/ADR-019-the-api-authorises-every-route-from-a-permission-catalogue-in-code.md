@@ -508,8 +508,9 @@ refines _STY-104 / STY-259 amendments_, it holds; the rest stands.
   admits `PWD` in its hosted allow-list and removes `PWD` from `environ` before any
   third-party import (matching how it pins `HOME=/nonexistent`), so no application code or
   dependency observes a runtime-supplied or overridden `PWD` while keeping fail-closed
-  refusal of every other undocumented environment variable. Enforced by
-  `apps/api/tests/platform/test_launch.py` and `scripts/container/verify-image.sh`.
+  refusal of every other undocumented environment variable. Admission and clearing are
+  enforced by `apps/api/tests/platform/test_launch.py`, and admission in the built image by
+  `scripts/container/verify-image.sh`.
 
 ## Consequences
 

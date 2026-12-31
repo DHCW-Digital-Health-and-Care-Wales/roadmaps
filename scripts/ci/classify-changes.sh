@@ -80,10 +80,12 @@ classify_root_manifest() {
 
 classify() {
   # The plays use a pinned checkout but current scripts, graders and tools.
+  # The top-level agent commands and their lib are only local tools.
   # Check these before the general Markdown and app rules. A manifest can
   # change the install even when its own app is the only one being tested.
   case "$1" in
-    scripts/agent/* | build/markdown-helpers.ts | vitest.config.ts | tsconfig.json | \
+    scripts/agent/lib/*) ;;
+    scripts/agent/*/* | build/markdown-helpers.ts | vitest.config.ts | tsconfig.json | \
       apps/*/package.json | packages/*/package.json) plays=true ;;
   esac
 

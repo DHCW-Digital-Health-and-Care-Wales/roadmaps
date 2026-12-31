@@ -90,6 +90,14 @@ describe("classify-changes.sh", () => {
       [".claude/settings.json", ".claude/hooks/session-start.sh"],
     ],
     [
+      "local agent commands, their library and tests",
+      [
+        "scripts/agent/preflight.sh",
+        "scripts/agent/lib/scratch.sh",
+        "scripts/agent/screenshot-capture.test.ts",
+      ],
+    ],
+    [
       "the root package's tests and their fixtures",
       ["build/ci-workflow.test.ts", "build/fixtures/a.json"],
     ],
@@ -145,17 +153,7 @@ describe("classify-changes.sh", () => {
   it.each(
     (
       [
-        [
-          ["plays"],
-          [
-            "scripts/agent/preflight.sh",
-            "scripts/agent/lib/scratch.sh",
-            "scripts/agent/preflight.test.ts",
-            "scripts/agent/README.md",
-            "build/markdown-helpers.ts",
-            "vitest.config.ts",
-          ],
-        ],
+        [["plays"], ["build/markdown-helpers.ts", "vitest.config.ts"]],
         [
           EDITOR,
           [

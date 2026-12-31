@@ -11,9 +11,10 @@ fork or a custom domain, then how the public site is published from `product-roa
 dispatch:
 
 ```
-repository ────────────────────────────┐   every run: format:check · the root's typecheck, lint, tests · ShellCheck · ruff outside the API · knip · duplicate-code baseline · API types · actionlint · zizmor
+repository ────────────────────────────┐   every run: format:check · the root's typecheck, lint, core tests · ShellCheck · ruff outside the API · knip · duplicate-code baseline · API types · actionlint · zizmor
 dependency-review ─────────────────────┤   not on a push to main: a dependency added at a known vulnerable version
-          ┌──► editor-verify ──────────┤   typecheck · lint · test · build
+          ┌──► plays ──────────────────┤   scripted answers to guidance cases
+          ├──► editor-verify ──────────┤   typecheck · lint · test · build
           ├──► editor-e2e ─────────────┤   Playwright, in Playwright's pinned image
 changes ──┤                            │
           ├──► site-verify ────────────┤   the public site: typecheck · lint · test · build (example data)
@@ -43,7 +44,10 @@ changes ──┤                            │
   after its production smoke (CHO-070). Its Trivy scan of the images runs only on a pull
   request or manual run whose files can change an image or the scan (the `image-deps`
   output, which fails closed).
-- `repository` runs on every run, whatever changed.
+- `repository` runs on every run, whatever changed. `plays` runs the scripted guidance
+  cases separately. It skips pull requests known to leave the cases, their graders
+  and tooling untouched. `pnpm verify:gate` uses the same classifier locally.
+  `pnpm repo:test` always runs both sets of tests.
 - `dependency-review` runs on every pull request, and on a manual run against `main`,
   and fails when it adds or changes a dependency, development ones included, to a
   version with a known vulnerability. A

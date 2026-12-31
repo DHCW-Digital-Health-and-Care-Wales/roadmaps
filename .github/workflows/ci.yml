@@ -1,9 +1,9 @@
 # CI for pull requests and main; deploys the editor from main to GitHub Pages once every
 # check passes (ADR-007), and checks the public site, which product-roadmaps publishes
 # from main, the API and the infrastructure. The Repository job runs every time,
-# Dependency review on all but a push to main, each app's jobs when the app can be
-# affected, the Infrastructure job when infra/, its runbook or a file its tests read
-# can, and CI result, the one check main's ruleset requires, fails when any of them fails
+# Dependency review on all but a push to main, and the scripted plays, each app's jobs
+# and Infrastructure when their inputs can change. CI result, the one check main's
+# ruleset requires, fails when any of them fails
 # (.github/rulesets/main.json). Actions are pinned to commit SHAs; Dependabot keeps them
 # current.
 name: CI/CD
@@ -32,7 +32,7 @@ env:
   PAGES_CUSTOM_DOMAIN: ${{ vars.PAGES_CUSTOM_DOMAIN }}
 
 jobs:
-  # Picks the app jobs a pull request runs: an app's jobs skip only when no changed file
+  # Picks the jobs a pull request runs: an app's jobs skip only when no changed file
   # can affect it (scripts/ci/classify-changes.sh). Pushes to main and manual runs run
   # every job, since they build what deploys.
   changes:
@@ -47,6 +47,7 @@ jobs:
       site-api: ${{ steps.classify.outputs.site-api }}
       image-deps: ${{ steps.classify.outputs.image-deps }}
       infra: ${{ steps.classify.outputs.infra }}
+      plays: ${{ steps.classify.outputs.plays }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,7 +95,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm repo:typecheck
       - run: pnpm repo:lint
-      - run: pnpm repo:test
+      - run: pnpm repo:test:core
       # ShellCheck over every tracked *.sh, by the version scripts/ci/pinned-tools.sh pins
       # and checks by SHA-256, so CI and a developer's machine raise the same findings.
       - run: pnpm repo:shellcheck
@@ -128,6 +129,26 @@ jobs:
           version: 1.32.0
           persona: auditor
           advanced-security: false
+
+  # Each scripted answer gets a fresh checkout. Give these tests their own budget
+  # so adding cases cannot time out the checks that every pull request needs.
+  plays:
+    name: Guidance plays
+    needs: changes
+    if: needs.changes.outputs.plays != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm repo:test scripts/agent/eval/scenarios.test.ts
 
   # A pull request that adds or changes a dependency to a version with a known
   # vulnerability fails, development dependencies included, since CI and every
@@ -614,6 +635,7 @@ jobs:
     needs:
       - changes
       - repository
+      - plays
       - dependency-review
       - editor-verify
       - editor-e2e

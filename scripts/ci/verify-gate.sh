@@ -91,6 +91,7 @@ marked() {
 
 paths="$(changed "$base")"
 outputs="$(scripts/ci/classify-changes.sh <<< "$paths")"
+since_outputs="$outputs"
 if [ -n "$since" ]; then
   since_outputs="$(changed "$since" | scripts/ci/classify-changes.sh)"
 fi
@@ -131,7 +132,14 @@ stage() {
   commands+=("$(printf '%s\n' "$@")")
 }
 
-stage root "pnpm format:check" "pnpm repo:typecheck" "pnpm repo:lint" "pnpm repo:test"
+# A delta must also cover an input put back to its base version. Only skip on
+# explicit false and keep the full command in older checkouts without the split.
+tests="pnpm repo:test"
+if grep -qx 'plays=false' <<< "$since_outputs" &&
+  [ -f package.json ] && jq -e '.scripts["repo:test:core"]' package.json > /dev/null; then
+  tests="pnpm repo:test:core"
+fi
+stage root "pnpm format:check" "pnpm repo:typecheck" "pnpm repo:lint" "$tests"
 if [ -z "$since" ]; then
   stage repository "pnpm repo:shellcheck" "pnpm repo:python:lint" "pnpm knip" \
     "pnpm repo:duplication" "pnpm api-types:typecheck" "pnpm api-types:lint" \

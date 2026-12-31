@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
+import { execFileSync } from "node:child_process"
+import { globSync, readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 
+import ts from "typescript"
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
@@ -145,6 +147,54 @@ describe("ci.yml's deploy", () => {
       terms,
       "Without a status function, deploy is skipped whenever a job the gate needs is.",
     ).toContain("!cancelled()")
+  })
+})
+
+describe("CI's guidance plays", () => {
+  const folder = "scripts/agent/eval"
+  const suite = `${folder}/scenarios.test.ts`
+
+  it("runs the file left out of Repository whenever the classifier requires it", () => {
+    const { scripts } = JSON.parse(read("package.json")) as {
+      scripts: Record<string, string>
+    }
+    const { repository, plays } = workflow.jobs
+    expect(repository?.steps?.map((step) => step.run)).toContain(
+      "pnpm repo:test:core",
+    )
+    expect(scripts["repo:test"]).toBe("vitest run")
+    expect(scripts["repo:test:core"]).toBe(`vitest run --exclude ${suite}`)
+    expect(plays?.needs).toBe("changes")
+    expect(plays?.if).toBe("needs.changes.outputs.plays != 'false'")
+    const run = plays?.steps?.find(
+      (step) => step.run === `pnpm repo:test ${suite}`,
+    )
+    expect(run).toBeDefined()
+    expect(run?.if).toBeUndefined()
+    expect(run?.["continue-on-error"]).toBeFalsy()
+    expect(plays?.["continue-on-error"]).toBeFalsy()
+  })
+
+  it("routes even Markdown in the suite and follows the graders' imports outside it", () => {
+    // The catalogue loads cases by directory. Follow their relative imports transitively.
+    const files = new Set([
+      suite,
+      ...globSync(`${folder}/scenarios/**/*.{ts,mjs}`, { cwd: ROOT }),
+    ])
+    for (const path of files) {
+      const { importedFiles } = ts.preProcessFile(read(path), true, true)
+      for (const { fileName } of importedFiles) {
+        if (fileName.startsWith(".")) files.add(join(dirname(path), fileName))
+      }
+    }
+    const outside = [...files].filter((path) => !path.startsWith(`${folder}/`))
+    for (const path of [suite, `${folder}/README.md`, ...outside]) {
+      const outputs = execFileSync(
+        join(ROOT, "scripts/ci/classify-changes.sh"),
+        { input: path, encoding: "utf8" },
+      )
+      expect(outputs, path).toContain("plays=true\n")
+    }
   })
 })
 

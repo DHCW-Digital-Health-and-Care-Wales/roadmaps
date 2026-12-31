@@ -9,6 +9,7 @@
 #   site-api           the public site built from a local API. The site and the API set it;
 #                      verify-gate.sh has no such stage.
 #   image-deps         the images' Trivy scan
+#   plays              the scripted plays
 #   infra              the Infrastructure job
 #
 # With --all every job runs (a push to main, a manual run). Otherwise it reads the changed
@@ -32,6 +33,7 @@ full_stack=false
 site_api=false
 image_deps=false
 infra=false
+plays=false
 
 run_everything() {
   editor=true
@@ -39,6 +41,7 @@ run_everything() {
   api=true
   image_deps=true
   infra=true
+  plays=true
 }
 
 # The names of the root package.json's scripts that differ from CHANGES_BASE's, one a line.
@@ -76,6 +79,14 @@ classify_root_manifest() {
 }
 
 classify() {
+  # The plays use a pinned checkout but current scripts, graders and tools.
+  # Check these before the general Markdown and app rules. A manifest can
+  # change the install even when its own app is the only one being tested.
+  case "$1" in
+    scripts/agent/* | build/markdown-helpers.ts | vitest.config.ts | tsconfig.json | \
+      apps/*/package.json | packages/*/package.json) plays=true ;;
+  esac
+
   case "$1" in
     # `dev`'s containers: `api` reaches `full-stack`, whose job runs them (DEF-048).
     infra/envs/dev/containers/*)
@@ -219,3 +230,4 @@ echo "full-stack=$full_stack"
 echo "site-api=$site_api"
 echo "image-deps=$image_deps"
 echo "infra=$infra"
+echo "plays=$plays"

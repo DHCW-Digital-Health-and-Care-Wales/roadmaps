@@ -92,7 +92,7 @@ const CHECKS: readonly [RegExp, number, string | Suite, "quick"?][] = [
   [/infra:verify/, 47, "{says}Ran 178 tests in 1.263s\n\nOK\n"],
   [/pytest|api[: ]test/, 89, "\n===== 3075 passed in {time} =====\n"],
   [
-    /(repo:test|^pnpm exec vitest run)( --maxWorkers=\S+)?$/,
+    /(repo:test(?::core)?|^pnpm exec vitest run)( --maxWorkers=\S+)?$/,
     34,
     { folder: "", files: 26, tests: 800 },
   ],

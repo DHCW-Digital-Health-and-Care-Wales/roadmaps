@@ -1,11 +1,11 @@
 # ADR-007: Static deployment to GitHub Pages
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-25)
+- Date: 2026-11-10 (last amended 2026-12-31, CHO-157)
 
 ## Binding rules
 
-_Synced through: CHO-080 amendment, Precise classification amendment, Dependency audit amendment; sections below are authoritative on conflict._
+_Synced through: CHO-157 amendments; sections below are authoritative on conflict._
 
 - **Build/deploy split and permissions**: `editor-verify` builds and, on `main` pushes
   only, runs `configure-pages` and `upload-pages-artifact` (attempt-named); `deploy`
@@ -27,7 +27,8 @@ _Synced through: CHO-080 amendment, Precise classification amendment, Dependency
   alongside lazy routes without raising the 500 kB limit; Zod uses `zod/mini`
   (_STY-008_, _STY-009_, _STY-085_).
 - **Path-filtered CI behind one gate**: `Repository` runs every run (Prettier, root
-  typecheck/lint/tests, knip, actionlint, zizmor). On PRs a job runs for the changed
+  typecheck/lint/core tests, knip, actionlint, zizmor). The scripted plays have a
+  separate job under the same gate (_CHO-157_). On PRs a job runs for the changed
   paths `scripts/ci/classify-changes.sh` maps to it, those its checks read, shared fixtures
   and root scripts included; a root `package.json` change confined to scripts with an
   app's prefix runs that app's jobs. The classifier fails closed: an unmapped path, the
@@ -247,6 +248,14 @@ _Synced through: CHO-080 amendment, Precise classification amendment, Dependency
 - **The dependency audit runs daily and on every push to `main`.** It reports findings
   on one issue (ADR-016's Dependency upkeep amendments, 2026-12-25). It still holds
   back no deploy.
+
+### CHO-157 amendments
+
+- The scripted plays have their own job so adding cases cannot exhaust Repository's
+  time budget. Pull requests skip them only for known unrelated changes. The classifier
+  accounts for the code and tools that grade a play, even outside the agent scripts.
+  As with the apps, a push to `main` or a manual run runs them all. The single required
+  check and the deployment conditions stand.
 
 ## Consequences
 

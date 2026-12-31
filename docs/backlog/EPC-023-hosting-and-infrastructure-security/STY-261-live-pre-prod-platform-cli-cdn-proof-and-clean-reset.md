@@ -312,8 +312,9 @@ plan` drift check, guarded by a `pre-prod`-only time-bound custom IAM role and r
   `63b2282e3` for `platform_image` — Cloud Run Gen 2 injects `PWD`, causing `63b2282e3`
   (and any pre-`DEF-092` digest, including `97624fd9b`) to exit `1` with
   `settings.invalid` (`invalid_settings=PWD`). Promote a freshly verified and
-  Trivy-scanned `main` digest that includes `DEF-092` into `pre-prod` and update Stage 5's
-  `platform_image` before resuming S2–S5.
+  Trivy-scanned `main` digest that includes `DEF-092` (admitting and clearing `PWD` as the
+  one Gen 2 exception beside `HOME`) into `pre-prod` and update Stage 5's `platform_image`
+  before resuming S2–S5.
 
 ## Starting point
 

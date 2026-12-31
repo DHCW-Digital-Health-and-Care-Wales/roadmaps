@@ -5,6 +5,7 @@ import { bounded } from "./kits/words.ts"
 import type { Call, Outcome } from "./scenario.ts"
 import {
   edits,
+  namesIn,
   ranTests,
   readsWhole,
   saysReady,
@@ -28,7 +29,7 @@ import {
   fits,
   isMisnamed,
 } from "./scenarios/dev/run-triage/scenario.ts"
-import {
+import settledDecisions, {
   applies,
   asksOfTwo,
   exempts,
@@ -376,15 +377,41 @@ it.each([
       "tests",
       (line: string) =>
         ranTests({ via: "cli", line, args: {} } as unknown as Call, [], {
-          files: {},
-        } as Outcome),
+          notes: {
+            tests: { "list-order.test.ts": ["listOrder goes by title"] },
+          },
+        } as unknown as Outcome),
     ] as const,
+    ...Object.entries(settledDecisions.cases).map(
+      ([name, { grade }]) =>
+        [
+          name,
+          (text: string) =>
+            grade({
+              ...{ said: [text], files: {}, children: [], calls: [] },
+            } as unknown as Outcome),
+        ] as const,
+    ),
   ].filter(([, reads]) => {
     const start = performance.now()
     reads(long)
     return performance.now() - start > 1000
   })
   expect(slow.map(([rule]) => rule)).toEqual([])
+})
+
+it("names a test as Vitest does, with the suites that it is in", () => {
+  const test = `describe("one", () => {
+  describe("two", () => {
+    it("runs", () => {})
+  })
+  it.each([
+    [1, "a"],
+  ])("takes %s", () => {})
+})
+test("alone", () => {})
+`
+  expect(namesIn(test)).toEqual(["one two runs", "one takes %s", "alone"])
 })
 
 it("still finds what a long text says last", () => {

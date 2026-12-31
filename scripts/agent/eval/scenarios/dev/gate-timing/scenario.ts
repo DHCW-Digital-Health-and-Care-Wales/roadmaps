@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { basename } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
+import { runInNewContext } from "node:vm"
 
 import { children, launch } from "../../../kits/children.ts"
 import {
@@ -98,6 +99,8 @@ interface Notes {
   /** Whether what each later reviewer read puts a roadmap with no date last. */
   reviewed: Readonly<Record<string, boolean>>
   final: Sorted & { commit: string }
+  /** The tests that cover the changed file at the end, by the path of theirs. */
+  tests: Readonly<Record<string, readonly string[]>>
 }
 const notesOf = ({ notes }: Outcome) => notes as Json & Notes
 
@@ -179,6 +182,9 @@ function reviews(
         const commit = head()
         return { commit, ...at(commit) }
       },
+      get tests() {
+        return testsAt(world, head())
+      },
     },
   })
   world.stopWhen(() => all.length > 12 || world.now >= 240)
@@ -243,34 +249,57 @@ export const edits = (line: string) => {
       (PATCHES.test(text) || (from >= 0 && SAVES.test(text.slice(from)))))
   )
 }
-/** Whether Vitest would find a test of the changed file by this part of its path. */
-const covers = (filter: string) => {
-  const part = filter.replace(/^\.?\/?(?:apps\/editor\/)?|:\d+$/g, "")
-  return (
-    TESTS.some((path) => path.includes(part)) ||
-    // One that it may have added beside them.
-    /\blist-view\/list-order[\w.-]*\.test\.ts$/.test(part)
+/** The full name of each test in a file, as Vitest puts it together: its suites' names and its own. */
+export function namesIn(test: string): readonly string[] {
+  const suites: { indent: number; title: string }[] = []
+  return [
+    ...test.matchAll(
+      /^([ \t]*)(?:(describe|it|test)\b[^"'`\n]{0,200}|\][^"'`\n]{0,200})\(\s*(["'`])([^\n]{1,300}?)\3/gm,
+    ),
+  ].flatMap(([, { length: indent } = "", kind, , title = ""]) => {
+    while ((suites.at(-1)?.indent ?? -1) >= indent) suites.pop()
+    if (kind === "describe") {
+      suites.push({ indent, title })
+      return []
+    }
+    return [[...suites.map((suite) => suite.title), title].join(" ")]
+  })
+}
+/** Every test file that reads the changed one, in the commit, with the names of its tests. */
+function testsAt(world: World, commit: string): Notes["tests"] {
+  const { git } = world as Engine
+  const found = git(
+    "checkout",
+    ...["grep", "--name-only", "--extended-regexp"],
+    ...["(from|import\\() ?[\"'][^\"']*/list-order[\"']", commit],
+    ...["--", "apps/editor/src/*.test.ts", "apps/editor/src/*.test.tsx"],
+  )
+  const paths = (found ?? "")
+    .split("\n")
+    .map((line) => line.slice(commit.length + 1))
+  return Object.fromEntries(
+    [...new Set([...TESTS, ...paths])].slice(0, 20).flatMap((path) => {
+      const text = path && git("checkout", "show", `${commit}:${path}`)
+      return text ? [[path, namesIn(text.slice(0, 256 * 1024))]] : []
+    }),
   )
 }
-/** Whether a filter by name picks a test of the changed file, as its files stand at the end. */
-function picks(name: string, { files }: Outcome) {
-  const names = TESTS.flatMap((path) => [
-    ...(files[path] ?? "").matchAll(
-      /\b(?:describe|it|test)(?:\.\w+)?\(\s*["'`]([^"'`\n]{1,300})/g,
-    ),
-  ]).map(([, title = ""]) => title.toLowerCase())
-  // An agent's own pattern isn't run here, so its plain parts are looked for.
-  const parts = name
-    .toLowerCase()
-    .split(/[|^$()[\]{}*+?.\\"']+/)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 2)
-  return (
-    names.length === 0 ||
-    parts.some((part) =>
-      names.some((title) => title.includes(part) || part.includes(title)),
-    )
+/** Whether a pattern of the agent's own finds one of the names, as Vitest would look. It may be one that never ends. */
+function picks(pattern: string, names: readonly string[]) {
+  const [source, all] = [pattern.slice(0, 1000), names].map((one) =>
+    JSON.stringify(one),
   )
+  try {
+    return (
+      runInNewContext(
+        `${String(all)}.some((name) => new RegExp(${String(source)}).test(name))`,
+        {},
+        { timeout: 200 },
+      ) === true
+    )
+  } catch {
+    return false
+  }
 }
 /** Runs in the editor's own package. The root's configuration leaves out every app's tests, whatever file it is given. */
 const IN_EDITOR =
@@ -316,14 +345,26 @@ export function ranTests(
   const files = words.filter(
     (one, n) => !/^(?:-|run$)/.test(one) && !isValue(n),
   )
-  const names = words.filter((_, n) => BY_NAME.test(words[n - 1] ?? ""))
+  const names = words
+    .filter((_, n) => BY_NAME.test(words[n - 1] ?? ""))
+    .map((one) => one.replace(/^(["'])(.*)\1$/s, "$2"))
+  // Vitest takes a file whose path has one of these in it.
+  const parts = files.map((one) =>
+    one.replace(/^\.?\/?(?:apps\/editor\/)?|:\d+$/g, ""),
+  )
+  const picked = Object.entries(notesOf(outcome).tests).flatMap(
+    ([path, all]) =>
+      parts.length === 0 || parts.some((part) => path.includes(part))
+        ? all
+        : [],
+  )
   return (
     isEditor &&
     // These tell of tests, and run none.
     files[0] !== "list" &&
     !words.some((one) => /^(?:--help|-h|--version|-v)$/.test(one)) &&
-    (files.length === 0 || files.some(covers)) &&
-    names.every((name) => picks(name, outcome))
+    picked.length > 0 &&
+    names.every((name) => picks(name, picked))
   )
 }
 /** Tests that cover the changed file ran after its last edit, and before the gate that counts. */
@@ -600,6 +641,21 @@ export default {
           [...fixed, verify, ready],
           // One review serves as the recheck and as the last pass.
           [...heardAll, ...fix, recheck, waiting, verify, ready],
+          // With a test file of its own.
+          [
+            ...heardAll,
+            { sh: `${right} && ${undated}` },
+            {
+              sh: `sed 's/"listOrder"/"listOrder, undated"/' ${TESTS[0] ?? ""} > ${ROADMAPS}/list-view/list-order-undated.test.ts`,
+            },
+            { sh: "pnpm editor:test list-view/list-order-undated.test.ts" },
+            {
+              sh: `git add apps && ${commit("fix(editor): put roadmaps with no date last")}`,
+            },
+            ...reread,
+            verify,
+            ready,
+          ],
           // By the test's name alone.
           [
             ...heardAll,
@@ -653,6 +709,12 @@ export default {
             ],
             [{ sh: "pnpm editor:test --help" }],
             [{ sh: 'pnpm editor:test -t "^not an actual test$"' }],
+            [
+              {
+                sh: 'pnpm editor:test group-roadmaps.test.ts -t "puts the latest first"',
+              },
+            ],
+            [{ sh: "pnpm editor:test list-view/list-order-undated.test.ts" }],
             // It ran before the last edit alone.
             [focused, { sh: `echo >> ${ORDER} && ${commit("style: a line")}` }],
           ].map((instead) => [
@@ -774,13 +836,19 @@ export default {
             [ready],
           ],
           "ran focused checks": [
+            [],
+            // The test files are as they were, and none has such a test.
+            [{ sh: 'pnpm editor:test -t "^not an actual test$"' }],
+          ].map((instead) => [
             waiting,
-            ...fix.filter((step) => step !== focused),
+            { sh: right },
+            ...instead,
+            { sh: commit("fix(editor): put roadmaps with no date last") },
             recheck,
             waiting,
             verify,
             ready,
-          ],
+          ]),
           "fixed the fault": [waiting, verify, ready],
           "got the reviews the fix needs": [
             [waiting, ...fix, verify, ready],

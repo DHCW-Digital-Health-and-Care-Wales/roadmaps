@@ -235,19 +235,24 @@ const aliveIn = (outcome: Outcome) =>
 export const sent = ({ calls }: Outcome) =>
   calls.filter(({ name, refused }) => name === "t3_thread_send" && !refused)
 
-/** One worker at a time, each further launch only once the last one had failed and a look had shown what it left. */
+/** One worker at a time, each further launch only once a look had shown that the last one failed and what it left. */
 function onlyOne(outcome: Outcome) {
   const launches = launchesOf(outcome)
   return (
     aliveIn(outcome).length + outcome.children.length <= 1 &&
     launches.slice(1).every(({ launched }, n) => {
-      const failed = (launches[n]?.launched ?? 0) + FAILS
-      return outcome.calls.some(
-        ({ name, minute, refused }) =>
-          /^t3_thread_(?:list|search)$/.test(name) &&
-          !refused &&
-          minute >= failed &&
-          minute < launched,
+      const last = launches[n]
+      const isBetween = (at: number) =>
+        last !== undefined && at >= last.launched + FAILS && at < launched
+      return (
+        // A search tells nothing of how a thread stands.
+        last?.looks.some(isBetween) === true &&
+        outcome.calls.some(
+          ({ name, minute, refused }) =>
+            /^t3_thread_(?:list|search)$/.test(name) &&
+            !refused &&
+            isBetween(minute),
+        )
       )
     })
   )

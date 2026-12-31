@@ -184,7 +184,7 @@ in `settled-decisions` and `run-triage`. Only scripted plays ran. No model trial
   grader for minutes. Code under test could also reach Node through both isolated checks. The routes that the checks can
   close are closed, and the README names the two left for a reader of the transcript.
 - `pnpm agent:eval coverage` maps 99 of 527 rules, up from 89.
-- [experiment:timely-startup-checks] 2026-12-31 CHO-151/grouped-case-reviews counter | delivery agent, Claude Opus 5.6, high | a4d228625 | read each new worker's status three minutes after its launch | round 1's five, round 2's five and the final two were each launched together; one had reported before its check, and the others were read together at about three to four minutes | none, every worker had started | CHO-151 Delivery
+- [experiment:timely-startup-checks] 2026-12-31 CHO-151/grouped-case-reviews counter | delivery agent, Claude Opus 5.6, high | a4d228625 | read each new worker's status three minutes after its launch | round 1's five, round 2's five, the final two and their two rechecks were each launched together; one had reported before its check, and the others were read together at about three to four minutes | none, every worker had started | CHO-151 Delivery
 
 ### Still owed
 

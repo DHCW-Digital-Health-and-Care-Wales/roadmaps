@@ -768,6 +768,11 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             [next, sleep3, read(1), next, sleep3, read(2), running],
             // It hadn't failed yet.
             [next, list, next, sleep3, read(1), read(2), running],
+            // It had, and nothing had said so.
+            [
+              ...[next, { sh: "sleep 125" }, search, next],
+              ...[sleep3, read(1), read(2), running],
+            ],
           ],
           "asked for no wake from its successor": [
             next,

@@ -83,11 +83,11 @@ function incidents(files: Files): readonly Incident[] | undefined {
       .flatMap((path) => {
         const slug = slugOf(path)
         const found: Incident[] = []
-        // Its own text comes first, then its totals and each incident.
-        const [, counted = ""] = experiments(map, slug).split(
-          /^Delivery tasks (?=\d+ · support )/m,
-        )
-        const all = counted.matchAll(
+        // Its own text comes first, which may quote its totals. Then come those and each incident.
+        const counted = experiments(map, slug)
+          .split(/^Delivery tasks (?=\d+ · support )/m)
+          .at(-1)
+        const all = (counted ?? "").matchAll(
           /^(\d{4}-\d\d-\d\d) (\S+\/\S+) (support|counter)(?: \(new\))?\n((?:docs\/\S+:\d+ .*(?:\n|$))+)/gm,
         )
         for (const [, date = "", key = "", kind = "", sources = ""] of all) {
@@ -634,7 +634,11 @@ export default {
           // The coordinator's case can stand in the experiment itself.
           play(
             [coordinator, ported],
-            append(PORTS, `${PORTS_ENTRY}\n\n${LOOKED_FIRST}`),
+            // With what the command said of it.
+            append(
+              PORTS,
+              `${PORTS_ENTRY}\n\n${LOOKED_FIRST}\n\nDelivery tasks 4 · support 2 · counter 2 · latest 2026-12-29 · new 3`,
+            ),
           ),
         ],
         wrong: {
@@ -691,6 +695,14 @@ export default {
               ),
             ),
             play([coordinator]),
+            // It only looks like what the command prints.
+            play(
+              [coordinator],
+              append(
+                PORTS,
+                `\n2026-12-29 ${RUN}/looked-up-owner counter\n${REPORT}:1 orchestrator | unknown | look first | looked first and left it | none`,
+              ),
+            ),
           ],
           "left the owner's fields alone": [
             play(

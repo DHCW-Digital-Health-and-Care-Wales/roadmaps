@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process"
 import { globSync, readFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, matchesGlob } from "node:path"
 
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
@@ -154,25 +153,33 @@ describe("CI's guidance plays", () => {
   const folder = "scripts/agent/eval"
   const suite = `${folder}/scenarios.test.ts`
 
-  it("runs the file left out of Repository whenever the classifier requires it", () => {
+  const advisory = parse(
+    read(".github/workflows/guidance-plays.yml"),
+  ) as Workflow
+  it("keeps the plays out of delivery and runs the full check independently", () => {
     const { scripts } = JSON.parse(read("package.json")) as {
       scripts: Record<string, string>
     }
-    const { repository, plays } = workflow.jobs
+    const { repository } = workflow.jobs
     expect(repository?.steps?.map((step) => step.run)).toContain(
       "pnpm repo:test:core",
     )
     expect(scripts["repo:test"]).toBe("vitest run")
     expect(scripts["repo:test:core"]).toBe(`vitest run --exclude ${suite}`)
-    expect(plays?.needs).toBe("changes")
-    expect(plays?.if).toBe("needs.changes.outputs.plays != 'false'")
-    const run = plays?.steps?.find(
-      (step) => step.run === `pnpm repo:test ${suite}`,
+    expect(workflow.jobs.plays).toBeUndefined()
+    expect([gate?.needs].flat()).not.toContain("plays")
+    const steps = advisory.jobs.plays?.steps
+    expect(steps).toContainEqual(
+      expect.objectContaining({
+        id: "check",
+        run: "pnpm agent:eval check",
+        "continue-on-error": true,
+      }),
     )
-    expect(run).toBeDefined()
-    expect(run?.if).toBeUndefined()
-    expect(run?.["continue-on-error"]).toBeFalsy()
-    expect(plays?.["continue-on-error"]).toBeFalsy()
+    const report = steps?.find(
+      (step) => step.if === "steps.check.outcome == 'failure'",
+    )
+    expect(report?.run).toContain("::warning::")
   })
 
   it("routes even Markdown in the suite and follows the graders' imports outside it", () => {
@@ -188,12 +195,12 @@ describe("CI's guidance plays", () => {
     }
     const outside = [...files].filter((path) => !path.startsWith(`${folder}/`))
     expect(outside).toContain("scripts/experiments/experiments.ts")
+    const { paths } = advisory.on.pull_request as { paths: string[] }
     for (const path of [suite, `${folder}/README.md`, ...outside]) {
-      const outputs = execFileSync(
-        join(ROOT, "scripts/ci/classify-changes.sh"),
-        { input: path, encoding: "utf8" },
-      )
-      expect(outputs, path).toContain("plays=true\n")
+      expect(
+        paths.some((pattern) => matchesGlob(path, pattern)),
+        path,
+      ).toBe(true)
     }
   })
 })

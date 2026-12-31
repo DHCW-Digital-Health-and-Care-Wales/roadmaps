@@ -1,6 +1,6 @@
 # CHO-158: Guidance plays protect live experiments
 
-- **Status**: In progress — chore/cho-158-advisory-guidance-plays
+- **Status**: Done — live experiments require the plays and delivery omits them.
 - **Type**: Chore
 - **Area**: CI/CD
 - **Epic**: standalone
@@ -57,3 +57,25 @@ a live experiment has no such prerequisite.
   tests in CI. This replaces CHO-157 S2 and D1 and the local selection in D3.
 - **D2** (owner, 2026-12-31, same chat) Require the full plays to pass before spending
   on real evaluation runs. Retain the explicit scripted check.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Contract for dependents
+
+The advisory workflow follows the suite, the current graders' imports and the
+tools that run them. Add new inputs read by path to its filter. A live run checks
+all plays locally even if a pull request had no advisory result.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `build/ci-workflow.test.ts` checks CI result and the root test selection. `scripts/ci/verify-gate.test.ts` checks full and delta runs. |
+| S2 | `build/ci-workflow.test.ts` follows the graders' imports and checks the separate command and warning. |
+| S3 | `scripts/agent/eval/eval.test.ts` simulates failed and interrupted plays before a narrow run, a resume and both judge commands. It checks ordering and concurrent calls. |
+| S4 | `scripts/agent/eval/semantic.test.ts` checks cached judgements. The focused check still runs with `pnpm agent:eval check skill-routing`. |

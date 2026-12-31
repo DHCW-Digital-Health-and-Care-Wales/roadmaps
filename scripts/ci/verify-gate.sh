@@ -13,8 +13,7 @@
 # full-stack (the production image's checks, as CI's container-verify job runs them),
 # image-deps (Trivy on both images) and infra. With --since <sha>, the head a full gate
 # passed, it runs the delta gate instead: the root's checks and only the gates marked both
-# since the base and since <sha>. Within the root checks, plays follows the delta
-# alone (the whole change on a full run). With --skip-container, full-stack runs the editor's
+# since the base and since <sha>. With --skip-container, full-stack runs the editor's
 # full-stack suite from source rather than against the images, and image-deps does not
 # run. With --skip-e2e, the browser runs are left to CI: the editor's and the site's
 # Playwright suites, Lighthouse and, unless the change touches sign-in, a migration, the
@@ -92,7 +91,6 @@ marked() {
 
 paths="$(changed "$base")"
 outputs="$(scripts/ci/classify-changes.sh <<< "$paths")"
-since_outputs="$outputs"
 if [ -n "$since" ]; then
   since_outputs="$(changed "$since" | scripts/ci/classify-changes.sh)"
 fi
@@ -133,11 +131,9 @@ stage() {
   commands+=("$(printf '%s\n' "$@")")
 }
 
-# A delta must also cover an input put back to its base version. Only skip on
-# explicit false and keep the full command in older checkouts without the split.
+# Older checkouts with current CI scripts have only the original test command.
 tests="pnpm repo:test"
-if grep -qx 'plays=false' <<< "$since_outputs" &&
-  [ -f package.json ] && jq -e '.scripts["repo:test:core"]' package.json > /dev/null; then
+if [ -f package.json ] && jq -e '.scripts["repo:test:core"]' package.json > /dev/null; then
   tests="pnpm repo:test:core"
 fi
 stage root "pnpm format:check" "pnpm repo:typecheck" "pnpm repo:lint" "$tests"

@@ -13,8 +13,7 @@ dispatch:
 ```
 repository ────────────────────────────┐   every run: format:check · the root's typecheck, lint, core tests · ShellCheck · ruff outside the API · knip · duplicate-code baseline · API types · actionlint · zizmor
 dependency-review ─────────────────────┤   not on a push to main: a dependency added at a known vulnerable version
-          ┌──► plays ──────────────────┤   scripted answers to guidance cases
-          ├──► editor-verify ──────────┤   typecheck · lint · test · build
+          ┌──► editor-verify ──────────┤   typecheck · lint · test · build
           ├──► editor-e2e ─────────────┤   Playwright, in Playwright's pinned image
 changes ──┤                            │
           ├──► site-verify ────────────┤   the public site: typecheck · lint · test · build (example data)
@@ -44,10 +43,10 @@ changes ──┤                            │
   after its production smoke (CHO-070). Its Trivy scan of the images runs only on a pull
   request or manual run whose files can change an image or the scan (the `image-deps`
   output, which fails closed).
-- `repository` runs on every run, whatever changed. `plays` runs the scripted guidance
-  cases separately. It skips pull requests known to leave the cases, their graders
-  and tooling untouched. `pnpm verify:gate` uses the same classifier locally.
-  `pnpm repo:test` always runs both sets of tests.
+- `repository` runs every time. Both it and `pnpm verify:gate` run the framework
+  tests. The separate **Guidance plays** workflow runs scripted answers on pull
+  requests that touch the suite or its inputs, or on manual dispatch. It warns on
+  failures without blocking a merge or deployment. `pnpm repo:test` runs both sets.
 - `dependency-review` runs on every pull request, and on a manual run against `main`,
   and fails when it adds or changes a dependency, development ones included, to a
   version with a known vulnerability. A
@@ -62,7 +61,7 @@ changes ──┤                            │
   `minimumReleaseAgeExclude` lists that exact version. A security fix this blocks gets a
   dated ignore entry and waits out the week; only one that cannot wait is listed there
   ([how to answer one](dependency-updates.md#answer-an-audit-finding)).
-- `ci-result` (_CI result_) runs after every other job, whatever they did, and fails if
+- `ci-result` (_CI result_) waits for every check in `ci.yml` and fails if
   any failed or was cancelled; a job skipped by its paths or its event passes. It is the
   one check `main`'s ruleset requires ([protecting main](protecting-main.md)), so a new
   job joins its `needs`, or the Repository job's tests fail.

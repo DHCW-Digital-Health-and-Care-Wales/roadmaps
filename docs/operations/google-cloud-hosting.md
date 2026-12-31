@@ -215,7 +215,7 @@ data enters `pre-prod`.
 
    ```bash
    (
-     set -euo pipefail
+     set -eu
      umask 077
      work=$(mktemp -d)
      trap 'rm -r -- "$work"' EXIT
@@ -719,7 +719,7 @@ governance record. Only that the check was done, and when, may be public.
 
    ```bash
    (
-     set -euo pipefail
+     set -eu
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -796,7 +796,7 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
 
    ```bash
    (
-     set -euo pipefail
+     set -eu
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -914,7 +914,7 @@ first deployment still waits for Phase 1 sign-off.
 
    ```bash
    (
-     set -euo pipefail
+     set -eu
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -1027,7 +1027,7 @@ project's own repository, and any run while an organisation policy is not enforc
 
    ```bash
    (
-     set -euo pipefail
+     set -eu
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -1117,7 +1117,7 @@ the file at the commit the session ran from, and the output is kept privately.
 
    ```bash
    (
-     set -euo pipefail
+     set -eu
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -1628,16 +1628,16 @@ one command. `STY-261` runs them live for the first time, and
    owner privately, and start no job until the owner has had it removed or accepted it.
 
    **Granting or removing a conditional Cloud Run Job binding (v2 REST, policy version 3):**
-   read the job's current policy at version 3, preserve existing bindings, `etag` and any
-   other policy fields with [`infra/scripts/iam_policy_v3.py`](../../infra/scripts/iam_policy_v3.py),
-   and write back `{"policy": {"version": 3, "etag": …, "bindings": […]}}` (requiring
-   `roles/run.admin` only during the grant/revoke step, removed immediately afterwards).
-   Set `$JOB`, `$ROLE`, `$MEMBER`, `$TITLE` and `$EXPIRY` (RFC 3339 UTC
-   `YYYY-MM-DDTHH:MM:SSZ`, strictly in the future and at most two hours ahead). Edit
-   `action`, `mode` and `allow_unconditional` on the first lines **inside** the subshell
-   so overrides never persist in your outer shell (change `action=remove` to revoke; the
-   script prints the operation to stderr before writing and exits non-zero if no matching
-   binding for `$MEMBER` is found):
+   from the root of a clean checkout of `main`, read the job's current policy at version 3,
+   preserve existing bindings, `etag` and any other policy fields with
+   [`infra/scripts/iam_policy_v3.py`](../../infra/scripts/iam_policy_v3.py), and write back
+   `{"policy": {"version": 3, "etag": …, "bindings": […]}}` (requiring `roles/run.admin`
+   only during the grant/revoke step, removed immediately afterwards). Set `$JOB`, `$ROLE`,
+   `$MEMBER`, `$TITLE` and `$EXPIRY` (RFC 3339 UTC `YYYY-MM-DDTHH:MM:SSZ`, strictly in the
+   future and at most two hours ahead). Edit `action`, `mode` and `allow_unconditional` on
+   the first lines **inside** the subshell so overrides never persist in your outer shell
+   (change `action=remove` to revoke; removal matches on `$TITLE`, prints the operation to
+   stderr before writing, and exits non-zero if no matching binding for `$MEMBER` is found):
 
    ```bash
    (
@@ -1645,6 +1645,9 @@ one command. `STY-261` runs them live for the first time, and
      action=add                 # add | remove
      mode=conditional           # conditional | unconditional (fallback only)
      allow_unconditional=''     # set to 'yes' only with mode=unconditional
+     git fetch origin main
+     test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+     test -z "$(git status --porcelain)"
      d=$(umask 077; mktemp -d)
      trap 'rm -rf -- "$d"' EXIT
      printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
@@ -1657,8 +1660,8 @@ one command. `STY-261` runs them live for the first time, and
        --allow-unconditional="$allow_unconditional" \
        --role "$ROLE" --member "$MEMBER" \
        --title "${TITLE:-}" --expiry "${EXPIRY:-}"
-     printf 'setIamPolicy job=%s action=%s mode=%s role=%s member=%s\n' \
-       "$JOB" "$action" "$mode" "$ROLE" "$MEMBER" >&2
+     printf 'setIamPolicy job=%s action=%s mode=%s title=%s role=%s member=%s\n' \
+       "$JOB" "$action" "$mode" "${TITLE:-}" "$ROLE" "$MEMBER" >&2
      curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
        --data-binary @"$d/request.json" "$base:setIamPolicy"
      echo
@@ -1800,8 +1803,8 @@ Admin Activity audit logs also stay in Google's own `_Required` bucket.
 
 `audit_log_readers` (in `bootstrap.tfvars.json`) names whoever may always read them, and
 is empty by default. Grant or revoke time-limited access as for
-[the request logs](#read-the-request-logs), setting `BUCKET=audit-logs`. This shows who
-started which job:
+[the request logs](#read-the-request-logs), editing `bucket=audit-logs` inside the subshell.
+This shows who started which job:
 
 ```sh
 gcloud logging read --project="$PROJECT_ID" --freshness=1d \
@@ -2109,17 +2112,26 @@ the grant/revoke step. In `gcloud` 595.0.0, `gcloud logging views get-iam-policy
 `add-iam-policy-binding` and `remove-iam-policy-binding` omit IAM policy version 3, so
 read, grant and remove conditional view bindings through Cloud Logging's v2 REST API with
 [`infra/scripts/iam_policy_v3.py`](../../infra/scripts/iam_policy_v3.py), `etag` and a
-`0600` temp header file (`-H @"$d/header"`). Set `$MEMBER` and `$EXPIRY` (RFC 3339 UTC
-`YYYY-MM-DDTHH:MM:SSZ`, strictly in the future and at most two hours ahead); override
-`BUCKET=audit-logs` for `audit-logs`, and edit `action=remove` inside the subshell to
-revoke (exiting non-zero if no matching binding is found):
+`0600` temp header file (`-H @"$d/header"`). From the root of a clean checkout of `main`,
+set `$MEMBER` and `$EXPIRY` (RFC 3339 UTC `YYYY-MM-DDTHH:MM:SSZ`, strictly in the future
+and at most two hours ahead). Edit `action`, `bucket` and `title` on the first lines
+**inside** the subshell so overrides never persist in your outer shell (`bucket=audit-logs`
+for `audit-logs`; `action=remove` to revoke, matching the condition's `title` from the
+policy listing and exiting non-zero if no matching binding is found):
 
 ```bash
 (
   set -euo pipefail
   action=add                  # add | remove
-  bucket="${BUCKET:-request-logs}"
-  title="${TITLE:-$bucket}"
+  bucket=request-logs         # request-logs | audit-logs
+  title="$bucket"             # edit to match an existing condition title when revoking
+  case "$bucket" in
+    request-logs|audit-logs) ;;
+    *) echo "unsupported bucket: $bucket" >&2; exit 1 ;;
+  esac
+  git fetch origin main
+  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+  test -z "$(git status --porcelain)"
   d=$(umask 077; mktemp -d)
   trap 'rm -rf -- "$d"' EXIT
   printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
@@ -2131,12 +2143,17 @@ revoke (exiting non-zero if no matching binding is found):
     --input "$d/current.json" --output "$d/request.json" \
     --action "$action" --role roles/logging.viewAccessor \
     --member "$MEMBER" --title "$title" --expiry "${EXPIRY:-}"
-  printf 'setIamPolicy bucket=%s view=_AllLogs action=%s role=roles/logging.viewAccessor member=%s\n' \
-    "$bucket" "$action" "$MEMBER" >&2
+  printf 'setIamPolicy bucket=%s view=_AllLogs action=%s title=%s role=roles/logging.viewAccessor member=%s\n' \
+    "$bucket" "$action" "$title" "$MEMBER" >&2
   curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
     --data-binary @"$d/request.json" "$base:setIamPolicy"
   echo
 )
+```
+
+Once granted, read the request logs:
+
+```sh
 gcloud logging read 'resource.type="http_load_balancer"' --bucket=request-logs \
   --location="$REGION" --view=_AllLogs --project="$PROJECT_ID" --limit=20
 ```
@@ -2277,15 +2294,20 @@ data. The one provider to invite with is `google`.
   conditional bindings through Cloud Logging's v2 REST API (`POST :getIamPolicy` with
   `{"options":{"requestedPolicyVersion":3}}`, then `POST :setIamPolicy` with `version: 3`
   and `etag` via [`infra/scripts/iam_policy_v3.py`](../../infra/scripts/iam_policy_v3.py),
-  using a `0600` temp header file `-H @"$d/header"` and `roles/logging.admin` only for the
-  grant/revoke step). Edit `action` on the first line **inside** the subshell
-  (`action=remove` to revoke; exits non-zero if no matching binding is found):
+  run from the root of a clean checkout of `main`, using a `0600` temp header file
+  `-H @"$d/header"` and `roles/logging.admin` only for the grant/revoke step). Edit
+  `action` and `title` on the first lines **inside** the subshell (`action=remove` to
+  revoke, matching the condition's `title` and exiting non-zero if no matching binding is
+  found):
 
   ```bash
   (
     set -euo pipefail
     action=add                  # add | remove
-    title="${TITLE:-platform-job-stdout}"
+    title=platform-job-stdout   # edit to match an existing condition title when revoking
+    git fetch origin main
+    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+    test -z "$(git status --porcelain)"
     d=$(umask 077; mktemp -d)
     trap 'rm -rf -- "$d"' EXIT
     printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" > "$d/header"
@@ -2297,8 +2319,8 @@ data. The one provider to invite with is `google`.
       --input "$d/current.json" --output "$d/request.json" \
       --action "$action" --role roles/logging.viewAccessor \
       --member "$MEMBER" --title "$title" --expiry "${EXPIRY:-}"
-    printf 'setIamPolicy view=platform-job-stdout action=%s role=roles/logging.viewAccessor member=%s\n' \
-      "$action" "$MEMBER" >&2
+    printf 'setIamPolicy view=platform-job-stdout action=%s title=%s role=roles/logging.viewAccessor member=%s\n' \
+      "$action" "$title" "$MEMBER" >&2
     curl -fsS -X POST -H @"$d/header" -H 'Content-Type: application/json' \
       --data-binary @"$d/request.json" "$base:setIamPolicy"
     echo

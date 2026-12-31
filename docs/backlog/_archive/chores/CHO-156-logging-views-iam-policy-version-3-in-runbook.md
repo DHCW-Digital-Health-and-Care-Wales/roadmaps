@@ -67,10 +67,9 @@ conditional or audited view policies
 
 ### Departures
 
-- None. In addition to `update` (conditional/guarded unconditional add/remove with RFC 3339
-  UTC `<= 2h` expiry validation and non-zero unmatched-removal), `infra/scripts/iam_policy_v3.py`
-  also exposes `has-unconditional` so the `STY-267` `audit-logs`/`request-logs` import check
-  shares the same fail-closed policy parser instead of an inline `python3 -c` snippet.
+- **S1**: `infra/scripts/iam_policy_v3.py` also exposes `has-unconditional` (requiring a
+  non-empty `etag`) so the `STY-267` `audit-logs`/`request-logs` import check shares the
+  same fail-closed policy-v3 parser instead of an inline `python3 -c` snippet (agent).
 
 ### Contract for dependents
 

@@ -1,4 +1,4 @@
-"""Edits and inspects Google Cloud IAM v3 policies read from v2 REST `:getIamPolicy`
+"""Edits and inspects Google Cloud IAM policies at version 3 from v2 REST `:getIamPolicy`
 responses (docs/operations/google-cloud-hosting.md).
 
     python3 -I infra/scripts/iam_policy_v3.py update \\
@@ -29,7 +29,7 @@ MAX_GRANT_LIFETIME = timedelta(hours=2)
 
 
 class PolicyError(ValueError):
-    """An IAM v3 policy or update request was invalid."""
+    """An IAM policy-v3 input or update request was invalid."""
 
 
 def _require_token(value: str, name: str) -> str:
@@ -91,19 +91,18 @@ def validate_expiry(expiry: str, *, now: datetime | None = None) -> str:
     return expiry
 
 
-def parse_allow_unconditional(raw: str) -> bool:
-    """Interprets the explicit unconditional-mode guard value."""
-    if raw == "":
-        return False
-    if raw == "yes":
-        return True
-    raise PolicyError("--allow-unconditional must be empty or 'yes'")
+def _require_etag(policy: Mapping[str, Any]) -> str:
+    etag = policy.get("etag")
+    if not isinstance(etag, str) or not etag:
+        raise PolicyError("policy is missing a non-empty etag")
+    return etag
 
 
 def has_unconditional_binding(policy: Mapping[str, Any], *, role: str) -> bool:
     """Whether the policy holds an unconditional binding for `role`."""
     _require_token(role, "role")
     bindings = _validated_bindings(policy)
+    _require_etag(policy)
     return any(binding.get("role") == role and not binding.get("condition") for binding in bindings)
 
 
@@ -139,9 +138,7 @@ def update_policy(
         )
 
     bindings = _validated_bindings(policy)
-    etag = policy.get("etag")
-    if not isinstance(etag, str) or not etag:
-        raise PolicyError("policy is missing a non-empty etag")
+    etag = _require_etag(policy)
 
     validated_expiry = (
         validate_expiry(expiry, now=now) if action == "add" and mode == "conditional" else ""
@@ -194,7 +191,7 @@ def update_policy(
 
 def _read_json(path: str) -> Any:
     try:
-        raw = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+        raw = Path(path).read_text(encoding="utf-8")
     except OSError as exc:
         raise PolicyError(f"could not read policy input: {exc.strerror or exc}") from exc
     try:
@@ -205,9 +202,6 @@ def _read_json(path: str) -> Any:
 
 def _write_json(path: str, payload: Mapping[str, Any]) -> None:
     encoded = json.dumps(payload)
-    if path == "-":
-        sys.stdout.write(encoded + "\n")
-        return
     try:
         Path(path).write_text(encoded, encoding="utf-8")
     except OSError as exc:
@@ -216,16 +210,17 @@ def _write_json(path: str, payload: Mapping[str, Any]) -> None:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Edit or inspect Google Cloud IAM v3 policies from v2 REST responses."
+        description="Edit or inspect Google Cloud IAM policies at version 3 from v2 REST responses.",
+        allow_abbrev=False,
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     update_parser = subparsers.add_parser(
         "update", help="Build a version-3 :setIamPolicy request body from a :getIamPolicy response."
     )
-    update_parser.add_argument("--input", required=True, help="Path to :getIamPolicy JSON, or '-'.")
+    update_parser.add_argument("--input", required=True, help="Path to :getIamPolicy JSON.")
     update_parser.add_argument(
-        "--output", required=True, help="Path for :setIamPolicy request JSON, or '-'."
+        "--output", required=True, help="Path for :setIamPolicy request JSON."
     )
     update_parser.add_argument("--action", required=True, choices=("add", "remove"))
     update_parser.add_argument(
@@ -233,10 +228,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     update_parser.add_argument(
         "--allow-unconditional",
-        nargs="?",
-        const="yes",
         default="",
-        help="Must be 'yes' (or bare flag) when --mode unconditional.",
+        choices=("", "yes"),
+        help="Must be 'yes' when --mode unconditional, and empty otherwise.",
     )
     update_parser.add_argument("--role", required=True)
     update_parser.add_argument("--member", required=True)
@@ -247,7 +241,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "has-unconditional",
         help="Print 'yes' if an unconditional binding for --role exists, else 'no'.",
     )
-    check_parser.add_argument("--input", required=True, help="Path to :getIamPolicy JSON, or '-'.")
+    check_parser.add_argument("--input", required=True, help="Path to :getIamPolicy JSON.")
     check_parser.add_argument("--role", required=True)
 
     return parser
@@ -265,7 +259,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             policy,
             action=args.action,
             mode=args.mode,
-            allow_unconditional=parse_allow_unconditional(args.allow_unconditional),
+            allow_unconditional=args.allow_unconditional == "yes",
             role=args.role,
             member=args.member,
             title=args.title,

@@ -11,6 +11,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import support  # noqa: F401 # puts the scripts on the path
 
@@ -18,7 +19,6 @@ from iam_policy_v3 import (
     PolicyError,
     has_unconditional_binding,
     main,
-    parse_allow_unconditional,
     update_policy,
     validate_expiry,
 )
@@ -30,6 +30,24 @@ VIEW_ROLE = "roles/logging.viewAccessor"
 JOB_ROLE = "projects/example-project/roles/roadmapsPlatformJobRunner"
 OPERATOR = "user:operator@wales.nhs.uk"
 OTHER = "user:developer@wales.nhs.uk"
+
+
+def _cond(title: str, expiry: str, *members: str, role: str = VIEW_ROLE) -> dict[str, Any]:
+    return {
+        "role": role,
+        "members": list(members),
+        "condition": {
+            "title": title,
+            "expression": f'request.time < timestamp("{expiry}")',
+        },
+    }
+
+
+def _run_cli(*argv: str) -> tuple[int, str, str]:
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with redirect_stdout(stdout), redirect_stderr(stderr):
+        code = main(argv)
+    return code, stdout.getvalue(), stderr.getvalue()
 
 
 class ValidateExpiryTest(unittest.TestCase):
@@ -52,11 +70,7 @@ class ValidateExpiryTest(unittest.TestCase):
                     validate_expiry(expiry, now=NOW)
 
     def test_rejects_past_current_or_beyond_two_hours(self) -> None:
-        for expiry in (
-            "2026-12-30T11:59:59Z",
-            "2026-12-30T12:00:00Z",
-            "2026-12-30T14:00:01Z",
-        ):
+        for expiry in ("2026-12-30T11:59:59Z", "2026-12-30T12:00:00Z", "2026-12-30T14:00:01Z"):
             with self.subTest(expiry=expiry):
                 with self.assertRaises(PolicyError):
                     validate_expiry(expiry, now=NOW)
@@ -72,14 +86,7 @@ class UpdatePolicyTest(unittest.TestCase):
             "auditConfigs": [{"service": "allServices"}],
             "bindings": [
                 {"role": VIEW_ROLE, "members": [OTHER]},
-                {
-                    "role": VIEW_ROLE,
-                    "members": [OTHER],
-                    "condition": {
-                        "title": "platform-job-stdout",
-                        "expression": 'request.time < timestamp("2026-12-30T12:30:00Z")',
-                    },
-                },
+                _cond("platform-job-stdout", "2026-12-30T12:30:00Z", OTHER),
             ],
         }
         snapshot = copy.deepcopy(existing)
@@ -100,25 +107,7 @@ class UpdatePolicyTest(unittest.TestCase):
         self.assertEqual(updated["auditConfigs"], [{"service": "allServices"}])
         self.assertEqual(
             updated["bindings"],
-            [
-                {"role": VIEW_ROLE, "members": [OTHER]},
-                {
-                    "role": VIEW_ROLE,
-                    "members": [OTHER],
-                    "condition": {
-                        "title": "platform-job-stdout",
-                        "expression": 'request.time < timestamp("2026-12-30T12:30:00Z")',
-                    },
-                },
-                {
-                    "role": VIEW_ROLE,
-                    "members": [OPERATOR],
-                    "condition": {
-                        "title": "platform-job-stdout",
-                        "expression": f'request.time < timestamp("{ONE_HOUR}")',
-                    },
-                },
-            ],
+            [*existing["bindings"], _cond("platform-job-stdout", ONE_HOUR, OPERATOR)],
         )
 
     def test_replaces_existing_conditional_binding_for_same_member_and_title_without_dropping_peers(
@@ -127,16 +116,7 @@ class UpdatePolicyTest(unittest.TestCase):
         existing = {
             "version": 3,
             "etag": "etag-1",
-            "bindings": [
-                {
-                    "role": VIEW_ROLE,
-                    "members": [OPERATOR, OTHER],
-                    "condition": {
-                        "title": "request-logs",
-                        "expression": 'request.time < timestamp("2026-12-30T12:15:00Z")',
-                    },
-                }
-            ],
+            "bindings": [_cond("request-logs", "2026-12-30T12:15:00Z", OPERATOR, OTHER)],
         }
 
         updated = update_policy(
@@ -152,47 +132,23 @@ class UpdatePolicyTest(unittest.TestCase):
         self.assertEqual(
             updated["bindings"],
             [
-                {
-                    "role": VIEW_ROLE,
-                    "members": [OTHER],
-                    "condition": {
-                        "title": "request-logs",
-                        "expression": 'request.time < timestamp("2026-12-30T12:15:00Z")',
-                    },
-                },
-                {
-                    "role": VIEW_ROLE,
-                    "members": [OPERATOR],
-                    "condition": {
-                        "title": "request-logs",
-                        "expression": f'request.time < timestamp("{TWO_HOURS}")',
-                    },
-                },
+                _cond("request-logs", "2026-12-30T12:15:00Z", OTHER),
+                _cond("request-logs", TWO_HOURS, OPERATOR),
             ],
         )
 
     def test_removes_matching_conditional_binding_and_ignores_stale_expiry(self) -> None:
+        other_role = _cond("invite-admin", ONE_HOUR, OPERATOR, role=VIEW_ROLE)
+        other_title = _cond("other-ticket", ONE_HOUR, OPERATOR, role=JOB_ROLE)
+        unconditional = {"role": JOB_ROLE, "members": [OPERATOR]}
         existing = {
             "version": 3,
             "etag": "etag-2",
             "bindings": [
-                {
-                    "role": JOB_ROLE,
-                    "members": [OPERATOR],
-                    "condition": {
-                        "title": "invite-admin",
-                        "expression": 'request.time < timestamp("2026-12-30T11:00:00Z")',
-                    },
-                },
-                {
-                    "role": JOB_ROLE,
-                    "members": [OPERATOR],
-                    "condition": {
-                        "title": "other-ticket",
-                        "expression": 'request.time < timestamp("2026-12-30T13:00:00Z")',
-                    },
-                },
-                {"role": JOB_ROLE, "members": [OPERATOR]},
+                other_role,
+                _cond("invite-admin", "2026-12-30T11:00:00Z", OPERATOR, role=JOB_ROLE),
+                other_title,
+                unconditional,
             ],
         }
 
@@ -206,20 +162,7 @@ class UpdatePolicyTest(unittest.TestCase):
             now=NOW,
         )
 
-        self.assertEqual(
-            updated["bindings"],
-            [
-                {
-                    "role": JOB_ROLE,
-                    "members": [OPERATOR],
-                    "condition": {
-                        "title": "other-ticket",
-                        "expression": 'request.time < timestamp("2026-12-30T13:00:00Z")',
-                    },
-                },
-                {"role": JOB_ROLE, "members": [OPERATOR]},
-            ],
-        )
+        self.assertEqual(updated["bindings"], [other_role, other_title, unconditional])
 
     def test_fails_when_remove_matches_no_binding(self) -> None:
         policy = {
@@ -227,14 +170,7 @@ class UpdatePolicyTest(unittest.TestCase):
             "etag": "etag-3",
             "bindings": [
                 {"role": VIEW_ROLE, "members": [OPERATOR]},
-                {
-                    "role": VIEW_ROLE,
-                    "members": [OPERATOR],
-                    "condition": {
-                        "title": "different-title",
-                        "expression": f'request.time < timestamp("{ONE_HOUR}")',
-                    },
-                },
+                _cond("different-title", ONE_HOUR, OPERATOR),
             ],
         }
 
@@ -262,15 +198,9 @@ class UpdatePolicyTest(unittest.TestCase):
     def test_unconditional_mode_requires_explicit_guard_and_stays_isolated_from_conditional_bindings(
         self,
     ) -> None:
-        conditional_binding = {
-            "role": JOB_ROLE,
-            "members": [OPERATOR],
-            "condition": {
-                "title": "session",
-                "expression": f'request.time < timestamp("{ONE_HOUR}")',
-            },
-        }
-        policy = {"etag": "etag-4", "bindings": [conditional_binding]}
+        unrelated = {"role": VIEW_ROLE, "members": [OTHER]}
+        conditional = _cond("session", ONE_HOUR, OPERATOR, role=JOB_ROLE)
+        policy = {"etag": "etag-4", "bindings": [unrelated, conditional]}
 
         with self.assertRaises(PolicyError):
             update_policy(
@@ -306,11 +236,9 @@ class UpdatePolicyTest(unittest.TestCase):
             now=NOW,
         )
         self.assertEqual(
-            added["bindings"],
-            [conditional_binding, {"role": JOB_ROLE, "members": [OPERATOR]}],
+            added["bindings"], [unrelated, conditional, {"role": JOB_ROLE, "members": [OPERATOR]}]
         )
 
-        # Adding a second member merges into the existing unconditional role binding.
         added_peer = update_policy(
             added,
             action="add",
@@ -322,7 +250,7 @@ class UpdatePolicyTest(unittest.TestCase):
         )
         self.assertEqual(
             added_peer["bindings"],
-            [conditional_binding, {"role": JOB_ROLE, "members": [OPERATOR, OTHER]}],
+            [unrelated, conditional, {"role": JOB_ROLE, "members": [OPERATOR, OTHER]}],
         )
 
         revoked = update_policy(
@@ -335,114 +263,44 @@ class UpdatePolicyTest(unittest.TestCase):
             now=NOW,
         )
         self.assertEqual(
-            revoked["bindings"],
-            [conditional_binding, {"role": JOB_ROLE, "members": [OTHER]}],
+            revoked["bindings"], [unrelated, conditional, {"role": JOB_ROLE, "members": [OTHER]}]
         )
 
     def test_rejects_missing_etag_and_invalid_arguments(self) -> None:
-        base = {"version": 3, "etag": "etag-5", "bindings": []}
-        cases: list[tuple[dict[str, object], dict[str, object]]] = [
-            (
-                {"version": 3, "bindings": []},
-                {
-                    "action": "add",
-                    "role": VIEW_ROLE,
-                    "member": OPERATOR,
-                    "title": "t",
-                    "expiry": ONE_HOUR,
-                },
-            ),
-            (
-                {"version": 3, "etag": "", "bindings": []},
-                {
-                    "action": "add",
-                    "role": VIEW_ROLE,
-                    "member": OPERATOR,
-                    "title": "t",
-                    "expiry": ONE_HOUR,
-                },
-            ),
-            (
-                base,
-                {
-                    "action": "grant",
-                    "role": VIEW_ROLE,
-                    "member": OPERATOR,
-                    "title": "t",
-                    "expiry": ONE_HOUR,
-                },
-            ),
-            (
-                base,
-                {
-                    "action": "add",
-                    "mode": "other",
-                    "role": VIEW_ROLE,
-                    "member": OPERATOR,
-                    "title": "t",
-                    "expiry": ONE_HOUR,
-                },
-            ),
-            (
-                base,
-                {"action": "add", "role": "", "member": OPERATOR, "title": "t", "expiry": ONE_HOUR},
-            ),
-            (
-                base,
-                {
-                    "action": "add",
-                    "role": VIEW_ROLE,
-                    "member": "allUsers",
-                    "title": "t",
-                    "expiry": ONE_HOUR,
-                },
-            ),
-            (
-                base,
-                {
-                    "action": "add",
-                    "role": VIEW_ROLE,
-                    "member": OPERATOR,
-                    "title": "  ",
-                    "expiry": ONE_HOUR,
-                },
-            ),
-            (
-                {"etag": "etag-5", "bindings": "not-a-list"},
-                {
-                    "action": "add",
-                    "role": VIEW_ROLE,
-                    "member": OPERATOR,
-                    "title": "t",
-                    "expiry": ONE_HOUR,
-                },
-            ),
+        base: dict[str, Any] = {"version": 3, "etag": "etag-5", "bindings": []}
+        valid: dict[str, Any] = {
+            "action": "add",
+            "role": VIEW_ROLE,
+            "member": OPERATOR,
+            "title": "t",
+            "expiry": ONE_HOUR,
+        }
+        cases: list[tuple[dict[str, Any], dict[str, Any]]] = [
+            ({"version": 3, "bindings": []}, {}),
+            ({"version": 3, "etag": "", "bindings": []}, {}),
+            ({"etag": "etag-5", "bindings": [{"role": VIEW_ROLE, "members": [123]}]}, {}),
+            (base, {"action": "grant"}),
+            (base, {"mode": "other"}),
+            (base, {"role": ""}),
+            (base, {"member": "allUsers"}),
+            (base, {"title": "  "}),
         ]
-        for policy, kwargs in cases:
-            with self.subTest(policy=policy, kwargs=kwargs):
+        for policy, overrides in cases:
+            with self.subTest(policy=policy, overrides=overrides):
                 with self.assertRaises(PolicyError):
-                    update_policy(policy, now=NOW, **kwargs)  # type: ignore[arg-type]
+                    update_policy(policy, now=NOW, **{**valid, **overrides})
 
 
 class HasUnconditionalBindingTest(unittest.TestCase):
     def test_distinguishes_unconditional_from_conditional_and_other_roles(self) -> None:
         self.assertFalse(has_unconditional_binding({"etag": "ACAB"}, role=VIEW_ROLE))
+        cond = _cond("audit-logs", ONE_HOUR, OPERATOR)
         self.assertFalse(
             has_unconditional_binding(
                 {
                     "version": 3,
                     "etag": "etag-6",
-                    "bindings": [
-                        {
-                            "role": VIEW_ROLE,
-                            "members": [OPERATOR],
-                            "condition": {
-                                "title": "audit-logs",
-                                "expression": f'request.time < timestamp("{ONE_HOUR}")',
-                            },
-                        },
-                        {"role": "roles/logging.viewer", "members": [OPERATOR]},
-                    ],
+                    "bindings": [cond, {"role": "roles/logging.viewer", "members": [OPERATOR]}],
                 },
                 role=VIEW_ROLE,
             )
@@ -452,17 +310,7 @@ class HasUnconditionalBindingTest(unittest.TestCase):
                 {
                     "version": 3,
                     "etag": "etag-6",
-                    "bindings": [
-                        {
-                            "role": VIEW_ROLE,
-                            "members": [OPERATOR],
-                            "condition": {
-                                "title": "audit-logs",
-                                "expression": f'request.time < timestamp("{ONE_HOUR}")',
-                            },
-                        },
-                        {"role": VIEW_ROLE, "members": [OTHER]},
-                    ],
+                    "bindings": [cond, {"role": VIEW_ROLE, "members": [OTHER]}],
                 },
                 role=VIEW_ROLE,
             )
@@ -471,9 +319,11 @@ class HasUnconditionalBindingTest(unittest.TestCase):
     def test_rejects_malformed_policy_shapes(self) -> None:
         for bad_policy in (
             [],
-            {"bindings": None},
-            {"bindings": ["not-an-object"]},
-            {"bindings": [{"role": VIEW_ROLE, "condition": "not-an-object"}]},
+            {},
+            {"error": {"code": 403}},
+            {"etag": "etag-6", "bindings": None},
+            {"etag": "etag-6", "bindings": ["not-an-object"]},
+            {"etag": "etag-6", "bindings": [{"role": VIEW_ROLE, "condition": "not-an-object"}]},
         ):
             with self.subTest(bad_policy=bad_policy):
                 with self.assertRaises(PolicyError):
@@ -481,81 +331,117 @@ class HasUnconditionalBindingTest(unittest.TestCase):
 
 
 class CliContractTest(unittest.TestCase):
-    def test_allow_unconditional_guard_parser(self) -> None:
-        self.assertFalse(parse_allow_unconditional(""))
-        self.assertTrue(parse_allow_unconditional("yes"))
-        for bad in ("no", "true", "YES", "1"):
-            with self.subTest(bad=bad):
-                with self.assertRaises(PolicyError):
-                    parse_allow_unconditional(bad)
-
-    def test_cli_update_wraps_policy_envelope_and_has_unconditional_prints_yes_or_no(self) -> None:
+    def test_cli_update_writes_policy_envelope_for_conditional_and_guarded_unconditional(
+        self,
+    ) -> None:
         expiry = (datetime.now(UTC) + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
         with tempfile.TemporaryDirectory() as tmp:
             policy_path = Path(tmp) / "current.json"
             request_path = Path(tmp) / "request.json"
             policy_path.write_text(json.dumps({"etag": "etag-cli"}), encoding="utf-8")
 
-            stdout, stderr = io.StringIO(), io.StringIO()
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                code = main(
-                    [
-                        "update",
-                        "--input",
-                        str(policy_path),
-                        "--output",
-                        str(request_path),
-                        "--action",
-                        "add",
-                        "--mode",
-                        "conditional",
-                        "--allow-unconditional=",
-                        "--role",
-                        VIEW_ROLE,
-                        "--member",
-                        OPERATOR,
-                        "--title",
-                        "request-logs",
-                        "--expiry",
-                        expiry,
-                    ]
-                )
-            self.assertEqual(code, 0, stderr.getvalue())
+            code, _, stderr = _run_cli(
+                "update",
+                "--input",
+                str(policy_path),
+                "--output",
+                str(request_path),
+                "--action",
+                "add",
+                "--mode",
+                "conditional",
+                "--allow-unconditional=",
+                "--role",
+                VIEW_ROLE,
+                "--member",
+                OPERATOR,
+                "--title",
+                "request-logs",
+                "--expiry",
+                expiry,
+            )
+            self.assertEqual(code, 0, stderr)
             envelope = json.loads(request_path.read_text(encoding="utf-8"))
             self.assertEqual(envelope["policy"]["version"], 3)
             self.assertEqual(envelope["policy"]["etag"], "etag-cli")
             self.assertEqual(len(envelope["policy"]["bindings"]), 1)
 
-            # A policy with only a conditional binding reports 'no' for has-unconditional.
-            cond_path = Path(tmp) / "cond.json"
-            cond_path.write_text(json.dumps(envelope["policy"]), encoding="utf-8")
-            stdout, stderr = io.StringIO(), io.StringIO()
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                code = main(["has-unconditional", "--input", str(cond_path), "--role", VIEW_ROLE])
-            self.assertEqual(code, 0, stderr.getvalue())
-            self.assertEqual(stdout.getvalue().strip(), "no")
+            code, _, stderr = _run_cli(
+                "update",
+                "--input",
+                str(policy_path),
+                "--output",
+                str(request_path),
+                "--action",
+                "add",
+                "--mode",
+                "unconditional",
+                "--allow-unconditional=yes",
+                "--role",
+                JOB_ROLE,
+                "--member",
+                OPERATOR,
+            )
+            self.assertEqual(code, 0, stderr)
+            uncond = json.loads(request_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                uncond["policy"]["bindings"], [{"role": JOB_ROLE, "members": [OPERATOR]}]
+            )
 
-            # A policy with an unconditional binding reports 'yes'.
-            uncond_path = Path(tmp) / "uncond.json"
-            uncond_path.write_text(
+    def test_cli_has_unconditional_prints_yes_or_no_and_fails_on_bad_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cond_path = Path(tmp) / "cond.json"
+            cond_path.write_text(
                 json.dumps(
                     {
-                        "etag": "etag-u",
-                        "bindings": [{"role": VIEW_ROLE, "members": [OPERATOR]}],
+                        "version": 3,
+                        "etag": "etag-c",
+                        "bindings": [_cond("request-logs", ONE_HOUR, OPERATOR)],
                     }
                 ),
                 encoding="utf-8",
             )
-            stdout, stderr = io.StringIO(), io.StringIO()
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                code = main(["has-unconditional", "--input", str(uncond_path), "--role", VIEW_ROLE])
-            self.assertEqual(code, 0, stderr.getvalue())
-            self.assertEqual(stdout.getvalue().strip(), "yes")
+            code, stdout, stderr = _run_cli(
+                "has-unconditional", "--input", str(cond_path), "--role", VIEW_ROLE
+            )
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(stdout.strip(), "no")
 
-            # Unguarded or invalid --allow-unconditional values exit non-zero.
+            uncond_path = Path(tmp) / "uncond.json"
+            uncond_path.write_text(
+                json.dumps(
+                    {"etag": "etag-u", "bindings": [{"role": VIEW_ROLE, "members": [OPERATOR]}]}
+                ),
+                encoding="utf-8",
+            )
+            code, stdout, stderr = _run_cli(
+                "has-unconditional", "--input", str(uncond_path), "--role", VIEW_ROLE
+            )
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(stdout.strip(), "yes")
+
+            bad_path = Path(tmp) / "bad.json"
+            bad_path.write_text("{not-json", encoding="utf-8")
+            code, stdout, stderr = _run_cli(
+                "has-unconditional", "--input", str(bad_path), "--role", VIEW_ROLE
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(stdout, "")
+            self.assertIn("invalid policy JSON", stderr)
+
+    def test_cli_rejects_invalid_allow_unconditional_value(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            policy_path = Path(tmp) / "current.json"
+            request_path = Path(tmp) / "request.json"
+            policy_path.write_text(json.dumps({"etag": "etag-cli"}), encoding="utf-8")
+
             stdout, stderr = io.StringIO(), io.StringIO()
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                code = main(
+            with (
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                main(
                     [
                         "update",
                         "--input",
@@ -573,18 +459,8 @@ class CliContractTest(unittest.TestCase):
                         OPERATOR,
                     ]
                 )
-            self.assertEqual(code, 1)
+            self.assertNotEqual(cm.exception.code, 0)
             self.assertIn("--allow-unconditional", stderr.getvalue())
-
-            # Malformed JSON exits non-zero rather than silently printing 'no'.
-            bad_path = Path(tmp) / "bad.json"
-            bad_path.write_text("{not-json", encoding="utf-8")
-            stdout, stderr = io.StringIO(), io.StringIO()
-            with redirect_stdout(stdout), redirect_stderr(stderr):
-                code = main(["has-unconditional", "--input", str(bad_path), "--role", VIEW_ROLE])
-            self.assertEqual(code, 1)
-            self.assertEqual(stdout.getvalue(), "")
-            self.assertIn("invalid policy JSON", stderr.getvalue())
 
 
 if __name__ == "__main__":

@@ -126,8 +126,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 - **ADR-019**: Fail-closed route-policy verification (`verify_app_routes`,
   _STY-105 amendments_) on startup; platform operations as one-command Cloud Run Jobs that
   only named principals may start (JIT/two-person), under their own service account and
-  database role, with the invoking principal joined from Cloud Audit Logs (Data Access
-  writes, off by default).
+  database role, with exact `execution_id` attribution joined from Cloud Audit Logs
+  (`audit-logs` `system_event` `/Jobs.RunJob` `execution_name` + `creator` paired with
+  `data_access` writes, _STY-261 amendments_).
 - **ADR-020**: Editor and API share one origin in every environment (one Cloud Run service
   serving both until the custom domain exists, routed by host from the public read); the API
   sets the editor's document headers; rate limits live at the edge; environments without the
@@ -439,10 +440,13 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   span attributes, retention and OpenTelemetry collector second-layer redaction.
 - **Platform jobs** (ADR-019): one-command Cloud Run Jobs whose start rights are limited to
   named principals granted just in time (Privileged Access Manager or two-person IAM grant
-  procedure), never standing; Cloud Run Data Access audit logs enabled and exported with
-  Admin Activity logs to a 2-year retention-locked log bucket so `platform_audit_log`'s
-  `execution_id` joins to the invoking IAM principal (demonstrated on a real job before
-  real data); alert on any change to a job definition; written break-glass procedure.
+  procedure), never standing; Cloud Run Data Access audit logs enabled and exported
+  alongside `system_event` and Admin Activity logs to a 2-year retention-locked `audit-logs`
+  bucket so `platform_audit_log`'s `execution_id` joins via `system_event` (`/Jobs.RunJob`
+  `execution_name` + `creator`) paired with `data_access` (`principalEmail`,
+  `authorizationInfo`, `status`, caller IP, user agent, refused `403`s — ADR-019 _STY-261
+  amendments_; demonstrated on a real job before real data); alert on any change to a job
+  definition; written break-glass procedure.
 - **Scheduled jobs**: Cloud Scheduler starts the API's retention purge jobs (transactions,
   sessions, invitations, ADR-018) and scratch expiry (ADR-015) under the purge SA.
 - **Security alerting & assurance**: alerts on bursts of refused sign-ins, cross-tenant or

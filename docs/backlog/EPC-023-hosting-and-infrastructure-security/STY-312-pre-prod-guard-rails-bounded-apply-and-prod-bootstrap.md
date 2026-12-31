@@ -1,8 +1,8 @@
 # STY-312: `pre-prod` guard rails, bounded `terraform apply`, budget alerts and `prod` initial bootstrap
 
 - **Status**: In progress — S1–S3, S5 runbook and S6 offline code, Terraform and tests
-  delivered on `feat/sty-312-pre-prod-guard-rails-bounded-apply`; S4–S6 live `pre-prod`
-  and `prod` bootstrap/proofs await `STY-261` and an isolated operator session
+  delivered on `main`; S4–S6 live `pre-prod` and `prod` bootstrap/proofs await an isolated
+  operator session
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security

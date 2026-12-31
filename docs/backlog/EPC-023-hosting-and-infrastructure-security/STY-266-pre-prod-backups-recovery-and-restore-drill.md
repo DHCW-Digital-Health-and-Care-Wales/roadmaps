@@ -1,8 +1,7 @@
 # STY-266: `pre-prod` backups, point-in-time recovery and restore drill
 
-- **Status**: In progress — offline Terraform, tests and runbook on
-  `feat/sty-266-pre-prod-backups-pitr`; live apply and restore drill await `STY-261` and
-  `STY-312` live apply
+- **Status**: In progress — offline Terraform, tests and runbook delivered on `main`; live
+  apply and restore drill await `STY-312` live apply
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security

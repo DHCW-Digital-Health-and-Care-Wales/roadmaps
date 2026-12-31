@@ -212,7 +212,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   deferred final `gcloud`/ADC revocation on the host at close while completing immediate
   follow-on tasks, revoking both directly afterwards — removing temporary IAM alone does
   not requalify an authenticated account, so revocation must complete with private
-  evidence before `STY-312`'s D2 live entry gate or any subsequent live session). Because
+  evidence before `STY-312` D1's live entry gate (under D2) or any subsequent live session). Because
   Stage 4 and Stage 5 temporarily hold `roles/secretmanager.admin`, `google-client-secret`
   v1 is treated as exposed. Before any real data enters `pre-prod`, verify host
   re-qualification under D2 (private evidence of both `gcloud` and ADC revocation, host

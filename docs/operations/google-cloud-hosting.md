@@ -788,9 +788,11 @@ governance record. Only that the check was done, and when, may be public.
    > **`hashicorp/google` 8.12.0 log-bucket importer bug:** do **not** run
    > `terraform import` on `google_logging_project_bucket_config` (`audit` or `requests`)
    > when adopting pre-existing log buckets. Provider 8.12.0 imports `project` with a
-   > `projects/` prefix, forcing a replacement caught by `prevent_destroy`. Omitting the
-   > import lets `AcquireOrCreate` adopt existing `audit-logs` and `request-logs` buckets
-   > in place cleanly.
+   > `projects/` prefix, forcing replacement against `project = var.project_id` (`audit`
+   > has `prevent_destroy = true`, while `requests` carries no `prevent_destroy` and would
+   > plan a destructive replace). Omitting both imports lets `AcquireOrCreate` adopt
+   > existing `audit-logs` and `request-logs` buckets in place cleanly (shown as `+ create`
+   > in the saved plan).
 
    Admit that empty authoritative `roles/logging.viewAccessor`
    binding on `platform-job-stdout` (and on `audit-logs`/`request-logs` `_AllLogs` when
@@ -2086,13 +2088,25 @@ restore**, complete all five steps in order (Window 4), keeping `roadmaps` at
    for e in json.load(open(sys.argv[1])):
      jp = e.get("jsonPayload") or {}
      pp = e.get("protoPayload") or {}
-     resp_meta = (pp.get("response") or {}).get("metadata") or {}
+     log_type = (e.get("logName") or "").rsplit("/", 1)[-1]
+     resp = pp.get("response") or {}
+     resp_meta = resp.get("metadata") or {}
+     resp_containers = (((resp.get("spec") or {}).get("template") or {}).get("spec") or {}).get("containers") or []
+     resp_args = resp_containers[0].get("args") if resp_containers else None
      req_ov = ((pp.get("request") or {}).get("overrides") or {}).get("containerOverrides")
-     exec_id = jp.get("execution_id") or resp_meta.get("name") or ""
+     exec_id = jp.get("execution_id") or (e.get("labels") or {}).get("run.googleapis.com/execution_name") or resp_meta.get("name") or ""
      fields = {k: jp[k] for k in ("code","tenant_id","person_id","identity_id","provider","invitation_id","revoked_invitation_ids") if k in jp}
+     creator = (resp_meta.get("annotations") or {}).get("run.googleapis.com/creator")
+     if creator:
+       fields["creator"] = creator
+     status_code = (pp.get("status") or {}).get("code")
+     if status_code is not None:
+       fields["status_code"] = status_code
+     if resp_args:
+       fields["args"] = resp_args
      if req_ov:
        fields["overrides"] = req_ov
-     print(e.get("timestamp"), jp.get("message") or pp.get("methodName"), exec_id, pp.get("resourceName") or "", fields)
+     print(e.get("timestamp"), log_type, jp.get("message") or pp.get("methodName"), exec_id, pp.get("resourceName") or "", fields)
    ' "$replay_dir/platform-events.json"
    ```
 
@@ -2389,14 +2403,13 @@ one command. `STY-261` proved them live on `pre-prod`, and
    ```
 
    Conditional bindings on Cloud Run Job IAM policies at policy version 3 were proven
-   accepted and enforced (`403` after expiry) live on `pre-prod` (`STY-261` D9). If Google
-   ever refuses conditional bindings on a job policy, rerun the same block with
-   `mode=unconditional` and `allow_unconditional=yes` set inside the subshell for a
-   session-scoped per-job grant, revoke it immediately at clean-up with `action=remove`,
-   `mode=unconditional` and `allow_unconditional=yes` inside the subshell (which fails
-   non-zero if not found), and verify zero bindings remain via
-   `getIamPolicy?options.requestedPolicyVersion=3` (never fall back to project-level
-   `run.jobs.run`).
+   accepted and enforced (`403` after expiry) live on `pre-prod` (`STY-261` D9), so every
+   routine grant carries an expiry condition (`mode=conditional`). If Google ever refuses
+   conditional bindings on a job policy, **stop and return to the owner** for explicit
+   approval before using an unconditional session-scoped binding (`mode=unconditional` and
+   `allow_unconditional=yes` inside the subshell, which discards expiry — never fall back
+   to project-level `run.jobs.run`, revoke immediately at clean-up, and verify zero
+   bindings remain via `getIamPolicy?options.requestedPolicyVersion=3`).
 
 4. **Remove every grant made for the apply**, as its last step does, and before testing what
    an operator who only starts jobs may do, or the test proves nothing. Then update
@@ -2551,14 +2564,26 @@ timestamp-only pairing between `data_access` and `platform_audit_log` as attribu
 ```sh
 gcloud logging read --project="$PROJECT_ID" --freshness=1d \
   --bucket=audit-logs --location="$REGION" --view=_AllLogs \
-  --format='table(timestamp, logName, protoPayload.status.code, protoPayload.authorizationInfo[0].granted, protoPayload.authenticationInfo.principalEmail, labels."run.googleapis.com/execution_name", protoPayload.response.metadata.annotations."run.googleapis.com/creator", protoPayload.resourceName)' \
+  --format='table(timestamp, logName, protoPayload.status.code, protoPayload.authorizationInfo[].permission, protoPayload.authorizationInfo[].granted, protoPayload.authenticationInfo.principalEmail, labels."run.googleapis.com/execution_name", protoPayload.response.metadata.annotations."run.googleapis.com/creator", protoPayload.resourceName)' \
   'protoPayload.methodName:"Jobs.RunJob"'
 ```
 
-**Check who could read them** after the bootstrap and in each access review. List the view's own
-readers via Cloud Logging's v2 REST API at IAM policy version 3 (so conditional bindings and
-their expiries are returned), then look for any role that holds `logging.views.access` on the
-project or above it, as for the request logs, which the same roles read:
+**Check who could read them (and every `--email` store)** after the bootstrap and in each
+access review. Because `--email` arguments land in all three stores (`audit-logs`,
+`_Required` `system_event` and Cloud Run v2 Execution resources), check **both direct
+project/resource grants and inherited ancestor grants**:
+
+- **`audit-logs/_AllLogs`**: list the view's own readers via Cloud Logging's v2 REST API
+  at IAM policy version 3 (so conditional bindings and their expiries are returned) and
+  check for any direct or inherited role holding `logging.views.access` (as for request
+  logs);
+- **`_Required` (`system_event`)**: check for any direct project-level or inherited role
+  holding `logging.logEntries.list` (such as `roles/logging.viewer` or
+  `roles/logging.privateLogViewer`, which can read `_Required` without a per-view grant);
+- **Cloud Run Execution resources** (and `Task` subresources if `CHO-149`'s pending check
+  confirms resolved override capture there): check direct project-level, inherited and
+  per-job bindings for any role holding `run.executions.get` or `run.executions.list` (such
+  as `roles/run.viewer`, `roles/run.admin` or `roadmapsExecutionReader`):
 
 ```bash
 (

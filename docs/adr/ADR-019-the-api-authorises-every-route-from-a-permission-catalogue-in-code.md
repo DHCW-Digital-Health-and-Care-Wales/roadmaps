@@ -56,13 +56,13 @@ _Synced through: STY-261 amendments (2026-12-31); sections below are authoritati
   `platform_audit_log.details`, join execution IDs via `audit-logs`'s `system_event`
   (`/Jobs.RunJob` `execution_name` + `creator`) paired with `data_access` (no
   timestamp-only pairing; 2-year locked, `STY-267`; distinct-principal check in
-  `STY-268`/`STY-313`), and use `run_platform_job.py` (no auto-open; output-only leftover
-  warnings). `infra/bootstrap-env/` owns split `roadmapsPlatformJobRunner`,
-  `roadmapsExecutionReader` (both proven conditional v3 per-job), `pre-prod`-only
-  `roadmapsPreProdDatabaseReset`, and `_Default` (`global`) `platform-job-stdout` (empty
-  authoritative `viewAccessor`, replacing project-level `logging.logEntries.list`). No DB
-  gate blocks `invite-admin`; JIT/two-person IAM, audit logs and `EPC-023` alerts bound
-  abuse; `pre-prod` resets end before `dhcw` (`STY-269`).
+  `STY-268`/`STY-313`), and `run_platform_job.py` (no auto-opening unrelated versions;
+  output-only leftover warnings). `infra/bootstrap-env/` owns split
+  `roadmapsPlatformJobRunner`, `roadmapsExecutionReader` (both proven conditional v3
+  per-job), `pre-prod`-only `roadmapsPreProdDatabaseReset`, and `_Default` (`global`)
+  `platform-job-stdout` (empty authoritative `viewAccessor`, replacing
+  `logging.logEntries.list`). No DB gate blocks `invite-admin`; JIT/two-person IAM, audit
+  logs and `EPC-023` alerts bound abuse; `pre-prod` resets end before `dhcw` (`STY-269`).
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
   `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty

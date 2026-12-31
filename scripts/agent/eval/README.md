@@ -286,8 +286,8 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   on-request feedback and PR linking. Keep the request-first wrapper and its generated
   digest. Check these options against the ACP adapter again when changing versions.
 - 1.6.7 keeps its sign-in in `antigravity-oauth-token-unified` on a host with a D-Bus session, and in
-  `antigravity-oauth-token` without one. The driver expects the first on the host, so sign in and run from a
-  session that has a bus. It mounts the file as the second.
+  `antigravity-oauth-token` without one. The driver expects the first on the host, which so needs its bus at
+  `/run/user/<uid>/bus`, the usual place. It mounts the file as the second.
 - Its sign-in lasts an hour. When a trial would run too close to expiry the host calls the
   pinned `agy models`. If the CLI leaves the expiry unchanged, the runner tries again in
   the last four minutes when a worker is available. The CLI decides when to refresh.

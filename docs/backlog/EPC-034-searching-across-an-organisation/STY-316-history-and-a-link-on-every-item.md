@@ -11,10 +11,11 @@
 ## Summary
 
 On a roadmap's own page, each item gains **History**, showing who changed it, when and why, and
-a link icon that copies its address. Today an item's **History** is only on saved versions and
-comparisons, and nothing copies an item's link. The items already carry **Move**, **Edit** and
-**Remove**, and a phone's compact row has little room left. So mock-ups come first, showing
-cards and compact rows on desktop and phone, for the owner to choose from. API mode only.
+a link icon that copies its address. The product details gain **History** too. Today **History** is
+only on saved versions and comparisons, and nothing copies an item's link. The items already carry
+**Move**, **Edit** and **Remove**, and a phone's compact row has little room left. So mock-ups come
+first, showing cards and compact rows on desktop and phone, for the owner to choose from. API mode
+only.
 
 ## Scope
 
@@ -86,26 +87,46 @@ roadmap's.
 **When** someone reads a roadmap
 **Then** its items look and work as they do today.
 
+### S8: A Viewer has both (owner, D5)
+
+**Given** a reader who can't edit the roadmap
+**When** they read it in **Cards** or **Compact**
+**Then** every item has **History** and the link icon, and both work as they do for someone who can
+edit
+**And** they still have no **Move**, **Edit** or **Remove**.
+
+### S9: The product details have History (owner, D6)
+
+**Given** a roadmap in API mode, read by any member
+**When** they open the product details and choose **History** there
+**Then** the product details' history opens as on a saved version (`STY-289` S8), without the
+reader's private edits
+**And** the button is named with the product details, so it can't be taken for an item's or the
+roadmap's
+**And** closing it returns focus to the button
+**And** in Google Sheets mode the product details stay as they are today.
+
 ## Open questions
 
-- **Q1**: Which arrangement? To be answered from the mock-ups, when S1 is written out in full. For
-  example, a lead on a phone sees a compact row with an item's title, then **Move** and **Edit** as
-  icons. Two more would leave the title about half as much room.
-  - (a) Both in the card's top corner, and at the row's end (recommended until the mock-ups show
-    otherwise) — where saved versions have **History**, so nothing moves between the two pages.
-    On a phone's row they show once it is opened.
+- **Q1**: Which arrangement? To be answered from the
+  [mock-ups](../../analysis/item-history-and-link-ux-analysis.md), when S1 is written out in full.
+  For example, a lead on a phone sees a compact row with an item's title, then **Move** and **Edit**
+  as icons. Two more would leave the title about half as much room.
+  - (a) Both in the card's top corner, and at the row's end (recommended, and the mock-ups bear it
+    out) — where saved versions have **History**, so nothing moves between the two pages.
+    On a phone's row, someone who can edit sees them once it is opened; a Viewer sees them always.
   - (b) Both with **Move**, **Edit** and **Remove** — one place for every control, but the foot of
-    a card holds five.
+    a card holds five, and at 320 px a row's title has half its room.
   - (c) One menu on each item for both — the least crowded, but each takes one more press, and the
     link would have words again (reverses D1).
-- **Q2**: Do Viewers have **History** here too?
-  - (a) Yes (recommended) — they can already read it on a saved version, so the live page would
-    be the only place that hides it.
-  - (b) No, only people who can edit the roadmap — a Viewer's items carry the link icon alone.
-- **Q3**: Do the product details at the top of the page have **History** too?
-  - (a) Yes (recommended) — as on a saved version, using the read `STY-288` built. It takes one
-    more place in the mock-ups.
-  - (b) No, only items — people open a saved version to see it.
+  - (d) The link straight after the title, and **History** at a card's foot or in the opened row —
+    titles keep the most room, but the two are apart and **History** isn't where saved versions
+    have it.
+- **Q2**: Should the history panel say that private edits aren't listed in it? Someone who opens
+  **History** on an item marked "Changed" won't find that change there, since it lists saves (S2).
+  - (a) Yes (recommended) — one line at the top of the panel, only where the reader has private edits
+    to that item or to the product details. It adds a scenario and one string.
+  - (b) No — the panel stays exactly as it is on a saved version.
 
 ## Decisions
 
@@ -117,6 +138,10 @@ roadmap's.
   compact rows, come before the build. Adds S1.
 - **D4** (agent, 2026-12-31, put to the owner in round 2): a new item has no link until it is
   saved. Adds S5.
+- **D5** (owner, 2026-12-31, on this story's Q2): do Viewers have **History** on live items too? →
+  Yes, since they can already read it on a saved version. Adds S8.
+- **D6** (owner, 2026-12-31, on this story's Q3): do the product details at the top of the page have
+  **History** too? → Yes, as on a saved version, with the read `STY-288` built. Adds S9.
 
 ## Starting point
 
@@ -124,6 +149,9 @@ roadmap's.
   versions put **History** in it. A compact row's `actions` are words on a desktop and icons on a
   phone. A Viewer's card and row get no controls at all (`canEdit`).
 - Tooltips in this editor are for sight only, so the name in S4 can't come from one.
+- An unplaced item can't occur in API mode: `to-roadmap-item.ts` accepts only the six placements the
+  API has. The mock-ups show one because _What the mock-ups show_ asks for it; the build needn't
+  handle or test it.
 - `CopySnapshotLinkStatus` announces a copy, and `use-copy-snapshot-link.ts` has a message that
   shows the address when a copy fails. The other message points to the address bar, which would
   be wrong here.

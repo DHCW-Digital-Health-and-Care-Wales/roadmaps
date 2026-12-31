@@ -9,7 +9,8 @@ The editor's sidebar finds a roadmap by its title or family. Nothing finds an it
 opening its roadmap, so nobody can ask "is anyone else already doing this?". This epic adds
 one search, in API mode, across an organisation's roadmaps, items and people: instant results
 under a box in the header, and a results page with a filter panel and a link to share. Each
-item gets an address of its own, and a roadmap's page gains **History** and a link on every item.
+item gets an address of its own. A roadmap's page gains **History** and a link on every item, and
+**History** on its product details.
 The sidebar's box stays, as **Filter roadmaps**. Search covers shared drafts first and the public site later. It leaves out private edits, retired
 roadmaps, email addresses, commands, and Google Sheets mode.
 
@@ -139,6 +140,8 @@ it. `STY-319`, on removed items, needs its history panel.
 ## Related
 
 - [Global search analysis](../../analysis/global-search-ux-analysis.md), with its mock-ups
+- [History and a link on every item](../../analysis/item-history-and-link-ux-analysis.md), with the
+  mock-ups for `STY-316`
 - [IDA-010](../../ideas/IDA-010-search-and-filter-by-tags-across-an-organisation.md): searching
   by tag, which the filter panel answers
 - `CHO-107`: editor addresses without a `#`

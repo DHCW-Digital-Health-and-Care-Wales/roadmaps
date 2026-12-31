@@ -107,6 +107,19 @@ memberships).
   rows of ~8 days (sign-in transactions), ~37 days (ended sessions) and ~97 days (terminal
   invitations) for the DPIA inventory (on-demand backups never auto-expire and are deleted
   explicitly).
+- **D4** (agent, 2026-12-31, `STY-261` S4 live observation): records `STY-261`'s live
+  `--email` capture findings across all three stores for S1's DPIA inventory — `--email`
+  **is** captured in: (1) `audit-logs` v1 `data_access` (`europe-west2`, 30d unlocked →
+  730d locked in `STY-267`) at
+  `protoPayload.request.overrides.containerOverrides[0].args[*]`; (2) `_Required` (`global`,
+  400d Google-managed) and `audit-logs` (`europe-west2`) `system_event` `/Jobs.RunJob` at
+  `protoPayload.response.spec.template.spec.containers[0].args[*]`; and (3) Cloud Run v2
+  Execution resources (`europe-west2`, up to 1,000 retained per job across database resets)
+  at `template.containers[0].args[*]` across all four `--email`-taking commands
+  (`create-tenant`, `invite-admin`, `revoke-invitation`, `lookup-person`), and nowhere else
+  in the Execution JSON. Note also that Cloud Run v2 REST `RunJob` redacts
+  `data_access` `request.overrides` to `{}` (`STY-261` S2 probe) while still writing the
+  resolved `args` to `system_event` and the Execution resource.
 
 ## Out of scope
 

@@ -226,7 +226,18 @@ verifies `locked: true` and `retentionDays: 730`, and records evidence privately
   `platform_image` digest floor — `97624fd9b` predates `DEF-092`, so every platform
   operator job run in S5 requires a verified `main` digest containing `DEF-092` (which
   transitively carries `97624fd9b`'s refactored `platform/delivery.py` and which `STY-261`
-  D13 promotes into `pre-prod` before S5; confirm the live digest first).
+  D13 promoted into `pre-prod`; confirm the live digest before S5).
+- **D13** (owner, 2026-12-31, `STY-261` D14 & S4 live findings): updates S5's `audit-logs`
+  proof expectations — neither Cloud Run v1 nor v2 `RunJob` `data_access` carries
+  `execution_id`, so S5 verifies the exact `execution_id` → principal join through
+  `audit-logs`'s `system_event` `/Jobs.RunJob` (`labels."run.googleapis.com/execution_name"`,
+  `protoPayload.response.metadata.name`, `run.googleapis.com/creator`) paired with
+  `data_access` (`principalEmail`, `authorizationInfo`, caller IP, user agent and refused
+  `403`s); both `data_access` and `system_event` in `audit-logs` are confirmed to capture
+  `--email` arguments and stay for 730 days once locked (accepted in D5/D10). Also note
+  `STY-261` already completed S5's one-off `infra/bootstrap-env/` logging/audit-config
+  moves (with `lock_audit_logs = false`) and `platform_image` promotion to a post-`DEF-092`
+  digest.
 
 ## Starting point
 

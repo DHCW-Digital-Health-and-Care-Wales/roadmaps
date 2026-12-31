@@ -291,8 +291,9 @@ def test_api_script_test_holds_the_coverage_floor_only_without_arguments(
         assert result.returncode == expected_returncode, result.stderr
 
     # `run`, `combine` and `report` for each of the two runs.
-    first, second = (data_files.read_text().split()[at : at + 3] for at in (0, 3))
-    assert len(set(first)) == len(set(second)) == 1
+    logged = data_files.read_text().splitlines()
+    first, second = logged[0], logged[-1]
+    assert logged == [first] * 3 + [second] * 3
     assert first != second
     assert list(scratch.iterdir()) == []
 

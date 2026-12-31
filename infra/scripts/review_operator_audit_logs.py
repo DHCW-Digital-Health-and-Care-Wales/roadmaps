@@ -71,6 +71,7 @@ VIEW = "_AllLogs"
 STANDARD_BUCKETS = {"_Required", "_Default"}
 RECONCILE_BUCKET = "audit-logs"
 RECONCILE_SECRETS = ("/secrets/google-client-secret", "/secrets/platform-operator-output")
+ROLLING_CAPTURE_MAX_DAYS = 29
 PERMISSION_DENIED = 7
 LOGGING_SERVICE = "logging.googleapis.com"
 ACCESS_DENIED_MARKERS = ("PERMISSION_DENIED", "does not have permission", "HTTP 403")
@@ -183,13 +184,8 @@ ROUTINE_READ_LEAVES: Mapping[str, frozenset[str]] = {
     ),
     "run.googleapis.com": frozenset(
         {
-            "getservice",
             "listservices",
-            "getjob",
             "listjobs",
-            "getexecution",
-            "listexecutions",
-            "getrevision",
             "listrevisions",
             "getiampolicy",
             "testiampermissions",
@@ -345,6 +341,7 @@ class ScopeReview:
     scope: Scope
     failures: list[str] = field(default_factory=list)
     buckets: list[BucketReview] = field(default_factory=list)
+    listing_failed: bool = False
 
     @property
     def status(self) -> str:
@@ -612,7 +609,7 @@ KNOWN_CONTAINER_OVERRIDE_KEYS = frozenset({"name", "command", "args", "clearArgs
 
 
 def _container_specs(containers: Any) -> list[str]:
-    """Renders each container's image, command and args separately as JSON."""
+    """Renders each container's name, image, command and args separately as JSON."""
     if not isinstance(containers, list):
         return []
     specs: list[str] = []
@@ -620,6 +617,8 @@ def _container_specs(containers: Any) -> list[str]:
         if not isinstance(container, Mapping):
             continue
         parts: list[str] = []
+        if isinstance(name := container.get("name"), str) and name:
+            parts.append(f"container={json.dumps(name)}")
         if isinstance(image := container.get("image"), str) and image:
             parts.append(f"image={json.dumps(image)}")
         for field_name in ("command", "args"):
@@ -708,6 +707,8 @@ def run_job_details(payload: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
         for template in (
             _nested(request, "job", "template", "template"),
             _nested(response, "template", "template"),
+            _nested(response, "metadata", "template", "template"),
+            _nested(response, "response", "template", "template"),
             _nested(response, "metadata", "template"),
             _nested(response, "response", "template"),
             _nested(response, "template"),
@@ -931,7 +932,8 @@ def _blind_spots(reconciliations: Sequence[ReconciliationReview]) -> list[str]:
         projects = ", ".join(dict.fromkeys(rec.project for rec in reconciliations))
         lines.append(
             "- Note: --reconcile-project additionally read all-principal slices for secret"
-            f" access, Cloud Run jobs and bootstrap-env on {projects} only; other services and"
+            f" access, Cloud Run jobs and bootstrap-env on {projects} across"
+            f" {RECONCILE_BUCKET}, _Required and _Default only; other buckets, services and"
             " projects keep the blind spots above."
         )
     return lines
@@ -1095,8 +1097,9 @@ def _rolling_guidance(
             )
         if EXPIRED in problems:
             return (
-                "Next step: record the expired retention gap, resolve the remaining collection"
-                " problems below, and re-collect the non-expired buckets."
+                "Next step: record the expired retention gap and return to the owner, resolve"
+                " the remaining collection problems below, and re-collect every affected bucket"
+                " (including surviving entries in expired ones)."
             )
         return "Next step: resolve the collection problems below and re-collect this window."
     if status == NO_PRINCIPAL_ENTRIES and not options.allow_zero_principal_entries:
@@ -1111,6 +1114,15 @@ def _rolling_guidance(
             "Next step: --end is under an hour ago; wait and re-collect (or overlap) this"
             " window before advancing."
         )
+    if any(
+        cautions(found, options.start, options.end)
+        for review in reviews
+        for found in review.buckets
+    ):
+        return (
+            "Next step: follow up the bucket and logging warnings below before advancing the"
+            " rolling window."
+        )
     retentions = [
         bucket.retention_days
         for bucket in (
@@ -1124,11 +1136,12 @@ def _rolling_guidance(
             f"Next rolling capture: start at {written(options.end)} immediately"
             f" (shortest bucket retention is {shortest} day)."
         )
-    days = shortest - 1
+    days = min(ROLLING_CAPTURE_MAX_DAYS, shortest - 1)
     next_due = written(options.end + timedelta(days=days))
     return (
         f"Next rolling capture: start at {written(options.end)}, due by {next_due}"
-        f" (<={days} days after --end, from shortest {shortest}-day retention)."
+        f" (<={days} days after --end, capped at {ROLLING_CAPTURE_MAX_DAYS}d / shortest"
+        f" {shortest}-day retention)."
     )
 
 
@@ -1415,12 +1428,16 @@ def find_buckets(review: ScopeReview) -> None:
         for bucket in every_bucket(lambda page: bucket_page(review.scope, access_token, page)):
             buckets[bucket.location, bucket.id] = bucket
     except GcloudError as error:
+        review.listing_failed = True
         review.failures.append(str(error))
     except urllib.error.HTTPError as error:
+        review.listing_failed = True
         review.failures.append(f"Listing its log buckets was refused: HTTP {error.code}.")
     except (OSError, http.client.HTTPException) as error:
+        review.listing_failed = True
         review.failures.append(f"Its log buckets could not be listed: {type(error).__name__}.")
     except (AttributeError, KeyError, TypeError, ValueError):
+        review.listing_failed = True
         review.failures.append("The list of its log buckets is not in a form this knows.")
     else:
         missing = missing_buckets(buckets.values())
@@ -1499,7 +1516,7 @@ def _resolve_bucket(review: ScopeReview, bucket_id: str) -> tuple[Bucket | None,
     if len(matches) == 1:
         return matches[0], None
     if not matches:
-        if review.failures:
+        if review.listing_failed:
             return None, f"{bucket_id} could not be resolved because bucket listing failed"
         return None, f"no {bucket_id} bucket was found in this project"
     return None, f"more than one {bucket_id} bucket was found in this project"

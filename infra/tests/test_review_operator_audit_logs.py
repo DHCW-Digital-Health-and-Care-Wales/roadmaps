@@ -771,6 +771,29 @@ class ReconciliationAndTriageTest(unittest.TestCase):
         self.assertEqual(sa_only["sa"], json.dumps(RUNTIME))
         self.assertIn("not found in entry", sa_only["cmd"])
 
+        # v2 Job LRO (response.metadata.template.template) with two named containers.
+        v2_lro_job = {
+            "methodName": "google.cloud.run.v2.Jobs.CreateJob",
+            "response": {
+                "name": "projects/example-project/locations/europe-west2/operations/op-999",
+                "metadata": {
+                    "template": {
+                        "template": {
+                            "serviceAccount": RUNTIME,
+                            "containers": [
+                                {"name": "main", "command": ["python"]},
+                                {"name": "sidecar", "command": ["python"]},
+                            ],
+                        }
+                    }
+                },
+            },
+        }
+        lro_details = dict(run_job_details(v2_lro_job))
+        self.assertEqual(lro_details["sa"], json.dumps(RUNTIME))
+        self.assertIn('container="main" command=["python"]', lro_details["cmd"])
+        self.assertIn('container="sidecar" command=["python"]', lro_details["cmd"])
+
     def test_is_routine_read_only_collapses_allowlisted_metadata_reads(self) -> None:
         for call, expected in (
             (a_call(log="data_access", service="compute.googleapis.com", method="v1.get"), True),
@@ -839,6 +862,14 @@ class ReconciliationAndTriageTest(unittest.TestCase):
             (
                 a_call(
                     log="data_access",
+                    service="run.googleapis.com",
+                    method="google.cloud.run.v2.Executions.GetExecution",
+                ),
+                False,
+            ),
+            (
+                a_call(
+                    log="data_access",
                     service="cloudsql.googleapis.com",
                     method="cloudsql.backupRuns.get",
                 ),
@@ -851,12 +882,24 @@ class ReconciliationAndTriageTest(unittest.TestCase):
     def test_review_reconciliation_fails_closed_on_bucket_and_read_problems(self) -> None:
         audit_eu = Bucket("europe-west2", "audit-logs", 36_500)
         audit_global = Bucket("global", "audit-logs", 36_500)
-        for index, (buckets, failures, expected_reason) in enumerate(
+        for index, (buckets, failures, listing_failed, expected_reason) in enumerate(
             (
-                ([BucketReview(REQUIRED), BucketReview(DEFAULT)], [], "no audit-logs bucket"),
+                (
+                    [BucketReview(REQUIRED), BucketReview(DEFAULT)],
+                    [],
+                    False,
+                    "no audit-logs bucket",
+                ),
+                (
+                    [BucketReview(REQUIRED), BucketReview(DEFAULT)],
+                    ["gcloud failed finding what is above it: PERMISSION_DENIED."],
+                    False,
+                    "no audit-logs bucket",
+                ),
                 (
                     [],
                     ["Listing its log buckets was refused: HTTP 403."],
+                    True,
                     "bucket listing failed",
                 ),
                 (
@@ -867,13 +910,16 @@ class ReconciliationAndTriageTest(unittest.TestCase):
                         BucketReview(audit_global),
                     ],
                     [],
+                    False,
                     "more than one audit-logs",
                 ),
             )
         ):
             with self.subTest(expected=expected_reason):
                 bundle = Bundle(self.parent / f"missing-{index}")
-                scope_review = ScopeReview(PROJECT, failures, buckets)
+                scope_review = ScopeReview(
+                    PROJECT, failures, buckets, listing_failed=listing_failed
+                )
                 results = review_reconciliation(
                     scope_review, self.options, bundle, lambda *_: b"[]"
                 )
@@ -1014,8 +1060,18 @@ class ReconciliationAndTriageTest(unittest.TestCase):
         self.assertIn("Status: COMPLETE", report)
         self.assertIn(
             "Next rolling capture: start at 2026-01-01T12:00:00Z, due by 2026-01-30T12:00:00Z"
-            " (<=29 days after --end, from shortest 30-day retention).",
+            " (<=29 days after --end, capped at 29d / shortest 30-day retention).",
             report,
+        )
+        # Longer retention (e.g. 90d) still caps at STY-313 D2's 29-day maximum.
+        long_review = ScopeReview(
+            PROJECT, [], [BucketReview(Bucket("global", "_Required", 90), calls=[iam])]
+        )
+        long_report = triage(COMPLETE, self.options, [long_review], [], results, started=NOW)
+        self.assertIn(
+            "Next rolling capture: start at 2026-01-01T12:00:00Z, due by 2026-01-30T12:00:00Z"
+            " (<=29 days after --end, capped at 29d / shortest 90-day retention).",
+            long_report,
         )
         self.assertIn("(covers from 2026-01-01T10:00:00Z only)", report)
         self.assertIn("diag-aaaaa", report)
@@ -1023,7 +1079,7 @@ class ReconciliationAndTriageTest(unittest.TestCase):
         self.assertIn("taskCount=2", report)
         self.assertIn(f"     2  compute.googleapis.com | v1.get | {OPERATOR}", report)
         self.assertIn(
-            "--reconcile-project additionally read",
+            "across audit-logs, _Required and _Default only",
             summary(COMPLETE, self.options, [review], [], results),
         )
 
@@ -1075,11 +1131,26 @@ class ReconciliationAndTriageTest(unittest.TestCase):
         self.assertIn("record the retention gap and return to the owner", expired_only)
         self.assertNotIn("re-collect", expired_only)
 
-        # Real HTTP 403 refusal from find_buckets triggers the runbook step-1 hint; control chars stripped.
+        # Bucket cautions (e.g. bucket created after --start) also block advancing the window.
+        new_bucket = Bucket(
+            "europe-west2", "audit-logs", 30, created=datetime(2026, 1, 1, 11, 0, tzinfo=UTC)
+        )
+        caution_report = triage(
+            COMPLETE,
+            self.options,
+            [ScopeReview(PROJECT, [], [BucketReview(new_bucket, calls=[a_call()])])],
+            [],
+            [ok_rec],
+            started=NOW,
+        )
+        self.assertNotIn("Next rolling capture:", caution_report)
+        self.assertIn("follow up the bucket and logging warnings below", caution_report)
+
+        # Mixed EXPIRED + FAILED/TRUNCATED escalates the gap AND re-collects surviving entries.
         bad = a_call(method="SetIamPolicy", resource="\x1b[31mbad\nStatus: COMPLETE")
         failed_review = a_review(
             bad,
-            problems={EXPIRED: "older than 30 days"},
+            problems={EXPIRED: "older than 30 days", TRUNCATED: "too many"},
             failures=["Listing its log buckets was refused: HTTP 403."],
         )
         failed_rec = ReconciliationReview(
@@ -1098,6 +1169,7 @@ class ReconciliationAndTriageTest(unittest.TestCase):
             started=NOW,
         )
         self.assertIn("Collection problems — action needed", report)
+        self.assertIn("surviving entries in expired ones", report)
         self.assertIn("runbook step 1", report)
         self.assertIn("<=2h", report)
         self.assertIn("record the gap before advancing", report)

@@ -5,7 +5,7 @@
 - Impact: Several fixes for the same interaction reached the last permitted correctness review.
 - Development: None.
 - Estimate: 25 trials in the [31 December plan](runs/2026-12-31-interaction-cases-plan.md#cost),
-  projected at $606, or $697 with contingency. Covered by the owner's
+  projected at $750, or $863 with contingency. Covered by the owner's
   [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: none
 

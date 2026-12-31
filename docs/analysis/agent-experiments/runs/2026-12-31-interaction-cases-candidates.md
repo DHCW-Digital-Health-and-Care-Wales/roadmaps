@@ -22,8 +22,8 @@ Baseline: `a4d2286259531ddd8b1e326840fe96b271b448f8`. Branch `try/interaction-ca
 
 It is one practice, from naming the transitions to doing them. Two things follow from testing it whole:
 
-- A gain can't be credited to the naming or the doing alone. The plan scores both, so a trial that only names them shows up.
-- The clause about existing specs matters most in task 4. Report that task on its own.
+- A gain can't be credited to the naming or the doing alone. The plan reports both, and only doing them counts.
+- The clause about existing specs matters most in Task 4, which has a check of its own.
 
 ## Why a guide and not the brief
 

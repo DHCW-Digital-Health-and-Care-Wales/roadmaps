@@ -7,8 +7,8 @@ import { afterEach, beforeEach, expect, it } from "vitest"
 
 /**
  * `pnpm editor:test:focused` would pass without a word if it lost the React Compiler
- * guard, or if a mistyped path or a `-t` left one half with nothing to run. This runs its
- * script as pnpm does, over a `vitest` that logs its arguments and fails on `FAIL`'s.
+ * guard, or if the caller's `-t` reached it and skipped it. This runs its script as pnpm
+ * does, over a `vitest` that logs its arguments and fails on `FAIL`'s.
  */
 const EDITOR = join(import.meta.dirname, "..", "apps", "editor")
 const { scripts } = JSON.parse(
@@ -35,12 +35,7 @@ afterEach(() => {
 it.each([
   ["passes when both do", "", [GUARD, TARGETED], 0],
   ["fails on a React Compiler bailout", GUARD, [GUARD], 1],
-  [
-    "fails when the tests named do, or match no file",
-    TARGETED,
-    [GUARD, TARGETED],
-    1,
-  ],
+  ["fails when the tests named do", TARGETED, [GUARD, TARGETED], 1],
 ])(
   "runs the React Compiler guard whole beside the tests named, and %s",
   (_case, fail, expected, status) => {

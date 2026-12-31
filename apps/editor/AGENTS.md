@@ -71,9 +71,9 @@ Rules no lint catches:
   in `apps/editor/.env.production.local`, since builds prefer `.env.production`.
 - `pnpm editor:dev:api` serves API mode and proxies `/api` to `pnpm api:dev`, so run
   both; open it on `localhost`, not `127.0.0.1`.
-- `pnpm editor:test:focused <paths or Vitest options>` runs the React Compiler coverage
-  guard, which `vitest related` never selects, then the tests named, by paths from
-  `apps/editor/`.
+- `pnpm editor:test:focused <test files>` runs the React Compiler coverage guard, then
+  `vitest run` with your arguments, so it takes test files by their paths from
+  `apps/editor/`, not `related` with source files.
 - The Sheets, API and full-stack E2E suites each build and serve on their own port
   (`pnpm worktree:info`), reusing a server already there locally; install the browser
   once per Playwright version with

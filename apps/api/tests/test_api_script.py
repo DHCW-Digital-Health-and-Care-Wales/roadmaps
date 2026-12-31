@@ -17,6 +17,7 @@ held in `test_readiness.py` (CHO-071).
 """
 
 import os
+import shlex
 import shutil
 import stat
 import subprocess
@@ -92,7 +93,7 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
             "uv",
             log_call
             # The lock on Compose is taken for real, on the descriptor the script opened.
-            + f'if [ "$4" = -c ]; then exec {sys.executable} -c "$5"; fi\n'
+            + f'if [ "$4" = -c ]; then exec {shlex.quote(sys.executable)} -c "$5"; fi\n'
             + 'if [[ "$*" == *"coverage report"* && "$*" != *"--fail-under=0"* ]]; then\n'
             "  exit 7\n"
             "fi\n"
@@ -268,11 +269,32 @@ def test_api_script_refuses_a_linked_worktree_without_a_worktree_env(tmp_path: P
 def test_api_script_test_holds_the_coverage_floor_only_without_arguments(
     tmp_path: Path, pytest_args: tuple[str, ...], expected_returncode: int
 ) -> None:
+    """Each run on coverage data of its own, removed at its end whatever it returns."""
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    scratch, data_files = tmp_path / "scratch", tmp_path / "data-files"
+    scratch.mkdir()
+    uv_stub = bin_dir / "uv"
+    uv_stub.write_text(
+        '#!/usr/bin/env bash\n[ "$3" != coverage ] || echo "$COVERAGE_FILE" >> "$DATA_FILES"\n'
+        + uv_stub.read_text(encoding="utf-8").removeprefix("#!/usr/bin/env bash\n"),
+        encoding="utf-8",
+    )
 
-    result = _run_script(script, bin_dir, "test", *pytest_args)
+    for _ in range(2):
+        result = _run_script(
+            script,
+            bin_dir,
+            "test",
+            *pytest_args,
+            stubs={"TMPDIR": str(scratch), "DATA_FILES": str(data_files)},
+        )
+        assert result.returncode == expected_returncode, result.stderr
 
-    assert result.returncode == expected_returncode, result.stderr
+    # `run`, `combine` and `report` for each of the two runs.
+    first, second = (data_files.read_text().split()[at : at + 3] for at in (0, 3))
+    assert len(set(first)) == len(set(second)) == 1
+    assert first != second
+    assert list(scratch.iterdir()) == []
 
 
 @pytest.mark.parametrize(

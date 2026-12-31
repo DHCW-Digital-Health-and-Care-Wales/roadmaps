@@ -708,7 +708,7 @@
 52 Commit when testing transaction boundaries
 55 Verify row security across transactions
 
-@apps/editor/AGENTS.md 20e0e93df7e5
+@apps/editor/AGENTS.md a71dd9f38a95
 17 Use the configured data source behind shared ports
 33 Keep the domain framework-free
 34 Place adapters in infrastructure
@@ -724,7 +724,7 @@
 62 Prefer deletion to extra abstraction
 69 Set up local configuration for Sheets development
 72 Use the API proxy for API-mode development
-74 Run focused tests with the React Compiler guard
+74 Name test files to the focused test script
 77 Isolate browser suites on the checkout ports
 83 Use the slot database for full-stack tests
 86 Verify the production image

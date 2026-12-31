@@ -720,19 +720,18 @@ def test_runs_at_once_take_turns_and_one_the_file_refuses_frees_the_next() -> No
         databases = [sound, refused, sound, refused, sound]
         together = threading.Barrier(len(databases))
 
-        def run(database: str) -> str | None:
+        def run(database: str) -> str:
             together.wait(timeout=30)
             try:
                 bootstrap_database.bootstrap(harness.admin_url(database))
-            except psycopg.Error as error:
-                return error.sqlstate
-            return None
+            except psycopg.errors.RaiseException:
+                return "refused"
+            return "done"
 
         with ThreadPoolExecutor(len(databases)) as pool:
             outcomes = list(pool.map(run, databases))
 
-    raised = psycopg.errors.RaiseException.sqlstate
-    assert outcomes == [raised if database == refused else None for database in databases]
+    assert outcomes == ["done", "refused", "done", "refused", "done"]
 
 
 def test_the_runner_logs_a_failure_s_type(lines: Lines) -> None:

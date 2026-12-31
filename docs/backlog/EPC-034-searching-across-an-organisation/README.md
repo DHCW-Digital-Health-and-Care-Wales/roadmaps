@@ -55,22 +55,12 @@ _Decisions needed_ and _Recommendation_ hold the design.
 2. **What someone types never reaches a server**, in a request or an address. `CHO-107` keeps
    that when it changes the addresses, as it does for invitation tokens (F4).
 3. Every box that finds a name does it alike, in either language: search, the sidebar, a
-   member's roadmap checklist and the tag picker (F5; owner, grilling round 1, question 8).
-4. The sidebar's box becomes **Filter roadmaps** in both modes (owner, round 1).
-5. Each saved item on a roadmap's page has **Copy link**, for Viewers too: a link icon with no
-   visible words, named for a screen reader and with a tooltip (question 5). It has **History**
-   beside it, which today is only on saved versions and comparisons. The owner chooses how both
-   look from mock-ups before they are built (round 2, `STY-316`).
-6. Choosing a person opens the Members page at them, and a result links their roadmaps
-   (question 6).
-7. **Not doing** and delivered items show without asking, each labelled (question 7).
-8. The empty box offers the last three searches, kept until the tab closes, then the reader's
-   roadmaps, then the pages to go to (question 9).
-9. A link to an item that was removed opens its roadmap with a notice of who removed it and when,
-   and its history (round 2, question 4).
-10. Use is measured by counting reads of the organisation's items in the existing request
-    logs, which never hold what was typed (question 10).
-11. **Unchanged:** a search result never publishes, unpublishes, retires or removes anything.
+   member's roadmap checklist and the tag picker (F5, `STY-317`).
+4. Search and an item's link agree: whatever a result shows, its link opens the item where the
+   roadmap has it now, or says what became of it (F2, `STY-315`, `STY-319`).
+5. Use is measured by counting reads of the organisation's items in the log line the API writes
+   for each request, which never holds what was typed (_Measuring use_).
+6. **Unchanged:** a search result never publishes, unpublishes, retires or removes anything.
 
 ## Shared assumptions and contracts
 
@@ -85,16 +75,19 @@ Where one of the reads fails, search shows what loaded and names what did not.
 
 ### Freshness
 
-The reader's own save shows in search at once. A colleague's can take about a minute. There is no
-**Refresh**, since EPC-033 removes it from API mode. A search made, or a page returned to, more
-than a minute after the last read reads the items again. Nothing reads them on a timer.
+The reader's own save shows in search at once, and a colleague's within about a minute while
+results are on screen, as EPC-033 sets for every page. There is no **Refresh**. The automatic
+check is of the roadmaps list, which EPC-033 already checks and which says when a roadmap was
+last saved. **The items are read again only when that shows a change, never on a timer.** Until
+`STY-296` brings that check, a search made or returned to more than a minute after the last read
+checks the list first.
 
 ### Measuring use
 
-The count is of reads, not searches or people: one may serve several searches, and a save adds
-one. It means something only while nothing reads the items before someone starts a search. The
-logs keep 30 days and hold no person or organisation, so whoever wants a trend notes the figure
-each month.
+The API's own line for each request names its route and holds no person, organisation or search
+word. It is kept 30 days, so whoever wants a trend notes the figure each month. The count is of
+reads, not searches or people: one may serve several searches, and a save during a search adds
+one. It means something only while nothing reads the items before someone starts a search.
 
 ### Private edits
 
@@ -114,15 +107,18 @@ test of whether finding out is the need (owner, round 1, questions 1 to 3). Real
 only with the switch-over, so releases before it can show little of that.
 
 1. **Groundwork.** `STY-315` gives an item its address, `STY-317` makes every box find a name in
-   either language, and `STY-318` reads every item. None needs another.
-2. **The results page**, `STY-320`, needs all three.
+   either language, `STY-318` reads every item, and `STY-325` works out what a search finds.
+   Only `STY-325` needs another: `STY-317`, for how names match.
+2. **The results page**, `STY-320`, needs all four.
 3. **Filters**, `STY-322`, need the results page. They are best next, since "cardiff" finds no
-   items until a filter offers them.
-4. **Shared links**, `STY-321`, and **results while typing**, `STY-323`, need the results page and
-   not each other.
-5. **History and a link on every item**, `STY-316`, needs `STY-315` and the owner's choice of
-   mock-up. Nothing in search waits for it. `STY-319`, on removed items, needs its history panel.
-6. **The public site's version**, `STY-324`, is a placeholder that needs `STY-322`.
+   items until a filter offers them. **Typed filters**, `STY-326`, need the panel.
+4. **Results while typing**, `STY-323`, need the filters they offer.
+5. **The public site's version**, `STY-324`, is a placeholder that comes after those.
+
+Three more go in when they suit. `STY-321`, a shared search that survives signing in, and
+`STY-327`, a person's address, each need the results page. `STY-316`, **History** and a link on
+every item, needs `STY-315` and the owner's choice of mock-up, and nothing in search waits for
+it. `STY-319`, on removed items, needs its history panel.
 
 ## Out of scope
 

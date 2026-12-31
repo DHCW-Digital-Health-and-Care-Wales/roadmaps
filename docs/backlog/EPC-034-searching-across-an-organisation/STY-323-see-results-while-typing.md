@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-034-searching-across-an-organisation](README.md)
-- **Depends on**: STY-320 (hard), STY-322 (preferred order)
+- **Depends on**: STY-320 (hard), STY-322 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018
 - **Delivered**: _(PR link in merge history)_
 
@@ -30,7 +30,7 @@ order, each as short as a line or two
 
 **Given** results under the box
 **When** the member presses Enter with none chosen
-**Then** the results page opens, as in `STY-320`
+**Then** the results page opens, as in `STY-320` S2 and `STY-322` S1
 **And** the arrow keys choose a result, Enter opens it, and Escape closes the list and keeps the
 words.
 
@@ -92,6 +92,8 @@ move, the list can be scrolled by keyboard, and all of it has Welsh copy.
   but only the last three, then roadmaps, then **Go to**. Adds S4 and S5.
 - **D3** (agent, 2026-12-31): the read waits for the first letter, over opening the box, because
   counting it is how use is measured (epic, _Measuring use_). Adds S6.
+- **D4** (agent, 2026-12-31): the roadmaps offered are those the member leads, and someone who
+  leads none has no such group, over showing them an arbitrary few. Changes: S4.
 
 ## Starting point
 

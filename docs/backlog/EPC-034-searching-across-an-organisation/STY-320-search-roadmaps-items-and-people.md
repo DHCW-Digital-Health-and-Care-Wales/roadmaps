@@ -2,9 +2,9 @@
 
 - **Status**: Proposed — the design and its behaviour are agreed
 - **Type**: Feature
-- **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
+- **Area**: Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-034-searching-across-an-organisation](README.md)
-- **Depends on**: STY-315 (hard), STY-317 (hard), STY-318 (hard)
+- **Depends on**: STY-315 (hard), STY-317 (hard), STY-318 (hard), STY-325 (hard)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
 - **Delivered**: _(PR link in merge history)_
 
@@ -44,17 +44,12 @@ items included and labelled
 **And** a person shows their role and the roadmaps they lead, each a link
 **And** a match outside the title shows the field's name and the words around it.
 
-### S4: What counts as a match
+### S4: Results explain themselves
 
-**Given** a search of several words
-**When** it runs
-**Then** each result holds every word somewhere in its text, in English or Welsh, ignoring
-capitals and accents
-**And** "letters" also finds "letter", `"an exact phrase"` finds only that phrase, and `-word`
-leaves out what holds the word
-**And** matches in a title come first, and those found only through a tag come last
-**And** a match only in the language that isn't on screen shows the words that matched, marked
-as in that language.
+**Given** results found by the rules of `STY-325`
+**When** one matched only in the language that isn't on screen
+**Then** it shows the words that matched, marked as in that language for a screen reader
+**And** every match is marked in the text shown, by more than colour.
 
 ### S5: It says what isn't public yet
 
@@ -73,7 +68,7 @@ as in that language.
 
 **Given** a search with no results
 **When** the page shows it
-**Then** it says so, naming what was searched, and offers the nearest word the roadmaps use
+**Then** it says so, naming what was searched, and offers the nearest word that `STY-325` finds,
 where there is one.
 
 ### S8: Missing data is never "no results"
@@ -81,28 +76,32 @@ where there is one.
 **Given** that one of the reads is loading or has failed
 **When** the member searches
 **Then** the page shows what it has, and names what is missing or still loading
-**And** it never says that nothing was found while a read is missing.
+**And** it never says that nothing was found while a read is missing
+**And** a failed read is tried again by itself and at the next search, with no button for it.
 
 ### S9: What is typed stays in the browser
 
 **Given** a search
 **When** it runs
 **Then** no request holds any of its words
-**And** the organisation's items are read only once a search starts, never as a page opens or on
-a timer.
+**And** the organisation's items are read only once a search starts, never as another page opens
+or on a timer.
 
 ### S10: It stays current
 
 **Given** results on screen
-**When** the member saves a change and searches again
-**Then** the change is found at once, and a colleague's within about a minute
+**When** the member saves a change and comes back to them, or a colleague saves one meanwhile
+**Then** the results take in their own change at once, and the colleague's as the epic's
+_Freshness_ sets, keeping the reader's place
 **And** there is no **Refresh** to press.
 
 ### S11: Changing person or organisation clears it
 
 **Given** a search in one organisation
-**When** the person signed in or the organisation changes, or the session expires
-**Then** no result of the last one is left on screen or kept.
+**When** the member signs out, or the person signed in or the organisation changes
+**Then** no result of the last one is left on screen or kept
+**And** a session that only expires leaves the results on screen with the usual notice, and the
+same person signing in carries on.
 
 ### S12: The sidebar leads to it
 
@@ -125,30 +124,31 @@ every result can be reached under headings, and nothing scrolls sideways.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-30, global search analysis Q1 #a and Q5 #a): a box in the header and a
-  results page, with matches found only through a tag ranked last. Changes: S1 to S4.
+- **D1** (owner, 2026-12-30, global search analysis Q1 #a): a box in the header and a results page.
+  Changes: S1 to S3.
 - **D2** (owner, 2026-12-30, EPC-034 grilling round 1 Q7 #a): **Not doing** and delivered items
   show without asking, each labelled. Changes: S3.
 - **D3** (owner, 2026-12-30, global search analysis Q11 #a): people are found by name, never by
   email address.
 - **D4** (agent, 2026-12-31): no **Refresh**, over the mock-up's, because the owner is removing
   it from API mode (`EPC-033`). Changes: S10.
-- **D5** (agent, 2026-12-31): the names of health boards, families, categories and horizons
-  aren't searched, because `STY-322` offers each as a filter. Until then "cardiff" finds no items
-  by who they are for, so S7 says what was searched, and `STY-322` is best delivered next.
+- **D5** (owner, 2026-12-31, EPC-034 grilling round 2, agreeing the stories): offered filters come
+  with `STY-322`, though the analysis put them in the first release. Until then "cardiff" finds no
+  items by who they are for, so S7 says what was searched, and `STY-322` is best delivered next.
+- **D6** (agent, 2026-12-31): working out matches is a story of its own (`STY-325`), because the
+  two together are too much for one delivery.
 
 ## Starting point
 
 - The working design is **E** in the
-  [mock-ups](../../analysis/global-search-ux-analysis/global-search-ux-prototypes.html). Its
-  ranking is a starting point, tried on 100 sample items.
+  [mock-ups](../../analysis/global-search-ux-analysis/global-search-ux-prototypes.html).
 - Cards cut long text at three lines, so S6 can land on an item whose matching words are cut.
   The results page shows them, which is enough here.
 
 ## Out of scope
 
-- Filters, typed filters such as `tag:`, and offered filters: `STY-322`. Until then, `tag:x` is
-  searched as plain words.
+- Filters and offered filters: `STY-322`. Typed filters such as `tag:`: `STY-326`. Until then,
+  `tag:x` is searched as plain words.
 - Results under the box as you type, and the shortcut: `STY-323`.
-- Keeping the search through sign-in, and opening the Members page at a person: `STY-321`.
+- Keeping the search through sign-in: `STY-321`. Opening the Members page at a person: `STY-327`.
 - Marking single items as not public yet: `STY-324`.

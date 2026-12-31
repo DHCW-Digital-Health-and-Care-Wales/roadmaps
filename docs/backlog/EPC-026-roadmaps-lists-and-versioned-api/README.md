@@ -158,7 +158,7 @@ _Post-parity `EPC-026` tenant-wide tags story opened (2026-12-19):_
   descending then `lower(btrim(name_en)), id`, active-only with no query parameters
   (ordinary API growth bounded by `CHO-082`'s `10,000`-tag ceiling), so `EPC-027`'s
   `STY-253` suggests widely shared tags across all roadmaps in the organisation and lays
-  groundwork for future tenant-wide tag search (`IDA-010`).
+  groundwork for tenant-wide tag search (`STY-322`).
 
 _Reserved for later `EPC-026` stories:_
 

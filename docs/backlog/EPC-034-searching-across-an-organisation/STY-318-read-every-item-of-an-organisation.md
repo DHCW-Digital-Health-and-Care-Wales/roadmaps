@@ -51,7 +51,8 @@ request's does.
 **Given** 3,000 items across 100 roadmaps, with tags and organisations
 **When** the items are read
 **Then** the number of queries doesn't grow with the roadmaps or items
-**And** the delivery records the time taken and the size sent.
+**And** the answer is ready within one second on the development database, and is under 3 MB as
+sent.
 
 ### S6: An organisation with no items
 
@@ -64,16 +65,17 @@ request's does.
 - **D1** (owner, 2026-12-30, global search analysis Q8 #a, Q9 #a and Q10 #a): search runs in the
   browser, and leaves out private edits and retired roadmaps. Changes: S2, S4.
 - **D2** (owner, 2026-12-30, EPC-034 grilling round 1 Q10 #a): use is measured by counting this
-  read in the existing request logs. So **nothing calls it until someone starts a search, and it
-  is never read on a timer** (epic, _Measuring use_).
-- **D3** (agent, 2026-12-31): one answer with no paging, over pages, because the browser needs
+  read in the existing logs.
+- **D3** (agent, 2026-12-31): so that the count means something, nothing calls it until someone
+  starts a search, and never on a timer (epic, _Freshness_ and _Measuring use_).
+- **D4** (agent, 2026-12-31): one answer with no paging, over pages, because the browser needs
   every item before it can count results. An organisation has hundreds of items (ADR-015).
 
 ## Starting point
 
 - _Audited at `a4d228625`._ The API doesn't compress its answers. The analysis's 12 KB for 100
-  items is compressed, so measure what is really sent before deciding that S5 is met. Record a
-  chore if the size needs work.
+  items is compressed, so measure what is really sent. If S5's size can't be met, ask the owner before
+  adding compression.
 
 ## Out of scope
 

@@ -11,7 +11,7 @@
 ## Summary
 
 On a roadmap's own page, each item gains **History**, showing who changed it, when and why, and
-a link icon that copies its address. Today **History** is only on saved versions and
+a link icon that copies its address. Today an item's **History** is only on saved versions and
 comparisons, and nothing copies an item's link. The items already carry **Move**, **Edit** and
 **Remove**, and a phone's compact row has little room left. So mock-ups come first, showing
 cards and compact rows on desktop and phone, for the owner to choose from. API mode only.
@@ -31,9 +31,7 @@ the panel `STY-282` and `STY-289` built, with no new read.
   mark, flagged as unplaced, and with a long title.
 - **The controls in use**: the tooltip, the link just copied, a copy that failed, and the
   history panel open.
-- **At least three arrangements** that differ in kind, such as both controls in the corner as
-  saved versions have **History**; both beside **Move** and **Edit**; and a menu on each item
-  that holds them with the controls used less.
+- **At least three arrangements** that differ in kind: those in Q1, or better ones.
 
 ## Acceptance criteria
 
@@ -59,11 +57,15 @@ the panel `STY-282` and `STY-289` built, with no new read.
 **Then** the item's own address (`STY-315`) is copied, a tick shows, and a screen reader is told
 **And** where the browser refuses, the address is shown to copy by hand.
 
-### S4: The icon has a name
+### S4: Each control has a name of its own
 
-**Given** the link icon, which has no visible words
-**When** someone points at it or reaches it by keyboard or screen reader
-**Then** a tooltip says "Copy link", and it is named with its item, as "Copy link to {item}".
+**Given** the link icon, which has no visible words, and the page's other **History** button, for
+**Version history**
+**When** someone points at a control or reaches it by keyboard or screen reader
+**Then** the icon's tooltip says "Copy link", and it is named with its item, as "Copy link to
+{item}"
+**And** each item's **History** is named with its item too, so it can't be taken for the
+roadmap's.
 
 ### S5: A new item has neither
 
@@ -86,9 +88,16 @@ the panel `STY-282` and `STY-289` built, with no new read.
 
 ## Open questions
 
-- **Q1**: Which arrangement? The mock-ups above answer it. For example, a lead on a phone sees a
-  compact row with an item's title, then **Move** and **Edit** as icons. Two more would leave the
-  title about half as much room.
+- **Q1**: Which arrangement? To be answered from the mock-ups, when S1 is written out in full. For
+  example, a lead on a phone sees a compact row with an item's title, then **Move** and **Edit** as
+  icons. Two more would leave the title about half as much room.
+  - (a) Both in the card's top corner, and at the row's end (recommended until the mock-ups show
+    otherwise) — where saved versions have **History**, so nothing moves between the two pages.
+    On a phone's row they show once it is opened.
+  - (b) Both with **Move**, **Edit** and **Remove** — one place for every control, but the foot of
+    a card holds five.
+  - (c) One menu on each item for both — the least crowded, but each takes one more press, and the
+    link would have words again (reverses D1).
 - **Q2**: Do Viewers have **History** here too?
   - (a) Yes (recommended) — they can already read it on a saved version, so the live page would
     be the only place that hides it.

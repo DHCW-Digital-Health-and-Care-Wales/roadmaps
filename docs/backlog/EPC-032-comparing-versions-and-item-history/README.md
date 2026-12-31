@@ -59,7 +59,7 @@ change sets keep a note. The API returns only the last publication time.
    pair of versions in turn would be slow for a long history.
 4. **Today's names, unsaid**, in both (F3).
 5. **Unchanged:** a saved version's page apart from the two new buttons, the shared draft's
-   page apart from one new link, publishing, the public site, and Google Sheets mode, which
+   page apart from one new link (until `STY-316` in EPC-034), publishing, the public site, and Google Sheets mode, which
    has no saved versions.
 
 ## Shared assumptions and contracts

@@ -86,9 +86,8 @@ page doesn't glide for someone who prefers less motion.
   that survives signing in.
 - **D2** (agent, 2026-12-30): the item is named in the address's path, over its query, because
   signing in keeps a path and drops a query (epic, F3).
-- **D3** (owner, 2026-12-31, EPC-034 grilling round 2): the owner asked for mock-ups of
-  **Copy link** and **History** first. The agent moved both to `STY-316`, so that search needn't
-  wait for them.
+- **D3** (agent, 2026-12-31): **Copy link** goes to `STY-316`, whose mock-ups the owner asked to
+  see first, so that search needn't wait for them.
 
 ## Out of scope
 

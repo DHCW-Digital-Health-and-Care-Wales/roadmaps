@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: API + Features/UI + i18n (en + cy)
 - **Epic**: [EPC-034-searching-across-an-organisation](README.md)
-- **Depends on**: STY-322 (hard)
+- **Depends on**: STY-322 (hard), STY-323 (preferred order)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §Publication, ADR-017, ADR-019
 - **Delivered**: _(PR link in merge history)_
 
@@ -37,3 +37,4 @@ _Not acceptance criteria._
 
 - **D1** (owner, 2026-12-30, global search analysis Q4 #a): shared drafts first, then a switch to
   the public site, which needs its own read.
+- **D2** (owner, 2026-12-30, EPC-034 grilling round 1 Q3 #a): it comes last, after `STY-323`.

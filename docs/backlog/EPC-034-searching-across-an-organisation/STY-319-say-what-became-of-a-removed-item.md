@@ -2,7 +2,7 @@
 
 - **Status**: Proposed — the notice is agreed; it waits for the history panel on the live page
 - **Type**: Feature
-- **Area**: Features/UI + i18n (en + cy) + E2E
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-034-searching-across-an-organisation](README.md)
 - **Depends on**: STY-315 (hard), STY-316 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §History, ADR-019
@@ -24,6 +24,8 @@ isn't removed: its link still finds it.
 **When** a member, Viewers included, opens its address
 **Then** the roadmap opens at the top with a notice such as "Carys Evans removed 'Appointment
 letters by text' on 12 May 2026"
+**And** the name is the item's when it was removed, whatever the link's age
+**And** where the person's name can't be shown, it says so as the history panel does
 **And** focus goes to the notice, which can be dismissed.
 
 ### S2: It leads to the item's history
@@ -70,6 +72,8 @@ and nothing scrolls sideways.
 
 ## Starting point
 
+- The history read gives a removed item's title, but the editor drops it: `to-item-save.ts` keeps
+  only where the item was. Both the notice and the panel's heading need it.
 - The item history read outlives the removal, and answers `404` for an item never saved on the
   roadmap. An ID can come back, when a stale tab saves its "new" item again (ADR-015), so check
   the items before the history.

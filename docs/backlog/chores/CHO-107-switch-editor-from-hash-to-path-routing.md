@@ -20,8 +20,9 @@ API on Google Cloud Run (`EPC-028`), hash URLs are no longer needed, make sharea
 clunkier (including `STY-229` version links) and block native `#anchor` links. Hash
 routing currently provides two Cloud Run security properties: exact static document routes
 with no catch-all, and URL `#` fragments (including single-use invitation tokens) never
-crossing HTTP into load-balancer or Cloud Run logs. Done is the React 19 editor switched
-to browser path routing with both properties preserved and the governing ADRs updated.
+crossing HTTP into load-balancer or Cloud Run logs. The second also keeps what people search
+for out of them (EPC-034). Done is the React 19 editor switched to browser path routing with
+both properties preserved, links already shared still working and the governing ADRs updated.
 
 ## Measurement
 
@@ -112,8 +113,8 @@ version, a comparison, a person or a search
   Router; path routing switches TanStack Router from `createHashHistory` to
   `createBrowserHistory` with no framework change.
 - **D2** (owner, 2026-12-30, global search analysis Q8 #a): search runs in the browser so that
-  nothing typed is sent. Adds S4: the search part of an address stays in its fragment, as an
-  invitation's token does.
+  nothing typed is sent. Adds S4. How the address keeps to that is for this chore: the agent
+  suggests the fragment, as for an invitation's token.
 - **D3** (agent, 2026-12-31, put to the owner in EPC-034 grilling round 2): old links keep
   working, because people will have pasted items' links into emails and minutes. Adds S5.
 

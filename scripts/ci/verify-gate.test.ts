@@ -238,6 +238,75 @@ describe("verify-gate.sh", () => {
     },
   )
 
+  /** What --skip-e2e keeps full-stack for, as STY-306's auth test and full-stack spec did. */
+  const AUTH = "apps/editor/src/features/auth/pages/account-page.test.tsx"
+  const SPEC = "apps/editor/tests/e2e/full-stack/members.spec.ts"
+  const FIXTURE = "apps/editor/tests/e2e/full-stack/fixtures/stack.ts"
+
+  it.each([
+    ["an auth test", [AUTH], true],
+    ["a full-stack spec", [SPEC], true],
+    ["a full-stack fixture", [FIXTURE], true],
+    ["an auth test and a full-stack spec", [AUTH, SPEC], true],
+    ["neither", ["apps/editor/src/authors.ts"], false],
+  ])(
+    "leaves full-stack to CI with --ci-only-browser for %s, whatever --skip-e2e keeps",
+    (_case, paths, isKept) => {
+      // The manifest marks image-deps, whose scan needs full-stack's images.
+      commit(...paths, "apps/editor/package.json")
+      const nonBrowser = ["root", "repository", "editor"]
+
+      const skipE2e = gate(["--skip-e2e", "--dry-run"])
+      const ciOnly = gate(["--ci-only-browser", "--dry-run"])
+
+      expect(stages(skipE2e.stdout)).toEqual(
+        isKept ? [...nonBrowser, "full-stack", "image-deps"] : nonBrowser,
+      )
+      expect(ciOnly.status, ciOnly.stderr).toBe(0)
+      expect(stages(ciOnly.stdout)).toEqual(nonBrowser)
+      expect(ciOnly.stdout).toContain("pnpm editor:build")
+      expect(ciOnly.stdout).not.toMatch(/^ {2}pnpm .*e2e/m)
+      expect(ciOnly.stdout).toMatch(
+        /both Playwright suites \(--ci-only-browser\)\n.*images and every full-stack test \(--ci-only-browser\)\n.*Trivy image scans \(--ci-only-browser\)\n$/,
+      )
+      expect(ciOnly.calls).toEqual([])
+    },
+  )
+
+  it("runs every other gate with --ci-only-browser, and still fails when one does", () => {
+    // Marks every stage. The other options, before or after it, give none of them back.
+    commit("package.json", AUTH, SPEC)
+
+    const run = gate(
+      ["--skip-e2e", "--ci-only-browser", "--skip-e2e", "--include-container"],
+      { FAIL: "pnpm api:test" },
+    )
+
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.calls.join("\n")).not.toMatch(
+      /e2e|lighthouse|image|docker|trivy|fuser/,
+    )
+    expect(run.stdout).toMatch(/^ {2}api: failed: pnpm api:test \(\d+ s\)$/m)
+    for (const stage of ["root", "repository", "editor", "site", "infra"]) {
+      expect(run.stdout).toMatch(new RegExp(`^ {2}${stage}: passed`, "m"))
+    }
+    expect(run.stdout).toContain(
+      "Playwright suite and Lighthouse (--ci-only-browser)",
+    )
+  })
+
+  it("reports what --ci-only-browser leaves out of the whole change on a later delta", () => {
+    commit(AUTH, SPEC)
+    const passed = git("rev-parse", "HEAD")
+    commit("apps/public-site/src/a.ts")
+
+    const run = gate(["--ci-only-browser", "--since", passed, "--dry-run"])
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(stages(run.stdout)).toEqual(["root", "site"])
+    expect(run.stdout).toContain("every full-stack test (--ci-only-browser)")
+  })
+
   it("limits local stages to the delta but reports site-api for the whole PR", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
     const passed = git("rev-parse", "HEAD")

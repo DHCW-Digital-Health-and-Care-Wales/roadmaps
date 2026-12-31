@@ -6,7 +6,8 @@
 migration, application, platform, purge and site reader logins, with fixed local
 passwords, runs `roadmaps_api/bootstrap.sql`, then makes each login a member of exactly
 one of the five caller roles. A second run changes nothing, so an existing volume is
-brought up to date in place.
+brought up to date in place. Runs at the same time, in any of the server's databases,
+take turns.
 
 It refuses, naming the setting and never its value, unless `ROADMAPS_ENV` and the Cloud
 Run markers admit the mock (`local` or `test` off Cloud Run, or hosted `dev`, whose
@@ -78,6 +79,10 @@ def bootstrap(url: str) -> None:
         row = connection.execute(SUPERUSER_QUERY).fetchone()
         if not (row and row[0]):
             refuse([ADMIN_DATABASE_URL])
+        # PostgreSQL refuses an update to a role another transaction has just updated
+        # ("tuple concurrently updated"). The roles are the server's, and an advisory lock
+        # only one database's, so this locks their catalog, until the transaction ends.
+        connection.execute("LOCK TABLE pg_catalog.pg_authid IN SHARE ROW EXCLUSIVE MODE")
         for login in LOGINS:
             exists = connection.execute(
                 "SELECT FROM pg_roles WHERE rolname = %s", (login,)

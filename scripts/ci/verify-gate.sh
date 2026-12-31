@@ -2,8 +2,8 @@
 # Runs locally the checks CI runs for this checkout's changes: the full gate of
 # docs/operations/validation-slim.md.
 #
-#   pnpm verify:gate [--base <ref>] [--since <sha>] [--dry-run] [--skip-e2e]
-#                    [--include-container | --skip-container]
+#   pnpm verify:gate [--base <ref>] [--since <sha>] [--dry-run]
+#                    [--skip-e2e | --ci-only-browser] [--include-container | --skip-container]
 #
 # The changed paths are what differs between the merge base with --base (origin/main by
 # default) and the working tree, uncommitted changes and files not yet added included,
@@ -17,9 +17,10 @@
 # full-stack suite from source rather than against the images, and image-deps does not
 # run. With --skip-e2e, the browser runs are left to CI: the editor's and the site's
 # Playwright suites, Lighthouse and, unless the change touches sign-in, a migration, the
-# containers or their suites, full-stack with image-deps. --dry-run prints each
-# stage's commands and runs none. Both the plan and the summary name the PR checks outside
-# the local gate.
+# containers or their suites, full-stack with image-deps. --ci-only-browser leaves the
+# same runs to CI, and full-stack with image-deps whatever the change touches; given both,
+# it wins. --dry-run prints each stage's commands and runs none. Both the plan and the
+# summary name the PR checks outside the local gate.
 #
 # Before each Playwright suite it removes the image commands' containers, then stops what
 # listens on the preview ports, by port, since Playwright reuses a server already
@@ -35,14 +36,15 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 
 usage() {
-  echo "usage: $0 [--base <ref>] [--since <sha>] [--dry-run] [--skip-e2e] [--include-container | --skip-container]" >&2
+  echo "usage: $0 [--base <ref>] [--since <sha>] [--dry-run] [--skip-e2e | --ci-only-browser] [--include-container | --skip-container]" >&2
   exit 2
 }
 
 base=origin/main
 since=""
 dry_run=false
-e2e=true
+# The option that leaves the browser runs to CI, if one was given.
+browser_option=""
 container=true
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -57,7 +59,8 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --dry-run) dry_run=true ;;
-    --skip-e2e) e2e=false ;;
+    --skip-e2e) browser_option="${browser_option:-$1}" ;;
+    --ci-only-browser) browser_option="$1" ;;
     --include-container) container=true ;;
     --skip-container) container=false ;;
     *) usage ;;
@@ -107,9 +110,10 @@ real_stack='^apps/.*[/_.-](auth|authentication|authori[sz]ation|authz|identity|o
 ^apps/editor/.*[/.](container|full-stack)[/.]'
 # For the whole change, even on a delta run, so the plan and outside_gate agree.
 keep_full_stack=true
-if [ "$e2e" = false ] && ! grep -qE "$real_stack" <<< "$paths"; then
-  keep_full_stack=false
-fi
+case "$browser_option" in
+  --skip-e2e) grep -qE "$real_stack" <<< "$paths" || keep_full_stack=false ;;
+  --ci-only-browser) keep_full_stack=false ;;
+esac
 
 # One tag per checkout, as image-verify.sh builds, so parallel worktrees never build over
 # each other's images.
@@ -135,7 +139,7 @@ if [ -z "$since" ]; then
 fi
 if gate editor; then
   browser=()
-  if [ "$e2e" = true ]; then
+  if [ -z "$browser_option" ]; then
     browser=("@stop-preview-ports" "pnpm editor:test:e2e" "pnpm editor:test:e2e:api")
   fi
   stage editor "pnpm editor:typecheck" "pnpm editor:lint" "pnpm editor:test" \
@@ -143,7 +147,7 @@ if gate editor; then
 fi
 if gate site; then
   browser=()
-  if [ "$e2e" = true ]; then
+  if [ -z "$browser_option" ]; then
     browser=("@stop-preview-ports" "pnpm site:test:e2e" "pnpm site:lighthouse")
   fi
   stage site "pnpm site:typecheck" "pnpm site:lint" "pnpm site:test" \
@@ -255,15 +259,15 @@ outside_gate() {
   if marked "$outputs" site-api; then
     echo "  site-api: deploy install check and API-built site with Lighthouse (see apps/public-site/README.md)"
   fi
-  if [ "$e2e" = false ] && marked "$outputs" editor; then
-    echo "  editor: both Playwright suites (--skip-e2e)"
+  if [ -n "$browser_option" ] && marked "$outputs" editor; then
+    echo "  editor: both Playwright suites ($browser_option)"
   fi
-  if [ "$e2e" = false ] && marked "$outputs" site; then
-    echo "  site: the Playwright suite and Lighthouse (--skip-e2e)"
+  if [ -n "$browser_option" ] && marked "$outputs" site; then
+    echo "  site: the Playwright suite and Lighthouse ($browser_option)"
   fi
   local option="" suite="full-stack tests against them"
   if [ "$keep_full_stack" = false ]; then
-    option=--skip-e2e suite="every full-stack test"
+    option="$browser_option" suite="every full-stack test"
   elif [ "$container" = false ]; then
     option=--skip-container
   fi

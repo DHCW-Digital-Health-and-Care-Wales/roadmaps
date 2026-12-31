@@ -732,7 +732,7 @@
 136 Explain unreachable branches
 138 Send same-origin headers for mutations
 
-@apps/api/tests/integration/AGENTS.md f1fe552e8fd7
+@apps/api/tests/integration/AGENTS.md 719e7be2c019
 9 Use the isolated database test harness
 14 Connect with the application fixture
 17 Reserve superuser access for the harness
@@ -740,12 +740,12 @@
 25 Verify rows through the appropriate role
 31 Exercise custom SQL against PostgreSQL
 37 Isolate shared cluster roles
-43 Isolate schema and migration changes
-49 Use the probe table for tenant checks
-53 Commit when testing transaction boundaries
-56 Verify row security across transactions
+42 Isolate schema and migration changes
+48 Use the probe table for tenant checks
+52 Commit when testing transaction boundaries
+55 Verify row security across transactions
 
-@apps/editor/AGENTS.md d8cf6e28cb8a
+@apps/editor/AGENTS.md a71dd9f38a95
 17 Use the configured data source behind shared ports
 33 Keep the domain framework-free
 34 Place adapters in infrastructure
@@ -761,23 +761,24 @@
 62 Prefer deletion to extra abstraction
 69 Set up local configuration for Sheets development
 72 Use the API proxy for API-mode development
-74 Isolate browser suites on the checkout ports
-80 Use the slot database for full-stack tests
-83 Verify the production image
-89 Apply shared TypeScript and React conventions
-92 Commit generated E2E artefacts where required
-94 Select the lowest effective test seam
-102 Rely on design tooling for primitive styling
-106 Share contract tests between adapters
-111 Await initial focus in jsdom
-114 Configure desktop media queries in tests
-116 Use the account menu and reconnect test helpers
-120 Set the shell for tenant-independent pages
-125 Add components through the shadcn workflow
-127 Translate all user-facing strings
-130 Mark English fallback content
-136 Use semantic styling tokens
-144 Connect synchronously during user interaction
+74 Name test files to the focused test script
+77 Isolate browser suites on the checkout ports
+83 Use the slot database for full-stack tests
+86 Verify the production image
+92 Apply shared TypeScript and React conventions
+95 Commit generated E2E artefacts where required
+97 Select the lowest effective test seam
+105 Rely on design tooling for primitive styling
+109 Share contract tests between adapters
+114 Await initial focus in jsdom
+117 Configure desktop media queries in tests
+119 Use the account menu and reconnect test helpers
+123 Set the shell for tenant-independent pages
+128 Add components through the shadcn workflow
+130 Translate all user-facing strings
+133 Mark English fallback content
+139 Use semantic styling tokens
+147 Connect synchronously during user interaction
 
 @apps/editor/src/styles/AGENTS.md a066898e231c
 7 Use supported token sources

@@ -21,6 +21,7 @@
     "editor:typecheck": "pnpm --filter @roadmaps/editor typecheck",
     "editor:lint": "pnpm --filter @roadmaps/editor lint",
     "editor:test": "pnpm --filter @roadmaps/editor test",
+    "editor:test:focused": "pnpm --filter @roadmaps/editor test:focused",
     "editor:test:e2e": "pnpm --filter @roadmaps/editor test:e2e",
     "editor:test:e2e:api": "pnpm --filter @roadmaps/editor test:e2e:api",
     "editor:test:e2e:full-stack": "pnpm --filter @roadmaps/editor test:e2e:full-stack",

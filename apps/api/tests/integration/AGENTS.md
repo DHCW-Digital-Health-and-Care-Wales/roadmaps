@@ -38,8 +38,7 @@ harness's fixtures.
   role, a role membership or a role's grants does it on throwaway roles of its own
   (`harness.unique_name`) and drops them, as `test_bootstrap.py` and `test_readiness.py`
   do. A test that needs a database the template's state does not fit makes its own with
-  `harness.create_database` and drops it. A test that bootstraps the shared roles
-  themselves takes the `shared_roles` fixture, so such tests take turns across workers.
+  `harness.create_database` and drops it.
 - A test that changes `alembic_version`, a table's definition or grants, the database's
   own state, or rows without taking `database_url` puts it back before the next test on
   its worker.

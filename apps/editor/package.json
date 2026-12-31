@@ -13,6 +13,7 @@
     "typecheck": "tsc -b",
     "lint": "../../scripts/lint/cached.sh eslint --max-warnings=0 .",
     "test": "vitest run",
+    "test:focused": "vitest run build/react-compiler-coverage.test.ts && vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:api": "playwright test --config playwright.api.config.ts",

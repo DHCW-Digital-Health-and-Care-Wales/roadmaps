@@ -60,14 +60,14 @@ sent.
 **When** a member reads its items
 **Then** they get an empty list.
 
-### S7: It is sent compressed
+### S7: It is sent compressed (D6)
 
 **Given** a browser that accepts compressed answers, as every one the editor supports does
 **When** it reads the organisation's items
 **Then** the answer is compressed, and with S5's 3,000 items is under 1 MB as sent
 **And** no other route's answer changes.
 
-### S8: It says which save each roadmap was read at
+### S8: It says the revision each roadmap was read at
 
 **Given** a colleague who saves a roadmap as the items are being read
 **When** the answer arrives
@@ -87,8 +87,9 @@ at, as the roadmap's own read does, so that a caller can tell which are out of d
 - **D5** (agent, 2026-12-31): the answer has no ceiling, over refusing a large one, because only an
   organisation's own leads can add items and each save names its author. Come back to it if a real
   organisation nears S5's 3 MB.
-- **D6** (owner, 2026-12-31, thread on EPC-034): send this read compressed. Adds S7, whose 1 MB
-  replaces the 3 MB in S5 and D5.
+- **D6** (owner, 2026-12-31, thread on EPC-034): send this read compressed. Adds S7. Its 1 MB is the
+  agent's figure and replaces the 3 MB in S5. The epic's _Out of scope_ says when an organisation is
+  too big, in place of D5's last sentence.
 - **D7** (agent, 2026-12-31): compress this route alone, over all of them, because compressing an
   answer that mixes a secret with something a caller chose can leak the secret. This one takes no
   input to echo.
@@ -97,8 +98,9 @@ at, as the roadmap's own read does, so that a caller can tell which are out of d
 
 ## Starting point
 
-- _Audited at `a4d228625`._ The API compresses nothing today. The epic's _Where search runs_ has
-  measured sizes.
+- _Audited at `a4d228625`._ The API compresses nothing today. The epic's _Out of scope_ has the sizes.
+- Test text that repeats compresses far too well to prove S7. Give the 3,000 items varied text in
+  both languages, averaging about 1.2 KB each before compression.
 
 ## Out of scope
 

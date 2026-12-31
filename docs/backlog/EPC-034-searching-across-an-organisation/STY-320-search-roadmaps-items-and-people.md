@@ -124,6 +124,15 @@ every result can be reached under headings, and nothing scrolls sideways.
 **When** someone uses it
 **Then** the header has no search, and its address shows the page not found.
 
+### S15: It reads again only what changed (D8)
+
+**Given** results on screen, and a check of the roadmaps list that finds one roadmap saved since
+its items were read, one added, one gone and one only published
+**When** the results update
+**Then** the first two have their items read, each through its own read, and the third's results go
+**And** the published one's items, and the whole organisation's, aren't read again
+**And** no item is ever written to the browser's storage.
+
 ## Decisions
 
 - **D1** (owner, 2026-12-30, global search analysis Q1 #a): a box in the header and a results page.
@@ -142,10 +151,12 @@ every result can be reached under headings, and nothing scrolls sideways.
 - **D7** (agent, 2026-12-31): an empty box opens nothing only until `STY-322`, whose D4 makes it
   open the page with its filters. Changes: S2.
 - **D8** (owner, 2026-12-31, thread on EPC-034): after a colleague's save, only the roadmap that
-  changed is read again, through its own read, over the whole organisation's. Changes: S10.
+  changed is read again, through its own read, over the whole organisation's. Adds S15.
 
 ## Starting point
 
+- `to-roadmap.ts` keeps the latest save's ID and drops its revision, which S15 compares: carry it
+  through.
 - `to-roadmap.ts` drops a roadmap's short name, which `STY-325` S1 searches: carry it through.
 - The working design is **E** in the
   [mock-ups](../../analysis/global-search-ux-analysis/global-search-ux-prototypes.html).

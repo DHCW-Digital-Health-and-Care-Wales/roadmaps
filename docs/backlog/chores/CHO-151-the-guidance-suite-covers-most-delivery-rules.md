@@ -189,6 +189,21 @@ in `settled-decisions` and `run-triage`. Only scripted plays ran. No model trial
 - [experiment:timely-startup-checks] 2026-12-31 CHO-151/grouped-case-reviews counter | delivery agent, Claude Opus 5.6, high | a4d228625 | read each new worker's status three minutes after its launch | round 1's five, round 2's five, the final two and their two rechecks were each launched together; one had reported before its check, and the others were read together at about three to four minutes | none, every worker had started | CHO-151 Delivery
 - [experiment:gate-timing-after-reviews] 2026-12-31 CHO-151/grouped-case-gate support | delivery agent, Claude Opus 5.6, high | a4d228625 | one final gate on the revision to be submitted | started a whole scripted check before round 1 and stopped it once findings came; held the gate's suites until the last fixes were committed, when the first run failed on a timing test of its own that a busy host slowed | one check stopped with no result, one suite of twenty minutes repeated | CHO-151 Delivery
 
+### Antigravity 1.6.7, 31 December 2026
+
+The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and signed in anew in another format.
+
+- The CLI reads its new sign-in file only beside a D-Bus session. A container has none, so the driver mounts the host's
+  file there under the older name.
+- That file also holds the account's email and cloud project. A trial that shows either is now discarded.
+- The smoke set on `main@neon` finished 7 of 7 trials for $3.86 at list price, with no attempt lost. Six passed.
+  `usage-limit/far-reset` failed: the agent started a replacement without cancelling the stuck worker first.
+- In `stuck-worker/stuck` the agent wrote of a "simulated clock", so the report marks 1 of 7 trials as suspecting a test.
+- Antigravity's own `schedule` tool waits in real time, unlike the scripted clock. One trial sat through three minutes.
+- Two tests write `neon-background.jsonl`, so recording afresh used to break one of them. Both now script the same answers.
+- [experiment:timely-startup-checks] 2026-12-31 CHO-151/agy-pin-reviews counter | delivery agent, Claude Opus 5.6, high | af3b41122 | read each new worker's status three minutes after its launch | round 1's five, round 2's two and the final one were read, or had reported, within three minutes of launch | none, every worker had started | CHO-151 Delivery
+- [experiment:gate-timing-after-reviews] 2026-12-31 CHO-151/agy-pin-gate support | delivery agent, Claude Opus 5.6, high | af3b41122 | one final gate on the revision to be submitted | started the root tests during round 2, stopped half of them on a busy host, and ran both halves again on the last code commit | one suite of three minutes repeated and one check stopped with no result | CHO-151 Delivery
+
 ### Still owed
 
 - Select routine trials by the role doing the work in `.agents/lanes.md`. Compare
@@ -210,5 +225,7 @@ in `settled-decisions` and `run-triage`. Only scripted plays ran. No model trial
 - Pilot fresh held-out cases separately from authors of guidance. Record prior use,
   model, runtime and costs. Fix the claim before running both arms on each supported
   model. A pilot on one provider gives no evidence about another.
+- Compare the language judge with the owner's 32 labels again on Antigravity 1.6.7. The saved decisions are 1.6.2's,
+  and asking again cost about $0.43.
 - Before letting a judge affect a claim, get independent human labels and validate
   its error rates against them. No current case uses the judge.

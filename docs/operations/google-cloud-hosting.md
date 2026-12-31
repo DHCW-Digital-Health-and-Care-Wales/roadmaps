@@ -914,7 +914,7 @@ first deployment still waits for Phase 1 sign-off.
 
    ```bash
    (
-     set -eu
+     set -euo pipefail
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
@@ -1117,7 +1117,7 @@ the file at the commit the session ran from, and the output is kept privately.
 
    ```bash
    (
-     set -eu
+     set -euo pipefail
      umask 077
      git fetch origin main
      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"

@@ -429,38 +429,59 @@ class CliContractTest(unittest.TestCase):
             self.assertEqual(stdout, "")
             self.assertIn("invalid policy JSON", stderr)
 
-    def test_cli_rejects_invalid_allow_unconditional_value(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            policy_path = Path(tmp) / "current.json"
-            request_path = Path(tmp) / "request.json"
-            policy_path.write_text(json.dumps({"etag": "etag-cli"}), encoding="utf-8")
-
-            stdout, stderr = io.StringIO(), io.StringIO()
-            with (
-                redirect_stdout(stdout),
-                redirect_stderr(stderr),
-                self.assertRaises(SystemExit) as cm,
-            ):
-                main(
-                    [
-                        "update",
-                        "--input",
-                        str(policy_path),
-                        "--output",
-                        str(request_path),
-                        "--action",
-                        "add",
-                        "--mode",
-                        "unconditional",
-                        "--allow-unconditional=no",
-                        "--role",
-                        JOB_ROLE,
-                        "--member",
-                        OPERATOR,
-                    ]
-                )
-            self.assertNotEqual(cm.exception.code, 0)
-            self.assertIn("--allow-unconditional", stderr.getvalue())
+    def test_cli_rejects_invalid_and_abbreviated_guard_options(self) -> None:
+        cases = [
+            (
+                [
+                    "update",
+                    "--input",
+                    "current.json",
+                    "--output",
+                    "request.json",
+                    "--action",
+                    "add",
+                    "--mode",
+                    "unconditional",
+                    "--allow-unconditional=no",
+                    "--role",
+                    JOB_ROLE,
+                    "--member",
+                    OPERATOR,
+                ],
+                "--allow-unconditional",
+            ),
+            (
+                [
+                    "update",
+                    "--input",
+                    "current.json",
+                    "--output",
+                    "request.json",
+                    "--action",
+                    "add",
+                    "--mode",
+                    "unconditional",
+                    "--allow=yes",
+                    "--role",
+                    JOB_ROLE,
+                    "--member",
+                    OPERATOR,
+                ],
+                "--allow=yes",
+            ),
+            (["has-unconditional", "--inp", "current.json", "--role", VIEW_ROLE], "--inp"),
+        ]
+        for argv, expected in cases:
+            with self.subTest(argv=argv):
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with (
+                    redirect_stdout(stdout),
+                    redirect_stderr(stderr),
+                    self.assertRaises(SystemExit) as cm,
+                ):
+                    main(argv)
+                self.assertNotEqual(cm.exception.code, 0)
+                self.assertIn(expected, stderr.getvalue())
 
 
 if __name__ == "__main__":

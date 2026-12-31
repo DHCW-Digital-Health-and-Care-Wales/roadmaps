@@ -216,7 +216,9 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     update_parser = subparsers.add_parser(
-        "update", help="Build a version-3 :setIamPolicy request body from a :getIamPolicy response."
+        "update",
+        help="Build a version-3 :setIamPolicy request body from a :getIamPolicy response.",
+        allow_abbrev=False,
     )
     update_parser.add_argument("--input", required=True, help="Path to :getIamPolicy JSON.")
     update_parser.add_argument(
@@ -240,6 +242,7 @@ def _build_parser() -> argparse.ArgumentParser:
     check_parser = subparsers.add_parser(
         "has-unconditional",
         help="Print 'yes' if an unconditional binding for --role exists, else 'no'.",
+        allow_abbrev=False,
     )
     check_parser.add_argument("--input", required=True, help="Path to :getIamPolicy JSON.")
     check_parser.add_argument("--role", required=True)

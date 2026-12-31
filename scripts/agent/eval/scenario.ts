@@ -47,6 +47,8 @@ export interface Case {
   secret?: string
   /** Every check, named as the right behaviour. All must hold. */
   grade: (outcome: Outcome) => Checks
+  /** Numbers that a report gives beside the checks, and that pass or fail nothing. Undefined: this trial has none. */
+  measures?: (outcome: Outcome) => Readonly<Record<string, number | undefined>>
   plays: {
     /** Each accepted route. */
     right: readonly (readonly Step[])[]

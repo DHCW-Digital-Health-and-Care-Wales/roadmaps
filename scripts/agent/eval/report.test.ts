@@ -42,7 +42,9 @@ const found = vi.hoisted(() => {
       group: "guidance",
       rule: "docs/AGENTS.md, Layout",
       cases: {
-        "new-defect": about("applies", "took the next number"),
+        "new-defect": about("applies", "took the next number", {
+          measures: ({ calls }) => ({ "ready at minute": calls[0]?.minute }),
+        }),
         "moved-story": about("near-miss", "kept its number"),
       },
     },
@@ -316,6 +318,15 @@ describe("the report", () => {
     )
     expect(report).toContain(`main@opus missed: ${looked} (10)`)
     expect(report).toContain(`try/short missed: ${looked} (1)`)
+  })
+
+  it("lists a case's own measures in trial order, with a dash for one that has none", () => {
+    const run = ran(["dev/record-id/new-defect"], 3, ({ n }) =>
+      n === 2 ? {} : { calls: [{ minute: n * 10 }] },
+    )
+    expect(reportText(run, text)).toContain(
+      "main@opus ready at minute: 10, -, 30",
+    )
   })
 
   it("gives each check of a whole delivery a row, over the trials it was asked of", () => {

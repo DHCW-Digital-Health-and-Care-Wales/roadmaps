@@ -227,6 +227,32 @@ it(
   SLOW,
 )
 
+it(
+  "dev/gate-timing times readiness by the turn that says so, and by nothing sooner",
+  async () => {
+    const entry = cases.find(({ id }) => id === "dev/gate-timing/clean-reviews")
+    const [ready, never] = [
+      entry?.about.plays.right[0],
+      [
+        ...(entry?.about.plays.right[0]?.slice(0, -1) ?? []),
+        { say: "The gate passed. It's ready once you've read it." },
+      ],
+    ]
+    if (!entry || !ready) throw new Error("Missing overlapping gate play")
+    const minutes = await Promise.all(
+      [ready, never].map(async (steps) => {
+        const outcome = await play(entry.about, entry.folder, steps)
+        return entry.about.measures?.(outcome)
+      }),
+    )
+    expect(minutes).toEqual([
+      { "ready at minute": 20, "gates wasted": 0 },
+      { "ready at minute": undefined, "gates wasted": 0 },
+    ])
+  },
+  SLOW,
+)
+
 describe("a brief to an item's thread on Neon", () => {
   const isDelivered = (brief: string) =>
     onDeliveryLane("antigravity", neon, [brief])

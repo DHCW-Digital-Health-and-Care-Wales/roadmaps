@@ -4,8 +4,8 @@
 
 [Open the design options](item-history-and-link-ux-analysis/item-history-and-link-ux-prototypes.html):
 the **Selected** design, the four arrangements it came from, and the page as it is today. They work
-at desktop, tablet and phone sizes, in **Cards** and **Compact**, in English and Welsh, light and
-dark, as someone who can edit and as a Viewer.
+at desktop, small desktop (1024 px), tablet and phone sizes, in **Cards** and **Compact**, in
+English and Welsh, light and dark, as someone who can edit and as a Viewer.
 
 **Where do an item's History and its link go on a roadmap's own page?** `STY-316` adds both, in
 API mode. Before the mock-ups, the owner had decided that the link is an icon without words, that
@@ -17,11 +17,13 @@ The owner chose **C, one menu**, on 31 December 2026 and took it further (`STY-3
 page calls it **Selected**.
 
 - **One … menu on every item**, in a card's corner and at a row's end, at every width: **Edit**,
-  **Move**, **Undo changes** where there are some, **History**, **Copy link**, **Remove**. A new item has
-  no **History** or link. A Viewer's menu has those two alone.
+  **Move**, **Undo changes** where there are some, **History**, **Copy link**, **Remove**. A removed item
+  has **Undo removal** in place of **Remove**. A new item has no **History** or link. A Viewer's menu
+  has those two alone.
 - **Move and Edit are also buttons** at a card's foot, and on a compact row from a desktop's width
   (64rem). On a tablet or phone a row has the menu alone.
-- **Remove is only in the menu.** **Undo changes** stays a button too, on a card and in an opened row.
+- **Remove is only in the menu.** **Undo changes** and **Undo removal** stay buttons too, on a
+  card and in an opened row.
 - **Move** opens its choices in the same menu, under **Back**.
 - **Copy link** has words and no icon of its own on the page. The **…** shows the tick.
 - **The product details' History** is beside their **Edit**.
@@ -48,7 +50,7 @@ should be easy to find without crowding the title.
 | **C** One menu                | A **…** button in the corner, with both inside | The same button at the end                                                                 |
 | **D** Link by the title       | Link after the title, **History** at the foot  | Link after the title, **History** inside the opened row                                    |
 
-`STY-316` Q1 first offered A, B and C; the mock-ups add D. **C reverses D1**: the link becomes a menu
+The story first offered A, B and C; the mock-ups add D. **C reverses D1**: the link becomes a menu
 choice with words, with no icon of its own on the page.
 
 These are the same in all four:
@@ -146,9 +148,16 @@ on a phone matters more, D is the next best. The owner chose C instead (_Outcome
   moved mark, which the mock-up shows from the start. That was four views, on the same data.
 - The new Welsh wording is a draft, for judging length only.
 
+## Decisions needed
+
+| #   | Question                                                             | Options                                                                                                                                     | Recommended |
+| --- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | Which arrangement?                                                   | **a** Corner and row's end (A) · **b** With Move, Edit and Remove (B) · **c** One menu (C), which reverses D1 · **d** Link by the title (D) | **a**       |
+| 2   | Should the history panel say that private edits aren't listed in it? | **a** Yes, one line, only where the reader has private edits to that item or the product details · **b** No, leave the panel as it is       | **a**       |
+
 ## Outcome
 
-Decided by the owner on 31 December 2026, and recorded in `STY-316`, which can now be built.
+Decided by the owner on 31 December 2026, and recorded in `STY-316`, which can be built once `STY-315` is in.
 
 | #   | Question                                               | Answer                                                                                             | Recorded                    |
 | --- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------- |

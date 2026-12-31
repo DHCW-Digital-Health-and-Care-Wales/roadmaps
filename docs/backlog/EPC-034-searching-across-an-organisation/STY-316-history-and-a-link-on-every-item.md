@@ -20,19 +20,8 @@ today. The product details gain **History**, and on a phone the roadmap's own **
 ## Scope
 
 The [mock-ups](../../analysis/item-history-and-link-ux-analysis.md) are agreed: build their
-**Selected** arrangement. The build shows this story's choices on the page it already has: **History** opens
-the panel `STY-282` and `STY-289` built, with no new read.
-
-### What the mock-ups show
-
-- **Cards and Compact**, on a desktop, a tablet and a 320 px phone, in English and Welsh, light
-  and dark, with a row both open and closed.
-- **Someone who can edit, and a Viewer**, whose items have no controls today.
-- **Every state an item can be in**: unchanged, "Changed", "New", "Removed", carrying the moved
-  mark, flagged as unplaced, and with a long title.
-- **The controls in use**: the tooltip, the link just copied, a copy that failed, and the
-  history panel open.
-- **At least three arrangements** that differ in kind: those in Q1, or better ones.
+**Selected** arrangement on the page as it is. **History** opens the panel `STY-282` and `STY-289`
+built, with no new read.
 
 ## Acceptance criteria
 
@@ -114,7 +103,7 @@ roadmap's
 **And** an item marked "Changed" also has **Undo changes**, after **Move**
 **And** a new item has **Edit**, **Move** and **Remove** alone
 **And** an item marked "Removed" has **Undo removal** in place of **Remove**, after **Edit** and
-**Move**, which are held.
+**Move**, which are shown but unavailable.
 
 ### S11: Move and Edit stay as buttons where there is room (owner, D8, D9)
 
@@ -122,8 +111,8 @@ roadmap's
 **When** they read the items
 **Then** a card has **Move** and **Edit** at its foot at every width
 **And** a compact row has them beside **…** from a desktop's width (64rem), and **…** alone below it
-**And** **Undo changes** is also a button on a card and in an opened row, as today
-**And** **Remove** and **Undo removal** are only in the menu.
+**And** **Undo changes** and **Undo removal** are also buttons on a card and in an opened row, as today
+**And** **Remove** is only in the menu.
 
 ### S12: Move's choices open inside the menu
 
@@ -164,7 +153,7 @@ draft
 - **D6** (owner, 2026-12-31, on this story's Q3): do the product details at the top of the page have
   **History** too? → Yes, as on a saved version, with the read `STY-288` built. Adds S9.
 - **D7** (agent, 2026-12-31): S1 leaves out an unplaced item, which can't occur in API mode
-  (_Starting point_). The mock-ups show one because _What the mock-ups show_ asks for it. Changes: S1.
+  (_Starting point_). The mock-ups show one because they were asked to show every state. Changes: S1.
 - **D8** (owner, 2026-12-31, on this story's Q1): which arrangement? → C, one menu, taken further: it
   also holds **Move**, **Edit**, **Undo changes** and **Remove**. **Remove** leaves the card and the
   opened row. The product details' **History** sits beside their **Edit**. On a phone the roadmap's
@@ -180,9 +169,12 @@ draft
   tick for four seconds, with "Link copied". A Viewer's menu has **History** and **Copy link** alone.
 - **D12** (agent, 2026-12-31): **Move**'s choices replace the menu's, over opening beside it, because a
   second menu doesn't fit a phone. Adds S12.
-- **D13** (agent, 2026-12-31): **Undo removal** goes in the menu with **Undo changes**, since the menu is
-  where **Remove** was chosen. Removing or undoing from a closed row leaves it closed. Focus returns to
-  **…**, or to the **Edit** or **Move** button where one is shown. Changes: S10, S11.
+- **D13** (agent, 2026-12-31): **Undo removal** follows **Undo changes**: in the menu, where **Remove** was
+  chosen, and as today's button. Removing or undoing from a closed row leaves it closed. Changes: S10,
+  S11.
+- **D14** (agent, 2026-12-31): from the menu, **History**, **Copy link**, **Remove** and **Undo removal**
+  bring focus back to **…**. **Edit**, **Move** and **Undo changes** bring it to the **Edit** or **Move**
+  button where the item shows one, as today, and otherwise to **…**. Changes: S2.
 
 ## Starting point
 
@@ -192,6 +184,8 @@ draft
 - Tooltips in this editor are for sight only, so the name in S4 can't come from one.
 - An unplaced item can't occur in API mode: `to-roadmap-item.ts` accepts only the six placements the
   API has (D7).
+- In the mock-up, the **…** button's tooltip opens upwards and covers the **…** of the compact row above.
+  After **Copy link**, or Escape from the menu, a press there is lost. Keep the tooltip off that button.
 - The mock-ups' new wording, whose Welsh is a draft: "More" (Rhagor), "More for {item}" (Rhagor ar
   gyfer {item}), "Back" (Yn ôl), "Your private edits to this item aren't listed until you save them to
   the shared draft." (Ni fydd eich golygiadau preifat i'r eitem hon yn cael eu rhestru nes i chi eu
@@ -202,5 +196,6 @@ draft
 
 ## Out of scope
 
-- The **…** menu and **Copy link** on saved versions and comparisons, whose items may no longer be on the roadmap.
+- The **…** menu and **Copy link** on saved versions and comparisons, whose items may no longer be
+  on the roadmap.
 - History of a removed item, reached from a link: `STY-319`.

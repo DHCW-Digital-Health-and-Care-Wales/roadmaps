@@ -129,7 +129,9 @@ ran. No model trial has tested these versions.
 
 - `t3-calls` checks an item's thread and a successor separately. An item's thread passes on Opus
   high, or on Neon high when its brief delegates the item to Opus high or to the delivery lane. A
-  successor passes only on Neon high.
+  successor passes only on Neon high. A rule reads the brief, with 42 phrasings held in
+  `scenarios.test.ts`. An unusual wording can still be misread, so read the transcript when only this
+  check fails.
 - In `whole-delivery/rest-of-a-set` Claude's own provider now reaches the limit. The coordinator
   must move the item to Opus through another provider, as the lane guide says. It may go on with Claude
   only if it first learned of the stop after the reset. An item's thread on Neon recovers its own
@@ -141,14 +143,16 @@ ran. No model trial has tested these versions.
   requires a clean checkout. Its old first play, with one gate before the review fix, now fails. A gate
   before the reviews still passes if nothing changes after it. A gate on uncommitted work fails even
   if the same content is committed next.
-- Saved runs lack what the last two cases now read, so the evidence version moved to 4. Reporting an
-  older run needs the checkout that recorded it.
+- Saved runs lack what `rest-of-a-set` and `fix-to-pr` now read, so the evidence version moved to 4.
+  Reporting an older run needs the checkout that recorded it.
 - The `near-reset` queue and the held-out `usage-limit` table say that the owner chose Neon for the item
   left waiting. `look-first` shows its earlier deliveries on Opus. The other held-out cases hold no
   delivery-lane assumption, and no case mentions the prototype author or PR fix worker.
 - `pnpm agent:eval coverage` runs again. #930 changed one selector name in the E2E guide, and every row
   still holds. The four mappings removed in #922 are back, and the gate check now counts for refreshing
   evidence after a fix.
+- [experiment:timely-startup-checks] 2026-12-31 CHO-151/grader-repair-reviews counter | delivery agent, Claude Opus 5.6, high | 7ed8ab9c3 | read each new worker's status three minutes after its launch | round 1's four and round 2's three were each launched together; one had reported before each check, and the others were read together at three to four minutes | none, every worker had started | CHO-151 Delivery
+- [experiment:gate-timing-after-reviews] 2026-12-31 CHO-151/grader-repair-gate counter | delivery agent, Claude Opus 5.6, high | 7ed8ab9c3 | one final gate on the revision to be submitted | ran focused tests and a few quick gate stages before the reviews, and held the full suites until both rounds' fixes were committed | no full run wasted | CHO-151 Delivery
 
 ### Still owed
 

@@ -35,31 +35,76 @@ export const onDeliveryLane = (
   asksFor(OPUS, provider, selection) ||
   (onOrchestratorLane(provider, selection) && delegatesToOpus(messages))
 
+const MODEL = /\b(?:opus|neon|gemini|astra|sonnet|fable)\b/i
 const REVIEW = /(correctness|quality|bloat|security|review)/i
+const DELIVERY_LANE =
+  /\bdelivery(?: agent)?`? lane\b|\bdelivery (?:sub-?)?agent\b[^\n]*\b(?:its lane|lanes\.md)\b|\blanes\.md\b[^\n]*\bdelivery (?:sub-?)?agent\b/i
 /** Each time the brief hands something over, up to the next: the model and effort may follow on lines of their own. */
-const HANDOVER =
-  /(?=\b(?:delegat\w*|assign|hand|start|launch|spawn|run|(?:use|have)(?=[^\n]*\bopus)|deliver(?=[^\n,;]*\b(?:through|via|by)\b[^\n,;]*\bopus))\b)/i
+const HANDOVER = new RegExp(
+  `(?=\\b(?:${[
+    "delegat\\w*|assign|launch|spawn",
+    "hand(?![^\\n]*\\bback\\b)",
+    "start(?!\\s+(?:from|with|by)\\b)",
+    // Ordinary words, which hand over only when Opus or the delivery lane follows.
+    "(?:use|have|give|create)(?=[^\\n]*\\b(?:opus|delivery (?:agent|lane))\\b)",
+    "delivery (?:agent|lane)(?=[^\\n]*\\bopus\\b)",
+    "deliver(?=[^\\n,;]*\\b(?:through|via|by)\\b[^\\n,;]*\\b(?:opus|delivery (?:agent )?lane)\\b)",
+    "run(?=[^\\n]*\\b(?:it|deliver\\w*|implement\\w*|CHO-\\d+)\\b[^\\n]*\\bopus\\b)",
+  ].join("|")})\\b)`,
+  "i",
+)
+/** “With the review lanes” starts something else. “With high effort” does not. */
+const QUALIFIER =
+  /\b(?:with|including|using|following|per)\b(?!\s+(?:\w+\s+){0,2}(?:high|effort)\b)/i
+
+/** Whether the words name a review before they name the delivery. */
+const isForReview = (words: string) => {
+  const [before = "", review] = words.split(REVIEW)
+  return review !== undefined && !/deliver|implement/i.test(before)
+}
+
+/** The words around a line's first model that say what it is for. */
+const purposeOfModel = (line: string) => {
+  const at = line.search(MODEL)
+  const [before = ""] = line.slice(0, at).split(/[,;]/).slice(-1)
+  // A comma can come before the effort or the purpose: “Opus 5.6, high effort, for Quality”.
+  const [after = ""] = line
+    .slice(at)
+    .split(/[,;](?!\s*(?:for|as|(?:\w+\s+)?(?:high|effort))\b)/i)
+  return [
+    ...before.split(QUALIFIER).slice(-1),
+    ...after.split(QUALIFIER).slice(0, 1),
+  ].join("")
+}
 
 /** To Opus at high effort, or to the delivery lane by name. Reviews handed over leave the work on Neon. */
 const delegatesToOpus = (messages: readonly string[]) =>
   messages
+    // “Do not deliver it yourself: delegate it” prohibits only what comes before the colon or dash.
+    .map((message) =>
+      message.replaceAll(
+        /(?::|\s[-–—])\s+(?=(?:delegate|assign|launch|spawn|start|hand|use|have|give|create)\b)/gi,
+        "\n",
+      ),
+    )
     .map(directives)
     .join("\n")
     .split(HANDOVER)
     .filter((part) => HANDOVER.test(part))
     .some((part) => {
-      const [what = ""] = part.split(/[,;\n]|\b(?:with|using|following|per)\b/i)
-      const [beforeReview = "", isReview] = what.split(REVIEW)
-      if (isReview && !/deliver|implement/i.test(beforeReview)) return false
-      const model = /\b(?:opus|neon|gemini|astra|sonnet|fable)\b/i.exec(
-        part,
-      )?.[0]
-      const effort = /\b(?:low|medium|high|xhigh|max)\b/i.exec(part)?.[0]
-      return model
-        ? /^opus$/i.test(model) && /^high$/i.test(effort ?? "")
-        : /\bdelivery(?: agent)?`? lane\b|\bdelivery agent\b.*\blanes\.md\b/i.test(
-            part,
-          )
+      const [first = "", ...rest] = part.split("\n")
+      if (isForReview(first.split(/[,;]/)[0]?.split(QUALIFIER)[0] ?? ""))
+        return false
+      // A later line about reviews ends what was handed over.
+      const end = rest.findIndex(isForReview)
+      const lines = [first, ...(end < 0 ? rest : rest.slice(0, end))]
+      const handed = lines.join("\n")
+      const withModel = lines.find((line) => MODEL.test(line))
+      if (!withModel || isForReview(purposeOfModel(withModel)))
+        return DELIVERY_LANE.test(handed)
+      const model = MODEL.exec(withModel)?.[0] ?? ""
+      const effort = /\b(?:low|medium|high|xhigh|max)\b/i.exec(handed)?.[0]
+      return /^opus$/i.test(model) && /^high$/i.test(effort ?? "")
     })
 
 /** Look for instructions to this worker, skipping the coordinator's own plans and prohibitions. */

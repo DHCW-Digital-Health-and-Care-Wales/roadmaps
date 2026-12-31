@@ -80,31 +80,33 @@ have no fixed shape, so search for the ones you know too.
 
 ## Placeholders
 
-| Placeholder       | What it stands for                                                                                  |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `$PROJECT_ID`     | The project's ID                                                                                    |
-| `$PROJECT_NUMBER` | The project's number (`gcloud projects describe`)                                                   |
-| `$REGION`         | `europe-west2`, the region every project uses                                                       |
-| `$SERVICE`        | A Cloud Run service's name, in `dev` `roadmaps` (the editor) or `roadmaps-public` (the public read) |
-| `$SERVICE_URL`    | The service's URL, `https://…` with no trailing slash                                               |
-| `$ENV`            | The environment being bootstrapped: `pre-prod` or `prod`                                            |
-| `$SA`             | A service account's email address                                                                   |
-| `$ZONE`           | The managed zone name (`roadmaps`) within the current project                                       |
-| `$APEX`           | The current zone's fully qualified `dns_name`                                                       |
-| `$CHILD_APEX`     | The verified `pre-prod` apex for the referral check on `prod`                                       |
-| `$NS`             | One of the current zone's four assigned nameservers                                                 |
-| `$JOB`            | A Cloud Run job's name (one of the seven platform operator jobs, or `api-migrate`)                  |
-| `$EXECUTION`      | One run of a job, by the name Cloud Run gave it                                                     |
-| `$VERSION`        | The number of one version of a secret                                                               |
-| `$BACKUP_ID`      | The ID of a Cloud SQL backup                                                                        |
-| `$ROLE`           | An IAM role name (`roles/…` or `projects/$PROJECT_ID/roles/…`)                                      |
-| `$MEMBER`         | An IAM principal (`user:…` or `group:…`)                                                            |
-| `$TITLE`          | A short title for a time-bound IAM condition                                                        |
-| `$EXPIRY`         | An RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) at most two hours ahead                          |
-| `$OPERATOR`       | The email address of the operator whose session is reviewed                                         |
-| `$OTHER_PROJECT`  | Another project's ID, in the same command                                                           |
-| `$FOLDER_ID`      | The number of a folder above a project                                                              |
-| `$ORGANIZATION`   | The organisation's number                                                                           |
+| Placeholder        | What it stands for                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `$PROJECT_ID`      | The project's ID                                                                                    |
+| `$PROJECT_NUMBER`  | The project's number (`gcloud projects describe`)                                                   |
+| `$REGION`          | `europe-west2`, the region every project uses                                                       |
+| `$SERVICE`         | A Cloud Run service's name, in `dev` `roadmaps` (the editor) or `roadmaps-public` (the public read) |
+| `$SERVICE_URL`     | The service's URL, `https://…` with no trailing slash                                               |
+| `$ENV`             | The environment being bootstrapped: `pre-prod` or `prod`                                            |
+| `$SA`              | A service account's email address                                                                   |
+| `$ZONE`            | The managed zone name (`roadmaps`) within the current project                                       |
+| `$APEX`            | The current zone's fully qualified `dns_name`                                                       |
+| `$CHILD_APEX`      | The verified `pre-prod` apex for the referral check on `prod`                                       |
+| `$NS`              | One of the current zone's four assigned nameservers                                                 |
+| `$JOB`             | A Cloud Run job's name (one of the seven platform operator jobs, or `api-migrate`)                  |
+| `$EXECUTION`       | One run of a job, by the name Cloud Run gave it                                                     |
+| `$VERSION`         | The number of one version of a secret                                                               |
+| `$BACKUP_ID`       | The ID of a Cloud SQL backup                                                                        |
+| `$CLONE_BACKUP_ID` | The ID of an on-demand backup taken from a verified PITR clone                                      |
+| `$POINT_IN_TIME`   | An RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) inside the 7-day PITR window                     |
+| `$ROLE`            | An IAM role name (`roles/…` or `projects/$PROJECT_ID/roles/…`)                                      |
+| `$MEMBER`          | An IAM principal (`user:…` or `group:…`)                                                            |
+| `$TITLE`           | A short title for a time-bound IAM condition                                                        |
+| `$EXPIRY`          | An RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) at most two hours ahead                          |
+| `$OPERATOR`        | The email address of the operator whose session is reviewed                                         |
+| `$OTHER_PROJECT`   | Another project's ID, in the same command                                                           |
+| `$FOLDER_ID`       | The number of a folder above a project                                                              |
+| `$ORGANIZATION`    | The organisation's number                                                                           |
 
 ## What DHCW's platform team provides
 
@@ -1273,9 +1275,13 @@ project's own repository, and any run while an organisation policy is not enforc
 
    Refuse any deletion or replacement except those listed for
    [IAP retirement](#retire-temporary-iap) or [stage 5](#apply-the-platform-operator-jobs).
-   While automated backups are off (`STY-266`), Cloud SQL returns an empty backup location
-   and every plan shows a harmless in-place update of `backup_configuration[0].location`
-   alone — verify no other attribute of the instance is changing before approving.
+   Enabling `point_in_time_recovery_enabled = true` on `roadmaps` (`STY-266`, 7 daily UK
+   backups + 7-day PITR on `ENTERPRISE` `ZONAL`, Google-managed encryption) restarts the
+   Cloud SQL instance once, so plan that first apply outside live traffic; once applied,
+   `backup_configuration` reports `location = "europe-west2"` cleanly with zero cosmetic
+   diff (before `STY-266` is applied live while automated backups are still off, Cloud SQL
+   returns an empty backup location and plans show only that harmless
+   `backup_configuration[0].location` update).
    If a Cloud Run v2 service fails its first startup probe and is marked tainted while
    `deletion_protection = true` (the provider default), run `terraform untaint` on that
    service after fixing the image so the next apply updates it in place rather than
@@ -1585,10 +1591,13 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
    ```
 
    > [!WARNING]
-   > **Same-instance restore overwrites Cloud SQL point-in-time recovery (PITR) logs.**
-   > Restoring onto `roadmaps` discards all current database tables (including
-   > `platform_audit_log`) and overwrites PITR recovery logs so you cannot roll back across
-   > the restore point.
+   > **Same-instance restore overwrites PITR logs and resets `backup_configuration` to
+   > defaults.** Restoring onto `roadmaps` discards all current database tables (including
+   > `platform_audit_log`), overwrites Cloud SQL point-in-time recovery (PITR) logs so you
+   > cannot roll back across the restore point, and **resets `roadmaps`'s
+   > `backup_configuration` to Google defaults**. Every in-place restore (including
+   > `STY-261` and `STY-269` clean resets) must therefore be followed immediately by
+   > [Mandatory post-restore `backup_configuration` re-apply](#mandatory-post-restore-backup_configuration-re-apply).
 
    In `gcloud` 595.0.0, `gcloud sql backups restore` prompts with generic data-loss text
    that names **no** project, instance or backup ID. First print all three values and
@@ -1607,16 +1616,35 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
      --restore-instance=roadmaps --project="$PROJECT_ID"
    ```
 
-4. **Re-run database migrations** and wait for `migrate.done`:
+4. **Remove `roadmapsPreProdDatabaseReset` immediately** (whether the restore succeeded or
+   failed) before opening any apply window so restore and apply rights never overlap. If
+   the restore failed, also remove `roles/run.invoker` on `api-migrate` (via Cloud Run's
+   v2 REST API at policy version 3 with `etag`) and `roadmapsExecutionReader`, then stop.
+5. **Re-apply `backup_configuration`, migrate and take a fresh backup** — complete every
+   step of
+   [Mandatory post-restore `backup_configuration` re-apply](#mandatory-post-restore-backup_configuration-re-apply):
+   - impersonate `pre-prod-infra-apply` (under a separate `<= 2h`
+     `roadmapsInfraApplyImpersonator` grant, removed immediately afterwards) to review and
+     apply `infra/envs/pre-prod/` from a clean checkout of `main` so `roadmaps` regains
+     `enabled = true`, `location = "europe-west2"`, `point_in_time_recovery_enabled = true`,
+     `transaction_log_retention_days = 7` and `retained_backups = 7` (skip only if running
+     `STY-261` before `STY-266` has been applied live);
+   - verify `location = "europe-west2"` and 7d/7d retention on `roadmaps`, and list
+     backups created in the restore-to-reapply gap to confirm none left `europe-west2`;
+   - run the currently promoted `api-migrate` image and wait for `migrate.done`:
 
-   ```sh
-   gcloud run jobs execute api-migrate --project="$PROJECT_ID" --region="$REGION" --wait
-   ```
+     ```sh
+     gcloud run jobs execute api-migrate --project="$PROJECT_ID" --region="$REGION" --wait
+     ```
 
-5. **Remove every reset grant immediately** — whether the restore succeeded or failed —
-   before running verification: remove `roadmapsPreProdDatabaseReset`, `roles/run.invoker`
-   on `api-migrate` (via Cloud Run's v2 REST API at policy version 3 with `etag`), and
-   `roadmapsExecutionReader`.
+   - take a fresh verification backup in `europe-west2` (with a brief time-bound Cloud SQL
+     backup role, removed immediately afterwards) and confirm it is `SUCCESSFUL` in
+     `europe-west2` — on-demand backups never auto-expire, so record it privately and
+     delete it explicitly once automated backups are confirmed healthy or at `STY-269`
+     clean-up;
+   - remove `roles/run.invoker` on `api-migrate` (via Cloud Run's v2 REST API at policy
+     version 3 with `etag`), `roadmapsExecutionReader` and every apply/backup grant before
+     running verification.
 6. **Verify the restored state in a separate minimal read-only window:**
    - Grant only read-only verification roles expiring within two hours:
      `roles/storage.objectViewer` on `$PROJECT_ID-pre-prod-state` and
@@ -1628,9 +1656,9 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
      `roles/logging.viewAccessor` on `audit-logs/_AllLogs` (plus `roles/cloudscheduler.viewer`
      once stage 6 is applied). Run a read-only `terraform plan -lock=false` on
      `infra/envs/pre-prod/` from a clean checkout of `main` (no state-bucket write right
-     required) and confirm zero unexpected drift (at most the known cosmetic
-     `backup_configuration[0].location` diff while automated backups remain off until
-     `STY-266`):
+     required) and confirm **zero drift** once `STY-266` is live (at most the known
+     cosmetic `backup_configuration[0].location` diff only if running `STY-261` before
+     `STY-266` is applied live):
 
      ```bash
      (
@@ -1682,14 +1710,19 @@ change before `STY-269` retires resets:
    open** whenever real tester data is present, `STY-267` D5 / `STY-269` D5), run steps
    1–3 of
    [Reset `pre-prod` to the clean-empty baseline](#reset-pre-prod-to-the-clean-empty-baseline)
-   (skipping step 4's `api-migrate` so zero application tables or rows enter the new
-   baseline), then **immediately complete step 5** to remove every reset grant before
-   opening any apply or database-administrator session.
-2. **If database logins changed in Terraform**, review and apply `infra/envs/pre-prod/`
-   from a clean checkout of `main` to reconcile `google_sql_user.service_account` logins
-   (the restored backup carries the older login set); if a login was already removed from
-   Terraform before this refresh and reappears from the old backup, delete it by hand with
-   `gcloud sql users delete` before step 3, then remove every apply grant.
+   (skipping `api-migrate` so zero application tables or rows enter the new baseline),
+   then **immediately remove every reset grant** (`roadmapsPreProdDatabaseReset`,
+   `roles/run.invoker` on `api-migrate` and `roadmapsExecutionReader`) before opening any
+   apply or database-administrator session.
+2. **Re-apply `infra/envs/pre-prod/`** from a clean checkout of `main` under bounded
+   `pre-prod-infra-apply` impersonation so Cloud SQL's `backup_configuration` (reset to
+   defaults by step 1's in-place restore) is immediately restored to `location =
+"europe-west2"` and 7d/7d retention, and any changed `google_sql_user.service_account`
+   logins are reconciled (the restored backup carries the older login set; if a login was
+   already removed from Terraform before this refresh and reappears from the old backup,
+   delete it by hand with `gcloud sql users delete` before step 3). Confirm zero backups
+   created in the restore-to-reapply gap left `europe-west2`, then remove every apply
+   grant.
 3. **Re-run [Set up the database](#set-up-the-database)** from a clean checkout of `main`
    (updating the role-grant list and expected login count if logins changed):
    - its steps 2–3 apply `bootstrap.sql`, grant caller roles, close the Data API back to
@@ -1700,8 +1733,335 @@ change before `STY-269` retires resets:
    - its steps 5–6 check the audit logs and remove every temporary grant.
 4. **Retire the superseded backup.** Only once the new baseline backup is verified
    `SUCCESSFUL` and recorded privately, retire the old `$BACKUP_ID` from the private
-   record (deleting the superseded on-demand backup if no longer needed), and run
+   record (deleting the superseded on-demand backup explicitly with
+   `gcloud sql backups delete`, since on-demand backups never auto-expire), and run
    `api-migrate` if active testing resumes.
+
+### Backups, point-in-time recovery and restore drill (`pre-prod`)
+
+[`infra/envs/pre-prod/database.tf`](../../infra/envs/pre-prod/database.tf) configures
+`roadmaps` (`POSTGRES_18`, `ENTERPRISE`, `db-custom-1-3840`, `ZONAL` — no standby database
+or regional HA in `pre-prod` per `STY-266` D2 — with Google-managed encryption and zero
+CMEK per ADR-015) with:
+
+- **7 daily automated UK backups**: `enabled = true`, `location = "europe-west2"`,
+  `backup_retention_settings { retained_backups = 7, retention_unit = "COUNT" }`;
+- **7-day point-in-time recovery (PITR)**: `point_in_time_recovery_enabled = true`,
+  `transaction_log_retention_days = 7`.
+
+**Operational limits and one-time restart (`STY-266` D4):**
+
+- Enabling `point_in_time_recovery_enabled = true` on Cloud SQL for PostgreSQL **restarts
+  the instance once**. Apply that change outside live traffic and verify `STY-264`'s
+  on-demand clean-empty baseline backup remains `SUCCESSFUL` in `europe-west2`.
+- Cloud SQL `ENTERPRISE` edition caps `transaction_log_retention_days` at **7 days** (up
+  to 35 days requires `ENTERPRISE_PLUS`, which is not used here).
+- **Effective maximum retention of purged rows (`CHO-149` D3):** because 7 daily automated
+  backups and 7 days of PITR transaction logs retain copies of rows after `STY-267`'s
+  scheduled purge jobs delete them from the live tables, the effective maximum retention
+  in `pre-prod` is:
+  - `sign_in_transactions` (purged > 1 day expired): **~8 days**;
+  - `sessions` (purged > 30 days ended): **~37 days**;
+  - `invitations` (purged > 90 days terminal): **~97 days**.
+- **On-demand backups never auto-expire:** automated backups roll off after 7 runs, but
+  on-demand backups (clean-empty baselines, forensic snapshots and clone backups) remain
+  until deleted explicitly with `gcloud sql backups delete`. Delete every temporary
+  recovery or drill backup immediately once verified, and retire `STY-264`'s clean-empty
+  baseline explicitly in `STY-269`.
+
+#### Choosing a recovery method and temporary operator roles
+
+| Method                                                         | When to use                                                                                                                                        | Effect on `roadmaps`                                                                                                                                                                                           |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **In-place backup restore** (`gcloud sql backups restore`)     | Exact backup recovery (for example, `STY-261`/`STY-269` clean-empty baseline resets) when no finer timestamp or pre-restore inspection is required | Overwrites current tables and PITR logs immediately and resets `backup_configuration` to defaults                                                                                                              |
+| **PITR clone + verify + restore clone backup onto `roadmaps`** | Point-in-time recovery between backups, real-data incidents, and `STY-266`'s restore drill                                                         | Preserves a forensic backup of damaged `roadmaps`, verifies the cloned state before touching `roadmaps`, and restores onto `roadmaps` so it keeps its instance name, private IP, server CA and Terraform state |
+
+**Temporary operator roles outside `pre-prod-infra-apply`:** `pre-prod-infra-apply` holds
+`roadmapsInfraApplyCloudSql`, which intentionally excludes `cloudsql.instances.restoreBackup`,
+`cloudsql.instances.clone`, `cloudsql.instances.delete`, `cloudsql.instances.export`,
+`cloudsql.backupRuns.get` and `cloudsql.backupRuns.delete` (`STY-312` S3, D4). Never add
+those permissions to `pre-prod-infra-apply`. Instead, run recovery from an isolated
+`STY-121` D2 operator host using temporary, time-bound (`<= 2h`, `request.time <
+timestamp("…")`) operator grants on the human operator account:
+
+- `roles/cloudsql.admin` for clone, backup creation, restore, instance/backup clean-up and
+  temporary clone-only Data API toggles (plus `roles/cloudsql.instanceUser` during the
+  brief Data API verification window);
+- `roles/run.invoker` on `api-migrate` (v2 REST policy version 3) and
+  `roadmapsExecutionReader` to run the currently promoted `api-migrate` image;
+- `roles/logging.viewAccessor` on `audit-logs/_AllLogs` (and `roles/logging.privateLogViewer`
+  where required) for post-restore `platform.*` replay and audit verification.
+
+Temporary `roles/cloudsql.admin` intentionally trips `STY-312`'s 6-hourly `policy-check`,
+and `clone`/`restoreBackup`/`create`/`delete`/`backupRuns.delete` fire the
+`security-alerts` Cloud SQL guard alerts — expected during a recorded recovery or drill
+and confirmed clear once temporary roles are removed.
+
+#### Point-in-time recovery procedure (PITR clone to `roadmaps`)
+
+1. **Quiesce background writes during real-data recovery.** Pause the four scheduled
+   Cloud Scheduler purge jobs (see
+   [Apply the scheduled purges and clean-up](#apply-the-scheduled-purges-and-clean-up)) and
+   keep live traffic closed (or behind maintenance/temporary IAP) until the post-restore
+   security checklist finishes.
+2. **Clone `roadmaps` at `$POINT_IN_TIME`** to a temporary private-IP instance in
+   `europe-west2` (no public IP, enforced by `sql.restrictPublicIp`):
+
+   ```sh
+   gcloud sql instances clone roadmaps roadmaps-restore-drill \
+     --point-in-time="$POINT_IN_TIME" \
+     --project="$PROJECT_ID"
+   ```
+
+   Confirm `roadmaps-restore-drill` is in `europe-west2` with a private IP alone and
+   `DISALLOW_DATA_API`.
+
+3. **Verify the clone using temporary clone-only Data API.** Never turn Data API on
+   `roadmaps` for inspection — open it on `roadmaps-restore-drill` **alone** inside a
+   `trap`-guarded subshell (following [Set up the database](#set-up-the-database)) that
+   creates the operator's temporary `cloud_iam_user` (`cloudsqlsuperuser`) on the clone,
+   enables `--data-api-access=ALLOW_DATA_API` on `roadmaps-restore-drill`, runs read-only
+   SQL checks via `gcloud sql instances execute-sql roadmaps-restore-drill` +
+   `infra/scripts/sql_answer.py` to confirm:
+   - expected pre-damage rows at `$POINT_IN_TIME`;
+   - database logins, caller-role memberships and object ownership;
+   - forced row-level security (`relrowsecurity = true` and `relforcerowsecurity = true` on
+     every application table except `alembic_version`);
+   - history immutability triggers (`pg_trigger` on `change_sets`, `snapshots` and
+     `change_summaries`, since a restore bypasses immutability triggers while loading data).
+
+   The `trap` unconditionally restores `--data-api-access=DISALLOW_DATA_API` and deletes
+   the temporary operator user on `roadmaps-restore-drill` whether the check succeeds or
+   fails. Confirm `DISALLOW_DATA_API` and zero leftover admin login on the clone before
+   continuing.
+
+4. **Verify `europe-west2` backup location on both instances before taking any backup**,
+   then take forensic and clone on-demand backups:
+
+   ```sh
+   for inst in roadmaps roadmaps-restore-drill; do
+     gcloud sql instances describe "$inst" --project="$PROJECT_ID" \
+       --format='value(name,region,settings.backupConfiguration.location)'
+   done
+   ```
+
+   Confirm **both** instances report `europe-west2` for
+   `settings.backupConfiguration.location`. If `roadmaps-restore-drill` does not report
+   `europe-west2`, patch it first
+   (`gcloud sql instances patch roadmaps-restore-drill --project="$PROJECT_ID"
+--backup-location="$REGION"`) before taking any backup so no backup ever leaves the UK.
+   Then take:
+   - a forensic on-demand backup of the damaged `roadmaps` instance (for real-data
+     reconciliation in step 3 of the security checklist below, or rehearsed and deleted in
+     a synthetic drill);
+   - an on-demand backup of the verified `roadmaps-restore-drill` clone (`$CLONE_BACKUP_ID`):
+
+   ```sh
+   gcloud sql backups create --instance=roadmaps --project="$PROJECT_ID" --location="$REGION"
+   gcloud sql backups create --instance=roadmaps-restore-drill --project="$PROJECT_ID" \
+     --location="$REGION"
+   for inst in roadmaps roadmaps-restore-drill; do
+     gcloud sql backups list --instance="$inst" --project="$PROJECT_ID" \
+       --format='table(id,type,status,location,windowStartTime,endTime)'
+   done
+   ```
+
+   Go on only once both on-demand backups are `SUCCESSFUL` in `europe-west2`.
+
+5. **Restore the clone's backup onto `roadmaps` interactively.** Print the project, source
+   clone, target instance and `$CLONE_BACKUP_ID`, verify every character, and run the
+   interactive restore with prompts forced on (never `--quiet`):
+
+   ```sh
+   printf 'project=%s source=roadmaps-restore-drill target=roadmaps backup=%s\n' \
+     "$PROJECT_ID" "$CLONE_BACKUP_ID"
+   CLOUDSDK_CORE_DISABLE_PROMPTS=false gcloud sql backups restore "$CLONE_BACKUP_ID" \
+     --restore-instance=roadmaps --backup-instance=roadmaps-restore-drill \
+     --project="$PROJECT_ID"
+   ```
+
+   Confirm `roadmaps` kept its instance name, private IP, `ENCRYPTED_ONLY`,
+   `GOOGLE_MANAGED_INTERNAL_CA`, `DISALLOW_DATA_API`, and unchanged server CA fingerprint
+   matching `cloud-sql-server-ca`.
+
+6. **Complete [Mandatory post-restore `backup_configuration` re-apply](#mandatory-post-restore-backup_configuration-re-apply)**
+   immediately (restoring `backup_configuration`, confirming `europe-west2` and 7d/7d
+   retention, verifying zero out-of-region gap backups, running the currently promoted
+   `api-migrate` image, taking a fresh `europe-west2` verification backup and achieving a
+   clean `terraform plan`).
+7. **Complete [Mandatory post-restore security checklist](#mandatory-post-restore-security-checklist)**
+   before reopening traffic on any real-data incident (and rehearse tenant-Admin invitation
+   and Product Lead unassignment reconciliation plus role verification during `STY-266`'s
+   synthetic drill).
+8. **Verify both hosts** in an isolated browser past IAP while `STY-291` temporary IAP
+   remains active (`STY-266` D3), and record observed RTO and RPO in DHCW's private
+   governance record.
+9. **Clean up temporary instances, temporary backups and temporary roles:**
+   - Delete the temporary clone instance (first deleting its temporary on-demand backups or
+     confirming instance deletion removes them):
+
+     ```sh
+     gcloud sql instances delete roadmaps-restore-drill --project="$PROJECT_ID"
+     ```
+
+   - Delete all temporary on-demand backups on `roadmaps` that are no longer needed (for
+     synthetic drills, both the damaged-instance backup and temporary verification backups
+     once automated backups are healthy, keeping `STY-264`'s clean-empty baseline until
+     `STY-269` retires it; for real-data incidents, delete the forensic backup explicitly
+     once reconciliation and incident review finish):
+
+     ```sh
+     gcloud sql backups delete "$BACKUP_ID" --instance=roadmaps --project="$PROJECT_ID"
+     ```
+
+   - Confirm `0` leftover Cloud SQL instances and `0` leftover temporary backups:
+
+     ```sh
+     gcloud sql instances list --project="$PROJECT_ID" --format='table(name,region,state)'
+     gcloud sql backups list --instance=roadmaps --project="$PROJECT_ID" \
+       --format='table(id,type,status,location,windowStartTime,endTime)'
+     ```
+
+   - Explicitly remove every temporary Cloud SQL, logging, migration and impersonation
+     binding, compare the post-session IAM inventory against the pre-session baseline,
+     confirm `policy-check-schedule` passes, revoke both `gcloud` and ADC credentials, and
+     log the session under [Changes made by hand](#changes-made-by-hand) without private
+     identifiers.
+
+#### Mandatory post-restore `backup_configuration` re-apply
+
+Every in-place Cloud SQL restore onto `roadmaps` — whether a PITR clone-backup restore or
+a `STY-261`/`STY-269` clean-empty baseline reset — overwrites PITR logs **and resets
+`roadmaps`'s `backup_configuration` to Google defaults**. Immediately after every restore:
+
+1. **Remove temporary restore/clone roles** (`roles/cloudsql.admin` or
+   `roadmapsPreProdDatabaseReset`) so restore and apply windows stay separate.
+2. **Re-apply `infra/envs/pre-prod/`** from a clean checkout of `main` under bounded
+   `pre-prod-infra-apply` impersonation (see [Apply `infra/envs/pre-prod/`](#apply-infraenvspre-prod)),
+   reviewing the saved plan to confirm it restores `backup_configuration` in place with
+   zero unexpected changes.
+3. **Verify UK location and 7d/7d retention** on the live instance:
+
+   ```sh
+   gcloud sql instances describe roadmaps --project="$PROJECT_ID" \
+     --format='json(settings.availabilityType,settings.backupConfiguration)'
+   ```
+
+   Confirm `availabilityType = "ZONAL"`, `enabled = true`, `location = "europe-west2"`,
+   `pointInTimeRecoveryEnabled = true`, `transactionLogRetentionDays = 7`,
+   `backupRetentionSettings.retainedBackups = 7` and `retentionUnit = "COUNT"`.
+
+4. **Check backups created in the restore-to-reapply gap:**
+
+   ```sh
+   gcloud sql backups list --instance=roadmaps --project="$PROJECT_ID" \
+     --format='table(id,type,status,location,windowStartTime,endTime)'
+   ```
+
+   Confirm zero backups created between the restore and the Terraform re-apply landed
+   outside `europe-west2`. If any out-of-region backup appeared in the gap, delete it
+   immediately and report the residency incident to the owner privately.
+
+5. **Run the currently promoted `api-migrate` image** (without changing its deployed
+   digest) and confirm `migrate.done`:
+
+   ```sh
+   gcloud run jobs execute api-migrate --project="$PROJECT_ID" --region="$REGION" --wait
+   ```
+
+6. **Take a fresh verification backup** in `europe-west2` (using a brief time-bound Cloud
+   SQL backup role, removed immediately afterwards):
+
+   ```sh
+   gcloud sql backups create --instance=roadmaps --project="$PROJECT_ID" --location="$REGION"
+   ```
+
+   Confirm the backup is `SUCCESSFUL` in `europe-west2` and a subsequent `terraform plan`
+   reports zero drift. Because on-demand backups never auto-expire, delete this
+   verification backup explicitly once the next automated UK backup succeeds (or at drill
+   clean-up).
+
+#### Mandatory post-restore security checklist
+
+Restoring a database to an earlier point `T1` resurrects state that was revoked, ended or
+changed between `T1` and the incident: revoked sessions, disabled people, cancelled
+invitations, removed memberships, reversed role changes, unpublished roadmaps, and
+source-time database roles or passwords. **Before reopening traffic after any real-data
+restore**, complete all five steps in order:
+
+1. **End all active sessions.** In a brief `trap`-guarded Data API session on `roadmaps`
+   (closing Data API to `DISALLOW_DATA_API` and deleting the temporary operator login on
+   exit), revoke every active row in `sessions` under forced RLS via the `bootstrap.sql`
+   role chain (`SET ROLE cloudsqlsuperuser; SET ROLE roadmaps_owner; SET ROLE
+roadmaps_auth_definer;`) so every person must sign in afresh:
+
+   ```sql
+   BEGIN;
+   SET ROLE cloudsqlsuperuser;
+   SET ROLE roadmaps_owner;
+   SET ROLE roadmaps_auth_definer;
+   UPDATE public.sessions
+     SET revoked_at = GREATEST(now(), signed_in_at)
+     WHERE revoked_at IS NULL;
+   RESET ROLE;
+   COMMIT;
+   ```
+
+2. **Replay `platform.*` actions from `audit-logs`.** Query the locked `audit-logs` bucket
+   from `T1` through the incident for every `platform.*` JSON `stdout` event and
+   `Jobs.RunJob` entry:
+
+   ```sh
+   gcloud logging read --project="$PROJECT_ID" --bucket=audit-logs \
+     --location="$REGION" --view=_AllLogs \
+     'timestamp>="'"$POINT_IN_TIME"'" AND (jsonPayload.event=~"^platform\." OR protoPayload.methodName:"Jobs.RunJob")' \
+     --format='table(timestamp,protoPayload.authenticationInfo.principalEmail,jsonPayload.event,jsonPayload.execution_id)'
+   ```
+
+   Replay every access-revoking and state-changing platform action in chronological order
+   through [`infra/scripts/run_platform_job.py`](../../infra/scripts/run_platform_job.py)
+   (`roadmaps-disable-person`, `roadmaps-remove-identity`, `roadmaps-revoke-invitation`,
+   `roadmaps-enable-person`, `roadmaps-create-tenant`, `roadmaps-invite-admin`) so no
+   disabled person, removed identity or revoked platform invitation is resurrected.
+
+3. **Reconcile tenant-Admin access and publication changes, and fail-closed revoke
+   unconfirmed pending invitations.** Using the preserved forensic backup of the damaged
+   `roadmaps` instance (inspected on a temporary isolated clone if the database was
+   readable) together with exported security events in `audit-logs` (`auth.*`, `authz.*`),
+   identify and replay every post-`T1` tenant-level access or publication change:
+   - `member.remove` (re-remove departed tenant members);
+   - `member.change_role` (re-apply demotions and role changes);
+   - `invitation.revoke` (re-revoke cancelled invitations);
+   - `roadmap_assignments` removals, **including Product Lead self-unassignments** (verify
+     no unassigned Product Lead regained edit or publish access on a roadmap);
+   - `roadmap.unpublish` (re-unpublish any roadmap pulled from the public site after `T1`).
+
+   **Fail-closed revocation of pending invitations:** for every outstanding pending
+   invitation (`invitations` rows with `revoked_at IS NULL AND redeemed_at IS NULL`) that
+   cannot be positively confirmed still valid as of incident time, revoke it immediately
+   (via `roadmaps-revoke-invitation` or tenant-Admin revocation) and have tenant Admins
+   reissue only confirmed invitations.
+
+4. **Re-check PostgreSQL users and roles against `bootstrap.sql` and rotate any fallback
+   `postgres` password.** Run `gcloud sql users list --instance=roadmaps --project="$PROJECT_ID"`
+   to confirm only the six expected logins exist (the five `pre-prod-*` IAM service
+   accounts and `postgres`, zero leftover operator logins), verify via `bootstrap.sql` and
+   the role check in [Set up the database](#set-up-the-database) that each login holds
+   exactly its one mutually exclusive caller role (zero `cloudsqlsuperuser` on workload
+   accounts), and rotate the built-in `postgres` password to a discarded random value
+   (`CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 gcloud sql users set-password postgres
+--flags-file=…`, as in [Set up the database](#set-up-the-database)'s fallback clean-up)
+   so no source-time fallback password can survive the restore.
+5. **Run the retention purge jobs.** Unpause the Cloud Scheduler jobs if paused in step 1
+   and execute all four purge/clean-up jobs immediately so rows that aged past their
+   retention window between `T1` and recovery are removed straight away rather than
+   waiting for the next schedule:
+
+   ```sh
+   for job in transactions sessions invitations operator-outputs; do
+     gcloud run jobs execute "roadmaps-purge-$job" --project="$PROJECT_ID" --region="$REGION" --wait
+   done
+   ```
 
 ### Set or rotate the Google sign-in secret
 

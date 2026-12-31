@@ -135,6 +135,13 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
   (`t3-calls/independent`, `t3-calls/stacked`, `t3-calls/never-started`, and
   `whole-delivery/rest-of-a-set`).
 
+- Review the rows for `apps/editor/tests/e2e/AGENTS.md` in `rules.txt` and refresh its
+  digest. At `eeb5fda6`, `pnpm agent:eval coverage` stops there and prints no inventory.
+
+- Compare revisions in the gate check of `whole-delivery/fix-to-pr`. It accepts any
+  passing gate before the PR opens, so its first accepted play passes with a gate that
+  ran before the review fix was committed.
+
 - Select routine trials by the role doing the work in `.agents/lanes.md`. Compare
   guidance revisions on that role's model and effort. Keep cross-model runs for
   explicit comparisons or shared tasks. Report unsupported lanes separately and

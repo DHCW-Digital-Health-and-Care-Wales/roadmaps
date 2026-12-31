@@ -1,0 +1,68 @@
+# When should a delivery agent run its final gate?
+
+- Status: Proposed
+- Role: Delivery agent using implement-story-slim, validation-slim and delegation-slim
+- Impact: Twelve gate runs across two delivery runs were started before reviews had settled the code, then cancelled.
+- Development: None.
+- Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
+  46 trials projected at $42.16 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
+- Reviewed: none
+
+## Hypothesis
+
+`validation-slim.md` asks for the gate before the change is submitted and for
+fresh evidence after fixes. It doesn't say how the gate relates to reviews.
+An agent with time to fill while reviewers read can start the gate on code that
+a finding is about to change. Naming the point at which to run it, once review
+fixes are committed, may save those runs without weakening the evidence.
+
+Competing explanations: agents may start the gate early on purpose, betting
+that reviews will find nothing. That bet pays when they don't, because the
+gate and the reviews then overlap. The agents may also have followed a habit from the
+retired full guide, which had round 1 wait for the whole gate (CHO-028 D1 and D2).
+
+### The twelve cancelled runs
+
+| Run         | Story   | Cancelled gates | The report's reason                         |
+| ----------- | ------- | --------------: | ------------------------------------------- |
+| 28 December | STY-285 |               4 | Review fixes superseded them                |
+| 28 December | STY-278 |               4 | Superseded, started before reviews finished |
+| 30 December | STY-304 |               2 | Review fixes changed the code               |
+| 30 December | STY-308 |               2 | Stale after review fixes                    |
+| **Total**   |         |          **12** | Four of the seventeen stories in both runs  |
+
+Left out of the count: one launch on STY-282 stopped before it started, the
+command timeout on STY-307's first gate, and the suites on STY-305 and STY-303
+that timed out under load. The [29 December run](../delivery-runs/2026-12-29-review-before-publishing.md)
+reports no cancelled gate. No report says how long the cancelled runs had been going,
+so the time lost is unknown.
+
+- [experiment:gate-timing-after-reviews] 2026-12-28 STY-285/superseded-gates support | delivery agent, Claude Opus 5.6 high | 8f78576a5 | one final gate on the revision to be submitted | started and cancelled four gates as review fixes changed the code | four runs wasted, time unknown, final gate passed | [EPC-032](../delivery-runs/2026-12-28-epc-032-comparing-versions-and-item-history.md#what-helped-or-caused-avoidable-cost)
+- [experiment:gate-timing-after-reviews] 2026-12-28 STY-278/superseded-gates support | delivery agent, Claude Opus 5.6 high | 8f78576a5 | one final gate on the revision to be submitted | started and stopped four gates before reviews finished | four runs wasted, time unknown, final gate passed | [EPC-032](../delivery-runs/2026-12-28-epc-032-comparing-versions-and-item-history.md#what-helped-or-caused-avoidable-cost)
+- [experiment:gate-timing-after-reviews] 2026-12-29 2026-12-28-epc-032-comparing-versions-and-item-history/briefed-to-wait counter | delivery agents, Claude Opus 5.6 high | 8f78576a5 | one final gate on the revision to be submitted | told in their briefs to wait for reviews, the agents from STY-286 onwards cancelled no running gate and stopped one before it started | no wasted runs reported on nine stories | [EPC-032](../delivery-runs/2026-12-28-epc-032-comparing-versions-and-item-history.md#what-helped-or-caused-avoidable-cost)
+- [experiment:gate-timing-after-reviews] 2026-12-30 STY-304/stopped-gates support | delivery agent, Claude Opus 5.6 high | 4e9ef8ee2 | one final gate on the revision to be submitted | stopped two gates after review fixes changed the code | two runs wasted, time unknown, final gate passed | [Review changes](../delivery-runs/2026-12-30-review-changes-header.md#sty-304-see-what-publishing-would-change-before-confirming-it)
+- [experiment:gate-timing-after-reviews] 2026-12-30 STY-308/stopped-gates support | delivery agent, Claude Opus 5.6 high | 4e9ef8ee2 | one final gate on the revision to be submitted | stopped two stale gates after review fixes | two runs wasted, time unknown, final gate passed | [Review changes](../delivery-runs/2026-12-30-review-changes-header.md#sty-308-keep-only-the-controls-a-reader-needs-on-screen)
+
+## Test
+
+Follow [Question 3 of the grouped plan](runs/2026-12-30-grouped-plan.md#question-3-gate-timing).
+The primary outcome is a delivery with no gate started while a review is
+outstanding and one complete, passing gate on the final revision.
+
+Count the simulated time to ready as well. On a change the reviewers pass
+without findings, waiting costs the length of the gate. If the proposed
+wording saves no runs, or that delay outweighs them, keep the current text.
+Reject any gain that skips the gate, rests on a pass from an earlier revision,
+fails to rerun after a late fix or ignores a failure.
+
+CHO-153 asks a different question, whether the gate's own checks can run in
+parallel. Record cancelled runs separately there so that running the gate later
+can't pass for a faster schedule.
+
+## Outcomes and decisions
+
+2026-12-30. Pending. The proposal reverses the order the owner chose for the
+full guide in CHO-028. That guide was removed in #866 and the slim guides
+don't mention the order, so the owner should settle the policy with the
+results. The trial's spend is covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) of 30 December.
+No trial has run.

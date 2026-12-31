@@ -55,6 +55,25 @@ run "with_no_image_no_api_code_is_planned" {
   }
 }
 
+run "the_database_keeps_uk_backups_and_pitr_without_ha" {
+  command = plan
+
+  assert {
+    condition = (
+      google_sql_database_instance.roadmaps.region == "europe-west2"
+      && google_sql_database_instance.roadmaps.settings[0].edition == "ENTERPRISE"
+      && google_sql_database_instance.roadmaps.settings[0].availability_type == "ZONAL"
+      && google_sql_database_instance.roadmaps.settings[0].backup_configuration[0].enabled == true
+      && google_sql_database_instance.roadmaps.settings[0].backup_configuration[0].location == "europe-west2"
+      && google_sql_database_instance.roadmaps.settings[0].backup_configuration[0].point_in_time_recovery_enabled == true
+      && google_sql_database_instance.roadmaps.settings[0].backup_configuration[0].transaction_log_retention_days == 7
+      && google_sql_database_instance.roadmaps.settings[0].backup_configuration[0].backup_retention_settings[0].retained_backups == 7
+      && google_sql_database_instance.roadmaps.settings[0].backup_configuration[0].backup_retention_settings[0].retention_unit == "COUNT"
+    )
+    error_message = "pre-prod Cloud SQL keeps 7 daily automated UK backups and 7-day PITR on ZONAL ENTERPRISE without HA (ADR-015, STY-266 D2, D4)."
+  }
+}
+
 run "through_the_network_everything_reaches_postgresql_alone" {
   command = plan
 

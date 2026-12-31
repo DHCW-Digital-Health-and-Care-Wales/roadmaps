@@ -1,7 +1,8 @@
 # STY-266: `pre-prod` backups, point-in-time recovery and restore drill
 
-- **Status**: Proposed — grilled with owner (2026-12-30, R1–R2, with Opus); ready once
-  prerequisites are delivered
+- **Status**: In progress — offline Terraform, tests and runbook on
+  `feat/sty-266-pre-prod-backups-pitr`; live apply and restore drill await `STY-261` and
+  `STY-312` live apply
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -193,3 +194,40 @@ location = local.region }` on `google_sql_database_instance.roadmaps` (`ENTERPRI
 - Cloud SQL backup-failure, backup-deletion and PITR-disabled alerts (`STY-312`, extended in
   `STY-268`).
 - Retiring the clean backup (`STY-269`).
+
+## Delivery
+
+- **Merge-order gate:** hold merging this branch to `main` until `STY-261` and `STY-312`'s
+  live `pre-prod` apply finish (matching `STY-312`'s Delivery gate), because `STY-261` S1
+  applies `infra/envs/pre-prod/` from `main` while expecting backups off and before
+  `STY-312`'s bounded `pre-prod-infra-apply` is live.
+- **Remaining before closing (`Done`):** live isolated-host `pre-prod` apply of S1
+  (confirming one-time restart and `STY-264`'s clean-empty baseline backup intact in
+  `europe-west2`), synthetic PITR restore drill (S2) and clean-empty baseline restore +
+  post-drill inventory diff (S3).
+
+### Departures
+
+None for the offline half; S1 live apply and S2–S3 live restore drill are deferred to an
+isolated `STY-121` D2 operator session per the delivery boundary (story remains `In
+progress`, not archived).
+
+### Contract for dependents
+
+- `STY-261` and `STY-269`: every in-place Cloud SQL restore onto `roadmaps` resets
+  `backup_configuration` to defaults and must be followed immediately by re-applying
+  `infra/envs/pre-prod/`, verifying `location = europe-west2` and 7d/7d retention, checking
+  zero out-of-region gap backups, running the currently promoted `api-migrate` image and
+  taking a fresh `europe-west2` backup.
+- `CHO-149`: effective maximum retention of purged rows in `pre-prod` under 7d backups +
+  7d PITR is ~8 days (`sign_in_transactions`), ~37 days (`sessions`) and ~97 days
+  (`invitations`), with on-demand backups never auto-expiring.
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 (offline Terraform & mocked tests) | `infra/envs/pre-prod/tests/pre_prod.tftest.hcl` (`the_database_keeps_uk_backups_and_pitr_without_ha`) and `pnpm infra:verify` (`terraform fmt`/`validate`/`test`, `tflint`, `trivy config`) |
+| S4 (runbook & public-repo hygiene) | `docs/operations/google-cloud-hosting.md`, `pnpm repo:test` (`build/public-identifiers.test.ts`), `pnpm test:docs` |
+| S1 (live apply), S2, S3 | Deferred to live isolated `STY-121` D2 operator session after `STY-261` and `STY-312` live apply |

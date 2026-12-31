@@ -3,7 +3,6 @@
 # which makes the caller roles, and grants each login its one role
 # (docs/operations/google-cloud-hosting.md).
 
-#trivy:ignore:AVD-GCP-0024
 resource "google_sql_database_instance" "roadmaps" {
   name             = "roadmaps"
   region           = local.region
@@ -28,11 +27,19 @@ resource "google_sql_database_instance" "roadmaps" {
       server_ca_mode     = "GOOGLE_MANAGED_INTERNAL_CA"
     }
 
-    # Automated backups are off until STY-266, by decision (STY-256 D3, D6). The location
-    # holds one taken by hand in the UK too (ADR-015).
+    # 7 daily automated UK backups and 7-day PITR with Google-managed encryption (zero CMEK;
+    # ADR-015, STY-266 D4). Cloud SQL ENTERPRISE caps transaction_log_retention_days at 7,
+    # and enabling PITR restarts the instance once.
     backup_configuration {
-      enabled  = false
-      location = local.region
+      enabled                        = true
+      location                       = local.region
+      point_in_time_recovery_enabled = true
+      transaction_log_retention_days = 7
+
+      backup_retention_settings {
+        retained_backups = 7
+        retention_unit   = "COUNT"
+      }
     }
 
     database_flags {

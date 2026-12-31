@@ -32,7 +32,7 @@ env:
   PAGES_CUSTOM_DOMAIN: ${{ vars.PAGES_CUSTOM_DOMAIN }}
 
 jobs:
-  # Picks the jobs a pull request runs: an app's jobs skip only when no changed file
+  # Picks the jobs a pull request runs. A job skips only when no changed file
   # can affect it (scripts/ci/classify-changes.sh). Pushes to main and manual runs run
   # every job, since they build what deploys.
   changes:

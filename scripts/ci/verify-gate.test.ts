@@ -340,6 +340,14 @@ describe("verify-gate.sh", () => {
     expect(delta()).toContain("  pnpm repo:test\n")
   })
 
+  it("keeps the full suite on an older manifest without the split", () => {
+    manifest({ "repo:test": "vitest run" })
+    commit("docs/a.md")
+    git("branch", "-f", "main")
+    commit("docs/b.md")
+    expect(gate(["--dry-run"]).stdout).toContain("  pnpm repo:test\n")
+  })
+
   it("runs only an app's gates for its scripts in the root package.json", () => {
     manifest({ "site:test": "a" })
     git("add", "-A")

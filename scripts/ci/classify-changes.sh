@@ -100,8 +100,7 @@ classify() {
     # The infrastructure and its runbook, which the identifier check also reads.
     infra/* | docs/operations/google-cloud-hosting.md) infra=true ;;
     "" | docs/* | *.md) ;;
-    # The skills, the Claude configuration, the agent scripts, and the tests and tools of
-    # the root package. Of the tests, `pnpm repo:test` runs those of every script.
+    # The root package checks these. Any plays they need were marked above.
     .agents/* | .claude/* | build/* | scripts/agent/* | scripts/*.test.ts) ;;
     scripts/ci/actionlint.sh | scripts/ci/shellcheck.sh) ;;
     .jscpd.json | .jscpd-baseline.json | .prettierignore | .prettierrc.json | \

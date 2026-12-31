@@ -13,7 +13,8 @@
 # full-stack (the production image's checks, as CI's container-verify job runs them),
 # image-deps (Trivy on both images) and infra. With --since <sha>, the head a full gate
 # passed, it runs the delta gate instead: the root's checks and only the gates marked both
-# since the base and since <sha>. With --skip-container, full-stack runs the editor's
+# since the base and since <sha>. Within the root checks, plays follows the delta
+# alone (the whole change on a full run). With --skip-container, full-stack runs the editor's
 # full-stack suite from source rather than against the images, and image-deps does not
 # run. With --skip-e2e, the browser runs are left to CI: the editor's and the site's
 # Playwright suites, Lighthouse and, unless the change touches sign-in, a migration, the

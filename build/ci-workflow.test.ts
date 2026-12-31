@@ -177,10 +177,9 @@ describe("CI's guidance plays", () => {
 
   it("routes even Markdown in the suite and follows the graders' imports outside it", () => {
     // The catalogue loads cases by directory. Follow their relative imports transitively.
-    const files = new Set([
-      suite,
-      ...globSync(`${folder}/scenarios/**/*.{ts,mjs}`, { cwd: ROOT }),
-    ])
+    const cases = globSync(`${folder}/scenarios/**/*.{ts,mjs}`, { cwd: ROOT })
+    expect(cases.length).toBeGreaterThan(0)
+    const files = new Set([suite, ...cases])
     for (const path of files) {
       const { importedFiles } = ts.preProcessFile(read(path), true, true)
       for (const { fileName } of importedFiles) {
@@ -188,6 +187,7 @@ describe("CI's guidance plays", () => {
       }
     }
     const outside = [...files].filter((path) => !path.startsWith(`${folder}/`))
+    expect(outside).toContain("scripts/experiments/experiments.ts")
     for (const path of [suite, `${folder}/README.md`, ...outside]) {
       const outputs = execFileSync(
         join(ROOT, "scripts/ci/classify-changes.sh"),

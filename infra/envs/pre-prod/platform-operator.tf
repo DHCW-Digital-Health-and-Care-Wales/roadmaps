@@ -16,7 +16,7 @@ module "platform_operator" {
   google_allowed_hd = var.google_allowed_hd
 
   depends_on = [
-    google_secret_manager_secret_iam_binding.readers,
+    google_secret_manager_secret_iam_binding.cloud_sql_ca_readers,
     google_project_iam_member.database_login,
     terraform_data.org_policies_enforced,
   ]

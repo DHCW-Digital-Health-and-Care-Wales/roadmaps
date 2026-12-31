@@ -33,12 +33,15 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   private config bucket (`STY-119` D17, D26): `bootstrap.tfvars.json` (the project's ID
   and number, who writes the config bucket, the operators' own grants, where alerts go,
   the GitHub App's installation) and `dev.tfvars.json` (the project's ID and number, and
-  the people IAP admits). `pre-prod`'s and `prod`'s `bootstrap.tfvars.json` holds only
-  the project's ID and the environment's name, and `pre-prod.tfvars.json` the project's
-  ID, the images as the verified copy printed them, both host names, the Google
-  sign-in client's ID, admitted domains and secret version, never the secret, and the
-  edge's rate limits, emergency rules, request-log and audit-log readers, and any
-  temporary IAP allow-list. For `pre-prod` and `prod`, keep `dns.tfvars.json` in
+  the people IAP admits). `pre-prod`'s and `prod`'s `bootstrap.tfvars.json` holds
+  `project_id`, `environment`, `alert_emails`, `app_deployed`, `iap_backends`,
+  `non_iap_invocation_mode` (when any serving backend has IAP off), `operator_bindings`,
+  `impersonation_operators`, `audit_log_readers`, `request_log_readers` and
+  `lock_audit_logs` (never any secret value, budget amount or billing ID), and
+  `pre-prod.tfvars.json` holds `project_id`, the images as the verified copy printed them,
+  both host names, the Google sign-in client's ID, admitted domains and secret version,
+  never the secret, and the edge's rate limits, emergency rules and any temporary IAP
+  allow-list. For `pre-prod` and `prod`, keep `dns.tfvars.json` in
   DHCW's private governance record
   until bootstrap creates that project's config bucket, then transfer it there with
   operator-only access. Operators write the config bucket; `dev-infra-apply` and
@@ -626,17 +629,25 @@ here.
 ## Bootstrap `pre-prod` or `prod`
 
 [`infra/bootstrap-env/`](../../infra/bootstrap-env/) sets up each project that is not
-`dev`: its APIs (including Cloud Scheduler), state and config buckets, image repository,
-runtime, scheduler and unread-output clean-up service accounts, the custom IAM roles
-(`roadmapsPlatformOutputCleaner`, `roadmapsPlatformJobRunner`, `roadmapsExecutionReader`
-and, in `pre-prod` alone, `roadmapsPreProdDatabaseReset`), the Data Access audit
-configurations, the restricted `audit-logs` and `request-logs` buckets, sinks, `_Default`
-exclusions and view bindings (plus the project deletion lien once
-`lock_audit_logs = true`), and the scoped `platform-job-stdout` custom log view on
-`_Default` (`location = "global"`) with its empty authoritative
-`roles/logging.viewAccessor` binding. It makes no IAP,
-GitHub connection, build trigger or service account key, and grants no one standing access
-beyond any `audit_log_readers` or `request_log_readers` named in `bootstrap.tfvars.json`.
+`dev`: its APIs (including Cloud Build, Pub/Sub, Monitoring, Cloud Scheduler and permanent
+`iap.googleapis.com`), state and config buckets, image repository, all nine project
+service accounts (`editor-runtime`, `public-runtime`, `migrate`, `platform`, `purge`,
+`scheduler`, `output-cleanup`, `policy-checker` and bounded `<env>-infra-apply`), the
+custom IAM roles (`roadmapsPlatformOutputCleaner`, `roadmapsPlatformOutputReader`,
+`roadmapsPlatformJobRunner`, `roadmapsExecutionReader`, `roadmapsInfraApplyImpersonator`,
+`pre-prod`-only `roadmapsPreProdDatabaseReset`, `roadmapsInfraApplyCloudSql` and
+`roadmapsInfraApplySecretManager`, and `prod`-only `roadmapsDnsStateLister`), the
+`google-client-secret` and `platform-operator-output` secret shells and authoritative IAM
+bindings (never storing secret values in state), six Data Access audit configurations
+(including permanent `iap.googleapis.com` `DATA_WRITE`), project IAP
+`allowHttpOptions = false`, the 6-hourly inline `policy-check-schedule` trigger (zero
+org-policy waivers, GA `roles/iap.viewer`), the reusable `security-alerts` guard alerts,
+the restricted `audit-logs` and `request-logs` buckets, sinks, `_Default` exclusions and
+view bindings (plus the project deletion lien once `lock_audit_logs = true`), and the
+scoped `platform-job-stdout` custom log view on `_Default` (`location = "global"`) with
+its empty authoritative `roles/logging.viewAccessor` binding. It makes no GitHub
+connection or service account key, and grants no person standing access beyond any
+`audit_log_readers` or `request_log_readers` named in `bootstrap.tfvars.json`.
 An operator applies it, never a pipeline, on a host and from an account that no agent
 session can reach (`STY-121` D2), from a clean checkout of `main`. `$ENV` is `pre-prod`
 or `prod`; start every command block with `$PROJECT_ID` set to that project.
@@ -706,16 +717,26 @@ governance record. Only that the check was done, and when, may be public.
    stays in the same bucket under its own prefix, `dns`.
 2. **Grant the operator**, after the policy check's baseline and each expiring within two
    hours, `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin`,
-   `roles/iam.serviceAccountAdmin`, `roles/iam.roleAdmin` (for the bootstrap custom roles),
-   `roles/artifactregistry.admin` and `roles/logging.admin` (for `audit-logs`,
-   `request-logs`, `platform-job-stdout` and their view bindings). The audit configuration
-   also needs `roles/resourcemanager.projectIamAdmin`; grant it the same way if the
-   operator does not already hold it. When flipping `lock_audit_logs = true` to create the
-   project deletion lien, also grant `roles/resourcemanager.lienModifier` with the same
-   expiry. Never grant `roles/owner`.
+   `roles/iam.serviceAccountAdmin`, `roles/iam.roleAdmin`, `roles/artifactregistry.admin`,
+   `roles/logging.admin`, `roles/logging.configWriter`, `roles/secretmanager.admin` (for
+   the `google-client-secret` and `platform-operator-output` shells and IAM bindings),
+   `roles/cloudbuild.builds.editor`, `roles/pubsub.admin`, `roles/cloudscheduler.admin`,
+   `roles/monitoring.alertPolicyEditor`, `roles/monitoring.notificationChannelEditor`,
+   `roles/iap.settingsAdmin` and `roles/iam.serviceAccountUser` (needed to create the
+   `policy-check-schedule` trigger running as `<env>-policy-checker`; remove
+   `roles/iam.serviceAccountUser` before running `policy-check`). The audit configurations
+   and `<env>-policy-checker`/`<env>-infra-apply` project bindings also need
+   `roles/resourcemanager.projectIamAdmin`; grant it the same way if the operator does not
+   already hold it. When flipping `lock_audit_logs = true` to create the project deletion
+   lien, also grant `roles/resourcemanager.lienModifier` with the same expiry. Never grant
+   `roles/owner`.
 3. **Review and apply one saved plan.** Sign in with `gcloud auth login` and
-   `gcloud auth application-default login`. Write `bootstrap.tfvars.json` with `project_id`
-   and `environment` (`$ENV`). In a Bash session at the checkout's root:
+   `gcloud auth application-default login`. Write `bootstrap.tfvars.json` with
+   `project_id`, `environment` (`$ENV`), `alert_emails` (keyed by non-sensitive label, e.g.
+   `{"primary": "..."}`), `app_deployed` (`false` for `prod`'s initial bootstrap, `true`
+   for `pre-prod`), `iap_backends`, `non_iap_invocation_mode` (required when `app_deployed`
+   is `true` and any serving backend has IAP off), `operator_bindings` and
+   `impersonation_operators`. In a Bash session at the checkout's root:
 
    ```bash
    (
@@ -746,16 +767,34 @@ governance record. Only that the check was done, and when, may be public.
    ```
 
    Before typing `apply`, check that every name carries this project's ID and `$ENV`. A
-   first plan creates the APIs, `$PROJECT_ID-$ENV-state`, `$PROJECT_ID-config`, five
-   service accounts (`editor-runtime`, `public-runtime`, `migrate`, `scheduler`,
-   `output-cleanup`), the custom IAM roles (`roadmapsPlatformOutputCleaner`,
-   `roadmapsPlatformJobRunner`, `roadmapsExecutionReader` and, in `pre-prod` alone — never
-   `prod` — `roadmapsPreProdDatabaseReset`), one image repository, five Data Access audit
-   configurations, the `audit-logs` (unlocked, 30 days while `lock_audit_logs = false`)
-   and `request-logs` (unlocked, 30 days) buckets, sinks, `_Default` exclusions and
-   `_AllLogs` view bindings, and the `platform-job-stdout` custom log view on `_Default`
+   first plan creates the APIs (including `cloudbuild`, `pubsub`, `monitoring` and
+   permanent `iap`), `$PROJECT_ID-$ENV-state`, `$PROJECT_ID-config`, nine service accounts
+   (`editor-runtime`, `public-runtime`, `migrate`, `platform`, `purge`, `scheduler`,
+   `output-cleanup`, `policy-checker`, `infra-apply`), the custom IAM roles
+   (`roadmapsPlatformOutputCleaner`, `roadmapsPlatformOutputReader`,
+   `roadmapsPlatformJobRunner`, `roadmapsExecutionReader`,
+   `roadmapsInfraApplyImpersonator`, `pre-prod`-only `roadmapsPreProdDatabaseReset`,
+   `roadmapsInfraApplyCloudSql` and `roadmapsInfraApplySecretManager`, and `prod`-only
+   `roadmapsDnsStateLister`), the `google-client-secret` and `platform-operator-output`
+   secret shells and authoritative bindings (zero secret versions), one image repository,
+   six Data Access audit configurations (including permanent `iap.googleapis.com`
+   `DATA_WRITE`), project IAP `allowHttpOptions = false`, the 6-hourly inline
+   `policy-check-schedule` trigger and Cloud Scheduler job, the 11 split `security-alerts`
+   policies, the `audit-logs` (unlocked, 30 days while `lock_audit_logs = false`) and
+   `request-logs` (unlocked, 30 days) buckets, sinks, `_Default` exclusions and `_AllLogs`
+   view bindings, and the `platform-job-stdout` custom log view on `_Default`
    (`location = "global"`) with its empty authoritative `roles/logging.viewAccessor`
-   binding (`members = []`). Admit that empty authoritative `roles/logging.viewAccessor`
+   binding (`members = []`).
+
+   > [!NOTE]
+   > **`hashicorp/google` 8.12.0 log-bucket importer bug:** do **not** run
+   > `terraform import` on `google_logging_project_bucket_config` (`audit` or `requests`)
+   > when adopting pre-existing log buckets. Provider 8.12.0 imports `project` with a
+   > `projects/` prefix, forcing a replacement caught by `prevent_destroy`. Omitting the
+   > import lets `AcquireOrCreate` adopt existing `audit-logs` and `request-logs` buckets
+   > in place cleanly.
+
+   Admit that empty authoritative `roles/logging.viewAccessor`
    binding on `platform-job-stdout` (and on `audit-logs`/`request-logs` `_AllLogs` when
    their reader lists are empty): it removes any unconditional standing reader while
    leaving conditional time-bound operator grants intact. It updates
@@ -821,13 +860,13 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
        import_if_missing "google_project_iam_audit_config.this[\"$svc\"]" "$PROJECT_ID $svc"
      done
      import_if_missing google_project_iam_audit_config.job_starts "$PROJECT_ID run.googleapis.com"
-     import_if_missing google_logging_project_bucket_config.audit \
-       "projects/$PROJECT_ID/locations/$REGION/buckets/audit-logs"
+     # Do NOT import google_logging_project_bucket_config.audit or .requests on
+     # hashicorp/google 8.12.0: the importer prefixes `project` with `projects/`, forcing
+     # replacement blocked by prevent_destroy. Omitting both imports lets AcquireOrCreate
+     # adopt the existing buckets in place.
      import_if_missing google_logging_project_sink.audit "projects/$PROJECT_ID/sinks/audit-logs"
      import_if_missing google_logging_project_exclusion.audit \
        "projects/$PROJECT_ID/exclusions/audit-logs"
-     import_if_missing google_logging_project_bucket_config.requests \
-       "projects/$PROJECT_ID/locations/$REGION/buckets/request-logs"
      import_if_missing google_logging_project_sink.requests \
        "projects/$PROJECT_ID/sinks/request-logs"
      import_if_missing google_logging_project_exclusion.requests \
@@ -878,6 +917,160 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
    reports only "will no longer be managed by Terraform, but will not be destroyed" for
    the moved addresses, an in-place update adding `pre-prod-purge` to
    `cloud-sql-server-ca`'s readers (`secrets.tf`), and zero destroys.
+
+### Move IAP, confidential secrets and operational accounts into `infra/bootstrap-env/` (`STY-312`)
+
+On a `pre-prod` project provisioned before `STY-312`, `iap.googleapis.com`, its
+`DATA_WRITE` audit configuration, the `platform` and `purge` service accounts,
+`google-client-secret`, `platform-operator-output`, their authoritative IAM bindings and
+`roadmapsPlatformOutputReader` already live in `infra/envs/pre-prod/`'s state. Move them
+into `infra/bootstrap-env/` **first** so nothing is destroyed:
+
+1. **Import the existing resources into `infra/bootstrap-env/`** holding the bootstrap apply
+   roles above (skipping any address already in state, and omitting `platform-operator-output`
+   / `roadmapsPlatformOutputReader` imports only if stage 5 has not yet run):
+
+   ```bash
+   (
+     set -eu
+     umask 077
+     git fetch origin main
+     test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+     test -z "$(git status --porcelain)"
+     work=$(mktemp -d)
+     trap 'rm -r -- "$work"' EXIT
+     export TF_DATA_DIR="$work/data"
+     vars="$work/bootstrap.tfvars.json"
+     printf 'Copy the private bootstrap variables to %s, then press Enter.\n' "$vars"
+     read -r
+     terraform -chdir=infra/bootstrap-env init -input=false -lockfile=readonly \
+       -backend-config="bucket=$PROJECT_ID-bootstrap-state"
+     existing=$(terraform -chdir=infra/bootstrap-env state list)
+     import_if_missing() {
+       local addr="$1" id="$2"
+       if grep -Fxq -- "$addr" <<< "$existing"; then
+         return 0
+       fi
+       terraform -chdir=infra/bootstrap-env import -input=false -var-file="$vars" "$addr" "$id"
+     }
+     import_if_missing 'google_project_service.this["iap.googleapis.com"]' \
+       "$PROJECT_ID/iap.googleapis.com"
+     import_if_missing google_project_iam_audit_config.iap "$PROJECT_ID iap.googleapis.com"
+     for sa in platform purge; do
+       import_if_missing "google_service_account.this[\"$sa\"]" \
+         "projects/$PROJECT_ID/serviceAccounts/pre-prod-$sa@$PROJECT_ID.iam.gserviceaccount.com"
+     done
+     import_if_missing 'google_secret_manager_secret.this["google-client-secret"]' \
+       "projects/$PROJECT_ID/secrets/google-client-secret"
+     import_if_missing google_secret_manager_secret_iam_binding.google_client_secret_readers \
+       "projects/$PROJECT_ID/secrets/google-client-secret roles/secretmanager.secretAccessor"
+     # When stage 5 (platform-operator) already ran:
+     import_if_missing google_project_iam_custom_role.output_reader \
+       "projects/$PROJECT_ID/roles/roadmapsPlatformOutputReader"
+     import_if_missing 'google_secret_manager_secret.this["platform-operator-output"]' \
+       "projects/$PROJECT_ID/secrets/platform-operator-output"
+     import_if_missing google_secret_manager_secret_iam_binding.platform_output_writer \
+       "projects/$PROJECT_ID/secrets/platform-operator-output roles/secretmanager.secretVersionAdder"
+     # When stage 6 (scheduled-jobs) already ran:
+     import_if_missing google_secret_manager_secret_iam_binding.platform_output_cleanup \
+       "projects/$PROJECT_ID/secrets/platform-operator-output projects/$PROJECT_ID/roles/roadmapsPlatformOutputCleaner"
+   )
+   ```
+
+   Review and apply `infra/bootstrap-env/`'s saved plan. Confirm zero deletions or
+   replacements — expect creation of `cloudbuild`/`pubsub`/`monitoring` APIs,
+   `pre-prod-policy-checker` and `pre-prod-infra-apply`, the new custom roles,
+   `policy-check-schedule`, `security_alerts` and `iap_project_settings`. Remove
+   `roles/iam.serviceAccountUser` and other temporary bootstrap roles before running
+   `policy-check-schedule`.
+
+2. **Forget the moved addresses from `infra/envs/pre-prod/`'s state** (never destroys live
+   resources). `infra/envs/pre-prod/removed-bootstrap.tf` and
+   `infra/modules/platform-operator/removed-output-secret.tf` declare `removed` blocks
+   with `destroy = false`, while `moved` blocks keep `cloud-sql-server-ca` and
+   `platform-config` in place. Plan and apply `infra/envs/pre-prod/` under bounded
+   `pre-prod-infra-apply` impersonation (below) and confirm Terraform reports only
+   in-state moves and "will no longer be managed by Terraform, but will not be destroyed",
+   with zero destroys.
+
+### Bounded `terraform apply` via `<env>-infra-apply` impersonation (`STY-312`)
+
+After `infra/bootstrap-env/` creates `<env>-infra-apply` (`pre-prod-infra-apply` or
+`prod-infra-apply`) and `roadmapsInfraApplyImpersonator` (`iam.serviceAccounts.getAccessToken`
+alone — never `roles/iam.serviceAccountTokenCreator`), operators run `infra/envs/pre-prod/`
+and `infra/dns/` by impersonating `<env>-infra-apply` from an isolated `STY-121` D2 host
+against a clean checkout of `main` with a reviewed saved plan (moved into PAM in `STY-268`).
+
+**State and config bucket readers and writers:**
+
+| Bucket                        | Prefix / object                            | Readers                                                                                                                                                                     | Writers                                                                                  |
+| ----------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `$PROJECT_ID-bootstrap-state` | `bootstrap/`                               | Time-bound bootstrap operators alone (**zero** `<env>-infra-apply` access)                                                                                                  | Time-bound bootstrap operators alone (**zero** `<env>-infra-apply` access)               |
+| `$PROJECT_ID-bootstrap-state` | `dns/`                                     | Time-bound bootstrap operators; `prod-infra-apply` (`objectAdmin` conditioned to `objects/dns/` + list-only `roadmapsDnsStateLister`)                                       | Time-bound bootstrap operators; `prod-infra-apply` (conditioned to `objects/dns/` alone) |
+| `$PROJECT_ID-pre-prod-state`  | All objects                                | Time-bound bootstrap operators; `pre-prod-infra-apply` (`objectAdmin`)                                                                                                      | Time-bound bootstrap operators; `pre-prod-infra-apply` (`objectAdmin`)                   |
+| `$PROJECT_ID-prod-state`      | All objects                                | Time-bound bootstrap operators (until `STY-121`)                                                                                                                            | Time-bound bootstrap operators (until `STY-121`)                                         |
+| `$PROJECT_ID-config`          | `policy_check.py`                          | Time-bound bootstrap operators; `<env>-policy-checker` (`objectViewer` on `policy_check.py` alone)                                                                          | Time-bound bootstrap operators alone                                                     |
+| `$PROJECT_ID-config`          | `pre-prod.tfvars.json`                     | Time-bound bootstrap operators; `pre-prod-infra-apply` (`objectViewer` on `pre-prod.tfvars.json` alone); `pre-prod-policy-checker` (only while `iap_backends` is non-empty) | Time-bound bootstrap operators alone                                                     |
+| `$PROJECT_ID-config`          | `bootstrap.tfvars.json`, `dns.tfvars.json` | Time-bound bootstrap operators alone                                                                                                                                        | Time-bound bootstrap operators alone                                                     |
+
+1. **Grant a time-limited (`<= 2h`) impersonation binding** on `<env>-infra-apply` alone
+   (matching `impersonation_operators` in `bootstrap.tfvars.json` so `policy-check`
+   admits it while active and refuses any binding past 7200 s or permanent):
+
+   ```sh
+   SA="$ENV-infra-apply@$PROJECT_ID.iam.gserviceaccount.com"
+   gcloud iam service-accounts add-iam-policy-binding "$SA" \
+     --project="$PROJECT_ID" \
+     --member="$MEMBER" \
+     --role="projects/$PROJECT_ID/roles/roadmapsInfraApplyImpersonator" \
+     --condition="title=infra-apply,expression=request.time < timestamp(\"$EXPIRY\")"
+   ```
+
+2. **Export both impersonation variables** before running `terraform` — Terraform reads
+   `GOOGLE_IMPERSONATE_SERVICE_ACCOUNT`, while `infra/scripts/effective-org-policy.sh`
+   calls `gcloud org-policies describe` directly, which reads
+   `CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT`:
+
+   ```sh
+   export GOOGLE_IMPERSONATE_SERVICE_ACCOUNT="$ENV-infra-apply@$PROJECT_ID.iam.gserviceaccount.com"
+   export CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT="$GOOGLE_IMPERSONATE_SERVICE_ACCOUNT"
+   ```
+
+3. **Run the reviewed saved plan and apply** (`infra/envs/pre-prod/` under
+   `pre-prod-infra-apply`, or `infra/dns/` under `prod-infra-apply`). For `prod`'s initial
+   `STY-312` S4 proof, confirm both a clean `terraform plan` of `infra/dns/` under
+   `prod-infra-apply` and a refused read of bootstrap state:
+
+   ```sh
+   # Must fail with 403 PERMISSION_DENIED under prod-infra-apply:
+   gcloud storage cat "gs://$PROJECT_ID-bootstrap-state/bootstrap/default.tfstate"
+   ```
+
+   Once `prod`'s `$PROJECT_ID-bootstrap-state` bucket is imported into
+   `infra/bootstrap-env/` and verified, strike `prod` in
+   [Changes made by hand](#changes-made-by-hand).
+
+4. **Remove the impersonation binding immediately on exit** (even on failure), unset both
+   environment variables, verify zero lingering temporary bindings in the before/after
+   inventory, and revoke both `gcloud` and application-default credentials.
+
+### Configure budget alerts in `pre-prod` and `prod` (`STY-312` S5)
+
+Budget amounts, threshold percentages and billing account IDs are strictly private — never
+commit them to this repository.
+
+1. **Try a minimal project-level custom role first** (never `roles/owner` or
+   `roles/editor`): create a temporary project-level custom role holding
+   `billing.resourcebudgets.write` alone, grant it to the operator with a `<= 2h` expiry,
+   and create the project-scoped budget alert (`gcloud billing budgets create` or Cloud
+   Console) routing notifications to the private alert email address(es). Remove the
+   temporary grant and delete the temporary role once created.
+2. **Fallback when DHCW's billing hierarchy refuses project-level budget creation:** if
+   DHCW restricts `billing.resourcebudgets.write` to the billing-account scope above the
+   project, remove any temporary project binding, raise an out-of-band request with DHCW's
+   billing team for project-scoped `pre-prod` and `prod` budget alerts, and record the
+   request reference, agreed thresholds and confirmation privately in DHCW's governance
+   record.
 
 ### Copy a verified image into the project
 
@@ -990,39 +1183,35 @@ project's own repository, and any run while an organisation policy is not enforc
 
 ### Apply `infra/envs/pre-prod/`
 
-1. **Grant the operator, each expiring within two hours**:
-   `roles/orgpolicy.policyViewer`, `roles/serviceusage.serviceUsageConsumer` (needed when
-   application-default credentials carry `$PROJECT_ID` as their quota project after
-   `infra/bootstrap-env/`'s `roles/serviceusage.serviceUsageAdmin` is removed; run
-   `gcloud auth application-default set-quota-project "$PROJECT_ID"` only after this
-   binding has propagated),
-   `roles/storage.objectAdmin` on the `$PROJECT_ID-pre-prod-state` and `$PROJECT_ID-config`
-   buckets (an operator holding `roles/resourcemanager.projectIamAdmin` alone lacks
-   `storage.buckets.setIamPolicy`: either grant `roles/storage.admin` with the same expiry
-   and remove it immediately once the two bucket bindings are set or removed, as proven live
-   in `STY-264`, or grant project-level `roles/storage.objectAdmin` with one conditional
-   binding per bucket combining exact bucket/object matching and expiry in parentheses —
-   `(resource.name == "projects/_/buckets/$PROJECT_ID-<bucket>" || resource.name.startsWith("projects/_/buckets/$PROJECT_ID-<bucket>/objects/")) && request.time < timestamp("…")`
-   — proven live in `STY-258`; Cloud Storage and IAP IAM propagation can take 60 to 90
-   seconds), `roles/compute.networkAdmin`, `roles/compute.securityAdmin`,
-   `roles/cloudsql.admin`, `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`
-   and `roles/resourcemanager.projectIamAdmin` (never `roles/logging.admin`, which stays
-   with `infra/bootstrap-env/` after `STY-267` D8). A plan reads all that earlier stages
-   made, so each stage's own roles are needed in every later apply too.
+1. **Impersonate `pre-prod-infra-apply`** using
+   [Bounded `terraform apply` via `<env>-infra-apply` impersonation](#bounded-terraform-apply-via-env-infra-apply-impersonation-sty-312):
+   grant the operator a time-limited (`<= 2h`) `roadmapsInfraApplyImpersonator`
+   (`iam.serviceAccounts.getAccessToken`) binding on
+   `pre-prod-infra-apply@$PROJECT_ID.iam.gserviceaccount.com` from an isolated `STY-121` D2
+   host and export **both** `GOOGLE_IMPERSONATE_SERVICE_ACCOUNT` and
+   `CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT` (so `effective-org-policy.sh`'s `gcloud`
+   call impersonates too). `pre-prod-infra-apply` holds no `roles/logging.admin`, no
+   `roles/cloudsql.admin` (uses `roadmapsInfraApplyCloudSql`, excluding `restoreBackup`,
+   `backupRuns.delete`, `instances.delete`, `backupRuns.get`, `instances.clone` and
+   `instances.export`), no `roles/secretmanager.admin` (uses conditional
+   `roadmapsInfraApplySecretManager` scoped to `platform-config` and `cloud-sql-server-ca`
+   alone — zero access to `google-client-secret` or `platform-operator-output`, which live
+   in `infra/bootstrap-env/`), `roles/iam.serviceAccountUser` on the seven workload
+   accounts alone, `roles/storage.objectAdmin` on `$PROJECT_ID-pre-prod-state`, read-only
+   `roles/storage.objectViewer` on `$PROJECT_ID-config/pre-prod.tfvars.json` alone (zero
+   access to `$PROJECT_ID-bootstrap-state`), and interim `roles/iam.roleAdmin` plus
+   advisory `hasOnly(['roles/cloudsql.instanceUser'])`-conditioned
+   `roles/resourcemanager.projectIamAdmin` until `STY-268` drops both. Because
+   `pre-prod-infra-apply` holds read-only access to `$PROJECT_ID-config`, copy updated
+   `pre-prod.tfvars.json` to `gs://$PROJECT_ID-config/pre-prod.tfvars.json` under the
+   operator's time-bound config-upload role outside impersonation (never grant
+   `pre-prod-infra-apply` write on `$PROJECT_ID-config`).
    **Before the owner uploads the OAuth secret**, remove any operator grants and
    revoke credentials on agent hosts. From then on, use only an isolated operator
    account and host for every privileged step, including planning and recovery.
-   [Secret Manager Admin](https://docs.cloud.google.com/iam/docs/roles-permissions/secretmanager)
-   can read secret versions. Keep these roles off agent hosts once the OAuth secret
-   exists.
-   Stage 3 adds `roles/run.admin`, `roles/artifactregistry.reader` on the `roadmaps`
-   repository, and `roles/iam.serviceAccountUser` on the three runtime accounts alone.
-   Stage 4 adds, for the edge, `roles/compute.loadBalancerAdmin`,
-   `roles/certificatemanager.owner` and `roles/dns.admin`. For [temporary IAP](#temporary-iap-on-the-two-pre-prod-hosts),
-   take the extra roles and prepare its service agent before planning. Stage 5 adds
-   `roles/iam.roleAdmin`, and `roles/iam.serviceAccountUser` on the `platform` account.
-   Stage 6 adds `roles/cloudscheduler.admin`, and `roles/iam.serviceAccountUser` on the
-   `purge`, `output-cleanup` and `scheduler` accounts.
+   Keep `pre-prod-infra-apply` impersonation off agent hosts (`TM-63`: `run.admin` plus
+   `actAs` on `editor-runtime` is an owner-accepted residual risk bounded by isolated-host
+   JIT/PAM, reviewed saved plans on `main` and alerts).
 2. **Review and apply one saved plan**:
 
    ```bash
@@ -2086,9 +2275,12 @@ are in place if Path B needs another grant. This stack never grants `allUsers`.
 
 2. **Set `temporary_iap_members` to `null` and review a fresh saved plan.** Refuse
    any remaining enabled IAP. Allow removal of just the two accessor and two
-   invoker bindings, the IAP audit configuration and Terraform's management of the
-   API. The API stays enabled. Expect both invoker checks off, no change to ingress
-   or default URLs, and Cloud CDN back on `public-read` alone. Apply and check the
+   invoker bindings. `iap.googleapis.com`, its `DATA_WRITE` audit configuration and the
+   IAP tamper alert stay permanently owned and enabled in `infra/bootstrap-env/`
+   (`STY-312` D2). Expect both invoker checks off (under Path A), no change to ingress
+   or default URLs, and Cloud CDN back on `public-read` alone. Update `iap_backends` and
+   `non_iap_invocation_mode` in `bootstrap.tfvars.json` and re-apply `infra/bootstrap-env/`
+   so `policy-check` matches the new invocation mode. Apply and check the
    effective policies again. If interrupted, inspect both services before recovery.
    To restore the bridge, reapply the private allow-list and verify all grants and
    both IAP challenges again. Record the manual changes and close operator access.
@@ -2829,6 +3021,24 @@ FAILED`): the object in the config bucket is not the evaluator the bootstrap upl
 - **Any other alert**: find the principal in the audit log entry; if the change or read
   was not an operator's recorded step, treat the GitHub token as exposed: disable its
   secret's versions, revoke the token on GitHub, and tell the owner.
+
+**In `pre-prod` and `prod` (`STY-312`):** `policy-check-schedule` runs every six hours
+under `<env>-policy-checker` using predefined GA `roles/iap.viewer` (zero `TESTING`
+custom roles; `policy-check` asserts its exact 10-permission set), enforcing zero
+organisation-policy waivers, complete Cloud Build trigger definitions (including
+`approvalConfig.approvalRequired`), project and per-SA watched IAM (including Cloud SQL
+backup-exfiltration permissions and `<= 2h` bounded-expiry `getAccessToken` impersonation
+for declared operators alone), Pub/Sub topic publishers, full minimal IAP settings
+(`allowHttpOptions = false`, zero `gcipSettings`/external-identity overrides), and
+explicit `app_deployed = false` (empty services/jobs/backends in `prod`'s initial
+bootstrap) vs `app_deployed = true` (single-container services, per-backend `iap_backends`
+plus explicit `non_iap_invocation_mode`, Google-managed IAP client, CDN-off on IAP
+backends, `deny` default/IAP-off, and Cloud Armor on all three backends). The reusable
+[`infra/modules/security-alerts/`](../../infra/modules/security-alerts/) module adds 11
+split log-matched guard alerts (project IAM, SA IAM, Pub/Sub topic IAM, custom roles, SA
+keys, Cloud DNS, Cloud Build triggers, failed `policy-check`, permanent IAP tampering,
+Cloud SQL backup failures/deletes/PITR disabled, and Cloud SQL restore/clone/export/
+instance creation).
 
 **Step-image bumps**: Dependabot refreshes every Cloud Build step image in
 [`infra/cloudbuild/step-images.compose.yaml`](../../infra/cloudbuild/step-images.compose.yaml),

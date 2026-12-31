@@ -17,15 +17,24 @@ Operators apply four stacks by hand:
   audit logs and alerts. Reapply it to change the [policy checks](bootstrap/policy-check/)
   or [build notification relay](bootstrap/relay/). Merging those files alone won’t
   update a project.
-- [Non-`dev` bootstrap](bootstrap-env/) sets up `pre-prod`, and later `prod`: APIs,
-  state and config buckets, runtime, scheduler and unread-output clean-up service
-  accounts, custom IAM roles (`roadmapsPlatformOutputCleaner`,
-  `roadmapsPlatformJobRunner`, `roadmapsExecutionReader`, and `pre-prod`-only
-  `roadmapsPreProdDatabaseReset`), Data Access audit configurations, the restricted
-  `audit-logs` (two-step 730-day lock with project lien) and `request-logs` (30-day
-  unlocked) buckets, sinks and `_Default` exclusions, the scoped `_Default`
-  `platform-job-stdout` custom log view (with an empty authoritative
-  `roles/logging.viewAccessor` binding), and a repository for images promoted by digest.
+- [Non-`dev` bootstrap](bootstrap-env/) sets up `pre-prod` and `prod`: APIs (including
+  Cloud Build, Pub/Sub, Monitoring, Cloud Scheduler and permanent `iap.googleapis.com`),
+  state and config buckets, all nine project service accounts (including
+  `<env>-policy-checker` and bounded `<env>-infra-apply`), custom IAM roles
+  (`roadmapsPlatformOutputCleaner`, `roadmapsPlatformOutputReader`,
+  `roadmapsPlatformJobRunner`, `roadmapsExecutionReader`,
+  `roadmapsInfraApplyImpersonator`, `pre-prod`-only `roadmapsPreProdDatabaseReset`,
+  `roadmapsInfraApplyCloudSql` and `roadmapsInfraApplySecretManager`, and `prod`-only
+  `roadmapsDnsStateLister`), the `google-client-secret` and `platform-operator-output`
+  secret shells and authoritative IAM bindings, Data Access audit configurations
+  (including permanent `iap.googleapis.com` `DATA_WRITE`), project IAP
+  `allowHttpOptions = false`, the 6-hourly inline `policy-check-schedule` trigger (zero
+  org-policy waivers, GA `roles/iap.viewer`), reusable
+  [security alerts](modules/security-alerts/), the restricted `audit-logs` (two-step
+  730-day lock with project lien) and `request-logs` (30-day unlocked) buckets, sinks and
+  `_Default` exclusions, the scoped `_Default` `platform-job-stdout` custom log view (with
+  an empty authoritative `roles/logging.viewAccessor` binding), and a repository for images
+  promoted by digest.
 - [`pre-prod`](envs/pre-prod/) holds its network, private database, services, migration job,
   secrets, [edge](modules/edge/) (the load balancer, rate limits and cache),
   [platform operator jobs](modules/platform-operator/) (which create tenants and act on

@@ -9,7 +9,7 @@ locals {
   sql_ca_path = "/run/cloud-sql/server-ca.pem"
 
   # The accounts that log in to the database, each the member of one caller role
-  # (ADR-015). infra/bootstrap-env/ creates the first three; database.tf the rest.
+  # (ADR-015). All five live in `infra/bootstrap-env/` (STY-255, STY-312 S3).
   service_accounts = {
     for name in ["editor-runtime", "public-runtime", "migrate", "platform", "purge"] :
     name => "pre-prod-${name}@${var.project_id}.iam.gserviceaccount.com"
@@ -18,5 +18,4 @@ locals {
   # Bootstrap-owned identities with zero database login rights (STY-267 D6, D8).
   scheduler_service_account      = "pre-prod-scheduler@${var.project_id}.iam.gserviceaccount.com"
   output_cleanup_service_account = "pre-prod-output-cleanup@${var.project_id}.iam.gserviceaccount.com"
-  output_cleanup_role            = "projects/${var.project_id}/roles/roadmapsPlatformOutputCleaner"
 }

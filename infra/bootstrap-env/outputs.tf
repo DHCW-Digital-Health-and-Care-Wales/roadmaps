@@ -12,3 +12,13 @@ output "image_repository" {
   description = "Where a promoted image is copied to."
   value       = module.images.url
 }
+
+output "infra_apply_service_account" {
+  description = "Bounded Terraform apply service account email for operator impersonation."
+  value       = google_service_account.this["infra-apply"].email
+}
+
+output "policy_check_trigger_id" {
+  description = "Cloud Build trigger ID of policy-check-schedule."
+  value       = google_cloudbuild_trigger.policy_check_schedule.trigger_id
+}

@@ -24,11 +24,6 @@ override_resource {
   override_during = plan
   values          = { version = "7" }
 }
-override_resource {
-  target          = google_project_iam_custom_role.output_reader
-  override_during = plan
-  values          = { id = "projects/example-project/roles/roadmapsPlatformOutputReader" }
-}
 
 run "each_job_is_one_command_that_nothing_can_be_added_to" {
   command = plan
@@ -101,30 +96,12 @@ run "a_job_reads_two_pinned_files" {
   }
 }
 
-run "the_jobs_write_an_output_that_nobody_may_keep_reading" {
+run "the_jobs_read_platform_config_alone" {
   command = plan
 
   assert {
-    condition = {
-      for b in concat(
-        [google_secret_manager_secret_iam_binding.output_writer],
-        values(google_secret_manager_secret_iam_binding.no_output_readers),
-      ) : b.role => join(" ", b.members)
-      } == {
-      "roles/secretmanager.secretVersionAdder"                      = "serviceAccount:platform@example-project.iam.gserviceaccount.com"
-      "roles/secretmanager.secretAccessor"                          = ""
-      "roles/secretmanager.secretVersionManager"                    = ""
-      "projects/example-project/roles/roadmapsPlatformOutputReader" = ""
-    }
-    error_message = "The platform account adds an output and cannot read one, and no one else has a standing right to (STY-260 D6)."
-  }
-  assert {
-    condition     = !contains(google_project_iam_custom_role.output_reader.permissions, "secretmanager.versions.add")
-    error_message = "Whoever collects an output cannot forge one."
-  }
-  assert {
     condition     = google_secret_manager_secret_iam_binding.config_reader.members == toset(["serviceAccount:platform@example-project.iam.gserviceaccount.com"])
-    error_message = "The platform account alone reads the configuration."
+    error_message = "The platform account alone reads platform-config; platform-operator-output and its bindings live in infra/bootstrap-env/ (STY-312 S3)."
   }
 }
 

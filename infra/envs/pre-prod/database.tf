@@ -84,21 +84,8 @@ resource "google_sql_database" "roadmaps" {
   }
 }
 
-# The platform operator commands' and the retention purges' accounts, declared before the
-# jobs that run as them (platform-operator.tf, scheduled-jobs.tf) so that one operator
-# session grants all five caller roles.
-resource "google_service_account" "operations" {
-  for_each = {
-    platform = "Runs the platform operator commands"
-    purge    = "Runs the retention purges"
-  }
-
-  account_id   = "pre-prod-${each.key}"
-  display_name = each.value
-
-  depends_on = [terraform_data.org_policies_enforced]
-}
-
+# All five database login accounts (`editor-runtime`, `public-runtime`, `migrate`,
+# `platform`, `purge`) are created in `infra/bootstrap-env/` (STY-255, STY-312 S3).
 resource "google_project_iam_member" "database_login" {
   for_each = local.service_accounts
 
@@ -106,7 +93,7 @@ resource "google_project_iam_member" "database_login" {
   role    = "roles/cloudsql.instanceUser"
   member  = "serviceAccount:${each.value}"
 
-  depends_on = [google_service_account.operations, terraform_data.org_policies_enforced]
+  depends_on = [terraform_data.org_policies_enforced]
 }
 
 resource "google_sql_user" "service_account" {
@@ -115,8 +102,6 @@ resource "google_sql_user" "service_account" {
   instance = google_sql_database_instance.roadmaps.name
   type     = "CLOUD_IAM_SERVICE_ACCOUNT"
   name     = trimsuffix(each.value, ".gserviceaccount.com")
-
-  depends_on = [google_service_account.operations]
 }
 
 locals {

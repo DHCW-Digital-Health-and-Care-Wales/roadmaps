@@ -1,7 +1,8 @@
 # STY-312: `pre-prod` guard rails, bounded `terraform apply`, budget alerts and `prod` initial bootstrap
 
-- **Status**: Proposed — split from `STY-265` grilling (2026-12-30, R1–R2, with Opus);
-  ready once prerequisites are delivered
+- **Status**: In progress — S1–S3, S5 runbook and S6 offline code, Terraform and tests
+  delivered on `feat/sty-312-pre-prod-guard-rails-bounded-apply`; S4–S6 live `pre-prod`
+  and `prod` bootstrap/proofs await `STY-261` and an isolated operator session
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -288,3 +289,45 @@ Audited at `8083a6fed`:
   audit-log reconciliation (`STY-313`).
 - Editor outbound egress via Private Google Access (`STY-314`).
 - Strict allow-listing of all non-service-account project IAM bindings (`CHO-115`).
+
+## Delivery
+
+- **Code, Terraform, tests and runbook (`feat/sty-312-pre-prod-guard-rails-bounded-apply`)**:
+  - S1: Refactored `infra/bootstrap/policy-check/policy_check.py` into shared checks plus
+    `dev` and `edge` (`pre-prod`/`prod`) profiles and wired 6-hourly `policy-check-schedule`
+    into `infra/bootstrap-env/` (`cloudbuild`, `pubsub`, `monitoring` and permanent `iap`
+    APIs; zero `waived_org_policies`; GA `roles/iap.viewer` exact 10-permission assertion;
+    `app_deployed = false|true` modes; per-backend `iap_backends` + explicit
+    `non_iap_invocation_mode`; minimal IAP settings refusing `gcipSettings` and
+    external-identity overrides; `deny` backend IAP-off/default; Cloud Armor on all three
+    backends; complete Cloud Build trigger definition diffing including `approvalRequired`;
+    project and per-SA watched IAM including Cloud SQL backup-exfiltration permissions and
+    `<= 2h` declared `getAccessToken` impersonation; Pub/Sub topic publisher checks).
+  - S2: Added reusable `infra/modules/security-alerts/` (11 split log-matched guard alerts
+    with private email notification channels) instantiated in `infra/bootstrap-env/` for
+    both `pre-prod` and `prod`, and moved `iap.googleapis.com` and its `DATA_WRITE` audit
+    config out of `infra/envs/pre-prod/edge.tf` via `removed { destroy = false }`.
+  - S3 & S5 docs: Moved `google-client-secret`, `platform-operator-output`, their
+    authoritative IAM bindings, `roadmapsPlatformOutputReader` and the `platform`/`purge`
+    service accounts into `infra/bootstrap-env/` (using `moved` + `removed { destroy = false }`
+    in `infra/envs/pre-prod/` and `infra/modules/platform-operator/`); declared bounded
+    `pre-prod-infra-apply` (custom Cloud SQL role excluding `restoreBackup`/deletes/
+    exfiltration, conditional custom Secret Manager role scoped to `platform-config` and
+    `cloud-sql-server-ca`, 7 workload `serviceAccountUser` bindings, interim advisory
+    `hasOnly(['roles/cloudsql.instanceUser'])` `projectIamAdmin` + `roleAdmin` until
+    `STY-268`, zero `bootstrap-state` access), `prod-infra-apply` (zero `projectIamAdmin`/
+    `roleAdmin`, `dns/` prefix state + list-only `roadmapsDnsStateLister`), and
+    `roadmapsInfraApplyImpersonator` (`iam.serviceAccounts.getAccessToken` alone); updated
+    `docs/operations/google-cloud-hosting.md` (both `GOOGLE_IMPERSONATE_SERVICE_ACCOUNT`
+    and `CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT`, state/config bucket matrix, state
+    moves including the `hashicorp/google` 8.12.0 `google_logging_project_bucket_config`
+    importer workaround, and S5 budget-alert steps) and `docs/analysis/identity-threat-model.md`
+    (`TM-63`).
+  - S6 offline verification: Direct-data Python unit tests in
+    `infra/tests/test_policy_check.py` and mocked `terraform test` suites in
+    `infra/modules/security-alerts/tests/`, `infra/bootstrap-env/tests/`,
+    `infra/envs/pre-prod/tests/` and `infra/modules/platform-operator/tests/`.
+- **Remaining before closing (`Done`)**: live isolated-host `pre-prod` state moves and
+  applies, `prod` initial `infra/bootstrap-env/` apply and bounded `infra/dns/` +
+  refused-read proof (S4), live budget alerts (S5), and live `policy-check`/alert/inventory
+  proofs (S6), once `STY-261` completes and an isolated `STY-121` D2 operator session runs.

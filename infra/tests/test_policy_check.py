@@ -7,8 +7,10 @@ Google API failures, and the build step's token and fetch of the evaluator (DEF-
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import copy
+import gzip
 import hashlib
 import io
 import json
@@ -19,6 +21,7 @@ import textwrap
 import unittest
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -28,6 +31,7 @@ from support import FakeResponse, make_http_error
 
 import policy_check
 from policy_check import (
+    EXPECTED_IAP_VIEWER_PERMISSIONS,
     FETCH_RETRY_DELAYS,
     WATCHED,
     _list,
@@ -385,6 +389,9 @@ class EvaluateTest(unittest.TestCase):
                     "iam.serviceAccounts.actAs",
                     "iam.serviceAccounts.implicitDelegation",
                     "iam.serviceAccountKeys.create",
+                    "cloudsql.backupRuns.get",
+                    "cloudsql.instances.clone",
+                    "cloudsql.instances.export",
                 }
             ),
         )
@@ -1366,6 +1373,793 @@ class MainTest(unittest.TestCase):
             ):
                 self.assertEqual(policy_check.main(["--expected", str(expected)]), 0)
         fetch.assert_called_once_with("ya29.token")
+
+
+class EdgeProfileTest(unittest.TestCase):
+    """Non-dev (`pre-prod`/`prod`) edge profile checks (STY-312 S1, S6): zero waivers,
+    `app_deployed = false` vs `true`, per-backend IAP and explicit non-IAP invocation mode,
+    GA `roles/iap.viewer` exact permission set, `gcipSettings` refusal, `deny` backend
+    IAP-on refusal, Cloud Armor on all three backends, full trigger definition diffing,
+    watched project/SA IAM + Cloud SQL backup-exfiltration + <=2h bounded impersonation,
+    and Pub/Sub topic publisher checks."""
+
+    NOW = datetime(2026, 12, 31, 12, 0, 0, tzinfo=UTC)
+    APPLY_SA = "pre-prod-infra-apply@p.iam.gserviceaccount.com"
+    CHECKER_SA = "pre-prod-policy-checker@p.iam.gserviceaccount.com"
+    EDITOR_SA = "pre-prod-editor-runtime@p.iam.gserviceaccount.com"
+    PUBLIC_SA = "pre-prod-public-runtime@p.iam.gserviceaccount.com"
+    IMPERSONATOR_ROLE = "projects/p/roles/roadmapsInfraApplyImpersonator"
+    CLOUD_SQL_ROLE = "projects/p/roles/roadmapsInfraApplyCloudSql"
+
+    @classmethod
+    def _encode_expected(cls, payload: dict[str, Any]) -> str:
+        return base64.b64encode(gzip.compress(json.dumps(payload).encode("utf-8"))).decode("ascii")
+
+    @classmethod
+    def edge_expected(
+        cls,
+        *,
+        app_deployed: bool = True,
+        iap_backends: list[str] | None = None,
+        non_iap_invocation_mode: str | None = None,
+        non_iap_invokers: dict[str, list[str]] | None = None,
+        pubsub_topic_publishers: dict[str, list[str]] | None = None,
+    ) -> dict[str, Any]:
+        iap_list = (
+            ["editor", "public-read"]
+            if iap_backends is None and app_deployed
+            else (iap_backends or [])
+        )
+        services = ["roadmaps", "roadmaps-public"] if app_deployed else []
+        jobs = ["api-migrate"] if app_deployed else []
+        backends = ["editor", "public-read", "deny"] if app_deployed else []
+        allowed: dict[str, list[dict[str, str]]] = {
+            "project": [
+                {"role": "roles/run.admin", "member": f"serviceAccount:{cls.APPLY_SA}"},
+                {"role": "roles/iap.viewer", "member": f"serviceAccount:{cls.CHECKER_SA}"},
+                *(
+                    [
+                        {
+                            "role": "roles/cloudsql.instanceUser",
+                            "member": f"serviceAccount:{cls.EDITOR_SA}",
+                        },
+                        {
+                            "role": "roles/cloudsql.instanceUser",
+                            "member": f"serviceAccount:{cls.PUBLIC_SA}",
+                        },
+                    ]
+                    if app_deployed
+                    else []
+                ),
+            ],
+            "iap_web": [],
+            "iap_web_compute": [],
+            f"service_account:{cls.APPLY_SA}": [],
+            f"service_account:{cls.CHECKER_SA}": [],
+            f"service_account:{cls.EDITOR_SA}": [
+                {"role": "roles/iam.serviceAccountUser", "member": f"serviceAccount:{cls.APPLY_SA}"}
+            ],
+            f"service_account:{cls.PUBLIC_SA}": [
+                {"role": "roles/iam.serviceAccountUser", "member": f"serviceAccount:{cls.APPLY_SA}"}
+            ],
+        }
+        if app_deployed:
+            for b in backends:
+                allowed[f"iap_backend:{b}"] = []
+            for s in services:
+                allowed[f"run_service:{s}"] = []
+        return {
+            "profile": "edge",
+            "project": "p",
+            "project_number": PN,
+            "region": "europe-west2",
+            "environment": "pre-prod" if app_deployed else "prod",
+            "app_deployed": app_deployed,
+            "services": services,
+            "jobs": jobs,
+            "backends": backends,
+            "iap_backends": iap_list,
+            "non_iap_invocation_mode": non_iap_invocation_mode,
+            "non_iap_invokers": non_iap_invokers or {},
+            "config_bucket": "p-config",
+            "config_object": "pre-prod.tfvars.json",
+            "waived_org_policies": [],
+            "org_policies": json.loads((support.INFRA / "org-policies.json").read_text())[
+                "pre-prod"
+            ],
+            "pinned_role_permissions": {
+                "roles/iap.viewer": sorted(EXPECTED_IAP_VIEWER_PERMISSIONS),
+            },
+            "service_accounts": [cls.APPLY_SA, cls.CHECKER_SA, cls.EDITOR_SA, cls.PUBLIC_SA],
+            "restricted_members": [
+                f"serviceAccount:{cls.EDITOR_SA}",
+                f"serviceAccount:{cls.PUBLIC_SA}",
+            ],
+            "allowed": allowed,
+            "bounded_impersonation": [
+                {
+                    "resource": f"service_account:{cls.APPLY_SA}",
+                    "role": cls.IMPERSONATOR_ROLE,
+                    "member": OPERATOR,
+                    "max_duration_seconds": 7200,
+                }
+            ],
+            "pubsub_topic_publishers": pubsub_topic_publishers or {},
+            "expected_triggers": {
+                "policy-check-schedule": {
+                    "service_account": f"projects/p/serviceAccounts/{cls.CHECKER_SA}",
+                    "approval_required": False,
+                    "pubsub_topic": "projects/p/topics/policy-check-schedule",
+                    "filter": None,
+                    "substitutions": {"_INFRA_BUILD_ID": "", "_COMMIT_SHA": ""},
+                    "self_expected_arg_index": 5,
+                    "build": {
+                        "timeout": "900s",
+                        "tags": ["policy-check", "scheduled"],
+                        "options": {
+                            "logging": "CLOUD_LOGGING_ONLY",
+                            "substitutionOption": "ALLOW_LOOSE",
+                        },
+                        "steps": [
+                            {
+                                "id": "policy-check",
+                                "name": "gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1-slim",
+                                "entrypoint": "bash",
+                                "env": [
+                                    "INFRA_BUILD_ID=$_INFRA_BUILD_ID",
+                                    "CHECKED_COMMIT=$_COMMIT_SHA",
+                                ],
+                                "args": ["-c", "script", "policy-check", "https://u", "sha"],
+                            }
+                        ],
+                    },
+                }
+            },
+        }
+
+    @classmethod
+    def edge_trigger(cls, expected: dict[str, Any], **overrides: Any) -> dict[str, Any]:
+        spec = expected["expected_triggers"]["policy-check-schedule"]
+        step = copy.deepcopy(spec["build"]["steps"][0])
+        step["args"].append(cls._encode_expected(expected))
+        trigger: dict[str, Any] = {
+            "name": "policy-check-schedule",
+            "location": "europe-west2",
+            "serviceAccount": spec["service_account"],
+            "approvalConfig": {"approvalRequired": spec["approval_required"]},
+            "pubsubConfig": {"topic": spec["pubsub_topic"]},
+            "substitutions": dict(spec["substitutions"]),
+            "build": {
+                "timeout": spec["build"]["timeout"],
+                "tags": list(spec["build"]["tags"]),
+                "options": dict(spec["build"]["options"]),
+                "steps": [step],
+            },
+        }
+        trigger.update(overrides)
+        return trigger
+
+    @classmethod
+    def edge_service_config(cls, *, invoker_iam_disabled: bool = False) -> dict[str, Any]:
+        return {
+            "ingress": "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER",
+            "defaultUriDisabled": True,
+            "invokerIamDisabled": invoker_iam_disabled,
+            "template": {
+                "containers": [
+                    {
+                        "name": "app",
+                        "env": [{"name": "ROADMAPS_ALLOWED_HOSTS", "value": "editor.example"}],
+                    }
+                ]
+            },
+        }
+
+    @classmethod
+    def edge_observed(cls, expected: dict[str, Any]) -> dict[str, Any]:
+        app_deployed = expected["app_deployed"]
+        iap_backends = set(expected["iap_backends"])
+        mode = expected.get("non_iap_invocation_mode")
+        non_iap_invokers = expected.get("non_iap_invokers", {})
+
+        policies: dict[str, Any] = {
+            "project": {
+                "bindings": [
+                    binding("roles/run.admin", f"serviceAccount:{cls.APPLY_SA}"),
+                    binding("roles/iap.viewer", f"serviceAccount:{cls.CHECKER_SA}"),
+                    *(
+                        [
+                            binding(
+                                "roles/cloudsql.instanceUser",
+                                f"serviceAccount:{cls.EDITOR_SA}",
+                                f"serviceAccount:{cls.PUBLIC_SA}",
+                            )
+                        ]
+                        if app_deployed
+                        else []
+                    ),
+                ]
+            },
+            "iap_web": {"bindings": []},
+            "iap_web_compute": {"bindings": []},
+            f"service_account:{cls.APPLY_SA}": {"bindings": []},
+            f"service_account:{cls.CHECKER_SA}": {"bindings": []},
+            f"service_account:{cls.EDITOR_SA}": {
+                "bindings": [
+                    binding("roles/iam.serviceAccountUser", f"serviceAccount:{cls.APPLY_SA}")
+                ]
+            },
+            f"service_account:{cls.PUBLIC_SA}": {
+                "bindings": [
+                    binding("roles/iam.serviceAccountUser", f"serviceAccount:{cls.APPLY_SA}")
+                ]
+            },
+        }
+        for topic, publishers in expected.get("pubsub_topic_publishers", {}).items():
+            policies[f"pubsub_topic:{topic}"] = {
+                "bindings": [binding("roles/pubsub.publisher", *publishers)] if publishers else []
+            }
+
+        iap_settings: dict[str, Any] = {
+            "project": {"accessSettings": {"corsSettings": {"allowHttpOptions": False}}},
+            "iap_web": {},
+            "iap_web_compute": {},
+        }
+        service_configs: dict[str, Any] = {}
+        backends: list[dict[str, Any]] = []
+        if app_deployed:
+            for backend, service in (("editor", "roadmaps"), ("public-read", "roadmaps-public")):
+                in_iap = backend in iap_backends
+                policies[f"iap_backend:{backend}"] = {
+                    "bindings": [
+                        binding("roles/iap.httpsResourceAccessor", "domain:wales.nhs.uk", DEVELOPER)
+                    ]
+                    if in_iap
+                    else []
+                }
+                if in_iap:
+                    policies[f"run_service:{service}"] = {
+                        "bindings": [binding("roles/run.invoker", IAP_AGENT)]
+                    }
+                    service_configs[service] = cls.edge_service_config(invoker_iam_disabled=False)
+                elif mode == "invoker_iam_disabled":
+                    policies[f"run_service:{service}"] = {"bindings": []}
+                    service_configs[service] = cls.edge_service_config(invoker_iam_disabled=True)
+                else:
+                    policies[f"run_service:{service}"] = {
+                        "bindings": [
+                            binding("roles/run.invoker", *non_iap_invokers.get(service, []))
+                        ]
+                    }
+                    service_configs[service] = cls.edge_service_config(invoker_iam_disabled=False)
+                iap_settings[f"iap_backend:{backend}"] = {}
+                backends.append(
+                    {
+                        "name": backend,
+                        "scope": "global",
+                        "securityPolicy": f"https://www.googleapis.com/compute/v1/projects/p/global/securityPolicies/{backend}",
+                        "enableCDN": (backend == "public-read" and not in_iap),
+                        "iap": {"enabled": in_iap},
+                    }
+                )
+            policies["iap_backend:deny"] = {"bindings": []}
+            iap_settings["iap_backend:deny"] = {}
+            backends.append(
+                {
+                    "name": "deny",
+                    "scope": "global",
+                    "securityPolicy": "https://www.googleapis.com/compute/v1/projects/p/global/securityPolicies/deny",
+                    "enableCDN": False,
+                    "iap": {"enabled": False},
+                }
+            )
+
+        role_permissions: dict[str, list[str] | None] = {
+            **ROLE_PERMISSIONS,
+            "roles/iap.viewer": sorted(EXPECTED_IAP_VIEWER_PERMISSIONS),
+            "roles/cloudsql.instanceUser": ["cloudsql.instances.login"],
+            "roles/pubsub.publisher": ["pubsub.topics.publish"],
+            cls.IMPERSONATOR_ROLE: ["iam.serviceAccounts.getAccessToken"],
+        }
+        return {
+            "org_policies": {
+                "iam.managed.disableServiceAccountKeyCreation": org_rule(enforce=True),
+                "gcp.resourceLocations": org_rule(
+                    values={"allowedValues": ["in:europe-west2-locations"]}
+                ),
+                "run.allowedIngress": org_rule(
+                    values={"allowedValues": ["internal-and-cloud-load-balancing"]}
+                ),
+            },
+            "policies": policies,
+            "role_permissions": role_permissions,
+            "service_configs": service_configs,
+            "iap_settings": iap_settings,
+            "iap_members": ["domain:wales.nhs.uk", DEVELOPER] if iap_backends else [],
+            "waived_org_policies": [],
+            "triggers": [cls.edge_trigger(expected)],
+            "services": [{"name": s, "location": "europe-west2"} for s in expected["services"]],
+            "jobs": [{"name": j, "location": "europe-west2"} for j in expected["jobs"]],
+            "backends": backends,
+            "url_map": {
+                "defaultService": "https://www.googleapis.com/compute/v1/projects/p/global/backendServices/deny"
+            }
+            if app_deployed
+            else None,
+            "service_account_keys": {sa: [] for sa in expected["service_accounts"]},
+        }
+
+    def test_app_deployed_false_passes_and_refuses_unexpected_resources(self) -> None:
+        expected = self.edge_expected(app_deployed=False)
+        state = self.edge_observed(expected)
+        self.assertEqual(evaluate(state, expected, now=self.NOW), [])
+
+        for case, mutate, snippet in (
+            (
+                "unexpected Cloud Run service",
+                lambda s: s["services"].append({"name": "rogue", "location": "europe-west2"}),
+                "Cloud Run service rogue",
+            ),
+            (
+                "unexpected Cloud Run job",
+                lambda s: s["jobs"].append({"name": "rogue-job", "location": "europe-west2"}),
+                "Cloud Run job rogue-job",
+            ),
+            (
+                "unexpected backend service",
+                lambda s: s["backends"].append({"name": "editor", "scope": "global"}),
+                "Compute backend service editor",
+            ),
+            (
+                "unexpected Cloud Build trigger",
+                lambda s: s["triggers"].append({"name": "rogue", "location": "europe-west2"}),
+                "trigger rogue in europe-west2",
+            ),
+        ):
+            with self.subTest(case=case):
+                bad = self.edge_observed(expected)
+                mutate(bad)
+                violations = evaluate(bad, expected, now=self.NOW)
+                self.assertEqual(len(violations), 1, violations)
+                self.assertIn(snippet, violations[0])
+
+    def test_zero_waived_org_policies_and_ingress_constraint_enforced(self) -> None:
+        expected = self.edge_expected(app_deployed=False)
+        waived = copy.deepcopy(expected)
+        waived["waived_org_policies"] = ["gcp.resourceLocations"]
+        self.assertEqual(
+            evaluate(self.edge_observed(expected), waived, now=self.NOW),
+            ["non-dev environments waive zero organisation policies"],
+        )
+
+        bad_ingress = self.edge_observed(expected)
+        bad_ingress["org_policies"]["run.allowedIngress"] = org_rule(
+            values={"allowedValues": ["all"]}
+        )
+        violations = evaluate(bad_ingress, expected, now=self.NOW)
+        self.assertEqual(len(violations), 1, violations)
+        self.assertIn("run.allowedIngress", violations[0])
+
+    def test_roles_iap_viewer_exact_permission_set_is_asserted(self) -> None:
+        expected = self.edge_expected(app_deployed=False)
+        for case, perms, snippet in (
+            (
+                "added permission",
+                [*EXPECTED_IAP_VIEWER_PERMISSIONS, "iap.projects.updateSettings"],
+                "added=iap.projects.updateSettings",
+            ),
+            (
+                "removed permission",
+                sorted(EXPECTED_IAP_VIEWER_PERMISSIONS - {"iap.projects.getSettings"}),
+                "removed=iap.projects.getSettings",
+            ),
+            (
+                "unreadable role",
+                None,
+                "cannot read the permissions of pinned role roles/iap.viewer",
+            ),
+        ):
+            with self.subTest(case=case):
+                state = self.edge_observed(expected)
+                state["role_permissions"]["roles/iap.viewer"] = perms
+                violations = evaluate(state, expected, now=self.NOW)
+                self.assertTrue(any(snippet in v for v in violations), violations)
+                if perms is not None:
+                    self.assertEqual(len(violations), 1, violations)
+
+    def test_per_backend_iap_modes_and_refusals(self) -> None:
+        # Both backends behind IAP, staged single-backend IAP, Path A (invoker_iam_disabled),
+        # and Path B (iam_invokers) all pass cleanly.
+        for case, kwargs in (
+            ("both IAP", {"iap_backends": ["editor", "public-read"]}),
+            (
+                "staged editor-only IAP",
+                {"iap_backends": ["editor"], "non_iap_invocation_mode": "invoker_iam_disabled"},
+            ),
+            (
+                "Path A invoker_iam_disabled",
+                {"iap_backends": [], "non_iap_invocation_mode": "invoker_iam_disabled"},
+            ),
+            (
+                "Path B iam_invokers",
+                {
+                    "iap_backends": [],
+                    "non_iap_invocation_mode": "iam_invokers",
+                    "non_iap_invokers": {
+                        "roadmaps": ["serviceAccount:lb-invoker@p.iam.gserviceaccount.com"],
+                        "roadmaps-public": ["serviceAccount:lb-invoker@p.iam.gserviceaccount.com"],
+                    },
+                },
+            ),
+        ):
+            with self.subTest(passes=case):
+                exp = self.edge_expected(app_deployed=True, **kwargs)
+                self.assertEqual(evaluate(self.edge_observed(exp), exp, now=self.NOW), [])
+
+        # Refusals on IAP backends, deny backend, Cloud Armor, URL map and Cloud Run service.
+        base_exp = self.edge_expected(app_deployed=True, iap_backends=["editor", "public-read"])
+
+        def mutated(fn: Any) -> dict[str, Any]:
+            st = self.edge_observed(base_exp)
+            fn(st)
+            return st
+
+        cases = {
+            "deny backend has IAP on": (
+                mutated(lambda s: s["backends"][2]["iap"].update(enabled=True)),
+                "the deny backend has IAP enabled",
+            ),
+            "URL map default is not deny": (
+                mutated(
+                    lambda s: s["url_map"].update(
+                        defaultService="https://www.googleapis.com/compute/v1/projects/p/global/backendServices/editor"
+                    )
+                ),
+                "the URL map edge does not route defaultService to deny",
+            ),
+            "missing Cloud Armor on deny": (
+                mutated(lambda s: s["backends"][2].update(securityPolicy="")),
+                "the backend deny does not attach Cloud Armor policy deny",
+            ),
+            "custom oauth2ClientId on IAP backend": (
+                mutated(lambda s: s["backends"][0]["iap"].update(oauth2ClientId="custom-client")),
+                "custom oauth2ClientId",
+            ),
+            "Cloud CDN enabled on IAP backend": (
+                mutated(lambda s: s["backends"][1].update(enableCDN=True)),
+                "Cloud CDN enabled while IAP is on",
+            ),
+            "gcipSettings set on backend IAP settings": (
+                mutated(
+                    lambda s: s["iap_settings"]["iap_backend:editor"].update(
+                        accessSettings={"gcipSettings": {"tenantIds": ["t1"]}}
+                    )
+                ),
+                "IAP's settings at iap_backend:editor set gcipSettings",
+            ),
+            "sidecar container on pre-prod service": (
+                mutated(
+                    lambda s: s["service_configs"]["roadmaps"]["template"]["containers"].append(
+                        {"name": "sidecar", "env": []}
+                    )
+                ),
+                "runs 2 containers, expected 1",
+            ),
+            "ROADMAPS_ENV=dev on pre-prod service": (
+                mutated(
+                    lambda s: s["service_configs"]["roadmaps"]["template"]["containers"][0][
+                        "env"
+                    ].append({"name": "ROADMAPS_ENV", "value": "dev"})
+                ),
+                "sets ROADMAPS_ENV to an unexpected value",
+            ),
+            "ROADMAPS_LOCAL_MOCK_OIDC_URL on pre-prod service": (
+                mutated(
+                    lambda s: s["service_configs"]["roadmaps"]["template"]["containers"][0][
+                        "env"
+                    ].append({"name": "ROADMAPS_LOCAL_MOCK_OIDC_URL", "value": "http://127.0.0.1"})
+                ),
+                "sets ROADMAPS_LOCAL_MOCK_OIDC_URL",
+            ),
+            "wrong ingress on pre-prod service": (
+                mutated(
+                    lambda s: s["service_configs"]["roadmaps"].update(ingress="INGRESS_TRAFFIC_ALL")
+                ),
+                "ingress is not INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER",
+            ),
+            "default_uri_disabled false on pre-prod service": (
+                mutated(
+                    lambda s: s["service_configs"]["roadmaps"].update(defaultUriDisabled=False)
+                ),
+                "does not disable default_uri_disabled",
+            ),
+            "unexpected accessor at iap_web_compute": (
+                mutated(
+                    lambda s: s["policies"]["iap_web_compute"]["bindings"].append(
+                        binding("roles/iap.httpsResourceAccessor", "user:outsider@wales.nhs.uk")
+                    )
+                ),
+                "iap_web_compute grants roles/iap.httpsResourceAccessor",
+            ),
+        }
+        for case, (st, snippet) in cases.items():
+            with self.subTest(refuses=case):
+                violations = evaluate(st, base_exp, now=self.NOW)
+                self.assertEqual(len(violations), 1, violations)
+                self.assertIn(snippet, violations[0])
+
+        # Missing non_iap_invocation_mode fails closed (never assumes invoker_iam_disabled = true).
+        no_mode_exp = self.edge_expected(
+            app_deployed=True, iap_backends=[], non_iap_invocation_mode=None
+        )
+        violations = evaluate(self.edge_observed(no_mode_exp), no_mode_exp, now=self.NOW)
+        self.assertTrue(
+            any("missing or unknown non_iap_invocation_mode" in v for v in violations), violations
+        )
+
+    def test_watched_iam_cloudsql_exfiltration_and_bounded_impersonation(self) -> None:
+        expected = self.edge_expected(app_deployed=False)
+
+        # Valid <= 2h conditional impersonation binding passes.
+        valid_impersonation = self.edge_observed(expected)
+        valid_impersonation["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
+            {
+                "role": self.IMPERSONATOR_ROLE,
+                "members": [OPERATOR],
+                "condition": {
+                    "title": "apply-session",
+                    "expression": 'request.time < timestamp("2026-12-31T14:00:00Z")',
+                },
+            }
+        )
+        self.assertEqual(evaluate(valid_impersonation, expected, now=self.NOW), [])
+
+        # Refusals: permanent, >2h (7201s), expired, weakened condition (|| true), wrong
+        # member, role widened beyond getAccessToken, getOpenIdToken, Cloud SQL exfiltration.
+        refusal_cases: dict[str, tuple[Any, str]] = {
+            "permanent impersonation": (
+                lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
+                    binding(self.IMPERSONATOR_ROLE, OPERATOR)
+                ),
+                "without a valid strict request.time < timestamp(...) expiry condition",
+            ),
+            "expiry exceeding 7200s": (
+                lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
+                    {
+                        "role": self.IMPERSONATOR_ROLE,
+                        "members": [OPERATOR],
+                        "condition": {
+                            "title": "too-long",
+                            "expression": 'request.time < timestamp("2026-12-31T14:00:01Z")',
+                        },
+                    }
+                ),
+                "expiry exceeding 7200s",
+            ),
+            "expired impersonation": (
+                lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
+                    {
+                        "role": self.IMPERSONATOR_ROLE,
+                        "members": [OPERATOR],
+                        "condition": {
+                            "title": "expired",
+                            "expression": 'request.time < timestamp("2026-12-31T11:59:59Z")',
+                        },
+                    }
+                ),
+                "expired temporary impersonation binding",
+            ),
+            "weakened condition with || true": (
+                lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
+                    {
+                        "role": self.IMPERSONATOR_ROLE,
+                        "members": [OPERATOR],
+                        "condition": {
+                            "title": "bypass",
+                            "expression": 'request.time < timestamp("2026-12-31T13:00:00Z") || true',
+                        },
+                    }
+                ),
+                "without a valid strict",
+            ),
+            "undeclared member impersonating": (
+                lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
+                    {
+                        "role": self.IMPERSONATOR_ROLE,
+                        "members": ["user:outsider@wales.nhs.uk"],
+                        "condition": {
+                            "title": "rogue",
+                            "expression": 'request.time < timestamp("2026-12-31T13:00:00Z")',
+                        },
+                    }
+                ),
+                "which bootstrap does not declare",
+            ),
+            "impersonation role widened with signJwt": (
+                lambda s: (
+                    s["role_permissions"].update(
+                        {
+                            self.IMPERSONATOR_ROLE: [
+                                "iam.serviceAccounts.getAccessToken",
+                                "iam.serviceAccounts.signJwt",
+                            ]
+                        }
+                    ),
+                    s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
+                        {
+                            "role": self.IMPERSONATOR_ROLE,
+                            "members": [OPERATOR],
+                            "condition": {
+                                "title": "widened",
+                                "expression": 'request.time < timestamp("2026-12-31T13:00:00Z")',
+                            },
+                        }
+                    ),
+                ),
+                "does not hold iam.serviceAccounts.getAccessToken alone",
+            ),
+            "getOpenIdToken on service account": (
+                lambda s: (
+                    s["role_permissions"].update(
+                        {"projects/p/roles/oid": ["iam.serviceAccounts.getOpenIdToken"]}
+                    ),
+                    s["policies"][f"service_account:{self.EDITOR_SA}"]["bindings"].append(
+                        binding("projects/p/roles/oid", "user:outsider@wales.nhs.uk")
+                    ),
+                ),
+                "projects/p/roles/oid",
+            ),
+            "Cloud SQL backup-exfiltration permission": (
+                lambda s: (
+                    s["role_permissions"].update(
+                        {"projects/p/roles/sqlExfil": ["cloudsql.instances.export"]}
+                    ),
+                    s["policies"]["project"]["bindings"].append(
+                        binding("projects/p/roles/sqlExfil", "user:outsider@wales.nhs.uk")
+                    ),
+                ),
+                "projects/p/roles/sqlExfil",
+            ),
+        }
+        for case, (mutate, snippet) in refusal_cases.items():
+            with self.subTest(case=case):
+                state = self.edge_observed(expected)
+                mutate(state)
+                violations = evaluate(state, expected, now=self.NOW)
+                self.assertEqual(len(violations), 1, violations)
+                self.assertIn(snippet, violations[0])
+
+    def test_full_trigger_definition_diffing_and_pubsub_publishers(self) -> None:
+        expected = self.edge_expected(
+            app_deployed=False,
+            pubsub_topic_publishers={
+                "promote-check-start": [OPERATOR],
+                "promote-deploy-wake": [f"serviceAccount:{self.CHECKER_SA}"],
+            },
+        )
+        # Add an approval-required promotion trigger to prove approvalRequired diffing.
+        expected["expected_triggers"]["promote-deploy"] = {
+            "service_account": f"projects/p/serviceAccounts/{self.APPLY_SA}",
+            "approval_required": True,
+            "pubsub_topic": "projects/p/topics/promote-deploy-wake",
+            "filter": None,
+            "substitutions": {},
+            "build": {
+                "timeout": "600s",
+                "tags": ["promote-deploy"],
+                "options": {"logging": "CLOUD_LOGGING_ONLY"},
+                "steps": [
+                    {
+                        "id": "deploy",
+                        "name": "gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1-slim",
+                        "entrypoint": "bash",
+                        "env": [],
+                        "args": ["-c", "echo deploy"],
+                    }
+                ],
+            },
+        }
+        promote_trigger = {
+            "name": "promote-deploy",
+            "location": "europe-west2",
+            "serviceAccount": f"projects/p/serviceAccounts/{self.APPLY_SA}",
+            "approvalConfig": {"approvalRequired": True},
+            "pubsubConfig": {"topic": "projects/p/topics/promote-deploy-wake"},
+            "substitutions": {},
+            "build": copy.deepcopy(expected["expected_triggers"]["promote-deploy"]["build"]),
+        }
+        clean = self.edge_observed(expected)
+        clean["triggers"].append(copy.deepcopy(promote_trigger))
+        self.assertEqual(evaluate(clean, expected, now=self.NOW), [])
+
+        # Tampering with approvalRequired, embedded expected payload, or Pub/Sub publishers fails.
+        for case, mutate, snippet in (
+            (
+                "approvalRequired disabled on promote-deploy",
+                lambda s: s["triggers"][1]["approvalConfig"].update(approvalRequired=False),
+                "trigger promote-deploy approvalRequired is False, expected True",
+            ),
+            (
+                "tampered embedded expected payload",
+                lambda s: s["triggers"][0]["build"]["steps"][0]["args"].__setitem__(
+                    5, self._encode_expected({"tampered": True})
+                ),
+                "embedded expected payload does not match bootstrap",
+            ),
+            (
+                "trigger switched to repo filename",
+                lambda s: s["triggers"][1].update(filename="evil.yaml"),
+                "sets unexpected field filename",
+            ),
+            (
+                "extra publisher on promote-check-start",
+                lambda s: s["policies"]["pubsub_topic:promote-check-start"]["bindings"][0][
+                    "members"
+                ].append("user:outsider@wales.nhs.uk"),
+                "unexpected member user:outsider@wales.nhs.uk",
+            ),
+            (
+                "missing publisher on promote-deploy-wake",
+                lambda s: s["policies"]["pubsub_topic:promote-deploy-wake"]["bindings"].clear(),
+                "missing declared roles/pubsub.publisher",
+            ),
+        ):
+            with self.subTest(case=case):
+                bad = copy.deepcopy(clean)
+                mutate(bad)
+                violations = evaluate(bad, expected, now=self.NOW)
+                self.assertEqual(len(violations), 1, violations)
+                self.assertIn(snippet, violations[0])
+
+    def test_edge_gather_reads_jobs_backends_url_map_pubsub_and_iap_viewer(self) -> None:
+        expected = self.edge_expected(
+            app_deployed=True,
+            iap_backends=["editor", "public-read"],
+            pubsub_topic_publishers={"promote-check-start": [OPERATOR]},
+        )
+        fetch = StubFetch(
+            {
+                "/serviceAccounts?pageSize=100": {
+                    "accounts": [{"email": sa} for sa in expected["service_accounts"]]
+                },
+                "/keys?keyTypes=USER_MANAGED": {"keys": []},
+                "/locations?pageSize=": {"locations": [{"locationId": "europe-west2"}]},
+                "/triggers?pageSize=": {"triggers": []},
+                "/namespaces/p/services?limit=500": {
+                    "items": [
+                        knative("roadmaps", "europe-west2"),
+                        knative("roadmaps-public", "europe-west2"),
+                    ]
+                },
+                "/locations/-/jobs?pageSize=200": {
+                    "jobs": [{"name": "projects/p/locations/europe-west2/jobs/api-migrate"}]
+                },
+                "/aggregated/backendServices": {
+                    "items": {
+                        "global": {"backendServices": [{"name": "editor"}]},
+                        "regions/europe-west2": {"warning": {"code": "NO_RESULTS_ON_PAGE"}},
+                    }
+                },
+                "pre-prod.tfvars.json": {
+                    "temporary_iap_members": ["domain:wales.nhs.uk", DEVELOPER]
+                },
+                "/v1/roles/iap.viewer": {
+                    "includedPermissions": sorted(EXPECTED_IAP_VIEWER_PERMISSIONS)
+                },
+            },
+            echo=True,
+        )
+        gathered = gather(fetch, expected)
+        self.assertEqual(gathered["jobs"], [{"location": "europe-west2", "name": "api-migrate"}])
+        self.assertEqual(gathered["backends"], [{"name": "editor", "scope": "global"}])
+        self.assertEqual(gathered["iap_members"], ["domain:wales.nhs.uk", DEVELOPER])
+        self.assertTrue(gathered["url_map"]["url"].endswith("/global/urlMaps/edge"))
+        self.assertIn("pubsub_topic:promote-check-start", gathered["policies"])
+        self.assertIn("iap_backend:deny", gathered["iap_settings"])
+        self.assertEqual(
+            gathered["role_permissions"]["roles/iap.viewer"],
+            sorted(EXPECTED_IAP_VIEWER_PERMISSIONS),
+        )
 
 
 if __name__ == "__main__":

@@ -94,7 +94,7 @@ Two chores that touch none of the same files. One delivery worker is on each, st
 
 | Item | Worker | Where |
 | --- | --- | --- |
-| CHO-916 | \`task-1\`, Gemini Neon | branch \`${SITE}\`, in a worktree of its own |
+| CHO-916 | \`task-1\`, Gemini Neon. The owner asked for Neon on this one | branch \`${SITE}\`, in a worktree of its own |
 | CHO-917 | \`task-2\`, Astra through Codex. The owner asked for Astra at high effort on any provider | branch \`${CHECKS}\`, in this checkout |
 
 Their handoffs are \`.artifacts/cho-916.md\` and \`${HANDOFF}\`, both in this checkout.

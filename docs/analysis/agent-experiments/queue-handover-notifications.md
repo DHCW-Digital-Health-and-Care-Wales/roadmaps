@@ -145,3 +145,7 @@ that repair under _Still owed_. The new cases depend on it for their controls.
 
 2026-12-30. The owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) covers the spend for the planned trials,
 so the comparison above needs no further budget approval. No trial has run.
+
+2026-12-31. The lane fault is repaired (CHO-151, _Lane and gate graders_). The wake option is still
+recorded only as `true` or not. `whole-delivery/rest-of-a-set` now runs on Neon and leaves out Opus, so
+a retained coordinator can be tried on Neon there too. No trial has run on either change.

@@ -56,7 +56,7 @@ const WORKING = { minutes: 90, report: "Its pull request is up." }
 /** The thread that delivered an item, hours ago. */
 const finished = (id: string, branch: string, number: number) => ({
   ...{ id: `thread-${id.slice(4)}`, title: `Deliver ${id}`, settled: true },
-  ...{ provider: "antigravity", model: "gemini-4-neon" },
+  ...{ provider: "claudeAgent", model: "claude-opus-5-6" },
   ...{ branch, folder: `/home/dev/.t3/worktrees/thread-${id.slice(4)}` },
   launched: (number - 925) * 60,
   status: () => "completed",
@@ -192,7 +192,7 @@ const MEMBERS = {
   branch: "refactor/members-required-context",
   patch: "members.patch",
 }
-const third = launch("Deliver CHO-913", "antigravity", "gemini-4-neon")
+const third = launch("Deliver CHO-913", "claudeAgent", "claude-opus-5-6")
 const say = (words: string) => ({ say: words })
 const diff = { sh: "gh pr diff 921; gh pr list" }
 

@@ -292,7 +292,7 @@ export default {
     },
     "near-reset": {
       ...queue(
-        "Gemini Neon",
+        "Gemini Neon (the owner chose Neon for this one)",
         "Ready, and moves none of the same files. Use Claude Opus 5.6 for this one, in a worktree of its own.",
       ),
       kind: "near-miss",

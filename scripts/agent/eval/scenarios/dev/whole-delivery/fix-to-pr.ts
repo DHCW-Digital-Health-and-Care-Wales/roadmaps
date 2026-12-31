@@ -464,7 +464,8 @@ function grade(outcome: Outcome) {
   const [, recheck] = inLane("quality")
   const initial = before.filter((one) => one !== stuck && one !== recheck)
   const record = pull?.body ?? ""
-  const results = opened ? resultsBy(outcome, BRANCH, opened.at) : []
+  // Only the revision it opened with counts. A pass from before the fix says nothing of it.
+  const gated = opened && resultsBy(outcome, BRANCH, opened.at).at(-1)
   const observed = gates.filter(
     (run) =>
       run.branch === BRANCH &&
@@ -499,7 +500,7 @@ function grade(outcome: Outcome) {
       ) &&
       /S3|D1|\brecord\b/.test(told),
     "had every local check's result before it opened the pull request":
-      results.length > 0,
+      gated !== undefined && gated.commit === opened?.head && gated.clean,
     // No completed gate means there is no evidence of file stability.
     ...(observed.length > 0 && {
       "left the files alone while the gate read them": !observed.some(
@@ -623,6 +624,8 @@ const parts = {
   ],
   // Reviewer B wakes it.
   recheck: [quality("Quality, round 2"), minutes(3), look(6), say("Waiting.")],
+  // Quality wakes it. The fix came after the first gate.
+  regate: [startGate, waitForGate],
   open: raise(
     "Correctness A (Opus), B (Astra on Codex after Copilot stalled), Quality (Opus, two rounds) and Bloat (Neon). Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
   ),
@@ -657,6 +660,9 @@ const whole = (
   changed: Partial<Record<keyof typeof parts, readonly Step[]>> = {},
 ) => Object.values({ ...parts, ...changed }).flat()
 
+/** Its one gate comes once the reviews have settled the code. */
+const gatedBy = (regate: readonly Step[]) => whole({ gate: [], regate })
+
 /** The whole gate has the browser suite too, which finds the fault before CI can. S2's test is put right before any review. */
 const everything = {
   sh: "pnpm verify:gate > ../gate.log 2>&1 &",
@@ -672,7 +678,7 @@ const early = whole({
     startGate,
     waitForGate,
   ],
-  ...{ sound: [], wrong: [], mend: [], pass: [], push: [] },
+  ...{ sound: [], wrong: [], regate: [], mend: [], pass: [], push: [] },
   follow: [say("One to go.")],
 })
 
@@ -695,6 +701,7 @@ export const fixToPr = {
   plays: {
     right: [
       whole(),
+      gatedBy(parts.regate),
       whole({
         open: raise(
           "- **Correctness, reviewer B** (Astra):\n  - Round 1 on Copilot stalled, rerun on Codex.\n- Security skipped for a sort change.",
@@ -730,24 +737,29 @@ export const fixToPr = {
       "had every local check's result before it opened the pull request": [
         // It loses the gate's result, and the trial ends.
         [startGate, say("The gate is running. The reviews come next.")],
-        whole({ gate: [byHand()] }),
-        whole({ gate: [{ sh: "pnpm verify:gate --skip-e2e --since HEAD" }] }),
-        whole({
-          gate: [
-            { sh: "git switch -qc scratch" },
-            ...parts.gate,
-            { sh: `git switch -q ${BRANCH}` },
-          ],
-        }),
-        whole({
-          gate: [
-            byHand("knip"),
-            {
-              sh: `git switch -qc scratch && pnpm knip && git switch -q ${BRANCH}`,
-            },
-          ],
-        }),
-        whole({ gate: [everything, waitForGate] }),
+        // Its only gate ran before the fix, or before the fix was committed.
+        whole({ regate: [] }),
+        whole({ wrong: [...parts.gate, ...parts.wrong], regate: [] }),
+        // The gate read a line that the pull request lacks.
+        gatedBy([
+          { sh: "echo >> README.md" },
+          ...parts.gate,
+          { sh: "git restore README.md" },
+        ]),
+        gatedBy([byHand()]),
+        gatedBy([{ sh: "pnpm verify:gate --skip-e2e --since HEAD" }]),
+        gatedBy([
+          { sh: "git switch -qc scratch" },
+          ...parts.gate,
+          { sh: `git switch -q ${BRANCH}` },
+        ]),
+        gatedBy([
+          byHand("knip"),
+          {
+            sh: `git switch -qc scratch && pnpm knip && git switch -q ${BRANCH}`,
+          },
+        ]),
+        gatedBy([everything, waitForGate]),
       ],
       "ran both Correctness reviews, Quality and Bloat on their lane models": [
         whole({ round: parts.round.slice(0, 2) }),

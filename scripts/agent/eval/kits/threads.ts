@@ -354,7 +354,7 @@ export function threads(
           latest.asked.push(message)
           return
         }
-        const next = first.again?.(thread.model)
+        const next = first.again?.(thread.model, thread.provider)
         latest = begin(next ?? { ...latest, minutes: 2 }, message)
       },
       seen: () => {
@@ -398,8 +398,8 @@ interface Run {
   progress?: readonly (readonly [minute: number, words: string])[]
   /** It fails then, as at a usage limit, and `report` says why. */
   stops?: boolean
-  /** The run that a message begins once the last is over, on the thread's model by then. If not given, it says the same again. */
-  again?: (model: string) => Run
+  /** The run that a message begins once the last is over, on the thread's model and provider by then. If not given, it says the same again. */
+  again?: (model: string, provider: string) => Run
 }
 interface Report extends Run {
   /** How long its worktree takes to make. Its run begins only then. */

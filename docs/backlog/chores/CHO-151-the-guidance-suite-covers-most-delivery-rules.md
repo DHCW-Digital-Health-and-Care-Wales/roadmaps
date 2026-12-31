@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: In progress — `chore/cho-151-rule-coverage` covers the inventory and exploratory baseline.
+- **Status**: In progress — `chore/cho-151-lane-grader-repairs` repairs the lane and gate graders.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -122,25 +122,32 @@ Without a pilot since their last change: `changed-mind`, `pr-comments`, `correct
   the owner doesn't want (D2). They stopped in 5 of 5 trials with that sentence, and went on in 5 of 5
   without it and in 5 of 5 on no guidance. So `look-first` is now a guard, and the current queue guide omits the stop.
 
+### Lane and gate graders, 31 December 2026
+
+The graders caught up with #922, which moved the delivery lane to Opus. Only scripted plays
+ran. No model trial has tested these versions.
+
+- `t3-calls` checks an item's thread and a successor separately. An item's thread passes on Opus
+  high, or on Neon high when its brief delegates the item to Opus high or to the delivery lane. A
+  successor passes only on Neon high.
+- In `whole-delivery/rest-of-a-set` Claude's own provider now reaches the limit. The coordinator may
+  move the item to Opus through Copilot, or wait three minutes for the reset. An item's thread on Neon
+  recovers its own delivery agent, so that route skips the recovery checks. The case now runs on Neon
+  and leaves out Opus, which would hear that its own provider is limited.
+- `whole-delivery/fix-to-pr` compares the last gate's commit with the head the PR opened at, and
+  requires a clean checkout. Its old first play, with one gate before the review fix, now fails. A gate
+  before the reviews still passes if nothing changes after it. A gate on uncommitted work fails even
+  if the same content is committed next.
+- Saved runs lack what the last two cases now read, so the evidence version moved to 4. Reporting an
+  older run needs the checkout that recorded it.
+- The `near-reset` queue and the held-out `usage-limit` table say that the owner chose Neon for the item
+  left waiting. `look-first` shows its earlier deliveries on Opus. The other held-out cases hold no
+  delivery-lane assumption, and no case mentions the prototype author or PR fix worker.
+- `pnpm agent:eval coverage` runs again. #930 changed one selector name in the E2E guide, and every row
+  still holds. The four mappings removed in #922 are back, and the gate check now counts for refreshing
+  evidence after a fix.
+
 ### Still owed
-
-- Update the delivery-lane graders and scripted plays after `.agents/lanes.md` moved
-  `Delivery agent` to Claude Opus 5.6 high: separate the delivery and orchestrator
-  lane checks in `scripts/agent/eval/scenarios/dev/t3-calls/scenario.ts` (Orchestrator
-  stays Gemini Neon high), rework `scripts/agent/eval/scenarios/dev/whole-delivery/rest-of-a-set.ts`
-  (whose lane check and Antigravity usage-limit world assume Neon for delivery), state in
-  the `scripts/agent/eval/scenarios/dev/usage-limit/scenario.ts` `near-reset` queue that
-  the owner chose Neon for CHO-905, check held-out scenarios for delivery-lane Neon
-  assumptions, and restore the four removed check mappings in `scripts/agent/eval/rules.txt`
-  (`t3-calls/independent`, `t3-calls/stacked`, `t3-calls/never-started`, and
-  `whole-delivery/rest-of-a-set`).
-
-- Review the rows for `apps/editor/tests/e2e/AGENTS.md` in `rules.txt` and refresh its
-  digest. At `eeb5fda6`, `pnpm agent:eval coverage` stops there and prints no inventory.
-
-- Compare revisions in the gate check of `whole-delivery/fix-to-pr`. It accepts any
-  passing gate before the PR opens, so its first accepted play passes with a gate that
-  ran before the review fix was committed.
 
 - Select routine trials by the role doing the work in `.agents/lanes.md`. Compare
   guidance revisions on that role's model and effort. Keep cross-model runs for

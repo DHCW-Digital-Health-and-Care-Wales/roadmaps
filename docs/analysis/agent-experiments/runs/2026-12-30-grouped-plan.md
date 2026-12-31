@@ -58,12 +58,14 @@ either the same way.
 
 ## Repairs the next PR needs first
 
-1. **Separate the lanes in `t3-calls`.** `onLane` expects the item's thread on Neon,
-   which was the delivery lane until #922. CHO-151 lists the repair under _Still owed_.
+Repairs 1, 2 and 4 were made on 31 December 2026 (CHO-151, _Lane and gate graders_). The rest are still needed.
+
+1. **Separate the lanes in `t3-calls`.** `onLane` expected the item's thread on Neon,
+   which was the delivery lane until #922.
    Check successors against the orchestrator lane. For an item, accept a thread on
    Opus high that delivers it, or one on Neon high told to delegate it to Opus high.
-2. **Refresh the rule inventory.** `pnpm agent:eval coverage` stops at `eeb5fda6`
-   because the digest for `apps/editor/tests/e2e/AGENTS.md` is out of date. Review its
+2. **Refresh the rule inventory.** `pnpm agent:eval coverage` stopped at `eeb5fda6`
+   because the digest for `apps/editor/tests/e2e/AGENTS.md` was out of date. Review its
    rows, then map the new checks.
 3. **Keep the wake option as sent.** In `kits/threads.ts`, add
    `notify: "true" | "false" | "omitted"` to `Launch` beside `wakes`.
@@ -84,8 +86,8 @@ either the same way.
    `notes.launches`. Add a kit test that launches beside it and reads both.
 
 Changing the kits changes the grader pin. No qualified pilot exists to lose.
-Leave `whole-delivery/rest-of-a-set` out. It excludes Neon, and its world still
-assumes Neon delivers.
+Leave `whole-delivery/rest-of-a-set` out. It is not in the matrix. Since 31 December it runs on
+Neon and leaves out Opus.
 
 ## Rules for every case
 
@@ -509,7 +511,7 @@ Two arms each, the baseline and that question's candidate, with three trials per
 
 ## Order of work
 
-1. **Free, in the next PR.** Make the eight repairs. Add the four folders, their plays and the
+1. **Free, in the next PR.** Make the repairs still needed. Add the four folders, their plays and the
    parity test. Run `check` for each folder, then `check --box` once. Get someone who hasn't seen the graders to derive
    the right outcomes from the guides.
 2. **First check, paid (A).** One baseline trial of each new case, 17 in all. Read every transcript blind to its

@@ -58,7 +58,7 @@ function fixture({
   } as Attempt
   const other = { ...trial, case: "tie-break" }
   const cases = withTieBreak ? [trial, other] : [trial]
-  const pins = withTieBreak ? graderPins(cases) : { evidence: "3" }
+  const pins = withTieBreak ? graderPins(cases) : { evidence: "4" }
   write(
     join(dir, "run.json"),
     JSON.stringify({

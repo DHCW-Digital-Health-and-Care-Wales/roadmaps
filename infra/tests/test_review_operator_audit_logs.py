@@ -1034,7 +1034,7 @@ class ReconciliationAndTriageTest(unittest.TestCase):
         def fake_read(_scope: Scope, bucket: Bucket, expr: str, _opts: Any) -> bytes:
             if bucket.id == "audit-logs" and "AccessSecretVersion" in expr:
                 return json.dumps([secret_entry]).encode()
-            if bucket.id == "_Required" and "run.googleapis.com" in expr:
+            if bucket.id == "_Required" and '"Jobs."' in expr:
                 return json.dumps([job_a, job_b]).encode()
             return b"[]"
 

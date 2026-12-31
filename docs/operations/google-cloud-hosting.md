@@ -1892,7 +1892,10 @@ and before `audit-logs` is locked, most Data Access and Policy Denied entries ex
    The entries themselves are in one JSON file for each bucket and reconciliation slice.
 5. **Move the directory to DHCW's private governance record** with the SHA-256 of
    `manifest.json` that the script printed, then delete it from the host. It holds
-   colleagues' addresses. `manifest.json` holds the SHA-256 of every other file.
+   colleagues' addresses — and the printed `triage.txt` output also carries Cloud Run job
+   arguments (including people's addresses passed to platform jobs), so never paste it into
+   a pull request, backlog record or ticket. `manifest.json` holds the SHA-256 of every
+   other file.
 6. **Remove the grants.**
 
 ## The edge

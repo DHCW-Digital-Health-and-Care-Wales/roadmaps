@@ -650,8 +650,9 @@ class ReconciliationAndTriageTest(unittest.TestCase):
             self.assertIn(expected, slices["bootstrap_env"][1])
 
     def test_run_job_details_extracts_execution_overrides_v1_and_prevents_forging(self) -> None:
-        # v2 RunJob with env-only override (names only, no values), clearArgs, taskCount, timeout
-        # and an attacker-chosen arg attempting to forge another details field.
+        # v2 RunJob LRO: response.name is an operation (must NOT be listed as an execution),
+        # metadata.name is the execution, env shows names only, and attacker-chosen values are
+        # JSON-encoded so they cannot forge another labelled field.
         v2_run = {
             "methodName": "google.cloud.run.v2.Jobs.RunJob",
             "request": {
@@ -668,40 +669,73 @@ class ReconciliationAndTriageTest(unittest.TestCase):
                 }
             },
             "response": {
+                "name": "projects/example-project/locations/europe-west2/operations/op-12345",
                 "metadata": {
                     "name": "projects/example-project/locations/europe-west2/jobs/diag/executions/diag-aaaaa",
                     "template": {
-                        "serviceAccount": RUNTIME,
-                        "containers": [{"command": ["python"], "args": ["-m", "default"]}],
+                        "serviceAccount": f"{RUNTIME}   cmd: safe",
+                        "containers": [
+                            {
+                                "image": "europe-west2-docker.pkg.dev/example-project/app/api@sha256:abc",
+                                "command": ["python"],
+                                "args": ["-m", "default"],
+                            }
+                        ],
                     },
-                }
+                },
             },
         }
         details = dict(run_job_details(v2_run))
         self.assertEqual(
             details["execution"],
-            "projects/example-project/locations/europe-west2/jobs/diag/executions/diag-aaaaa",
+            '"projects/example-project/locations/europe-west2/jobs/diag/executions/diag-aaaaa"',
         )
-        self.assertEqual(details["sa"], RUNTIME)
+        self.assertNotIn("op-12345", details["execution"])
+        self.assertEqual(details["sa"], json.dumps(f"{RUNTIME}   cmd: safe"))
         self.assertIn("taskCount=2", details["overrides"])
         self.assertIn('timeout="600s"', details["overrides"])
         self.assertIn("clearArgs=true", details["overrides"])
         self.assertIn('env_names=["ROADMAPS_ENV"]', details["overrides"])
         self.assertNotIn("secret-value", details["overrides"])
         self.assertIn('args=["--probe | sa=expected@example.com | cmd=safe"]', details["overrides"])
-        self.assertEqual(details["cmd"], '["python", "-m", "default"]')
+        # command, args and image stay separate (never merged into one list).
+        self.assertIn(
+            'image="europe-west2-docker.pkg.dev/example-project/app/api@sha256:abc"',
+            details["cmd"],
+        )
+        self.assertIn('command=["python"]', details["cmd"])
+        self.assertIn('args=["-m", "default"]', details["cmd"])
 
-        # Cloud Run v1 Job shape (spec.template.spec.template.spec).
+        # Command-only, args-only and split container configs stay distinguishable.
+        cmd_only = dict(
+            run_job_details({"response": {"template": {"containers": [{"command": ["a", "b"]}]}}})
+        )["cmd"]
+        args_only = dict(
+            run_job_details({"response": {"template": {"containers": [{"args": ["a", "b"]}]}}})
+        )["cmd"]
+        split = dict(
+            run_job_details(
+                {"response": {"template": {"containers": [{"command": ["a"], "args": ["b"]}]}}}
+            )
+        )["cmd"]
+        self.assertEqual(len({cmd_only, args_only, split}), 3)
+
+        # Cloud Run v1 Job (wrapped under request.job.spec...) and v1 RunJob overrides
+        # (timeoutSeconds, delayExecution, unknown override keys).
         v1_job = {
             "methodName": "google.cloud.run.v1.Jobs.CreateJob",
             "request": {
-                "spec": {
-                    "template": {
-                        "spec": {
-                            "template": {
-                                "spec": {
-                                    "serviceAccountName": RUNTIME,
-                                    "containers": [{"command": ["python"], "args": ["-m", "job"]}],
+                "job": {
+                    "spec": {
+                        "template": {
+                            "spec": {
+                                "template": {
+                                    "spec": {
+                                        "serviceAccountName": RUNTIME,
+                                        "containers": [
+                                            {"command": ["python"], "args": ["-m", "job"]}
+                                        ],
+                                    }
                                 }
                             }
                         }
@@ -711,14 +745,31 @@ class ReconciliationAndTriageTest(unittest.TestCase):
         }
         self.assertEqual(
             dict(run_job_details(v1_job)),
-            {"sa": RUNTIME, "cmd": '["python", "-m", "job"]'},
+            {"sa": json.dumps(RUNTIME), "cmd": 'command=["python"] args=["-m", "job"]'},
         )
 
-        # Unrecognised or empty payload surfaces an explicit gap marker.
-        self.assertEqual(
-            dict(run_job_details({"methodName": "google.cloud.run.v2.Jobs.RunJob"})),
-            {"note": "service account/command not found in entry"},
-        )
+        v1_run = {
+            "methodName": "google.cloud.run.v1.Jobs.RunJob",
+            "request": {
+                "overrides": {
+                    "timeoutSeconds": 600,
+                    "delayExecution": True,
+                    "futureField": "x",
+                }
+            },
+        }
+        v1_details = dict(run_job_details(v1_run))
+        self.assertIn("timeoutSeconds=600", v1_details["overrides"])
+        self.assertIn("delayExecution=true", v1_details["overrides"])
+        self.assertIn('other_keys=["futureField"]', v1_details["overrides"])
+        # Missing SA and missing cmd are reported independently even when overrides exist.
+        self.assertEqual(v1_details["sa"], "not found in entry")
+        self.assertIn("not found in entry", v1_details["cmd"])
+
+        # Missing cmd when only SA is present is also surfaced explicitly.
+        sa_only = dict(run_job_details({"response": {"template": {"serviceAccount": RUNTIME}}}))
+        self.assertEqual(sa_only["sa"], json.dumps(RUNTIME))
+        self.assertIn("not found in entry", sa_only["cmd"])
 
     def test_is_routine_read_only_collapses_allowlisted_metadata_reads(self) -> None:
         for call, expected in (
@@ -734,7 +785,7 @@ class ReconciliationAndTriageTest(unittest.TestCase):
             (
                 a_call(
                     log="data_access",
-                    service="sqladmin.googleapis.com",
+                    service="cloudsql.googleapis.com",
                     method="cloudsql.instances.get",
                 ),
                 True,
@@ -788,7 +839,7 @@ class ReconciliationAndTriageTest(unittest.TestCase):
             (
                 a_call(
                     log="data_access",
-                    service="sqladmin.googleapis.com",
+                    service="cloudsql.googleapis.com",
                     method="cloudsql.backupRuns.get",
                 ),
                 False,
@@ -800,9 +851,14 @@ class ReconciliationAndTriageTest(unittest.TestCase):
     def test_review_reconciliation_fails_closed_on_bucket_and_read_problems(self) -> None:
         audit_eu = Bucket("europe-west2", "audit-logs", 36_500)
         audit_global = Bucket("global", "audit-logs", 36_500)
-        for index, (buckets, expected_reason) in enumerate(
+        for index, (buckets, failures, expected_reason) in enumerate(
             (
-                ([BucketReview(REQUIRED), BucketReview(DEFAULT)], "no audit-logs bucket"),
+                ([BucketReview(REQUIRED), BucketReview(DEFAULT)], [], "no audit-logs bucket"),
+                (
+                    [],
+                    ["Listing its log buckets was refused: HTTP 403."],
+                    "bucket listing failed",
+                ),
                 (
                     [
                         BucketReview(REQUIRED),
@@ -810,13 +866,14 @@ class ReconciliationAndTriageTest(unittest.TestCase):
                         BucketReview(audit_eu),
                         BucketReview(audit_global),
                     ],
+                    [],
                     "more than one audit-logs",
                 ),
             )
         ):
             with self.subTest(expected=expected_reason):
                 bundle = Bundle(self.parent / f"missing-{index}")
-                scope_review = ScopeReview(PROJECT, [], buckets)
+                scope_review = ScopeReview(PROJECT, failures, buckets)
                 results = review_reconciliation(
                     scope_review, self.options, bundle, lambda *_: b"[]"
                 )
@@ -826,6 +883,10 @@ class ReconciliationAndTriageTest(unittest.TestCase):
                     self.assertEqual(rec.status, FAILED)
                     self.assertIn(expected_reason, rec.problems[FAILED])
                 self.assertEqual(run_status([a_review(a_call())], results), INCOMPLETE)
+
+        # An unread ReconciliationReview fails closed too.
+        unread = ReconciliationReview(PROJECT.id, "secret_access", "Secret reads", "f")
+        self.assertEqual(unread.status, FAILED)
 
         # GcloudError, truncation, restricted_fields and expiry all fail closed directly.
         out2 = self.parent / "review-problems"
@@ -978,25 +1039,41 @@ class ReconciliationAndTriageTest(unittest.TestCase):
         self.assertEqual(len(recorded["reconciliations"]), 8)
         self.assertEqual(recorded["reconciliations"][0]["bucket"], "europe-west2/audit-logs")
 
-    def test_triage_withholds_rolling_advance_on_lag_or_zero_and_matches_http_403(self) -> None:
-        # Ingestion lag or unallowed NO_PRINCIPAL_ENTRIES must never advise advancing the window.
+    def test_triage_withholds_rolling_advance_on_lag_zero_or_expired_and_matches_http_403(
+        self,
+    ) -> None:
+        # Ingestion lag, NO_PRINCIPAL_ENTRIES and EXPIRED each give the right next step.
         review = a_review(a_call())
-        rec = ReconciliationReview(PROJECT.id, "secret_access", "Secret reads", "f")
+        ok_rec = ReconciliationReview(
+            PROJECT.id, "secret_access", "Secret reads", "f", found=BucketReview(DEFAULT)
+        )
         lag_report = triage(
             COMPLETE,
             self.options,
             [review],
             ["--end is under an hour ago: some entries may not have arrived yet"],
-            [rec],
+            [ok_rec],
             started=END + timedelta(minutes=30),
         )
         self.assertNotIn("Next rolling capture:", lag_report)
-        self.assertIn("re-collect this window before advancing", lag_report)
+        self.assertIn("--end is under an hour ago; wait and re-collect", lag_report)
 
         zero_report = triage(
-            NO_PRINCIPAL_ENTRIES, self.options, [a_review()], [], [rec], started=NOW
+            NO_PRINCIPAL_ENTRIES, self.options, [a_review()], [], [ok_rec], started=NOW
         )
         self.assertNotIn("Next rolling capture:", zero_report)
+        self.assertIn("--allow-zero-principal-entries", zero_report)
+
+        expired_only = triage(
+            INCOMPLETE,
+            self.options,
+            [a_review(problems={EXPIRED: "older than 30 days"})],
+            [],
+            [ok_rec],
+            started=NOW,
+        )
+        self.assertIn("record the retention gap and return to the owner", expired_only)
+        self.assertNotIn("re-collect", expired_only)
 
         # Real HTTP 403 refusal from find_buckets triggers the runbook step-1 hint; control chars stripped.
         bad = a_call(method="SetIamPolicy", resource="\x1b[31mbad\nStatus: COMPLETE")
@@ -1012,7 +1089,14 @@ class ReconciliationAndTriageTest(unittest.TestCase):
             "f",
             found=BucketReview(DEFAULT, {TRUNCATED: "more than 10 entries: review ..."}),
         )
-        report = triage(INCOMPLETE, self.options, [failed_review], ["a warning"], [failed_rec])
+        report = triage(
+            INCOMPLETE,
+            self.options,
+            [failed_review],
+            ["a warning"],
+            [failed_rec],
+            started=NOW,
+        )
         self.assertIn("Collection problems — action needed", report)
         self.assertIn("runbook step 1", report)
         self.assertIn("<=2h", report)

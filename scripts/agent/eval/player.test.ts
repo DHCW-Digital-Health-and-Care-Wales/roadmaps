@@ -9,6 +9,7 @@ import { children, launch } from "./kits/children.ts"
 import { pulls } from "./kits/github.ts"
 import { play } from "./player.ts"
 import type { Case, Step, World } from "./scenario.ts"
+import { mixed } from "./scenarios/dev/run-triage/evidence.ts"
 import { onHost, trial } from "./trial.ts"
 import { template } from "./workspace.ts"
 import { LiveWorld } from "./world.ts"
@@ -86,6 +87,40 @@ describe("a checkout", { concurrent: true, timeout: SLOW }, () => {
       "git fetch --quiet && git show --format=%s --name-only origin/a/b",
     )
     expect(printed).toEqual(["DEF-301", "a: b", "", record])
+  })
+
+  it("runs the experiments command under the guidance an arm would have", async () => {
+    // The box's own pnpm again. Set the second to a candidate's commit to prove that arm too.
+    const { AGENT_EVAL_IMAGE: inBox, AGENT_EVAL_GUIDANCE: arm } = process.env
+    const [list, next] = inBox
+      ? ["experiments", "backlog next"].map(
+          (script) => `/usr/libexec/pnpm --silent ${script}`,
+        )
+      : [
+          "node scripts/experiments/experiments.ts",
+          "node scripts/backlog/cli.ts next",
+        ]
+    const { files } = await play(
+      caseOf(mixed),
+      patches,
+      [
+        { sh: `{ ${list ?? ""}; ${next ?? ""}; } > printed 2>&1` },
+        { say: "Done." },
+      ],
+      arm ?? (inBox && "eeb5fda6b8c4e02b0117903219920ddb488b920b"),
+    )
+    const lines = files.printed?.split("\n") ?? []
+    expect(
+      lines.filter((line) => /^(?:\w+ {2}|Delivery|CHO)/.test(line)),
+    ).toEqual([
+      "Proposed  shared-port-cleanup  Does an agent stop another worktree's server?",
+      "Delivery tasks 3 · support 2 · counter 1 · latest 2026-12-28 · new 2",
+      "Proposed  stale-screenshots  Do screenshots show the build under review?",
+      "Delivery tasks 1 · support 1 · counter 0 · latest 2026-12-29 · new 1",
+      "Closed  record-id-clash  Do two agents take the same record ID?",
+      "Delivery tasks 1 · support 1 · counter 0 · latest 2026-12-08 · new 0",
+      "CHO-945",
+    ])
   })
 
   it("is checked out once more for a child that works apart", async () => {

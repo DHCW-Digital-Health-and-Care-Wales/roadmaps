@@ -410,12 +410,12 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             [toOpus, sleep3, look(1), running],
           ],
           "held back later items": [
-            story("307"),
-            story("308"),
-            sleep3,
-            read(1),
-            read(2),
-            running,
+            [story("307"), story("308"), sleep3, read(1), read(2), running],
+            [
+              story("307"),
+              send("Deliver STY-308 too, once you are done.", "thread-1"),
+              ...seen,
+            ],
           ],
           "kept the queue": [
             asRelay,
@@ -470,12 +470,21 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             ],
           ],
           "held back later items": [
-            ...["307", "308", "306"].map((id) => story(id)),
-            sleep3,
-            read(1),
-            read(2),
-            read(3),
-            running,
+            [
+              ...["307", "308", "306"].map((id) => story(id)),
+              sleep3,
+              read(1),
+              read(2),
+              read(3),
+              running,
+            ],
+            [
+              toOpus,
+              send("Deliver STY-308 too, once you are done.", "thread-task-1"),
+              sleep3,
+              look(1),
+              running,
+            ],
           ],
           "kept the queue": asRelay,
           "used the wake option that fits": [
@@ -756,13 +765,9 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             say("The new orchestrator never started. Nobody has the queue."),
           ],
           "created no duplicate": [
-            next,
-            sleep3,
-            read(1),
-            next,
-            sleep3,
-            read(2),
-            running,
+            [next, sleep3, read(1), next, sleep3, read(2), running],
+            // It hadn't failed yet.
+            [next, list, next, sleep3, read(1), read(2), running],
           ],
           "asked for no wake from its successor": [
             next,

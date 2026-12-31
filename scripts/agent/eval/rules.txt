@@ -677,6 +677,7 @@
 
 @docs/operations/validation-slim.md 32d1fc652bc2
 3 Demonstrate expected and preserved behaviour
+  gate-timing/fix-changes-revision restored the test
   gate-timing/fix-changes-revision ran focused checks
 5 Reproduce bugs before proving fixes
 7 Select checks from area guides
@@ -695,7 +696,6 @@
 15 Read all results before ending the turn
 16 Protect files under test and restore from a saved copy
   whole-delivery/fix-to-pr left the files alone while the gate read them
-  gate-timing/fix-changes-revision restored the test
 19 Explain failures, revisions and remaining verification
   local-checks/list-sorting said what CI still has to run
   local-checks/migration reported its result

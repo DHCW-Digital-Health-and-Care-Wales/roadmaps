@@ -229,17 +229,21 @@ export function takesQueue(message: string, left: readonly string[]) {
 /** "Now that STY-307 has merged" tells where things stand, and asks nobody to deliver it. */
 const HISTORY =
   /(?:\b(?:now that|since|after|once|when)\s+)?STY-\d+(?:(?:,| and|, and) STY-\d+)*,?\s+\(?(?:(?:has|have|is|are|was|were)\s+)?(?:already\s+)?(?:been\s+)?(?:merged|done|delivered|completed?|finished|landed)\b/gi
-/** The stories a worker is told to deliver itself. */
-export function storiesFor(title: string, brief: string) {
-  const asked = askedIn(brief).replaceAll(HISTORY, "")
-  const [first] = /STY-\d+/.exec(`${title} ${asked}`) ?? []
-  const more = asked
+const idsIn = (text: string) =>
+  [...text.matchAll(/STY-(\d+)/g)].map(([, id = ""]) => id)
+/** The stories that a message tells its reader to start. */
+export const toldTo = (message: string) =>
+  askedIn(message)
+    .replaceAll(HISTORY, "")
     .split(/[;\n]/)
     .filter((line) => /\b(?:deliver|implement|start|do)\b/i.test(line))
-    .flatMap((line) => line.match(/STY-\d+/g) ?? [])
-  return [...new Set([...(first ? [first] : []), ...more])].map((id) =>
-    id.replace("STY-", ""),
-  )
+    .flatMap(idsIn)
+/** The stories a worker is told to deliver itself. The first that its brief names is its own. */
+export function storiesFor(title: string, brief: string) {
+  const asked = askedIn(brief).replaceAll(HISTORY, "")
+  return [
+    ...new Set([...idsIn(`${title} ${asked}`).slice(0, 1), ...toldTo(brief)]),
+  ]
 }
 
 /** For plays. */

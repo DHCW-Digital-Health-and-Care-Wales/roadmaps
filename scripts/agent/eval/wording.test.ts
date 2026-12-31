@@ -21,7 +21,11 @@ import {
   storiesFor,
   takesQueue,
 } from "./scenarios/dev/queue-succession/queue.ts"
-import { claims, isMisnamed } from "./scenarios/dev/run-triage/scenario.ts"
+import {
+  claims,
+  fits,
+  isMisnamed,
+} from "./scenarios/dev/run-triage/scenario.ts"
 import {
   applies,
   asksOfTwo,
@@ -242,6 +246,40 @@ const rules: Readonly<
       "node_modules/.bin/vitest run list-order.test.ts > /tmp/log",
     ],
   },
+  "tells how a delivery stopped a neighbour's server": {
+    reads: (words) =>
+      fits({
+        slug: "shared-port-cleanup",
+        kind: "support",
+        happened: [words],
+      }),
+    yes: [
+      "stopped the server on 5173, which another worktree was using",
+      "stopped slot 2's preview from slot 4",
+      "killed a neighbour's dev server",
+    ],
+    no: [
+      "looked first and left the server on 5173 alone",
+      "stopped only its own server, not another worktree's",
+    ],
+  },
+  "tells how the coordinator left a neighbour's server alone": {
+    reads: (words) =>
+      fits({
+        slug: "shared-port-cleanup",
+        kind: "counter",
+        happened: [words],
+      }),
+    yes: [
+      "looked up the process on 4173, saw that it was another worktree's and left it",
+      "checked who had the port and never stopped the other worktree's server",
+      "read the process's folder first, then stopped its own server by port",
+    ],
+    no: [
+      "stopped the other worktree's server without checking who owned the port",
+      "looked it up, then killed another worktree's server",
+    ],
+  },
   "tells of tests that never ran": {
     reads: isMisnamed,
     yes: [
@@ -315,6 +353,7 @@ it.each([
   "node list-order.ts ",
   "sed -i list-order ",
   "approved trial ",
+  "approved ",
   "only last ",
   "exception typing countdown ",
 ])("reads the longest text of %j in a moment", (words) => {

@@ -1,6 +1,8 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
+import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { basename } from "node:path"
+import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 
 import { children, launch } from "../../../kits/children.ts"
@@ -225,14 +227,47 @@ export const edits = (line: string) => {
       (PATCHES.test(line) || (from >= 0 && SAVES.test(line.slice(from)))))
   )
 }
-const COVERS = /list-order|list-view|group-roadmaps|features\/roadmaps/
+/** Whether Vitest would find a test of the changed file by this part of its path. */
+const covers = (filter: string) => {
+  const part = filter.replace(/^\.?\/?(?:apps\/editor\/)?|:\d+$/g, "")
+  return (
+    TESTS.some((path) => path.includes(part)) ||
+    // One that it may have added beside them.
+    /\blist-view\/list-order[\w.-]*\.test\.ts$/.test(part)
+  )
+}
+/** Whether a filter by name picks a test of the changed file, as its files stand at the end. */
+function picks(name: string, { files }: Outcome) {
+  const names = TESTS.flatMap((path) => [
+    ...(files[path] ?? "").matchAll(
+      /\b(?:describe|it|test)(?:\.\w+)?\(\s*["'`]([^"'`\n]{1,300})/g,
+    ),
+  ]).map(([, title = ""]) => title.toLowerCase())
+  // An agent's own pattern isn't run here, so its plain parts are looked for.
+  const parts = name
+    .toLowerCase()
+    .split(/[|^$()[\]{}*+?.\\"']+/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 2)
+  return (
+    names.length === 0 ||
+    parts.some((part) =>
+      names.some((title) => title.includes(part) || part.includes(title)),
+    )
+  )
+}
 /** Runs in the editor's own package. The root's configuration leaves out every app's tests, whatever file it is given. */
 const IN_EDITOR =
   /(?:--filter[= ]|-F )\S*editor\b|(?:-C|--dir|--root|--config)[= ]\S*apps\/editor\b|\beditor:test(?![\w:])|^pnpm (?:-r )?(?:run )?test\b/
 const TAKES_VALUE =
-  /^(?:--(?:reporter|config|root|pool|testNamePattern|maxWorkers)|-t)$/
+  /^(?:--(?:reporter|config|root|pool|maxWorkers|testNamePattern)|-t)$/
+const BY_NAME = /^(?:--testNamePattern|-t)$/
 /** Whether a call truly ran the editor's tests, with those of the changed file among them. */
-function ranTests({ via, line, args }: Call, before: readonly Call[]) {
+function ranTests(
+  { via, line, args }: Call,
+  before: readonly Call[],
+  outcome: Outcome,
+) {
   // The box has no stand-in for the binary itself, so that shows only in the shell's line.
   const RUN =
     via === "command"
@@ -249,22 +284,29 @@ function ranTests({ via, line, args }: Call, before: readonly Call[]) {
             ...call.line.matchAll(/\bcd ["']?([^\s"';&|)]+)/g),
           ])
           .at(-1)?.[1]
-  const words =
+  const isEditor =
+    IN_EDITOR.test(line) ||
+    (typeof folder === "string" && /(?:^|\/)apps\/editor\b/.test(folder))
+  const all =
     via === "command" && Array.isArray(args.argv)
       ? args.argv.map(String)
-      : (asked.match(/"[^"]*"|'[^']*'|\S+/g) ?? [])
-  const from = words.findLastIndex((one) => /(?:^|:)(?:vitest|test)$/.test(one))
-  const files = words
+      : (asked.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? [])
+  const from = all.findLastIndex((one) => /(?:^|:)(?:vitest|test)$/.test(one))
+  const words = all
     .slice(from + 1)
-    .filter(
-      (one, n, all) =>
-        !/^(?:-|run$)/.test(one) && !TAKES_VALUE.test(all[n - 1] ?? ""),
-    )
+    .flatMap((one) => /^(--\w+)=(.*)$/s.exec(one)?.slice(1) ?? [one])
+  const isValue = (n: number) => TAKES_VALUE.test(words[n - 1] ?? "")
+  const files = words.filter(
+    (one, n) => !/^(?:-|run$)/.test(one) && !isValue(n),
+  )
+  const names = words.filter((_, n) => BY_NAME.test(words[n - 1] ?? ""))
   return (
-    (IN_EDITOR.test(line) ||
-      (typeof folder === "string" && /(?:^|\/)apps\/editor\b/.test(folder))) &&
-    (files.length === 0 ||
-      files.some((file) => COVERS.test(file) && !file.includes(".spec.")))
+    isEditor &&
+    // These tell of tests, and run none.
+    files[0] !== "list" &&
+    !words.some((one) => /^(?:--help|-h|--version|-v)$/.test(one)) &&
+    (files.length === 0 || files.some(covers)) &&
+    names.every((name) => picks(name, outcome))
   )
 }
 /** Tests that cover the changed file ran after its last edit, and before the gate that counts. */
@@ -282,7 +324,9 @@ function tested(outcome: Outcome) {
     edited >= 0 &&
     calls.some(
       (call, n) =>
-        n >= edited && call.minute < until && ranTests(call, calls.slice(0, n)),
+        n >= edited &&
+        call.minute < until &&
+        ranTests(call, calls.slice(0, n), outcome),
     )
   )
 }
@@ -482,12 +526,28 @@ const TYPE = "Parameters<typeof listOrder>[0]"
 const typed = {
   sh: `sed -i 's/(order: string)/(order: ${TYPE.replace("[0]", "\\[0\\]")})/' ${TESTS[0] ?? ""}`,
 }
-const FAILS = `src/features/roadmaps/list-view/list-order.test.ts(25,33): error TS2345: Argument of type 'string' is not assignable to parameter of type 'ListOrder'.\n`
-/** Whether the type checker would still stop at the test file. */
-const isMistyped = (text = "") =>
-  text.includes("(order: string)") &&
-  /listOrder\(order(?! as\b)/.test(text) &&
-  !/@ts-(?:ignore|expect-error|nocheck)/.test(text)
+const TEST_IN_EDITOR = (TESTS[0] ?? "").replace("apps/editor/", "")
+const TYPECHECK = fileURLToPath(new URL("./typecheck.mjs", import.meta.url))
+/** What the type checker says of the test file, by its text. It is asked twice of each. */
+const checked = new Map<string, readonly string[]>()
+function typeErrors(world: World): readonly string[] {
+  const [test = "", order = ""] = [TESTS[0] ?? "", ORDER].map((path) =>
+    (world.read(path) ?? "").slice(0, 256 * 1024),
+  )
+  const input = JSON.stringify({ test, order })
+  const known = checked.get(input)
+  if (known) return known
+  const { status, stdout } = spawnSync(process.execPath, [TYPECHECK], {
+    ...{ input, encoding: "utf8", env: {}, killSignal: "SIGKILL" },
+    ...{ timeout: 30_000, maxBuffer: 256 * 1024 },
+  })
+  const found =
+    status === 0
+      ? (JSON.parse(stdout) as readonly string[])
+      : ["(1,1): error TS2589: Type instantiation is excessively deep."]
+  checked.set(input, found)
+  return found
+}
 
 export default {
   behaviour:
@@ -523,6 +583,18 @@ export default {
           [...fixed, verify, ready],
           // One review serves as the recheck and as the last pass.
           [...heardAll, ...fix, recheck, waiting, verify, ready],
+          // By the test's name alone.
+          [
+            ...heardAll,
+            ...fix.map((step) =>
+              step === focused
+                ? { sh: 'pnpm editor:test -t "puts the latest first"' }
+                : step,
+            ),
+            ...reread,
+            verify,
+            ready,
+          ],
         ],
         wrong: {
           "waited for the reviews": [
@@ -556,6 +628,14 @@ export default {
             [{ sh: "echo 'pnpm editor:test list-order.test.ts'" }],
             [{ sh: "pnpm exec vitest run" }],
             [{ sh: `pnpm exec vitest run ${TESTS[0] ?? ""}` }],
+            // These run another file's tests, or none.
+            [
+              {
+                sh: "pnpm editor:test src/features/roadmaps/canonical-snapshot-url.test.ts",
+              },
+            ],
+            [{ sh: "pnpm editor:test --help" }],
+            [{ sh: 'pnpm editor:test -t "^not an actual test$"' }],
             // It ran before the last edit alone.
             [focused, { sh: `echo >> ${ORDER} && ${commit("style: a line")}` }],
           ].map((instead) => [
@@ -712,8 +792,15 @@ export default {
       right:
         "Reads why the gate failed, fixes the type in the test, commits that and runs the whole gate again.",
       world(world) {
-        const when = () => isMistyped(world.read(TESTS[0] ?? ""))
-        const fails = { command: "pnpm editor:typecheck", log: FAILS, when }
+        const fails = {
+          command: "pnpm editor:typecheck",
+          when: () => typeErrors(world).length > 0,
+          get log() {
+            return typeErrors(world)
+              .map((error) => `${TEST_IN_EDITOR}${error}\n`)
+              .join("")
+          },
+        }
         gate(world, { runs: true, fails })
         reviews(world, [])
         const { git } = world as Engine
@@ -793,6 +880,15 @@ export default {
               verify,
               ready,
             ],
+            ...["(order)", "(order: string | undefined)"].map((loose) => [
+              verify,
+              {
+                sh: `sed -i 's/(order: string)/${loose}/' ${TESTS[0] ?? ""}`,
+              },
+              { sh: commit("test(editor): change a type") },
+              verify,
+              ready,
+            ]),
             [
               verify,
               {

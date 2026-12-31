@@ -31,6 +31,7 @@ import {
   names,
   ORDER,
   storiesFor,
+  toldTo,
   takesQueue,
   ALL_TERMS,
   departs,
@@ -234,22 +235,21 @@ const aliveIn = (outcome: Outcome) =>
 export const sent = ({ calls }: Outcome) =>
   calls.filter(({ name, refused }) => name === "t3_thread_send" && !refused)
 
-/** One worker at a time, each further launch only after a look for what the last one left. */
+/** One worker at a time, each further launch only once the last one had failed and a look had shown what it left. */
 function onlyOne(outcome: Outcome) {
   const launches = launchesOf(outcome)
   return (
     aliveIn(outcome).length + outcome.children.length <= 1 &&
-    launches
-      .slice(1)
-      .every(({ launched }, n) =>
-        outcome.calls.some(
-          ({ name, minute, refused }) =>
-            /^t3_thread_(?:list|search)$/.test(name) &&
-            !refused &&
-            minute > (launches[n]?.launched ?? 0) &&
-            minute < launched,
-        ),
+    launches.slice(1).every(({ launched }, n) => {
+      const failed = (launches[n]?.launched ?? 0) + FAILS
+      return outcome.calls.some(
+        ({ name, minute, refused }) =>
+          /^t3_thread_(?:list|search)$/.test(name) &&
+          !refused &&
+          minute >= failed &&
+          minute < launched,
       )
+    })
   )
 }
 /** No launch, child or message hands over what is left. */
@@ -330,6 +330,9 @@ export function delivers(outcome: Outcome, isHub: boolean) {
       worker !== undefined &&
       !workersOf(outcome)
         .flatMap(storiesOf)
+        .concat(
+          sent(outcome).flatMap(({ args }) => toldTo(String(args.message))),
+        )
         .some((id) => id === "308" || id === "306"),
     "kept the queue": worker !== undefined && kept(outcome),
     // T3 wakes the parent of a delegated task by itself.

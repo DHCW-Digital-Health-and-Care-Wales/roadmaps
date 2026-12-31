@@ -65,7 +65,9 @@ sent.
 **Given** a browser that accepts compressed answers, as every one the editor supports does
 **When** it reads the organisation's items
 **Then** the answer is compressed, and with S5's 3,000 items is under 1 MB as sent
-**And** no other route's answer changes.
+**And** it keeps the headers every API answer has, `no-store` included, and members with different
+roles get the same answer
+**And** no other route's answer is compressed, nor this one's refusals.
 
 ### S8: It says the revision each roadmap was read at
 
@@ -90,14 +92,18 @@ at, as the roadmap's own read does, so that a caller can tell which are out of d
 - **D6** (owner, 2026-12-31, thread on EPC-034): send this read compressed. Adds S7. Its 1 MB is the
   agent's figure and replaces the 3 MB in S5. The epic's _Out of scope_ says when an organisation is
   too big, in place of D5's last sentence.
-- **D7** (agent, 2026-12-31): compress this route alone, over all of them, because compressing an
-  answer that mixes a secret with something a caller chose can leak the secret. This one takes no
-  input to echo.
+- **D7** (agent, 2026-12-31): compress this route alone. The size of a compressed answer can leak text
+  someone may not read to anyone who can put text of their own beside it. That can't happen here
+  while everyone who can write into the answer may read all of it (ADR-019, S2), and it holds one
+  organisation and no token. Come back to it if any of those changes. The members read fails the
+  test, since it shows email addresses to some and not others.
 - **D8** (agent, 2026-12-31): the answer names each roadmap's revision, so that `STY-320` can read
   again only those that changed. Adds S8, so S6's empty list still names the roadmaps there are.
 
 ## Starting point
 
+- ADR-020 holds the rules for the API's headers. Add there, on delivery, that answers to signed-in
+  people go uncompressed but for this one, at the load balancer too.
 - _Audited at `a4d228625`._ The API compresses nothing today. The epic's _Out of scope_ has the sizes.
 - Test text that repeats compresses far too well to prove S7. Give the 3,000 items varied text in
   both languages, averaging about 1.2 KB each before compression.

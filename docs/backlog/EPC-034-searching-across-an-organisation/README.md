@@ -143,10 +143,12 @@ it. `STY-319`, on removed items, needs its history panel.
 - **Searching in the API**: the browser is enough for hundreds of items. On 31 December 2026 the
   public spreadsheet's 503 items came to about 420 KB in the API's shape, or 90 KB with gzip. An
   estimate for 3,000, with Welsh throughout, is 3.7 MB, or 0.9 MB with gzip. It would reopen design
-  point 2, since the words typed would reach the server. Bring it back to the owner when:
+  point 2, since the words typed would reach the server: they must then stay out of addresses, logs,
+  traces and the text of database statements. Bring it back to the owner when:
   - an organisation nears 3,000 items, its first search takes more than about two seconds to be
     ready on an ordinary office connection, or later ones miss the target in `STY-325` S7;
-  - members of one organisation may no longer all read the same items; or
+  - members of one organisation may no longer all read the same items, which also ends the case for
+    compressing them (`STY-318` D7); or
   - search must cover saved versions, or several organisations at once.
 - **Google Sheets mode**: retires with EPC-028.
 

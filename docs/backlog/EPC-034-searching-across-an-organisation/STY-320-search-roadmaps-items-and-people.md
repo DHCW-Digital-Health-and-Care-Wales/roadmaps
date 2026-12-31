@@ -157,6 +157,8 @@ its items were read, one added, one gone and one only published
 
 - `to-roadmap.ts` keeps the latest save's ID and drops its revision, which S15 compares: carry it
   through.
+- Many roadmaps may have changed since a tab last checked. Read them a few at a time, within the
+  limit the load balancer sets for each address, which an office shares (ADR-020).
 - `to-roadmap.ts` drops a roadmap's short name, which `STY-325` S1 searches: carry it through.
 - The working design is **E** in the
   [mock-ups](../../analysis/global-search-ux-analysis/global-search-ux-prototypes.html).

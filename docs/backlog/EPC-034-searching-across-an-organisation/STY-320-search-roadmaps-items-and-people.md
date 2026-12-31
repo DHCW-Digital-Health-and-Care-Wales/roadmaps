@@ -131,6 +131,7 @@ its items were read, one added, one gone and one only published
 **When** the results update
 **Then** the first two have their items read, each through its own read, and the third's results go
 **And** the published one's items, and the whole organisation's, aren't read again
+**And** if one read is refused for asking too often, the rest wait as well, before trying again
 **And** no item is ever written to the browser's storage.
 
 ## Decisions
@@ -157,8 +158,9 @@ its items were read, one added, one gone and one only published
 
 - `to-roadmap.ts` keeps the latest save's ID and drops its revision, which S15 compares: carry it
   through.
-- Many roadmaps may have changed since a tab last checked. Read them a few at a time, within the
-  limit the load balancer sets for each address, which an office shares (ADR-020).
+- Many roadmaps may have changed since a tab last checked. Read them a few at a time and
+  spaced out: the load balancer limits each address, which an office shares (ADR-020). Choose the
+  pace without looking up that limit, which is private, as the editor's code is public.
 - `to-roadmap.ts` drops a roadmap's short name, which `STY-325` S1 searches: carry it through.
 - The working design is **E** in the
   [mock-ups](../../analysis/global-search-ux-analysis/global-search-ux-prototypes.html).

@@ -67,7 +67,8 @@ sent.
 **Then** the answer is compressed, and with S5's 3,000 items is under 1 MB as sent
 **And** it keeps the headers every API answer has, `no-store` included, and members with different
 roles get the same answer
-**And** no other route's answer is compressed, nor this one's refusals.
+**And** no other route's answer is compressed, nor this one's refusals, by the API or the load
+balancer.
 
 ### S8: It says the revision each roadmap was read at
 
@@ -102,8 +103,10 @@ at, as the roadmap's own read does, so that a caller can tell which are out of d
 
 ## Starting point
 
-- ADR-020 holds the rules for the API's headers. Add there, on delivery, that answers to signed-in
-  people go uncompressed but for this one, at the load balancer too.
+- ADR-020 holds the rules for the API's headers. Add there, on delivery and with the owner's
+  agreement, that answers to signed-in people go uncompressed but for this one, at the load
+  balancer too. The infrastructure tests already keep its cache to the public read; have them check
+  that it compresses nothing.
 - _Audited at `a4d228625`._ The API compresses nothing today. The epic's _Out of scope_ has the sizes.
 - S7's size depends on how well the test text compresses. Give the 3,000 items text in both
   languages, averaging about 1.2 KB each, that shrinks to about a quarter when compressed, as real

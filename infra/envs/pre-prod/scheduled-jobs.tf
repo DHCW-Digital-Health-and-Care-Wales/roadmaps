@@ -1,17 +1,7 @@
 # Scheduled retention purge jobs (every 6 hours) and unread `platform-operator-output`
 # clean-up job (every 12 hours), wired through the reusable `scheduled-job` module
-# (STY-267 S1, S2, D5, D6).
-
-# Grants the bootstrap-owned clean-up custom role (list/get/destroy only, zero access/add)
-# on `platform-operator-output` alone. Does not conflict with `no_output_readers`, which
-# binds other roles.
-resource "google_secret_manager_secret_iam_binding" "output_cleanup" {
-  count = var.purge_image == null ? 0 : 1
-
-  secret_id = module.platform_operator[0].output_secret_id
-  role      = local.output_cleanup_role
-  members   = ["serviceAccount:${local.output_cleanup_service_account}"]
-}
+# (STY-267 S1, S2, D5, D6). `platform-operator-output` and its clean-up IAM binding live
+# in `infra/bootstrap-env/` (STY-312 S3).
 
 locals {
   database_purges = {
@@ -74,9 +64,8 @@ module "scheduled_job" {
   sql_ca = each.value.sql_ca
 
   depends_on = [
-    google_secret_manager_secret_iam_binding.readers,
+    google_secret_manager_secret_iam_binding.cloud_sql_ca_readers,
     google_project_iam_member.database_login,
-    google_secret_manager_secret_iam_binding.output_cleanup,
     module.platform_operator,
     terraform_data.org_policies_enforced,
   ]

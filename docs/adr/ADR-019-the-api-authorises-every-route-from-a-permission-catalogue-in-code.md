@@ -50,7 +50,7 @@ _Synced through: DEF-092 amendments (2026-12-31); sections below are authoritati
   Run vars (`HOME=/nonexistent`, `PWD` cleared) plus baked image vars, write `'access'` change sets on
   tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
   `disable-person`), mount Terraform-pinned `/run/roadmaps/platform.json` (never `latest`;
-  zero standing write rights), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver
+  bounded `pre-prod-infra-apply` writes alone), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver
   Admin links and `lookup-person` metadata via same-project `europe-west2`
   `platform-operator-output` (`execution_id`, `command`, write-only adder IAM, never
   `stdout`/`stderr`), omit emails from `platform_audit_log.details`, join execution IDs to
@@ -447,9 +447,11 @@ rest stands.
   (`create_before_destroy = true`) and pins its exact numeric version on all seven jobs
   (never `latest`), removing out-of-band JSON drift. No runtime or operator service account
   holds standing write rights on `platform-config`; time-bound operator apply creates
-  versions until `STY-312` D4 grants its bounded `terraform apply` identity add, get,
-  destroy and access on `platform-config` alone alongside updating the jobs' pinned version (`STY-268`'s
-  version-add alert expects a version add only during a reviewed apply).
+  versions until `STY-312` D4 grants its bounded `terraform apply` identity conditioned
+  add, get, list, destroy, access and secret-level reader-binding permissions on
+  `platform-config` and `cloud-sql-server-ca` alone alongside updating the jobs' pinned
+  version (`STY-268`'s version-add alert expects a version add only during a reviewed
+  apply).
 - **Dedicated `audit-logs` bucket (`STY-260` D5)**: replaces the earlier
   _STY-104 / STY-259 amendments_ sentence leaving Cloud Audit Logs in `STY-257`'s 30-day
   unlocked restricted bucket. `run.googleapis.com` `DATA_WRITE` and all other
@@ -475,8 +477,8 @@ stands.
   `logging.*` or `secretmanager.*`) and `roadmapsExecutionReader` (`run.executions.get`,
   `run.executions.list` alone) in both `pre-prod` and `prod`, keeping these three new
   operator custom roles in the bootstrap trust boundary ahead of `STY-268` PAM entitlements
-  (`roadmapsPlatformOutputReader` remains in `infra/modules/platform-operator/secrets.tf`
-  until `STY-268` S1 moves it into `infra/bootstrap-env/`). Splitting
+  (`STY-312` moved `roadmapsPlatformOutputReader` alongside `platform-operator-output` into
+  `infra/bootstrap-env/`). Splitting
   execution reading from job starting lets execution polling fall back to project level
   without widening `run.jobs.run` to `api-migrate`, and lets `pre-prod` clean-empty
   baseline resets reuse `roadmapsExecutionReader` alongside per-job `roles/run.invoker` on

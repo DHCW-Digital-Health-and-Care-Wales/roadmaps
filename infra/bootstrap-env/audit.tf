@@ -1,6 +1,7 @@
 # Data Access audit logs: who reads and writes state/config buckets, pushes images,
-# administers or reads secrets, logs in to or queries Cloud SQL, and starts Cloud Run jobs.
-# None holds SQL or secret values; all route to the dedicated audit-logs bucket (STY-267 D8).
+# administers or reads secrets, logs in to or queries Cloud SQL, starts Cloud Run jobs,
+# and writes IAP settings. None holds SQL or secret values; all route to the dedicated
+# audit-logs bucket (STY-267 D8, STY-312 D2).
 resource "google_project_iam_audit_config" "this" {
   for_each = toset([
     "artifactregistry.googleapis.com",
@@ -29,6 +30,22 @@ resource "google_project_iam_audit_config" "this" {
 resource "google_project_iam_audit_config" "job_starts" {
   project = var.project_id
   service = "run.googleapis.com"
+
+  audit_log_config {
+    log_type = "DATA_WRITE"
+  }
+
+  depends_on = [google_project_service.this]
+}
+
+# Permanently logs IAP settings writes (such as UpdateIapSettings) in both pre-prod and
+# prod regardless of `iap_backends`, so turning IAP off never disables the log that
+# catches tampering (STY-312 S2, D2). Reads stay off: they would log each person's access
+# by address (STY-162 D3, STY-291).
+#trivy:ignore:AVD-GCP-0079
+resource "google_project_iam_audit_config" "iap" {
+  project = var.project_id
+  service = "iap.googleapis.com"
 
   audit_log_config {
     log_type = "DATA_WRITE"

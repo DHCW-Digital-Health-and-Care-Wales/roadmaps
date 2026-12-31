@@ -1,6 +1,7 @@
 # policy-check's build, loaded into its triggers' inline config by policy-check.tf when
-# an operator applies infra/bootstrap/, never read from main, so no merged commit can
-# change what runs as dev-policy-checker (STY-119 D32). Its step image is listed in
+# an operator applies infra/bootstrap/ (`dev`) or infra/bootstrap-env/ (`pre-prod`/`prod`),
+# never read from main, so no merged commit can change what runs as `<env>-policy-checker`
+# (STY-119 D32, STY-312 S1). Its step image is listed in
 # infra/cloudbuild/step-images.compose.yaml; a bump there takes effect on the next
 # bootstrap apply. Terraform fills in where the evaluator lies in the config bucket, the
 # SHA-256 of the evaluator in this repository, which the fetched copy must match before it

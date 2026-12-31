@@ -50,7 +50,6 @@ run "with_no_image_no_api_code_is_planned" {
       && length(google_cloud_run_v2_job.migrate) == 0
       && length(module.platform_operator) == 0
       && length(module.scheduled_job) == 0
-      && length(google_secret_manager_secret_iam_binding.output_cleanup) == 0
     )
     error_message = "Before Phase 1 sign-off the stack plans nothing that runs the API (STY-120 D2)."
   }
@@ -97,17 +96,14 @@ run "each_login_and_secret_reader_is_named" {
     error_message = "Each login's account, and no other, may log in."
   }
   assert {
-    condition = { for name, b in google_secret_manager_secret_iam_binding.readers : name => b.members } == {
-      cloud-sql-server-ca = toset([
-        "serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com",
-        "serviceAccount:pre-prod-public-runtime@example-project.iam.gserviceaccount.com",
-        "serviceAccount:pre-prod-migrate@example-project.iam.gserviceaccount.com",
-        "serviceAccount:pre-prod-platform@example-project.iam.gserviceaccount.com",
-        "serviceAccount:pre-prod-purge@example-project.iam.gserviceaccount.com",
-      ])
-      google-client-secret = toset(["serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com"])
-    }
-    error_message = "The editor alone reads the sign-in client's secret; the five database logins (purge included) read the SQL CA; output-cleanup and scheduler hold neither (STY-267 S1, S2)."
+    condition = google_secret_manager_secret_iam_binding.cloud_sql_ca_readers.members == toset([
+      "serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com",
+      "serviceAccount:pre-prod-public-runtime@example-project.iam.gserviceaccount.com",
+      "serviceAccount:pre-prod-migrate@example-project.iam.gserviceaccount.com",
+      "serviceAccount:pre-prod-platform@example-project.iam.gserviceaccount.com",
+      "serviceAccount:pre-prod-purge@example-project.iam.gserviceaccount.com",
+    ])
+    error_message = "The five database logins (purge included) read the SQL CA; output-cleanup and scheduler do not; google-client-secret and platform-operator-output live in infra/bootstrap-env/ (STY-267 S1, S2; STY-312 S3)."
   }
 }
 
@@ -118,11 +114,6 @@ run "the_four_scheduled_jobs_are_scoped_to_their_own_accounts_and_subnets" {
     target          = module.platform_operator[0].google_compute_subnetwork.this
     override_during = plan
     values          = { id = "the platform subnet" }
-  }
-  override_resource {
-    target          = module.platform_operator[0].google_secret_manager_secret.this["platform-operator-output"]
-    override_during = plan
-    values          = { id = "projects/example-project/secrets/platform-operator-output" }
   }
 
   variables {
@@ -172,15 +163,6 @@ run "the_four_scheduled_jobs_are_scoped_to_their_own_accounts_and_subnets" {
       && scheduled.invoker.members == toset(["serviceAccount:pre-prod-scheduler@example-project.iam.gserviceaccount.com"])
     ])
     error_message = "Each of the four scheduled jobs grants roles/run.invoker to pre-prod-scheduler on its own job resource alone (STY-267 S1, S4)."
-  }
-  assert {
-    condition = (
-      length(google_secret_manager_secret_iam_binding.output_cleanup) == 1
-      && google_secret_manager_secret_iam_binding.output_cleanup[0].secret_id == "projects/example-project/secrets/platform-operator-output"
-      && google_secret_manager_secret_iam_binding.output_cleanup[0].role == "projects/example-project/roles/roadmapsPlatformOutputCleaner"
-      && google_secret_manager_secret_iam_binding.output_cleanup[0].members == toset(["serviceAccount:pre-prod-output-cleanup@example-project.iam.gserviceaccount.com"])
-    )
-    error_message = "pre-prod-output-cleanup holds the bootstrap-owned clean-up role on platform-operator-output alone (STY-267 S2, S4)."
   }
 }
 
@@ -248,20 +230,11 @@ run "temporary_iap_for_both_services" {
 
   assert {
     condition = (
-      one(google_project_service.iap).service == "iap.googleapis.com"
-      && !one(google_project_service.iap).disable_on_destroy
-      && one(google_project_iam_audit_config.iap).service == "iap.googleapis.com"
-      && [for config in one(google_project_iam_audit_config.iap).audit_log_config : config.log_type] == ["DATA_WRITE"]
-    )
-    error_message = "Enable IAP without disabling it on retirement and audit only writes."
-  }
-  assert {
-    condition = (
       module.edge[0].iap_backends == toset(["editor", "public-read"])
       && length(module.service) == 2
       && alltrue([for service in module.service : service.invoker == "serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com"])
     )
-    error_message = "Both backends require IAP and both services check this project's IAP agent."
+    error_message = "Both backends require IAP and both services check this project's IAP agent; iap.googleapis.com and DATA_WRITE audit live permanently in infra/bootstrap-env/ (STY-312 S2)."
   }
 }
 
@@ -280,10 +253,9 @@ run "each_service_takes_its_own_settings" {
 
   assert {
     condition = (
-      length(google_project_service.iap) == 0 && length(google_project_iam_audit_config.iap) == 0
-      && length(module.edge[0].iap_backends) == 0 && alltrue([for service in module.service : service.invoker == null])
+      length(module.edge[0].iap_backends) == 0 && alltrue([for service in module.service : service.invoker == null])
     )
-    error_message = "Normally stage 4 needs no IAP API, audit config or invoker."
+    error_message = "Normally stage 4 enables no backend IAP or Cloud Run invoker binding (iap.googleapis.com and DATA_WRITE audit remain permanently in infra/bootstrap-env/)."
   }
   assert {
     condition     = toset([for s in module.service : s.name]) == toset(["roadmaps", "roadmaps-public"])

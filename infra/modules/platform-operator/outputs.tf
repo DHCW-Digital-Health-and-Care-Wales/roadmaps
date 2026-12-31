@@ -7,8 +7,3 @@ output "subnet_id" {
   description = "The platform subnet's ID, shared with the scheduled unread-output clean-up job (STY-267 D6)."
   value       = google_compute_subnetwork.this.id
 }
-
-output "output_secret_id" {
-  description = "The platform-operator-output secret's resource ID, for binding the bootstrap-owned clean-up role."
-  value       = google_secret_manager_secret.this["platform-operator-output"].id
-}

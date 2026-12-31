@@ -61,7 +61,6 @@ locals {
 }
 
 data "google_project" "this" {
-  count      = var.lock_audit_logs ? 1 : 0
   project_id = var.project_id
 }
 
@@ -122,7 +121,7 @@ resource "google_logging_log_view_iam_binding" "audit_readers" {
 resource "google_resource_manager_lien" "audit_logs" {
   count = var.lock_audit_logs ? 1 : 0
 
-  parent       = "projects/${data.google_project.this[0].number}"
+  parent       = "projects/${data.google_project.this.number}"
   restrictions = ["resourcemanager.projects.delete"]
   origin       = "roadmaps-audit-logs"
   reason       = "Protects the 730-day locked audit-logs bucket from project deletion."

@@ -5,7 +5,7 @@
 
 locals {
   sql_ca = {
-    secret  = google_secret_manager_secret.this["cloud-sql-server-ca"].secret_id
+    secret  = "cloud-sql-server-ca"
     version = google_secret_manager_secret_version.cloud_sql_ca.version
   }
 
@@ -28,7 +28,8 @@ locals {
       }
       secret_env = {
         ROADMAPS_GOOGLE_CLIENT_SECRET = {
-          secret  = google_secret_manager_secret.this["google-client-secret"].secret_id
+          # Owned by `infra/bootstrap-env/` (STY-312 S3); never referenced through this stack's state.
+          secret  = "google-client-secret"
           version = var.google_client_secret_version
         }
       }
@@ -71,10 +72,10 @@ module "service" {
   invoker_members      = local.invoker_members
 
   # A revision starts only once its account can read its secrets and log in.
+  # `google-client-secret` IAM and IAP audit logging are owned by `infra/bootstrap-env/`.
   depends_on = [
-    google_secret_manager_secret_iam_binding.readers,
+    google_secret_manager_secret_iam_binding.cloud_sql_ca_readers,
     google_project_iam_member.database_login,
-    google_project_iam_audit_config.iap,
   ]
 }
 
@@ -140,7 +141,7 @@ resource "google_cloud_run_v2_job" "migrate" {
   }
 
   depends_on = [
-    google_secret_manager_secret_iam_binding.readers,
+    google_secret_manager_secret_iam_binding.cloud_sql_ca_readers,
     google_project_iam_member.database_login,
   ]
 }

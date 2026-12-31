@@ -85,7 +85,7 @@ while keeping the exact reviewed save publishable in place if the public
 version and other checks still hold (STY-300 D1–D9). Dismissing the
 footer silences it for this review. Keep the newer saves discoverable.
 Search results (EPC-034, _Freshness_) follow the roadmaps list's check and reread
-the organisation's items only when it shows a change, never on a timer of their own.
+only the roadmaps it shows as changed, never on a timer of their own.
 
 ### Work in progress
 

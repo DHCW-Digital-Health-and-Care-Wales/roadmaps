@@ -78,8 +78,13 @@ Where one of the reads fails, search shows what loaded and names what did not.
 
 The reader's own save shows in search at once. There is no **Refresh**, since EPC-033 removes it
 from API mode. For a colleague's, search checks the roadmaps list, which names each roadmap's
-latest save. **The items are read again only when a roadmap has a new latest save, or is added
-or gone, never on a timer.**
+latest save. **Only a roadmap with a new latest save, or one just added, has its items read again,
+through that roadmap's own read, and one that has gone is dropped. No items are read on a timer.**
+The items are held in the tab's memory alone, never in the browser's storage.
+
+A save is new when the list's `latestSnapshot.revision` is higher than the revision the items were
+read at. A plain difference won't do: publishing raises a roadmap's revision without a save. A
+renamed tag, which nothing offers yet (`IDA-005`), would need a sign of its own.
 
 - **With EPC-033's automatic check**, that happens within about a minute while results are on
   screen. `STY-296` brings the check to the Roadmaps page alone, and other pages opt in.
@@ -91,8 +96,9 @@ or gone, never on a timer.**
 
 The API's own line for each request names its route and holds no person, organisation or search
 word. It is kept 30 days, so whoever wants a trend notes the figure each month. The count is of
-reads, not searches or people: one may serve several searches, and a save during a search adds
-one. It means something only while nothing reads the items before someone starts a search.
+reads of the whole organisation, not of searches or people: one may serve several searches, and a
+save during a search adds none. It means something only while nothing reads the items before
+someone starts a search.
 
 ### Private edits
 
@@ -134,6 +140,16 @@ it. `STY-319`, on removed items, needs its history panel.
   either.
 - **Private edits and retired roadmaps**: left out so that a shared link gives everyone the
   same results.
+- **Searching in the API**: the browser is enough for hundreds of items. On 31 December 2026 the
+  public spreadsheet's 503 items came to about 420 KB in the API's shape, or 90 KB with gzip. An
+  estimate for 3,000, with Welsh throughout, is 3.7 MB, or 0.9 MB with gzip. It would reopen design
+  point 2, since the words typed would reach the server: they must then stay out of addresses, logs,
+  traces and the text of database statements. Bring it back to the owner when:
+  - an organisation nears 3,000 items, its first search takes more than about two seconds to be
+    ready on an ordinary office connection, or later ones miss the target in `STY-325` S7;
+  - members of one organisation may no longer all read the same items, which also ends the case for
+    compressing them (`STY-318` D7); or
+  - search must cover saved versions, or several organisations at once.
 - **Google Sheets mode**: retires with EPC-028.
 
 ## Related

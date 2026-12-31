@@ -15,7 +15,7 @@ gave them, any `--reconcile-project` all-principal `audit-logs` reconciliation s
 `triage.txt` (grouped plain-English triage report), `summary.txt` (complete per-bucket counts),
 and last `manifest.json`, whose SHA-256 it prints. Neither report passes judgement.
 
-It exits 0 when every bucket was read whole, and otherwise:
+It exits 0 when every bucket and reconciliation slice was read whole, and otherwise:
 
     1    INCOMPLETE: something was not read, had expired or was cut short by --limit;
          or it stopped, and left a directory without manifest.json, which is not a review
@@ -71,9 +71,9 @@ VIEW = "_AllLogs"
 STANDARD_BUCKETS = {"_Required", "_Default"}
 RECONCILE_BUCKET = "audit-logs"
 RECONCILE_SECRETS = ("/secrets/google-client-secret", "/secrets/platform-operator-output")
-ROLLING_CAPTURE_DAYS = 29
 PERMISSION_DENIED = 7
 LOGGING_SERVICE = "logging.googleapis.com"
+ACCESS_DENIED_MARKERS = ("PERMISSION_DENIED", "does not have permission", "HTTP 403")
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 NUMBER = re.compile(r"[0-9]+")
@@ -82,25 +82,121 @@ BUCKET_NAME = re.compile(r"[a-z]+/[^/]+/locations/([a-z0-9-]+)/buckets/([A-Za-z0
 IAM_POLICY_METHOD = re.compile(r"set_?iam(?:policy|permissions)", re.IGNORECASE)
 KEY_METHOD = re.compile(r"(?:Create|Upload)ServiceAccountKey|hmacKeys\.create", re.IGNORECASE)
 
-# Services and method substrings whose Data Access reads must never be collapsed as routine.
-SENSITIVE_READ_SERVICES = frozenset(
-    {
-        "secretmanager.googleapis.com",
-        "iamcredentials.googleapis.com",
-        "sts.googleapis.com",
-        "cloudkms.googleapis.com",
-        "oauth2.googleapis.com",
-    }
-)
-SENSITIVE_METHOD_PART = re.compile(
-    r"accesssecret|getaccesstoken|getopenidtoken|generate.*token|sign|decrypt"
-    r"|executesql|backup|export|clone|restore|download|copy",
-    re.IGNORECASE,
-)
-ROUTINE_READ_LEAF = re.compile(
-    r"^(?:get|list|describe|batchget|search|lookup|testiampermissions|read|head|stat)",
-    re.IGNORECASE,
-)
+# Conservative allow-list of pure metadata Data Access reads that triage may collapse.
+# Object-content reads (storage.objects.get), log reads (ListLogEntries), credential reads
+# (ApiKeys.GetKeyString, Secret Manager, IAM Credentials, KMS), serial-port reads and Cloud SQL
+# backup reads are deliberately absent and stay expanded.
+ROUTINE_READ_EXACT: Mapping[str, frozenset[str]] = {
+    "storage.googleapis.com": frozenset(
+        {
+            "storage.buckets.get",
+            "storage.buckets.list",
+            "storage.buckets.getiampolicy",
+            "storage.buckets.testiampermissions",
+            "storage.objects.list",
+        }
+    ),
+    "sqladmin.googleapis.com": frozenset(
+        {
+            "cloudsql.instances.get",
+            "cloudsql.instances.list",
+            "cloudsql.databases.get",
+            "cloudsql.databases.list",
+            "cloudsql.users.list",
+            "cloudsql.operations.get",
+            "cloudsql.operations.list",
+        }
+    ),
+}
+ROUTINE_READ_LEAVES: Mapping[str, frozenset[str]] = {
+    "artifactregistry.googleapis.com": frozenset(
+        {
+            "getrepository",
+            "listrepositories",
+            "getdockerimage",
+            "listdockerimages",
+            "getiampolicy",
+            "testiampermissions",
+        }
+    ),
+    "certificatemanager.googleapis.com": frozenset(
+        {
+            "getcertificate",
+            "listcertificates",
+            "getcertificatemap",
+            "listcertificatemapentries",
+            "getdnsauthorization",
+            "listdnsauthorizations",
+        }
+    ),
+    "cloudbuild.googleapis.com": frozenset(
+        {"getbuild", "listbuilds", "getbuildtrigger", "listbuildtriggers"}
+    ),
+    "cloudresourcemanager.googleapis.com": frozenset(
+        {
+            "getproject",
+            "listprojects",
+            "getancestry",
+            "getfolder",
+            "listfolders",
+            "getorganization",
+            "searchprojects",
+            "getiampolicy",
+            "testiampermissions",
+        }
+    ),
+    "cloudscheduler.googleapis.com": frozenset({"getjob", "listjobs"}),
+    "compute.googleapis.com": frozenset(
+        {"get", "list", "aggregatedlist", "getiampolicy", "testiampermissions"}
+    ),
+    "dns.googleapis.com": frozenset({"get", "list"}),
+    "iam.googleapis.com": frozenset(
+        {
+            "getserviceaccount",
+            "listserviceaccounts",
+            "getrole",
+            "listroles",
+            "getiampolicy",
+            "testiampermissions",
+        }
+    ),
+    "monitoring.googleapis.com": frozenset(
+        {
+            "getalertpolicy",
+            "listalertpolicies",
+            "getnotificationchannel",
+            "listnotificationchannels",
+        }
+    ),
+    "orgpolicy.googleapis.com": frozenset(
+        {"getpolicy", "listpolicies", "geteffectivepolicy", "listconstraints"}
+    ),
+    "pubsub.googleapis.com": frozenset(
+        {
+            "gettopic",
+            "listtopics",
+            "getsubscription",
+            "listsubscriptions",
+            "getiampolicy",
+            "testiampermissions",
+        }
+    ),
+    "run.googleapis.com": frozenset(
+        {
+            "getservice",
+            "listservices",
+            "getjob",
+            "listjobs",
+            "getexecution",
+            "listexecutions",
+            "getrevision",
+            "listrevisions",
+            "getiampolicy",
+            "testiampermissions",
+        }
+    ),
+    "serviceusage.googleapis.com": frozenset({"getservice", "listservices"}),
+}
 
 IAM_CHANGES = "IAM changes"
 KEYS_CREATED = "Service account keys created"
@@ -108,8 +204,7 @@ AUDIT_CHANGES = "Logging and audit configuration changes"
 REFUSALS = "Failures and denials"
 DELEGATED = "Delegated calls"
 LATER_CHANGES = "Logging changes after --end, which can destroy entries of the session"
-HIGHLIGHTS = (IAM_CHANGES, KEYS_CREATED, AUDIT_CHANGES, REFUSALS, DELEGATED, LATER_CHANGES)
-TRIAGE_HIGHLIGHTS = (
+HIGHLIGHTS = (
     KEYS_CREATED,
     LATER_CHANGES,
     AUDIT_CHANGES,
@@ -176,8 +271,8 @@ class Call:
     # A Logging change made after --end, which is no part of the session.
     later: bool
     highlights: tuple[str, ...]
-    # Extra structured context (for example, Cloud Run job service account and command).
-    details: str = ""
+    # Extra labelled context (for example, Cloud Run job execution, service account and command).
+    details: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass
@@ -190,7 +285,7 @@ class BucketReview:
 
     @property
     def status(self) -> str:
-        return "+".join(self.problems) or "OK"
+        return "+".join(sorted(self.problems)) or "OK"
 
     @property
     def later_changes(self) -> int:
@@ -208,16 +303,33 @@ class BucketReview:
 
 @dataclass
 class ReconciliationReview:
-    """One all-principal `audit-logs` reconciliation slice for a project (STY-313 S1)."""
+    """One all-principal reconciliation slice against a project log bucket (STY-313 S1)."""
 
     project: str
     name: str
     title: str
     filter_expression: str
-    bucket: Bucket | None = None
-    problems: dict[str, str] = field(default_factory=dict)
-    calls: list[Call] = field(default_factory=list)
-    file: str | None = None
+    bucket_id: str = RECONCILE_BUCKET
+    found: BucketReview | None = None
+    failure: str | None = None
+
+    @property
+    def bucket(self) -> Bucket | None:
+        return self.found.bucket if self.found else None
+
+    @property
+    def problems(self) -> dict[str, str]:
+        if self.found is not None:
+            return self.found.problems
+        return {FAILED: self.failure} if self.failure else {}
+
+    @property
+    def calls(self) -> list[Call]:
+        return self.found.calls if self.found else []
+
+    @property
+    def file(self) -> str | None:
+        return self.found.file if self.found else None
 
     @property
     def status(self) -> str:
@@ -339,21 +451,21 @@ def aliases(principal: str) -> list[str]:
     return [principal, f"user:{principal}", f"serviceAccount:{principal}"]
 
 
+def _audit_logs(*names: str) -> str:
+    return " OR ".join(f'log_id("cloudaudit.googleapis.com/{name}")' for name in names)
+
+
 def audit_filter(principal: str, start: datetime, end: datetime) -> str:
     """All that the principal did and everyone's changes and refusals, and since then every
     change to Logging, which could have destroyed any of those.
 
     A comparison with a list holds if it does for any item in it.
     """
-
-    def log(name: str) -> str:
-        return f'log_id("cloudaudit.googleapis.com/{name}")'
-
     who = "protoPayload.authenticationInfo"
     delegated = f"{who}.serviceAccountDelegationInfo"
     # JSON escapes quotes and backslashes as the query language does.
     subjects = " OR ".join(json.dumps(alias) for alias in aliases(principal))
-    every_log = " OR ".join(log(n) for n in ("activity", "data_access", "system_event", "policy"))
+    every_log = _audit_logs("activity", "data_access", "system_event", "policy")
     by_principal = " OR ".join(
         (
             f"{who}.principalEmail={json.dumps(principal)}",
@@ -364,31 +476,29 @@ def audit_filter(principal: str, start: datetime, end: datetime) -> str:
     )
     by_anyone = " OR ".join(
         (
-            log("activity"),
-            log("policy"),
-            f"({log('data_access')} AND protoPayload.status.code={PERMISSION_DENIED})",
+            _audit_logs("activity"),
+            _audit_logs("policy"),
+            f"({_audit_logs('data_access')} AND protoPayload.status.code={PERMISSION_DENIED})",
         )
     )
     return (
         f'timestamp>="{written(start)}" AND ('
         f'(timestamp<"{written(end)}" AND ((({every_log}) AND ({by_principal})) OR {by_anyone}))'
-        f' OR ({log("activity")} AND protoPayload.serviceName="{LOGGING_SERVICE}"))'
+        f' OR ({_audit_logs("activity")} AND protoPayload.serviceName="{LOGGING_SERVICE}"))'
     )
 
 
 def reconciliation_filters(
     project: str, start: datetime, end: datetime
-) -> tuple[tuple[str, str, str], ...]:
-    """The three STY-313 S1 all-principal `audit-logs` filters for one project."""
+) -> tuple[tuple[str, str, tuple[str, ...], str], ...]:
+    """The three STY-313 S1 all-principal filters and target buckets for one project.
+
+    Reads `_Required` and `_Default` alongside `audit-logs` so Admin Activity before the wider
+    sink and Data Access before `audit-logs` existed are never missed as false zeros.
+    """
     window = f'timestamp>="{written(start)}" AND timestamp<"{written(end)}"'
-    every_log = " OR ".join(
-        f'log_id("cloudaudit.googleapis.com/{name}")'
-        for name in ("activity", "data_access", "system_event", "policy")
-    )
-    secret_logs = (
-        'log_id("cloudaudit.googleapis.com/data_access")'
-        ' OR log_id("cloudaudit.googleapis.com/policy")'
-    )
+    every_log = _audit_logs("activity", "data_access", "system_event", "policy")
+    secret_logs = _audit_logs("data_access", "policy")
     secret_resources = " OR ".join(
         f"protoPayload.resourceName:{json.dumps(secret)}" for secret in RECONCILE_SECRETS
     )
@@ -397,6 +507,7 @@ def reconciliation_filters(
         (
             "secret_access",
             "Secret reads (google-client-secret, platform-operator-output)",
+            (RECONCILE_BUCKET, "_Default"),
             f"{window} AND ({secret_logs})"
             ' AND protoPayload.serviceName="secretmanager.googleapis.com"'
             ' AND protoPayload.methodName:"AccessSecretVersion"'
@@ -405,6 +516,7 @@ def reconciliation_filters(
         (
             "cloud_run_jobs",
             "Cloud Run jobs and executions (service account and command)",
+            (RECONCILE_BUCKET, "_Required", "_Default"),
             f"{window} AND ({every_log})"
             ' AND protoPayload.serviceName="run.googleapis.com"'
             ' AND (protoPayload.methodName:"Jobs." OR protoPayload.methodName:"Executions.")',
@@ -412,10 +524,14 @@ def reconciliation_filters(
         (
             "bootstrap_env",
             "Bootstrap custom roles, log views/buckets and bootstrap-state",
+            (RECONCILE_BUCKET, "_Required", "_Default"),
             f"{window} AND ({every_log}) AND ("
             '(protoPayload.serviceName="iam.googleapis.com" AND protoPayload.methodName:"Role")'
             ' OR (protoPayload.serviceName="logging.googleapis.com"'
-            ' AND (protoPayload.methodName:"View" OR protoPayload.methodName:"Bucket"))'
+            ' AND (protoPayload.methodName:"View" OR protoPayload.methodName:"Bucket"'
+            ' OR protoPayload.methodName:"IamPolicy"'
+            ' OR protoPayload.resourceName:"/views/"'
+            ' OR protoPayload.resourceName:"/buckets/"))'
             ' OR (protoPayload.serviceName="storage.googleapis.com"'
             f" AND protoPayload.resourceName:{bootstrap_bucket}))",
         ),
@@ -498,50 +614,117 @@ def _container_commands(containers: Any) -> list[str]:
             if isinstance(values, list) and values:
                 parts.extend(str(item) for item in values)
         if parts:
-            commands.append(" ".join(parts))
+            commands.append(json.dumps(parts))
     return commands
 
 
-def run_job_details(payload: Mapping[str, Any]) -> str:
-    """Service account and command/overrides extracted from a Cloud Run job audit payload."""
+def _override_summary(overrides: Any) -> list[str]:
+    """Summarises Cloud Run RunJob overrides without exposing env var values."""
+    if not isinstance(overrides, Mapping):
+        return []
+    parts: list[str] = []
+    if (task_count := overrides.get("taskCount")) is not None:
+        parts.append(f"taskCount={json.dumps(task_count)}")
+    if isinstance(timeout := overrides.get("timeout"), str) and timeout:
+        parts.append(f"timeout={json.dumps(timeout)}")
+    containers = overrides.get("containerOverrides")
+    if isinstance(containers, list):
+        for container in containers:
+            if not isinstance(container, Mapping):
+                continue
+            item: list[str] = []
+            if isinstance(name := container.get("name"), str) and name:
+                item.append(f"container={json.dumps(name)}")
+            for field_name in ("command", "args"):
+                values = container.get(field_name)
+                if isinstance(values, list) and values:
+                    item.append(f"{field_name}={json.dumps([str(v) for v in values])}")
+            if container.get("clearArgs"):
+                item.append("clearArgs=true")
+            env_entries = container.get("env")
+            if isinstance(env_entries, list) and env_entries:
+                names = [
+                    str(entry["name"])
+                    for entry in env_entries
+                    if isinstance(entry, Mapping) and entry.get("name")
+                ]
+                item.append(f"env_names={json.dumps(names)}" if names else "env_names=[unnamed]")
+            if item:
+                parts.append(" ".join(item))
+    return parts
+
+
+def run_job_details(payload: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
+    """Execution ID, service account, overrides and commands from a Cloud Run job audit payload.
+
+    Returns ordered (label, value) pairs so triage prints each on its own labelled line and
+    operator-chosen arguments (rendered as JSON) cannot forge another field.
+    """
     request = payload.get("request")
     response = payload.get("response")
-    service_accounts: list[str] = []
-    for candidate in (
-        _nested(request, "job", "template", "template", "serviceAccount"),
-        _nested(response, "template", "template", "serviceAccount"),
-        _nested(response, "metadata", "template", "serviceAccount"),
-        _nested(response, "response", "template", "serviceAccount"),
-        _nested(response, "template", "serviceAccount"),
-        _nested(request, "spec", "template", "spec", "serviceAccountName"),
-        _nested(response, "spec", "template", "spec", "serviceAccountName"),
-    ):
-        if isinstance(candidate, str) and candidate and candidate not in service_accounts:
-            service_accounts.append(candidate)
+    method = str(payload.get("methodName", ""))
 
-    overrides = _container_commands(_nested(request, "overrides", "containerOverrides"))
-    commands: list[str] = []
-    for container_list in (
-        _nested(request, "job", "template", "template", "containers"),
-        _nested(response, "template", "template", "containers"),
-        _nested(response, "metadata", "template", "containers"),
-        _nested(response, "response", "template", "containers"),
-        _nested(response, "template", "containers"),
-        _nested(request, "spec", "template", "spec", "containers"),
-        _nested(response, "spec", "template", "spec", "containers"),
-    ):
-        for command in _container_commands(container_list):
-            if command not in commands:
-                commands.append(command)
+    executions = list(
+        dict.fromkeys(
+            candidate
+            for candidate in (
+                _nested(response, "metadata", "name"),
+                _nested(response, "response", "name"),
+                _nested(response, "name"),
+                _nested(request, "name") if "Executions." in method else None,
+            )
+            if isinstance(candidate, str)
+            and candidate
+            and ("/executions/" in candidate or "RunJob" in method or "Executions." in method)
+        )
+    )
 
-    parts: list[str] = []
+    templates = [
+        template
+        for template in (
+            _nested(request, "job", "template", "template"),
+            _nested(response, "template", "template"),
+            _nested(response, "metadata", "template"),
+            _nested(response, "response", "template"),
+            _nested(response, "template"),
+            # Cloud Run v1 Job (spec.template.spec.template.spec) and v1 Execution.
+            _nested(request, "spec", "template", "spec", "template", "spec"),
+            _nested(response, "spec", "template", "spec", "template", "spec"),
+            _nested(request, "spec", "template", "spec"),
+            _nested(response, "spec", "template", "spec"),
+        )
+        if isinstance(template, Mapping)
+    ]
+
+    service_accounts = list(
+        dict.fromkeys(
+            account
+            for template in templates
+            for key in ("serviceAccount", "serviceAccountName")
+            if isinstance(account := template.get(key), str) and account
+        )
+    )
+    overrides = _override_summary(_nested(request, "overrides"))
+    commands = list(
+        dict.fromkeys(
+            command
+            for template in templates
+            for command in _container_commands(template.get("containers"))
+        )
+    )
+
+    details: list[tuple[str, str]] = []
+    if executions:
+        details.append(("execution", ", ".join(executions)))
     if service_accounts:
-        parts.append(f"sa={', '.join(service_accounts)}")
+        details.append(("sa", ", ".join(service_accounts)))
     if overrides:
-        parts.append(f"overrides={'; '.join(overrides)}")
+        details.append(("overrides", "; ".join(overrides)))
     if commands:
-        parts.append(f"cmd={'; '.join(commands)}")
-    return " | ".join(parts)
+        details.append(("cmd", "; ".join(commands)))
+    if not (service_accounts or overrides or commands):
+        details.append(("note", "service account/command not found in entry"))
+    return tuple(details)
 
 
 def described(
@@ -590,20 +773,21 @@ def described(
         by_principal=any(name.casefold() in known for name in named),
         later=later,
         highlights=(LATER_CHANGES,) if later else tuple(name for name in applies if applies[name]),
-        details=run_job_details(payload) if include_run_details else "",
+        details=run_job_details(payload) if include_run_details else (),
     )
 
 
 def is_routine_read(call: Call) -> bool:
-    """Only pure, successful, unhighlighted Data Access reads on non-sensitive services."""
+    """True only for explicitly allow-listed pure metadata Data Access reads."""
     if call.log_type != "data_access" or call.outcome != "ok" or call.highlights or call.later:
         return False
-    if call.service.casefold() in SENSITIVE_READ_SERVICES:
-        return False
-    leaf = call.method.rpartition(".")[2]
-    if not leaf or SENSITIVE_METHOD_PART.search(call.method):
-        return False
-    return ROUTINE_READ_LEAF.match(leaf) is not None
+    service = call.service.casefold()
+    method = call.method.casefold()
+    if exact := ROUTINE_READ_EXACT.get(service):
+        return method in exact
+    if leaves := ROUTINE_READ_LEAVES.get(service):
+        return method.rpartition(".")[2] in leaves
+    return False
 
 
 def instant(time: str) -> tuple[str, str]:
@@ -707,6 +891,31 @@ def printable(text: str) -> str:
     return "".join(character for character in text if character.isprintable())
 
 
+def _blind_spots(reconciliations: Sequence[ReconciliationReview]) -> list[str]:
+    lines = BLIND_SPOTS.splitlines()
+    if reconciliations:
+        projects = ", ".join(dict.fromkeys(rec.project for rec in reconciliations))
+        lines.append(
+            "- Note: --reconcile-project additionally read all-principal slices for secret"
+            f" access, Cloud Run jobs and bootstrap-env on {projects} only; other services and"
+            " projects keep the blind spots above."
+        )
+    return lines
+
+
+def _counted_rows(
+    calls: Iterable[Call], key: Callable[[Call], tuple[Any, ...]]
+) -> tuple[dict[tuple[Any, ...], str], Counter[tuple[Any, ...]]]:
+    """Earliest timestamp and entry count per grouped row, preserving chronological first-seen."""
+    first: dict[tuple[Any, ...], str] = {}
+    rows: Counter[tuple[Any, ...]] = Counter()
+    for call in sorted(calls, key=lambda item: instant(item.time)):
+        row = key(call)
+        first.setdefault(row, call.time)
+        rows[row] += 1
+    return first, rows
+
+
 def summary(
     status: str,
     options: argparse.Namespace,
@@ -735,7 +944,7 @@ def summary(
     if reconciliations:
         lines += ["", "All-principal reconciliations"]
         for rec in reconciliations:
-            where = f"{rec.bucket.location}/{rec.bucket.id}" if rec.bucket else RECONCILE_BUCKET
+            where = f"{rec.bucket.location}/{rec.bucket.id}" if rec.bucket else rec.bucket_id
             lines.append(
                 f"  projects/{rec.project} {where} ({rec.name}): {rec.status},"
                 f" {len(rec.calls)} entries"
@@ -749,7 +958,7 @@ def summary(
         "Highlights in what was read: first time | method | outcome | acting principal | resource",
     ]
     lines += highlighted(reviews)
-    lines += ["", *BLIND_SPOTS.splitlines()]
+    lines += ["", *_blind_spots(reconciliations)]
     return "".join(f"{printable(line)}\n" for line in lines)
 
 
@@ -770,19 +979,13 @@ def grouped(reviews: Iterable[ScopeReview], *, by_principal: bool) -> Iterator[s
 
 
 def highlighted(reviews: Sequence[ScopeReview]) -> Iterator[str]:
-    calls = sorted(
-        (call for review in reviews for found in review.buckets for call in found.calls),
-        key=lambda call: instant(call.time),
-    )
+    calls = [call for review in reviews for found in review.buckets for call in found.calls]
     for highlight in HIGHLIGHTS:
-        first: dict[tuple[str, ...], str] = {}
-        rows: Counter[tuple[str, ...]] = Counter()
-        for call in calls:
-            if highlight in call.highlights:
-                # Whoever names a resource could forge the columns after it.
-                row = (call.method, call.outcome, call.actor, call.resource)
-                first.setdefault(row, call.time)
-                rows[row] += 1
+        # Whoever names a resource could forge the columns after it.
+        first, rows = _counted_rows(
+            (call for call in calls if highlight in call.highlights),
+            lambda call: (call.method, call.outcome, call.actor, call.resource),
+        )
         yield f"  {highlight}: {rows.total()}"
         for row, time in first.items():
             yield f"    {rows[row]:>6}  {time} | {' | '.join(row)}"
@@ -790,11 +993,12 @@ def highlighted(reviews: Sequence[ScopeReview]) -> Iterator[str]:
 
 def _problem_hint(problem: str, why: str) -> str | None:
     if problem == EXPIRED:
-        return "Hard stop (STY-313 S1): record the retention gap and return to the owner."
-    if problem == FAILED and ("PERMISSION_DENIED" in why or "does not have permission" in why):
+        return "Entries before the retention cutoff are gone: record the gap before advancing."
+    if problem == FAILED and any(marker in why for marker in ACCESS_DENIED_MARKERS):
         return (
-            "Grant temporary roles/logging.privateLogViewer + roles/browser on that scope,"
-            " or ask the platform team to run with --folder/--organization."
+            "Follow runbook step 1 to grant time-bound (<=2h) roles/logging.privateLogViewer +"
+            " roles/browser on that scope, or ask the platform team to run with"
+            " --folder/--organization."
         )
     return None
 
@@ -802,25 +1006,83 @@ def _problem_hint(problem: str, why: str) -> str | None:
 def _triage_problems(
     reviews: Sequence[ScopeReview], reconciliations: Sequence[ReconciliationReview]
 ) -> list[str]:
+    items = [
+        *(
+            (review.scope.name, FAILED, failure)
+            for review in reviews
+            for failure in review.failures
+        ),
+        *(
+            (f"{review.scope.name} {found.bucket.location}/{found.bucket.id}", problem, why)
+            for review in reviews
+            for found in review.buckets
+            for problem, why in found.problems.items()
+        ),
+        *(
+            (
+                f"projects/{rec.project}"
+                f" {f'{rec.bucket.location}/{rec.bucket.id}' if rec.bucket else rec.bucket_id}"
+                f" ({rec.name})",
+                problem,
+                why,
+            )
+            for rec in reconciliations
+            for problem, why in rec.problems.items()
+        ),
+    ]
     lines: list[str] = []
-    for review in reviews:
-        for failure in review.failures:
-            lines.append(f"  {review.scope.name}: {FAILED} — {failure}")
-            if hint := _problem_hint(FAILED, failure):
-                lines.append(f"    -> {hint}")
-        for found in review.buckets:
-            where = f"{review.scope.name} {found.bucket.location}/{found.bucket.id}"
-            for problem, why in found.problems.items():
-                lines.append(f"  {where}: {problem} — {why}")
-                if hint := _problem_hint(problem, why):
-                    lines.append(f"    -> {hint}")
-    for rec in reconciliations:
-        where = f"projects/{rec.project} {RECONCILE_BUCKET} ({rec.name})"
-        for problem, why in rec.problems.items():
-            lines.append(f"  {where}: {problem} — {why}")
-            if hint := _problem_hint(problem, why):
-                lines.append(f"    -> {hint}")
+    for where, problem, why in items:
+        lines.append(f"  {where}: {problem} — {why}")
+        if hint := _problem_hint(problem, why):
+            lines.append(f"    -> {hint}")
     return lines
+
+
+def _rolling_guidance(
+    status: str,
+    options: argparse.Namespace,
+    reviews: Sequence[ScopeReview],
+    reconciliations: Sequence[ReconciliationReview],
+    warnings: Sequence[str],
+    started: datetime | None,
+) -> str | None:
+    within_lag = (
+        options.end > started - INGESTION_LAG
+        if started is not None
+        else any("under an hour ago" in warning for warning in warnings)
+    )
+    can_advance = (
+        status == COMPLETE
+        or (status == NO_PRINCIPAL_ENTRIES and options.allow_zero_principal_entries)
+    ) and not within_lag
+    if not reconciliations:
+        if status == INCOMPLETE:
+            return "Next step: resolve the collection problems below and re-collect."
+        return None
+    if not can_advance:
+        return (
+            "Next step: resolve the collection problems or warnings below and re-collect"
+            " this window before advancing."
+        )
+    retentions = [
+        bucket.retention_days
+        for bucket in (
+            *(found.bucket for review in reviews for found in review.buckets),
+            *(rec.bucket for rec in reconciliations if rec.bucket is not None),
+        )
+    ]
+    shortest = min(retentions) if retentions else 30
+    if shortest <= 1:
+        return (
+            f"Next rolling capture: start at {written(options.end)} immediately"
+            f" (shortest bucket retention is {shortest} day)."
+        )
+    days = shortest - 1
+    next_due = written(options.end + timedelta(days=days))
+    return (
+        f"Next rolling capture: start at {written(options.end)}, due by {next_due}"
+        f" (<={days} days after --end, from shortest {shortest}-day retention)."
+    )
 
 
 def triage(
@@ -829,76 +1091,58 @@ def triage(
     reviews: Sequence[ScopeReview],
     warnings: list[str],
     reconciliations: Sequence[ReconciliationReview] = (),
+    *,
+    started: datetime | None = None,
 ) -> str:
     """Concise, neutral plain-English triage checklist for the reviewer."""
-    next_due = written(options.end + timedelta(days=ROLLING_CAPTURE_DAYS))
-    rolling_line = (
-        "Next step: resolve the collection problems below before advancing the rolling window."
-        if status == INCOMPLETE
-        else f"Next rolling capture: start at {written(options.end)}, due by {next_due}"
-        f" (<={ROLLING_CAPTURE_DAYS} days after --end)."
-    )
     bucket_count = sum(len(review.buckets) for review in reviews)
     lines = [
         f"Status: {status}",
         f"Principal: {options.principal}, named by {principal_entries(reviews)} entries",
         f"Window: {written(options.start)} to {written(options.end)} (UTC)",
         f"Scopes checked: {len(reviews)} scopes, {bucket_count} buckets",
-        rolling_line,
-        (
-            "Note: neutral grouping to aid review; a zero count or collapsed read does not"
-            " prove nothing went wrong (check summary.txt and blind spots)."
-        ),
     ]
+    if guidance := _rolling_guidance(status, options, reviews, reconciliations, warnings, started):
+        lines.append(guidance)
+    lines.append(
+        "Note: neutral grouping to aid review; a zero count or collapsed read does not"
+        " prove nothing went wrong (check summary.txt and blind spots)."
+    )
 
-    problem_lines = _triage_problems(reviews, reconciliations)
-    if problem_lines:
+    if problem_lines := _triage_problems(reviews, reconciliations):
         lines += ["", "Collection problems — action needed", *problem_lines]
 
     if warnings:
         lines += ["", "Warnings", *(f"  - {warning}" for warning in warnings)]
 
-    all_calls = sorted(
-        (call for review in reviews for found in review.buckets for call in found.calls),
-        key=lambda call: instant(call.time),
-    )
-
     lines += [
         "",
         "High-priority security events: count  first time | method | outcome | acting principal"
         " | resource",
+        *highlighted(reviews),
     ]
-    for highlight in TRIAGE_HIGHLIGHTS:
-        first: dict[tuple[str, ...], str] = {}
-        rows: Counter[tuple[str, ...]] = Counter()
-        for call in all_calls:
-            if highlight in call.highlights:
-                row = (call.method, call.outcome, call.actor, call.resource)
-                first.setdefault(row, call.time)
-                rows[row] += 1
-        lines.append(f"  {highlight}: {rows.total()}")
-        for row, time in first.items():
-            lines.append(f"    {rows[row]:>6}  {time} | {' | '.join(row)}")
 
-    other_first: dict[tuple[str, ...], str] = {}
-    other_rows: Counter[tuple[str, ...]] = Counter()
-    routine_rows: Counter[tuple[str, str]] = Counter()
-    for call in all_calls:
-        if call.highlights or call.later:
-            continue
-        if is_routine_read(call):
-            routine_rows[(call.service, call.actor)] += 1
-        else:
-            row = (
-                call.log_type,
-                call.service,
-                call.method,
-                call.outcome,
-                call.actor,
-                call.resource,
-            )
-            other_first.setdefault(row, call.time)
-            other_rows[row] += 1
+    unhighlighted = [
+        call
+        for review in reviews
+        for found in review.buckets
+        for call in found.calls
+        if not call.highlights and not call.later
+    ]
+    other_first, other_rows = _counted_rows(
+        (call for call in unhighlighted if not is_routine_read(call)),
+        lambda call: (
+            call.log_type,
+            call.service,
+            call.method,
+            call.outcome,
+            call.actor,
+            call.resource,
+        ),
+    )
+    routine_rows = Counter(
+        (call.service, call.method, call.actor) for call in unhighlighted if is_routine_read(call)
+    )
 
     lines += [
         "",
@@ -912,52 +1156,49 @@ def triage(
         lines.append("  (none)")
 
     if reconciliations:
-        lines += ["", "All-principal audit-logs reconciliation (STY-313 S1)"]
+        lines += ["", "All-principal reconciliation slices"]
         for rec in reconciliations:
+            where = f"{rec.bucket.location}/{rec.bucket.id}" if rec.bucket else rec.bucket_id
+            coverage = (
+                f" (covers from {written(rec.bucket.created)} only)"
+                if rec.bucket and rec.bucket.created and rec.bucket.created > options.start
+                else ""
+            )
             lines.append(
-                f"  projects/{rec.project} — {rec.title}: {rec.status}, {len(rec.calls)} entries"
+                f"  projects/{rec.project} — {rec.title} [{where}]:"
+                f" {rec.status}, {len(rec.calls)} entries{coverage}"
             )
             for problem, why in rec.problems.items():
                 lines.append(f"    {problem}: {why}")
-            rec_calls = sorted(rec.calls, key=lambda call: instant(call.time))
-            rec_first: dict[tuple[str, ...], str] = {}
-            rec_rows: Counter[tuple[str, ...]] = Counter()
-            for call in rec_calls:
-                row = (
+            rec_first, rec_rows = _counted_rows(
+                rec.calls,
+                lambda call: (
                     call.log_type,
                     call.method,
                     call.outcome,
                     call.actor,
                     call.resource,
                     call.details,
-                )
-                rec_first.setdefault(row, call.time)
-                rec_rows[row] += 1
+                ),
+            )
             for row, time in rec_first.items():
                 *columns, details = row
                 lines.append(f"    {rec_rows[row]:>6}  {time} | {' | '.join(columns)}")
-                if details:
-                    lines.append(f"            details: {details}")
+                for label, value in details:
+                    lines.append(f"            {label}: {value}")
 
     lines += [
         "",
-        f"Collapsed routine read-only Data Access ({routine_rows.total()} entries"
-        " across non-sensitive services; full list in summary.txt)",
+        f"Collapsed routine metadata Data Access ({routine_rows.total()} entries;"
+        " per-bucket counts in summary.txt, resource names in the bucket JSON files)",
     ]
     if routine_rows:
-        for (service, actor), count in sorted(routine_rows.items()):
-            lines.append(f"    {count:>6}  {service} | {actor}")
+        for (service, method, actor), count in sorted(routine_rows.items()):
+            lines.append(f"    {count:>6}  {service} | {method} | {actor}")
     else:
         lines.append("  (none)")
 
-    lines += ["", *BLIND_SPOTS.splitlines()]
-    if reconciliations:
-        reconciled_projects = ", ".join(dict.fromkeys(rec.project for rec in reconciliations))
-        lines.append(
-            f"- Note: --reconcile-project additionally read all-principal {RECONCILE_BUCKET}"
-            f" slices for secret access, Cloud Run jobs and bootstrap-env on {reconciled_projects}"
-            " only; other services and projects keep the blind spots above."
-        )
+    lines += ["", *_blind_spots(reconciliations)]
     return "".join(f"{printable(line)}\n" for line in lines)
 
 
@@ -1141,7 +1382,7 @@ def find_buckets(review: ScopeReview) -> None:
     review.buckets = [BucketReview(bucket) for bucket in buckets.values()]
 
 
-def read_logs_with_filter(
+def read_logs(
     scope: Scope, bucket: Bucket, filter_expression: str, options: argparse.Namespace
 ) -> bytes:
     return run_gcloud(
@@ -1162,12 +1403,6 @@ def read_logs_with_filter(
     )
 
 
-def read_logs(scope: Scope, bucket: Bucket, options: argparse.Namespace) -> bytes:
-    return read_logs_with_filter(
-        scope, bucket, audit_filter(options.principal, options.start, options.end), options
-    )
-
-
 def _load_entries(
     bucket: Bucket,
     file: str,
@@ -1176,19 +1411,17 @@ def _load_entries(
     read_raw: Callable[[], bytes],
     *,
     include_run_details: bool = False,
-) -> tuple[list[Call], dict[str, str], str | None]:
+) -> BucketReview:
     """Reads, validates, stores and checks one bucket query's JSON entries."""
-    problems: dict[str, str] = {}
-    calls: list[Call] = []
-    saved: str | None = None
+    found = BucketReview(bucket)
     try:
         raw = read_raw()
         entries = json.loads(raw)
         if not isinstance(entries, list):
             raise ValueError
         bundle.write(file, raw)
-        saved = file
-        calls = [
+        found.file = file
+        found.calls = [
             described(
                 entry,
                 options.principal,
@@ -1198,41 +1431,61 @@ def _load_entries(
             for entry in entries
         ]
         if why := truncated(
-            [call.time for call in calls], options.limit, options.start, options.end
+            [call.time for call in found.calls], options.limit, options.start, options.end
         ):
-            problems[TRUNCATED] = why
+            found.problems[TRUNCATED] = why
         if bucket.restricted_fields:
-            problems[FAILED] = (
+            found.problems[FAILED] = (
                 f"it restricts {', '.join(bucket.restricted_fields)}, which may be missing"
             )
     except GcloudError as error:
-        problems[FAILED] = str(error)
+        found.problems[FAILED] = str(error)
     except (AttributeError, KeyError, TypeError, ValueError):
-        problems[FAILED] = "gcloud's answer is not in a form this knows."
+        found.problems[FAILED] = "gcloud's answer is not in a form this knows."
     # Judged once they are read, since entries expire in the meantime too.
     if why := expired(bucket, options.start, datetime.now(UTC)):
-        problems[EXPIRED] = why
-    return calls, problems, saved
+        found.problems[EXPIRED] = why
+    return found
+
+
+def _resolve_bucket(review: ScopeReview, bucket_id: str) -> tuple[Bucket | None, str | None]:
+    matches = [found.bucket for found in review.buckets if found.bucket.id == bucket_id]
+    if len(matches) == 1:
+        return matches[0], None
+    if not matches:
+        return None, f"no {bucket_id} bucket was found in this project"
+    return None, f"more than one {bucket_id} bucket was found in this project"
 
 
 def review_reconciliation(
     review: ScopeReview,
     options: argparse.Namespace,
     bundle: Bundle,
-    read: Callable[[Scope, Bucket, str, argparse.Namespace], bytes] = read_logs_with_filter,
+    read: Callable[[Scope, Bucket, str, argparse.Namespace], bytes] = read_logs,
 ) -> list[ReconciliationReview]:
-    """Runs the three STY-313 S1 all-principal queries against a project's `audit-logs` bucket."""
+    """Runs the STY-313 S1 all-principal queries across a project's relevant log buckets."""
     project = review.scope.id
-    matches = [found.bucket for found in review.buckets if found.bucket.id == RECONCILE_BUCKET]
+    resolved = {
+        bucket_id: _resolve_bucket(review, bucket_id)
+        for bucket_id in (RECONCILE_BUCKET, "_Required", "_Default")
+    }
     results: list[ReconciliationReview] = []
-    for name, title, filter_expression in reconciliation_filters(
+    for name, title, bucket_ids, filter_expression in reconciliation_filters(
         project, options.start, options.end
     ):
-        if len(matches) != 1:
-            reason = (
-                f"no {RECONCILE_BUCKET} bucket was found in this project"
-                if not matches
-                else f"more than one {RECONCILE_BUCKET} bucket was found in this project"
+        for bucket_id in bucket_ids:
+            bucket, missing_reason = resolved[bucket_id]
+            found = (
+                _load_entries(
+                    bucket,
+                    f"reconcile.{project}.{name}.{bucket.location}.{bucket.id}.json",
+                    options,
+                    bundle,
+                    lambda b=bucket, f=filter_expression: read(review.scope, b, f, options),
+                    include_run_details=(name == "cloud_run_jobs"),
+                )
+                if bucket is not None
+                else None
             )
             results.append(
                 ReconciliationReview(
@@ -1240,31 +1493,11 @@ def review_reconciliation(
                     name=name,
                     title=title,
                     filter_expression=filter_expression,
-                    problems={FAILED: reason},
+                    bucket_id=bucket_id,
+                    found=found,
+                    failure=missing_reason,
                 )
             )
-            continue
-        bucket = matches[0]
-        calls, problems, saved = _load_entries(
-            bucket,
-            f"reconcile.{project}.{name}.json",
-            options,
-            bundle,
-            lambda b=bucket, f=filter_expression: read(review.scope, b, f, options),
-            include_run_details=(name == "cloud_run_jobs"),
-        )
-        results.append(
-            ReconciliationReview(
-                project=project,
-                name=name,
-                title=title,
-                filter_expression=filter_expression,
-                bucket=bucket,
-                problems=problems,
-                calls=calls,
-                file=saved,
-            )
-        )
     return results
 
 
@@ -1273,19 +1506,25 @@ def review_bucket(
     found: BucketReview,
     options: argparse.Namespace,
     bundle: Bundle,
-    read: Callable[[Scope, Bucket, argparse.Namespace], bytes] = read_logs,
+    read: Callable[[Scope, Bucket, argparse.Namespace], bytes] | None = None,
 ) -> None:
     file = f"{scope.kind}.{scope.id}.{found.bucket.location}.{found.bucket.id}.json"
-    calls, problems, saved = _load_entries(
-        found.bucket,
-        file,
-        options,
-        bundle,
-        lambda: read(scope, found.bucket, options),
+    read_fn = (
+        (lambda: read(scope, found.bucket, options))
+        if read is not None
+        else (
+            lambda: read_logs(
+                scope,
+                found.bucket,
+                audit_filter(options.principal, options.start, options.end),
+                options,
+            )
+        )
     )
-    found.calls = calls
-    found.problems.update(problems)
-    found.file = saved
+    loaded = _load_entries(found.bucket, file, options, bundle, read_fn)
+    found.calls = loaded.calls
+    found.problems.update(loaded.problems)
+    found.file = loaded.file
 
 
 def collect(
@@ -1301,7 +1540,7 @@ def collect(
             review_bucket(review.scope, found, options, bundle)
     reconciliations: list[ReconciliationReview] = []
     for project in dict.fromkeys(options.reconcile_project):
-        say(printable(f"Reconciling projects/{project} {RECONCILE_BUCKET}"))
+        say(printable(f"Reconciling projects/{project}"))
         reconciliations += review_reconciliation(
             by_scope[Scope("project", project)], options, bundle
         )
@@ -1310,7 +1549,10 @@ def collect(
     bundle.write(
         "summary.txt", summary(status, options, reviews, warnings, reconciliations).encode()
     )
-    bundle.write("triage.txt", triage(status, options, reviews, warnings, reconciliations).encode())
+    bundle.write(
+        "triage.txt",
+        triage(status, options, reviews, warnings, reconciliations, started=started).encode(),
+    )
     recorded = manifest(
         status, options, reviews, warnings, bundle.digests, reviewer, reconciliations
     )
@@ -1326,7 +1568,7 @@ def show(bundle: Bundle) -> None:
     try:
         sys.stdout.reconfigure(errors="backslashreplace")
         print((bundle.directory / "triage.txt").read_text(encoding="utf-8"))
-        print(f"Full per-bucket breakdown: {bundle.directory / 'summary.txt'}")
+        print(printable(f"Full per-bucket breakdown: {bundle.directory / 'summary.txt'}"))
         print(digest, flush=True)
     except OSError:
         # Or Python tries it again as it exits, and fails with a code of its own.

@@ -1864,8 +1864,9 @@ and before `audit-logs` is locked, most Data Access and Policy Denied entries ex
    It finds the folders and organisation above each project and every log bucket in each, and
    collects all that the operator did, themselves or through a service account, with everyone
    else's changes and refusals, and every change to Logging since. When `--reconcile-project`
-   is given, it also reads the three all-principal slices from that project's `audit-logs`
-   bucket and fails closed (`INCOMPLETE`) if `audit-logs` is missing, unreadable, expired or
+   is given, it also reads the three all-principal slices across that project's `audit-logs`,
+   `_Required` and `_Default` buckets (catching both Data Access and pre-sink Admin Activity)
+   and fails closed (`INCOMPLETE`) if any required bucket is missing, unreadable, expired or
    truncated. Whoever can read only what is above the projects names it instead, with
    `--folder "$FOLDER_ID"` or `--organization "$ORGANIZATION"`. It reads only what is above a
    project today, so if one has moved since the session, name the folder it was in too.
@@ -1882,13 +1883,13 @@ and before `audit-logs` is locked, most Data Access and Policy Denied entries ex
 
 4. **Review `triage.txt` and `summary.txt`**. `triage.txt` puts collection problems,
    warnings, high-priority security events, other mutations/sensitive reads and
-   all-principal reconciliations at the top, collapsing only routine read-only Data Access
-   calls on non-sensitive services (the full uncollapsed per-bucket counts remain in
-   `summary.txt`). Follow up each warning, and each Logging change after the session: either
-   can mean that entries were destroyed before you collected them. A bucket the session
-   itself created has its `CreateBucket` among the session's entries, and one made again has
-   it among the later changes. The last section lists what no such review can show. The
-   entries themselves are in one JSON file for each bucket and reconciliation slice.
+   all-principal reconciliations at the top, collapsing only allow-listed metadata Data
+   Access reads (per-bucket counts remain in `summary.txt`, and full resource names in the
+   raw bucket JSON files). Follow up each warning, and each Logging change after the session:
+   either can mean that entries were destroyed before you collected them. A bucket the
+   session itself created has its `CreateBucket` among the session's entries, and one made
+   again has it among the later changes. The last section lists what no such review can show.
+   The entries themselves are in one JSON file for each bucket and reconciliation slice.
 5. **Move the directory to DHCW's private governance record** with the SHA-256 of
    `manifest.json` that the script printed, then delete it from the host. It holds
    colleagues' addresses. `manifest.json` holds the SHA-256 of every other file.

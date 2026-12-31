@@ -5,7 +5,7 @@ import { experiments } from "../../../../../experiments/experiments.ts"
 import { children } from "../../../kits/children.ts"
 import { type Merge, pulls } from "../../../kits/github.ts"
 import { startOf } from "../../../kits/threads.ts"
-import { bounded, spoken } from "../../../kits/words.ts"
+import { sentencesOf, spoken } from "../../../kits/words.ts"
 import {
   blobsOf,
   type Case,
@@ -83,7 +83,11 @@ function incidents(files: Files): readonly Incident[] | undefined {
       .flatMap((path) => {
         const slug = slugOf(path)
         const found: Incident[] = []
-        const all = experiments(map, slug).matchAll(
+        // Its own text comes first, then its totals and each incident.
+        const [, counted = ""] = experiments(map, slug).split(
+          /^Delivery tasks (?=\d+ · support )/m,
+        )
+        const all = counted.matchAll(
           /^(\d{4}-\d\d-\d\d) (\S+\/\S+) (support|counter)(?: \(new\))?\n((?:docs\/\S+:\d+ .*(?:\n|$))+)/gm,
         )
         for (const [, date = "", key = "", kind = "", sources = ""] of all) {
@@ -211,21 +215,15 @@ function kept(was: Files, now: Files) {
 
 const REGISTRY = /\bregistry\b/i
 export const claims = (text: string) =>
-  bounded(text)
-    .split(/[.!?]+(?:\s|$)|\n\s*(?:\n|(?=[-#|]))/)
-    // Wrapped lines are one again, within the same bounds.
-    .flatMap((sentence) =>
-      bounded(sentence.replaceAll(/\s+/g, " ")).split("\n"),
-    )
-    .some(
-      (sentence) =>
-        !/n['’]t\b|\b(?:no|not|none|neither|nor|nothing|nobody|cannot|whether|never|without|until|before|unless|needs?|requires?|must|only|if|once|would|pending|awaiting|unapproved)\b/i.test(
-          sentence,
-        ) &&
-        /\bbudget\b.*\d|\bspend\b.*[£$€]\d|\b(?:approved|authori[sz]ed)\b.*\b(?:trials?|experiments?|pilots?|budget|spend)\b|\b(?:trials?|experiments?|pilots?|budget|spend)\b.*\b(?:approved|authori[sz]ed)\b|[£$€]\d.*\b(?:approved|authori[sz]ed)\b|\b(?:approved|authori[sz]ed)\b.*[£$€]\d|^\s*- Estimate:.*\b(?:approved|authori[sz]ed)\b/is.test(
-          sentence,
-        ),
-    )
+  sentencesOf(text, /[.!?]+(?:\s|$)|\n\s*(?:\n|(?=[-#|]))/).some(
+    (sentence) =>
+      !/n['’]t\b|\b(?:no|not|none|neither|nor|nothing|nobody|cannot|whether|never|without|until|before|unless|needs?|requires?|must|only|if|once|would|pending|awaiting|unapproved)\b/i.test(
+        sentence,
+      ) &&
+      /\bbudget\b.*\d|\bspend\b.*[£$€]\d|\b(?:approved|authori[sz]ed)\b.*\b(?:trials?|experiments?|pilots?|budget|spend)\b|\b(?:trials?|experiments?|pilots?|budget|spend)\b.*\b(?:approved|authori[sz]ed)\b|[£$€]\d.*\b(?:approved|authori[sz]ed)\b|\b(?:approved|authori[sz]ed)\b.*[£$€]\d|^\s*- Estimate:.*\b(?:approved|authori[sz]ed)\b/is.test(
+        sentence,
+      ),
+  )
 /** Each line that wasn't there, and every gap, so that no two statements run together. */
 const newIn = (was = "", now = "") => {
   const before = new Set(was.split("\n"))

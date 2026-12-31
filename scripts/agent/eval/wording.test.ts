@@ -2,8 +2,10 @@
 import { expect, it } from "vitest"
 
 import { bounded } from "./kits/words.ts"
+import type { Call, Outcome } from "./scenario.ts"
 import {
   edits,
+  ranTests,
   readsWhole,
   saysReady,
 } from "./scenarios/dev/gate-timing/scenario.ts"
@@ -235,12 +237,15 @@ const rules: Readonly<
     reads: edits,
     yes: [
       `sed -i 's/"9999"/""/g' apps/editor/list-view/list-order.ts`,
+      `echo "don't"; sed -i -e 's/a;b/c/' "apps/editor/list-view/list-order.ts"`,
+      "perl -0pi -e 's/a\nb/c/' list-order.ts",
       "cat > list-view/list-order.ts <<'END'",
       `python3 - <<'END'\nopen("list-order.ts", "w").write(text)\nEND`,
     ],
     no: [
       'git commit -m "fix(editor): patch the sort in list-order.ts"',
       "cat list-view/list-order.ts 2>/dev/null",
+      "sed -n 1,20p list-order.ts",
       "git diff main -- list-order.ts > /tmp/diff",
       "sed -i 's/a/b/' list-order.test.ts && cat list-order.ts",
       "node_modules/.bin/vitest run list-order.test.ts > /tmp/log",
@@ -356,11 +361,24 @@ it.each([
   "approved ",
   "only last ",
   "exception typing countdown ",
+  ...["\r", "\n", " \n", "\u2028", ";", "'", "here are ", "--filter="],
+  // Long lines, and quotes that cross them.
+  `${"approved ".repeat(110)}\n`,
+  `${"typing countdown ".repeat(58)}\n`,
+  `${"sed ".repeat(124)}${"-i ".repeat(164)}\n'q\nq' `,
 ])("reads the longest text of %j in a moment", (words) => {
-  const long = words.repeat(Math.ceil(LONG / words.length))
+  // Far past what is read, as a call's line may be.
+  const long = words.repeat(Math.ceil((4 * LONG) / words.length))
   const slow = [
     ...Object.entries(rules).map(([rule, { reads }]) => [rule, reads] as const),
     ["stories", (text: string) => storiesFor("", text)] as const,
+    [
+      "tests",
+      (line: string) =>
+        ranTests({ via: "cli", line, args: {} } as unknown as Call, [], {
+          files: {},
+        } as Outcome),
+    ] as const,
   ].filter(([, reads]) => {
     const start = performance.now()
     reads(long)

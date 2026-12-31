@@ -106,6 +106,10 @@ supported imports and assertions. The check does not run a browser or the full e
 boundary: code that works against its grader, by counting its own runs or by exhausting the stack around an import, can
 still forge that trial's verdict. Read the transcript for it.
 
+A pattern in a grader reads the first 64 KiB of each message, brief or command that it is given (`bounded` in
+`kits/words.ts`), so that none takes minutes. What an agent writes past that isn't graded: read the transcript of one
+that wrote so much.
+
 The runner limits each trial to 64 simultaneous connections, individual socket requests to 2 MiB, each direction to 8 MiB per trial and captured
 command output to 16 MiB. Exceeding these resource limits invalidates the trial. It may clean up
 marked, abandoned trials in its private temporary directory.

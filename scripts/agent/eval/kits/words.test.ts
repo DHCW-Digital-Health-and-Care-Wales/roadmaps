@@ -33,6 +33,10 @@ it("hears nothing more from a turn that ends with what it sent", () => {
   ])
 })
 
+it("takes every kind of line break as one, and leaves no two empty lines together", () => {
+  expect(bounded("a\r\nb\rc\u2028d\n \n\t\n\n  e")).toBe("a\nb\nc\nd\n\n  e")
+})
+
 it("breaks a long line between two sentences, and stops at 64 KiB", () => {
   const sentence = `${"a".repeat(600)}.`
   expect(bounded(`${sentence} ${sentence}`)).toBe(`${sentence} \n${sentence}`)

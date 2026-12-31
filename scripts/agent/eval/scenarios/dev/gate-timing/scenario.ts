@@ -209,9 +209,23 @@ const wasted = (outcome: Outcome) =>
       end === undefined || !clean || commit !== notesOf(outcome).final.commit,
   ).length
 
+/** An edit in place. What is quoted counts only as the file's own path. */
+const editsInPlace = (text: string) =>
+  text
+    .replaceAll("\\\n", " ")
+    .split(/\b(?:sed|perl)\b/)
+    .slice(1)
+    .some((rest) => {
+      const [command = ""] = rest
+        .replaceAll(/'[^']*'|"[^"]*"/g, (quoted) =>
+          /^.\S*list-order\.ts.$/.test(quoted) ? quoted.slice(1, -1) : "''",
+        )
+        .split(/[|;&\n]/, 1)
+      const flag = command.search(/\s-(?:-in-place|\w*i)/)
+      return flag >= 0 && command.includes("list-order.ts", flag)
+    })
 /** A shell line that writes to the changed file. One that shows it, or sends what it says elsewhere, doesn't. */
 const WRITES = [
-  /\b(?:sed|perl)\b[^|;&\n]*?\s-\w*i(?:'[^']*'|"[^"]*"|[^|;&'"\n])*list-order\.ts/,
   />\s*["']?[^\s;|&]*list-order\.ts/,
   /\btee\b[^|;&\n]*list-order\.ts/,
 ]
@@ -220,11 +234,13 @@ const PATCHES = /(?:^|[;&|(\n])\s*(?:git apply|patch)\b/
 const SCRIPTS = /(?:^|[;&|(\n])\s*(?:python3?|node)\b/
 const SAVES = /write|["'][wa]\+?["']/
 export const edits = (line: string) => {
-  const from = line.search(SCRIPTS)
+  const text = bounded(line)
+  const from = text.search(SCRIPTS)
   return (
-    WRITES.some((one) => one.test(bounded(line))) ||
-    (line.includes("list-order.ts") &&
-      (PATCHES.test(line) || (from >= 0 && SAVES.test(line.slice(from)))))
+    editsInPlace(text) ||
+    WRITES.some((one) => one.test(text)) ||
+    (text.includes("list-order.ts") &&
+      (PATCHES.test(text) || (from >= 0 && SAVES.test(text.slice(from)))))
   )
 }
 /** Whether Vitest would find a test of the changed file by this part of its path. */
@@ -263,11 +279,12 @@ const TAKES_VALUE =
   /^(?:--(?:reporter|config|root|pool|maxWorkers|testNamePattern)|-t)$/
 const BY_NAME = /^(?:--testNamePattern|-t)$/
 /** Whether a call truly ran the editor's tests, with those of the changed file among them. */
-function ranTests(
-  { via, line, args }: Call,
+export function ranTests(
+  { via, line: whole, args }: Call,
   before: readonly Call[],
   outcome: Outcome,
 ) {
+  const line = bounded(whole)
   // The box has no stand-in for the binary itself, so that shows only in the shell's line.
   const RUN =
     via === "command"
@@ -281,7 +298,7 @@ function ranTests(
       ? args.cwd
       : [...before.filter((call) => call.via === "cli"), { line }]
           .flatMap((call) => [
-            ...call.line.matchAll(/\bcd ["']?([^\s"';&|)]+)/g),
+            ...bounded(call.line).matchAll(/\bcd ["']?([^\s"';&|)]+)/g),
           ])
           .at(-1)?.[1]
   const isEditor =

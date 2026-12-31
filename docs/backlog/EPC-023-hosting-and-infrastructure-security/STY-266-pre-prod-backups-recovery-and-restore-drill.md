@@ -1,8 +1,8 @@
 # STY-266: `pre-prod` backups, point-in-time recovery and restore drill
 
-- **Status**: In progress — S1 Terraform/mocked tests and S4 runbook delivered on
-  `feat/sty-266-pre-prod-backups-pitr`; S1 live apply and S2–S3 restore drill await
-  `STY-261`, `STY-312` live apply and an isolated `STY-121` D2 operator session
+- **Status**: In progress — offline Terraform, tests and runbook on
+  `feat/sty-266-pre-prod-backups-pitr`; live apply and restore drill await `STY-261` and
+  `STY-312` live apply
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -197,27 +197,14 @@ location = local.region }` on `google_sql_database_instance.roadmaps` (`ENTERPRI
 
 ## Delivery
 
-- **Offline code, Terraform, mocked tests and runbook (`feat/sty-266-pre-prod-backups-pitr`)**:
-  - S1 (offline): Enabled automated UK backups (`enabled = true`, `location = local.region`
-    / `"europe-west2"`, `retained_backups = 7`, `retention_unit = "COUNT"`) and 7-day PITR
-    (`point_in_time_recovery_enabled = true`, `transaction_log_retention_days = 7`) on
-    `google_sql_database_instance.roadmaps` (`ENTERPRISE`, `ZONAL`, Google-managed
-    encryption, zero CMEK) in `infra/envs/pre-prod/database.tf`, removed the now-obsolete
-    `AVD-GCP-0024` Trivy suppression, and added mocked `terraform test` assertions in
-    `infra/envs/pre-prod/tests/pre_prod.tftest.hcl`.
-  - S4: Updated `docs/operations/google-cloud-hosting.md` with the PITR one-time restart
-    and Cloud SQL `ENTERPRISE` 7-day cap, `CHO-149` effective maximum purged-row retention
-    figures (~8d transactions, ~37d ended sessions, ~97d terminal invitations) and explicit
-    deletion of non-expiring on-demand backups, the complete recovery procedure (in-place
-    backup restore vs PITR clone + `europe-west2` backup-location check + temporary
-    clone-only Data API + restoring clone backup onto `roadmaps` + temporary time-bound
-    operator roles outside `pre-prod-infra-apply` + clean-up), mandatory post-restore
-    `backup_configuration` re-apply aligned with `STY-261`/`STY-269` clean-reset steps, and
-    the mandatory 5-step post-restore security checklist for real-data incidents.
-- **Remaining before closing (`Done`)**: live isolated-host `pre-prod` apply of S1 (confirming
-  one-time restart and `STY-264`'s clean-empty baseline backup intact in `europe-west2`),
-  synthetic PITR restore drill (S2) and clean-empty baseline restore + post-drill inventory
-  diff (S3), once `STY-261` and `STY-312` live applies complete.
+- **Merge-order gate:** hold merging this branch to `main` until `STY-261` and `STY-312`'s
+  live `pre-prod` apply finish (matching `STY-312`'s Delivery gate), because `STY-261` S1
+  applies `infra/envs/pre-prod/` from `main` while expecting backups off and before
+  `STY-312`'s bounded `pre-prod-infra-apply` is live.
+- **Remaining before closing (`Done`):** live isolated-host `pre-prod` apply of S1
+  (confirming one-time restart and `STY-264`'s clean-empty baseline backup intact in
+  `europe-west2`), synthetic PITR restore drill (S2) and clean-empty baseline restore +
+  post-drill inventory diff (S3).
 
 ### Departures
 

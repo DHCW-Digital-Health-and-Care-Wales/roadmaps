@@ -91,8 +91,9 @@ or on a timer.
 
 **Given** results on screen
 **When** the member saves a change and comes back to them, or a colleague saves one meanwhile
-**Then** the results take in their own change at once, and the colleague's as the epic's
-_Freshness_ sets, keeping the reader's place
+**Then** the results take in their own change at once
+**And** the colleague's when they next search or return more than a minute later or, once
+`STY-296` is delivered, within about a minute with nothing pressed, keeping the reader's place
 **And** there is no **Refresh** to press.
 
 ### S11: Changing person or organisation clears it
@@ -137,9 +138,12 @@ every result can be reached under headings, and nothing scrolls sideways.
   items by who they are for, so S7 says what was searched, and `STY-322` is best delivered next.
 - **D6** (agent, 2026-12-31): working out matches is a story of its own (`STY-325`), because the
   two together are too much for one delivery.
+- **D7** (agent, 2026-12-31): an empty box opens nothing only until `STY-322`, whose D4 makes it
+  open the page with its filters. Changes: S2.
 
 ## Starting point
 
+- `to-roadmap.ts` drops a roadmap's short name, which `STY-325` S1 searches: carry it through.
 - The working design is **E** in the
   [mock-ups](../../analysis/global-search-ux-analysis/global-search-ux-prototypes.html).
 - Cards cut long text at three lines, so S6 can land on an item whose matching words are cut.

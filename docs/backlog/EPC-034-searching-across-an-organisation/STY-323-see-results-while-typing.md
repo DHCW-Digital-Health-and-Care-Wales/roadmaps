@@ -102,4 +102,5 @@ move, the list can be scrolled by keyboard, and all of it has Welsh copy.
 
 ## Out of scope
 
+- Reading typed filters under the box: whichever of this story and `STY-326` comes second.
 - A command palette, and acting on a result (epic, _Out of scope_).

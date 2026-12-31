@@ -56,8 +56,11 @@ include them
 **Given** a filter that only items can meet, such as a tag or a horizon
 **When** it is chosen
 **Then** roadmaps are left out, and people are left out of any filtered search
-**And** the published filter sorts by roadmap, and says so, since single items can't be told
-apart yet.
+**And** the published filter goes by an item's roadmap, and says so, since single items can't be
+told apart yet: **Published**, and **Not public yet** for one never published or with draft
+changes not published, so a roadmap can be in both
+**And** the missing filter offers items with no description, no expected outcome, no tags, no
+organisation, or with a title, description, expected outcome or details that has no Welsh.
 
 ### S6: A shared address keeps its meaning
 
@@ -90,7 +93,7 @@ and all of it has Welsh copy.
 ### S10: It stays quick
 
 **Given** 3,000 items
-**When** the member ticks a filter
+**When** the member ticks a filter, or types a letter with filters chosen
 **Then** results and counts are up to date within about a tenth of a second on an ordinary
 laptop, and the delivery records the time.
 

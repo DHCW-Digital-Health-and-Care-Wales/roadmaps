@@ -20,6 +20,8 @@ Decide how to handle the first check after sleep and disruptive changes to a lis
 _Not acceptance criteria._
 
 - Limit rollout to the Roadmaps route. Prevent a late check from updating a shared cache under a newly opened form, detail page or review. Other routes opt in with their own safeguards.
+- Search results (EPC-034, _Freshness_) opt in with whichever of this
+  story and `STY-320` is delivered second.
 - Establish shared API-mode checks, cancellation, failure recovery and coordination with writes. Bound requests across duplicate readers, hidden tabs and reconnects.
 - Replace Refresh and data-only retries on Roadmaps. Preserve filters, search, keyboard position and agreement between cards and navigation.
 

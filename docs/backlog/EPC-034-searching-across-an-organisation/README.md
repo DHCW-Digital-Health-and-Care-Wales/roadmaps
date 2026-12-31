@@ -49,7 +49,7 @@ Welsh name finds nothing and invites a duplicate tag. All three ignore accents.
 
 The owner accepted every recommended answer in the
 [global search analysis](../../analysis/global-search-ux-analysis.md) on 30 December 2026: its
-_Decisions needed_ and _Recommendation_ hold the design.
+_Decisions needed_ and _Recommendation_ hold the design, as its _Outcome_ amends them.
 
 1. Search runs in the browser over one read of the organisation's current items (F1).
 2. **What someone types never reaches a server**, in a request or an address. `CHO-107` keeps
@@ -76,12 +76,16 @@ Where one of the reads fails, search shows what loaded and names what did not.
 
 ### Freshness
 
-The reader's own save shows in search at once, and a colleague's within about a minute while
-results are on screen, as EPC-033 sets for every page. There is no **Refresh**. The automatic
-check is of the roadmaps list, which EPC-033 already checks and which says when a roadmap was
-last saved. **The items are read again only when that shows a change, never on a timer.** Until
-`STY-296` brings that check, a search made or returned to more than a minute after the last read
-checks the list first.
+The reader's own save shows in search at once. There is no **Refresh**, since EPC-033 removes it
+from API mode. For a colleague's, search checks the roadmaps list, which names each roadmap's
+latest save. **The items are read again only when a roadmap has a new latest save, or is added
+or gone, never on a timer.**
+
+- **With EPC-033's automatic check**, that happens within about a minute while results are on
+  screen. `STY-296` brings the check to the Roadmaps page alone, and other pages opt in.
+  Whichever of `STY-296` and `STY-320` is delivered second opts the results page in.
+- **Before then**, the list is checked when someone searches, or returns to the results, more than
+  a minute after the last check.
 
 ### Measuring use
 
@@ -113,10 +117,12 @@ only with the switch-over, so releases before it can show little of that.
 2. **The results page**, `STY-320`, needs all four.
 3. **Filters**, `STY-322`, need the results page. They are best next, since "cardiff" finds no
    items until a filter offers them. **Typed filters**, `STY-326`, need the panel.
+   Whichever of them and results while typing comes second makes the list under the box read a
+   typed filter as the page does.
 4. **Results while typing**, `STY-323`, need the filters they offer.
 5. **The public site's version**, `STY-324`, is a placeholder that comes after those.
 
-Three more go in when they suit. `STY-321`, a shared search that survives signing in, and
+Four more go in when they suit. `STY-321`, a shared search that survives signing in, and
 `STY-327`, a person's address, each need the results page. `STY-316`, **History** and a link on
 every item, needs `STY-315` and the owner's choice of mock-up, and nothing in search waits for
 it. `STY-319`, on removed items, needs its history panel.

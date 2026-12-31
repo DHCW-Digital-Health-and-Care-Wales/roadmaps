@@ -53,11 +53,6 @@ spelling today
 **And** a tag whose English name is what they typed comes first
 **And** where two tags share that Welsh name, neither is chosen for them, and both are offered.
 
-**Given** the organisation's tags haven't loaded
-**When** they type that Welsh name and add it, then the tags load while they are still editing
-**Then** the item's tag becomes the existing one, and the field says so
-**And** if they finish first, or the tags can't be read, the tag is kept as typed, as today.
-
 ### S6: The sidebar's box is called Filter roadmaps
 
 **Given** API mode or Google Sheets mode
@@ -73,10 +68,18 @@ narrowed, and what they say as it finds, finds nothing and is cleared
 **And** the tag picker works as it does today, since that mode has no list of tags with Welsh
 names.
 
+### S8: The tags haven't loaded yet
+
+**Given** the tag of S4, before the organisation's tags have loaded
+**When** someone editing an item adds its Welsh name, and the tags load while they are still
+editing
+**Then** the item's tag becomes the existing one, and the field says so
+**And** if they finish first, or the tags can't be read, the tag is kept as typed, as today.
+
 ## Decisions
 
 - **D1** (owner, 2026-12-30, EPC-034 grilling round 1 Q8 #a): every box that finds a name finds
-  either language. Adds S1 to S5.
+  either language. Adds S1 to S5 and S8.
 - **D2** (owner, 2026-12-30, EPC-034 grilling round 1): the sidebar's box is renamed in Google
   Sheets mode too, over the agent's API mode alone. Adds S6 and S7.
 - **D3** (agent, 2026-12-31): a Welsh name shared by two tags picks neither, because Welsh names

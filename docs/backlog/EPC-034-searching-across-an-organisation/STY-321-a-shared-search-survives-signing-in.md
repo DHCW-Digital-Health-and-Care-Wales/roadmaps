@@ -39,7 +39,8 @@ It never sends the words anywhere.
 ### S4: It is used once, by the person it was kept for
 
 **Given** a search kept for a sign-in
-**When** it has been used, someone signs out, or ten minutes pass, as long as a sign-in may take
+**When** it has been used, someone signs out, the sign-in is cancelled or another is
+started, or ten minutes pass, as long as a sign-in may take
 **Then** it is gone from the tab, or never used
 **And** where a session has expired and a different person signs in, it is dropped.
 
@@ -65,4 +66,5 @@ It never sends the words anywhere.
 ## Out of scope
 
 - Keeping filters: the results page's address will hold them, and whichever of this story and
-  `STY-322` comes second proves that S1 covers them.
+  `STY-322` comes second proves that S1 covers them. So does whichever of it and `STY-326` comes
+  second, for typed ones.

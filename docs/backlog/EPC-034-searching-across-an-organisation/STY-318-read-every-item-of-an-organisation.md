@@ -70,7 +70,6 @@ sent.
   starts a search, and never on a timer (epic, _Freshness_ and _Measuring use_).
 - **D4** (agent, 2026-12-31): one answer with no paging, over pages, because the browser needs
   every item before it can count results. An organisation has hundreds of items (ADR-015).
-
 - **D5** (agent, 2026-12-31): the answer has no ceiling, over refusing a large one, because only an
   organisation's own leads can add items and each save names its author. Come back to it if a real
   organisation nears S5's 3 MB.

@@ -61,6 +61,15 @@ leads with the same name
 **Then** the same words work before the colon, values work in either language, and what the page
 says has Welsh copy.
 
+### S7: Typed filters stay in the browser and agree everywhere
+
+**Given** any typed filter, `title:`, `roadmap:` and those with `-` included
+**When** it is used
+**Then** no request holds it
+**And** where `STY-321` is delivered, a shared link's typed filters survive signing in
+**And** where `STY-323` is delivered, the list under the box and its total read it as the page
+does.
+
 ## Decisions
 
 - **D1** (owner, 2026-12-30, global search analysis Q3 #a): typed filters work but aren't

@@ -5,7 +5,7 @@
 - **Area**: Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-034-searching-across-an-organisation](README.md)
 - **Depends on**: STY-315 (hard), STY-317 (hard), STY-318 (hard), STY-325 (hard)
-- **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
+- **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019, ADR-020
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary

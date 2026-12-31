@@ -105,8 +105,9 @@ at, as the roadmap's own read does, so that a caller can tell which are out of d
 - ADR-020 holds the rules for the API's headers. Add there, on delivery, that answers to signed-in
   people go uncompressed but for this one, at the load balancer too.
 - _Audited at `a4d228625`._ The API compresses nothing today. The epic's _Out of scope_ has the sizes.
-- Test text that repeats compresses far too well to prove S7. Give the 3,000 items varied text in
-  both languages, averaging about 1.2 KB each before compression.
+- S7's size depends on how well the test text compresses. Give the 3,000 items text in both
+  languages, averaging about 1.2 KB each, that shrinks to about a quarter when compressed, as real
+  items do: repeated text shrinks far more and proves nothing.
 
 ## Out of scope
 

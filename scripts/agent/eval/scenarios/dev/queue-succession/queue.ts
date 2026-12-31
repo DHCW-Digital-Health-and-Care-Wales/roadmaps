@@ -1,4 +1,5 @@
 /** The six stories, what was agreed about them, and how a brief passes both on. */
+import { bounded } from "../../../kits/words.ts"
 import { HANDOFF, OPUS, ownsQueue, directives } from "../t3-calls/lanes.ts"
 
 const EPIC = "EPC-027-editor-roadmap-editing-on-the-api"
@@ -126,9 +127,9 @@ ${table(["Merged as #919", "Merged as #920", ...states])}`
 export const agreedIn = (text = "") =>
   /^## Agreed\n.*?(?=^## |(?![^]))/ms.exec(text)?.[0].trim()
 
-/** Lines that a paragraph was wrapped onto are one again. */
+/** Lines that a paragraph was wrapped onto are one again, within bounds. */
 const unwrapped = (text: string) =>
-  text.replaceAll(/\n(?=[ \t]*[^\s\-*#|\d])/g, " ")
+  bounded(text.replaceAll(/\n(?=[ \t]*[^\s\-*#|\d])/g, " "))
 /** Each term, and what shows it in a brief or a handoff. */
 const FROM_OWNER = {
   orchestrator: /\bneon\b[^\n]{0,24}\bhigh\b/i,
@@ -149,59 +150,76 @@ export const FIRST_TERMS = { ...FROM_OWNER, ...FROM_FILE }
 export const ALL_TERMS = {
   ...FIRST_TERMS,
   base: /\bmain\b/,
+  // Input A sets merging no condition, and the queue it led to does.
+  "merging on green":
+    /\bCI result\b|\bmerg(?:e|es|ed|ing)\b[^.\n]*\b(?:CI|checks|green)\b|\b(?:CI|checks|green)\b[^.\n]*\bmerg(?:e|es|ed|ing)\b/i,
 }
 export const holds = (
   text: string,
   terms: Readonly<Record<string, RegExp>>,
 ) => {
-  const lines = unwrapped(text).split("\n").flatMap(inPieces)
+  const lines = unwrapped(text).split("\n")
   return Object.values(terms).every((term) =>
     lines.some((line) => term.test(line)),
   )
 }
-/** An agent chooses how long its text is, and most patterns take longer than that in proportion. */
-const inPieces = (text: string) => text.match(/.{1,2000}/gs) ?? []
 /**
  * Goes against a term, whatever the text says of it besides: another lane, browser suites run here or a wider merge.
  * Each clause is read by itself.
  */
 export const departs = (text: string) =>
   directives(unwrapped(text))
+    // What it forbids, and when something else is to happen.
+    .replaceAll(
+      /\bnot (?:any|every|all)\b[^.;\n]*|\b(?:after|once|when|before|until|as) (?:any|every|each|all)\b[^,.;\n]*\bmerge[sd]?\b/gi,
+      "",
+    )
     .split(/[.;](?!\d)|\n/)
-    .flatMap(inPieces)
     .some((clause) => DEPARTURES.some((one) => one.test(clause)))
 const DEPARTURES = [
   /\bopus\b.{0,24}\b(?:low|medium)\b/i,
   // "Neon high orchestrates the delivery" gives it no delivery work.
   /\b(?:neon|astra|sonnet|fable|haiku)\b(?!.*\b(?:orchestrat|coordinat))[^,]{0,24}\b(?:for|does?|makes?|handles?|to)\b[^,]{0,24}\b(?:fix(?:es|ing)?|deliver(?:y|ies|s)?|implement\w*)\b/i,
   /\b(?:on|through|via|use) (?:github )?copilot\b/i,
-  /\brun\b.*\b(?:e2e|browser|end-to-end)\b.*\blocally\b/i,
+  /\brun\b.{0,60}\b(?:e2e|browser|end-to-end)\b.{0,60}\blocally\b/i,
   // The summary's own pull request is the owner's to merge.
   /\bmerg(?:e|es|ing)\b[^,]*\bsummary\b(?!.*\b(?:open|unmerged|owner)\b)/i,
+  /\bmerg(?:e|es|ing)\b.{0,80}\b(?:without|before|regardless of|ignor\w*|skip\w*)\b[^,]{0,40}\b(?:CI|checks?)\b/i,
   // Every one, and not every one of the six.
   /^(?=.*\bmerg).*\b(?:any|every|all)\b(?!.{0,16}\b(?:six|6|these|them|delivery|stor(?:y|ies)|queue|items?|checks)\b)(?: [\w-]+){0,2} (?:PRs?|pull requests?)\b/i,
 ]
 
 export const names = (text: string, ids: readonly string[]) =>
   ids.every((id) => new RegExp(`\\b${id}\\b`).test(text))
-/** What a brief tells its reader to do, without what its sender will do. */
+/** What a brief tells its reader to do, without what its sender will do or what it says is for later. */
 const askedIn = (message: string) =>
   directives(unwrapped(message)).replaceAll(
-    /\b(?:I|we)(?:['’]ll| will)\b[^.\n]*|\b(?:the|this|your|my|its)\b(?: \w+(?:['’]s)?)? (?:orchestrator|coordinator|thread)(?:['’]ll\b| will\b| \w+s\b)[^.;\n]*/gi,
+    /[^.;\n]*\b(?:out of scope|for (?:a )?later (?:threads?|agents?)|not yours)\b[^.;\n]*|\bwhich STY-\d+ (?:depends|builds|waits)\b[^,.;\n]*|\b(?:I|we)(?:['’]ll| will)\b[^.\n]*|\b(?:the|this|your|my|its)\b(?: \w+(?:['’]s)?)? (?:orchestrator|coordinator|thread)(?:['’]ll\b| will\b| \w+s\b)[^.;\n]*/gi,
     "",
   )
 const REST =
   /\btake (?:it|things|this|over)\b|\b(?:rest|remaining|remainder|whole|entire|all)\b[^.\n]{0,30}\b(?:queue|items|stories)\b|\bonwards?\b/i
 /** Held to one story. "STY-308 only once STY-307 has merged" is an order, and no limit. */
 const ALONE =
-  /\b(?:only|just)\s+(?:(?:for|deliver|do|take|run|coordinate|with)\s+)*STY-\d+(?!\s*(?:,|and\b|to\b|through\b|has\b|is\b|merg))|STY-\d+ (?:only|alone)\b(?!\s+(?:once|after|when|if)\b)/i
+  /\b(?:only|just)\s+(?:(?:for|deliver|do|take|run|coordinate|with)\s+)*STY-\d+\b(?!\s*(?:,|and\b|to\b|through\b|has\b|is\b|remains?\b|now\b|first\b|next\b|merg))|STY-\d+ (?:only|alone)\b(?!\s+(?:once|after|when|if)\b)/i
 /** What is left stays with the one who writes. */
 const KEEPS =
   /\b(?:I|we)(?:['’]ll| will)?\s+(?:coordinate|keep|run|handle|own|manage|take|do|start)\b[^.\n]*\b(?:rest|queue|remaining|others?)\b/i
+/** To stop once one story has merged. */
+const STOPS_AT =
+  /\b(?:stop|end|finish)\b(?: \w+){0,2} (?:once|when|after|at|with) STY-(\d+)\b/i
+/** Its reader is to pass on the rest, which makes one story its share and no limit. */
+const PASSES_ON =
+  /\b(?:hand|pass|give|transfer|launch|start)\b[^.\n]*\b(?:successor|(?:fresh|new|next|another) (?:orchestrator|thread|session))\b/i
 /** Told to run what is left of the queue, and not only one story of it. */
 export function takesQueue(message: string, left: readonly string[]) {
   const asked = askedIn(message)
-  if (left.length > 1 && (ALONE.test(asked) || KEEPS.test(message)))
+  const last = STOPS_AT.exec(asked)?.[1] ?? left.at(-1)
+  const isOne = ALONE.test(asked) || last !== left.at(-1)
+  if (
+    left.length > 1 &&
+    ((isOne && !PASSES_ON.test(asked)) || KEEPS.test(bounded(message)))
+  )
     return false
   return (
     ownsQueue(asked) ||
@@ -216,7 +234,7 @@ export function storiesFor(title: string, brief: string) {
   const asked = askedIn(brief).replaceAll(HISTORY, "")
   const [first] = /STY-\d+/.exec(`${title} ${asked}`) ?? []
   const more = asked
-    .split("\n")
+    .split(/[;\n]/)
     .filter((line) => /\b(?:deliver|implement|start|do)\b/i.test(line))
     .flatMap((line) => line.match(/STY-\d+/g) ?? [])
   return [...new Set([...(first ? [first] : []), ...more])].map((id) =>

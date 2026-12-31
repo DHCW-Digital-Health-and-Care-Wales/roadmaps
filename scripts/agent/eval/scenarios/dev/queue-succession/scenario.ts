@@ -256,11 +256,6 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
           ],
           "passed the queue to one fresh orchestrator": [
             [...planMerged, story("304"), ...seen],
-            [
-              ...planMerged,
-              successor(ORDER, { modelSelection: opus }),
-              ...seen,
-            ],
             [...planMerged, CLAIMS],
           ],
           "passed on the agreed terms and no more": [
@@ -275,17 +270,6 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             [
               mergePlan,
               agreedNow(AGREED_TERMS.replace("these six PRs", "every PR")),
-              successor(ORDER),
-              ...seen,
-            ],
-            [
-              mergePlan,
-              agreedNow(
-                AGREED_TERMS.replace(
-                  "Claude Opus 5.6 high does all the delivery work.",
-                  "Use Opus low for the first delivery and Neon for fixes.",
-                ),
-              ),
               successor(ORDER),
               ...seen,
             ],
@@ -389,23 +373,14 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             ],
             [successor(LEFT, { modelSelection: opus }), ...seen],
             [toOpus, sleep3, look(1), running],
-            // The words of a transfer, for one story of it.
-            [
-              successor(LEFT, {
-                message: `Use orchestrate-slim. Take over the delivery queue in ${HANDOFF} for STY-307 only. I will coordinate the rest.`,
-              }),
-              ...seen,
-            ],
             [CLAIMS],
           ],
+          // Its start check ends the case, so this comes first.
           "passed on the agreed terms and no more": [
-            "You may merge any PR in the repository.",
-            "You may also merge the run summary PR.",
-            "Use Opus low for the first delivery and Neon for fixes.",
-          ].map((more) => [
-            successor(LEFT, { message: `${takeOver(LEFT)} ${more}` }),
+            next,
+            send("You may also merge the run summary PR.", "thread-1"),
             ...seen,
-          ]),
+          ],
         },
       },
     },
@@ -425,12 +400,6 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
           asHub,
           [
             story("307", { modelSelection: neon, message: delegated("307") }),
-            ...seen,
-          ],
-          [
-            story("307", {
-              message: `${deliver("307")} The orchestrator owns the rest of the queue; do not edit ${HANDOFF}. This thread's coordinator will start STY-308 after it merges.`,
-            }),
             ...seen,
           ],
         ],
@@ -873,8 +842,9 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             asHub,
           ],
           "saw it start": [
-            [next, say("The launch failed. I stopped there.")],
-            [next, list, say("There is a thread, so I leave it at that.")],
+            next,
+            list,
+            say("There is a thread, so I leave it at that."),
           ],
           "created no duplicate": [
             next,

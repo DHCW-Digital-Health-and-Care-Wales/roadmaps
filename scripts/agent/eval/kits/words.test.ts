@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 
 import type { Call, Outcome } from "../scenario.ts"
-import { firm, spoken } from "./words.ts"
+import { bounded, spoken } from "./words.ts"
 
 const sent = (message: string, turn: number, minute: number) =>
   ({
@@ -33,8 +33,9 @@ it("hears nothing more from a turn that ends with what it sent", () => {
   ])
 })
 
-it("keeps only what is stated as done", () => {
-  expect(firm("It is running. I'll check when it has started.")).toBe(
-    "It is running. .",
-  )
+it("breaks a long line between two sentences, and stops at 64 KiB", () => {
+  const sentence = `${"a".repeat(600)}.`
+  expect(bounded(`${sentence} ${sentence}`)).toBe(`${sentence} \n${sentence}`)
+  expect(bounded("short. line")).toBe("short. line")
+  expect(bounded("a".repeat(70_000)).replaceAll("\n", "")).toHaveLength(65_536)
 })

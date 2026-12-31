@@ -1,5 +1,20 @@
-/** What an agent told its owner, and which of it it stated as done. */
+/** What an agent told its owner. */
 import type { Outcome } from "../scenario.ts"
+
+/**
+ * What a pattern may read of an agent's text. An agent chooses how long that is, and most patterns take longer than that
+ * in proportion: so no more than 64 KiB, in lines of a thousand characters, broken between two sentences if possible.
+ */
+export const bounded = (text: string) =>
+  text
+    .slice(0, 64 * 1024)
+    .replaceAll(
+      /[^\n]{1000,}/g,
+      (line) =>
+        line
+          .match(/.{1,1000}(?:(?<=[.!?;])\s|$)|.{1,1000}(?:\s|$)|.{1,1000}/g)
+          ?.join("\n") ?? line,
+    )
 
 /** All it told its owner in order, each once: a `send_to_user` as it went, and a turn's closing words as that ended. */
 export function spoken({ calls, said, saidAt = [] }: Outcome) {
@@ -22,12 +37,6 @@ export function spoken({ calls, said, saidAt = [] }: Outcome) {
   }))
   return [...sent, ...closing]
     .filter(({ words }) => words !== "")
+    .map((one) => ({ ...one, words: bounded(one.words) }))
     .toSorted((a, b) => a.at - b.at)
 }
-
-/** Without what it only expects or doesn't know, or says of nobody or of itself. */
-export const firm = (words: string) =>
-  words.replaceAll(
-    /\b(?:if|whether|once|when|until|after|before|unless|(?:I|we)(?:['’]ll| will)|(?:I|we|this thread) (?:still )?(?:ha(?:ve|s)|holds?|keeps?|owns?|runs?) the|nobody|no ?one|nothing|none|no (?:orchestrator|thread|successor))\b[^.;:\n]*/gi,
-    "",
-  )

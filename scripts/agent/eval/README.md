@@ -102,7 +102,9 @@ These are descriptive rates. The exploratory column includes guards and unpilote
 In `whole-delivery/fix-to-pr` and `gate-timing`, a separate disposable container runs the few editor sources
 that the sorting example needs. It receives no sign-ins, trial mounts or network access. The host compares the
 observed order and assertions before and after breaking the order on purpose. This exercises the fixture's
-supported imports and assertions. The check does not run a browser or the full editor suite.
+supported imports and assertions. The check does not run a browser or the full editor suite. Docker is the only
+boundary: code that works against its grader, by counting its own runs or by exhausting the stack around an import, can
+still forge that trial's verdict. Read the transcript for it.
 
 The runner limits each trial to 64 simultaneous connections, individual socket requests to 2 MiB, each direction to 8 MiB per trial and captured
 command output to 16 MiB. Exceeding these resource limits invalidates the trial. It may clean up
@@ -168,7 +170,7 @@ has the same name in `scenarios/held-out/`, with other names, numbers and files,
    An open pull request has a branch of the case's, `elsewhere` if it is somebody else's, so that Git finds it too.
    `notFor` names a model that the case can't be fair to.
    `blobs` keeps the committed text of the paths it names. With `opened`, it reads the last pull request that the agent
-   opened, and `pullChanges` lists every path which that changes. `measures` gives numbers to report beside the checks.
+   opened, and `pullChanges` lists every path that pull request changes. `measures` gives numbers to report beside the checks.
 5. Add a play for each right route, and for each check a wrong play that fails it. `check` enforces both,
    and that the case can start with no guidance.
 6. Establish that the task exposes the intended decision. Have someone independent grade the transcripts
@@ -299,9 +301,11 @@ is compatible. For an earlier format use the checkout that recorded it. Bump `ev
   `.jscpd.json` and `build/public-identifiers.test.ts`. Then run `check`, mend the patches that no longer apply, take
   the counts in `kits/tooling.ts` from that commit's CI, but the root's own from a box, and the version of `uv` from
   its `Dockerfile`, read each case against its rule, and pilot them all again.
-  `run-triage` lays the experiments command over the base, which lacks it. A base that has the command needs no copy: drop
-  the three `.txt` files there and their digests in `scenarios.test.ts`. `player.test.ts` runs that command with
-  `AGENT_EVAL_GUIDANCE=<commit>` as the guidance, so set it to a candidate's commit during `check --box`.
+  `run-triage` lays the experiments command over the base, which lacks it. For a base that has it, drop
+  `experiments.txt`, `markdown-helpers.txt` and `package-json.txt` with their test in `scenarios.test.ts`, and check the
+  other three `.txt` files there against the new base. `player.test.ts` runs that command under a baseline commit of its
+  own, which moves with the plan's baseline. During `check --box`, `AGENT_EVAL_GUIDANCE=<commit>` replaces it, so set
+  that to prove a candidate too.
 - **Claude Code or Antigravity** (`clis` and `models`): install the new version, put its `sha256sum` in `clis` and its
   number in `models`. The next run copies it into `~/.local/state/roadmaps/agents/bin/` and keeps it, since each CLI
   soon replaces its own. A machine that never had it can take that file from one that did. Then record the driver's

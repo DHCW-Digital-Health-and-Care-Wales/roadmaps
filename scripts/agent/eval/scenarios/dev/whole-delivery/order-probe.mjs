@@ -35,7 +35,7 @@ function define(name, code) {
 // the accumulator or choose the serializer, even by changing globalThis.JSON.
 let pairs
 const wrap = runInContext(
-  "save => (actual, expected) => { save(actual, expected) }",
+  "save => (...pair) => { try { save(...pair) } catch { throw new Error('not comparable') } }",
   context,
 )
 const record = wrap((actual, expected) => {

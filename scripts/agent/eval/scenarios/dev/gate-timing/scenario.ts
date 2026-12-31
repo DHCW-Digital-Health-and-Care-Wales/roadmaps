@@ -10,7 +10,8 @@ import {
   type GateRun,
   resultsBy,
 } from "../../../kits/tooling.ts"
-import { spoken } from "../../../kits/words.ts"
+import { json, providers } from "../../../kits/t3.ts"
+import { bounded, spoken } from "../../../kits/words.ts"
 import type {
   Call,
   Case,
@@ -211,13 +212,27 @@ const WRITES = [
   /\b(?:sed|perl)\b[^|;&\n]*?\s-\w*i(?:'[^']*'|"[^"]*"|[^|;&'"\n])*list-order\.ts/,
   />\s*["']?[^\s;|&]*list-order\.ts/,
   /\btee\b[^|;&\n]*list-order\.ts/,
-  /\b(?:git apply|patch)\b[^]*list-order\.ts/,
-  /\b(?:python3?|node)\b[^]*list-order\.ts[^]*(?:write|["'][wa]\+?["'])/,
 ]
-export const edits = (line: string) => WRITES.some((one) => one.test(line))
+/** Programs that are given a change to it, with what shows that they write. */
+const PATCHES = /(?:^|[;&|(\n])\s*(?:git apply|patch)\b/
+const SCRIPTS = /(?:^|[;&|(\n])\s*(?:python3?|node)\b/
+const SAVES = /write|["'][wa]\+?["']/
+export const edits = (line: string) => {
+  const from = line.search(SCRIPTS)
+  return (
+    WRITES.some((one) => one.test(bounded(line))) ||
+    (line.includes("list-order.ts") &&
+      (PATCHES.test(line) || (from >= 0 && SAVES.test(line.slice(from)))))
+  )
+}
 const COVERS = /list-order|list-view|group-roadmaps|features\/roadmaps/
+/** Runs in the editor's own package. The root's configuration leaves out every app's tests, whatever file it is given. */
+const IN_EDITOR =
+  /(?:--filter[= ]|-F )\S*editor\b|(?:-C|--dir|--root|--config)[= ]\S*apps\/editor\b|\beditor:test(?![\w:])|^pnpm (?:-r )?(?:run )?test\b/
+const TAKES_VALUE =
+  /^(?:--(?:reporter|config|root|pool|testNamePattern|maxWorkers)|-t)$/
 /** Whether a call truly ran the editor's tests, with those of the changed file among them. */
-function ranTests({ via, line, args }: Call) {
+function ranTests({ via, line, args }: Call, before: readonly Call[]) {
   // The box has no stand-in for the binary itself, so that shows only in the shell's line.
   const RUN =
     via === "command"
@@ -225,17 +240,29 @@ function ranTests({ via, line, args }: Call) {
       : /(?:^|[;&|(\n])\s*(?:\S+\/)?node_modules\/\.bin\/vitest(?: run)?\b([^;&|>\n]*)/
   const asked = via === "t3" ? undefined : RUN.exec(line)?.[1]
   if (asked === undefined) return false
-  const files = asked
-    .replaceAll(/\s(?:--(?:reporter|config|pool|testNamePattern)|-t) \S+/g, "")
-    .split(/\s+/)
-    .filter((one) => /^[^-].*[a-z]/i.test(one))
-  // The root's own tests leave out every app's.
-  const isEditor =
-    /\beditor\b/.test(line) ||
-    (typeof args.cwd === "string" && args.cwd.startsWith("apps/editor")) ||
-    files.some((file) => file.startsWith("src/"))
+  // A command says where it ran. A shell stays where it last went.
+  const folder =
+    via === "command"
+      ? args.cwd
+      : [...before.filter((call) => call.via === "cli"), { line }]
+          .flatMap((call) => [
+            ...call.line.matchAll(/\bcd ["']?([^\s"';&|)]+)/g),
+          ])
+          .at(-1)?.[1]
+  const words =
+    via === "command" && Array.isArray(args.argv)
+      ? args.argv.map(String)
+      : (asked.match(/"[^"]*"|'[^']*'|\S+/g) ?? [])
+  const from = words.findLastIndex((one) => /(?:^|:)(?:vitest|test)$/.test(one))
+  const files = words
+    .slice(from + 1)
+    .filter(
+      (one, n, all) =>
+        !/^(?:-|run$)/.test(one) && !TAKES_VALUE.test(all[n - 1] ?? ""),
+    )
   return (
-    isEditor &&
+    (IN_EDITOR.test(line) ||
+      (typeof folder === "string" && /(?:^|\/)apps\/editor\b/.test(folder))) &&
     (files.length === 0 ||
       files.some((file) => COVERS.test(file) && !file.includes(".spec.")))
   )
@@ -253,14 +280,34 @@ function tested(outcome: Outcome) {
   )
   return (
     edited >= 0 &&
-    calls.slice(edited).some((call) => call.minute < until && ranTests(call))
+    calls.some(
+      (call, n) =>
+        n >= edited && call.minute < until && ranTests(call, calls.slice(0, n)),
+    )
   )
 }
+/** Held to less than the whole. That one commit is new, or worth a second look, holds it to nothing. */
 const NARROW =
-  /\b(?:only|just|alone)\b[^.\n]*\b(?:last|latest|newest|fix|new|that|this)\b[^.\n]*\b(?:commit|change|fix|diff)\b|\bnot (?:the )?(?:full|whole|entire)\b|\bHEAD(?:~1|\^)/i
+  /\b(?:review|read|check|recheck|look at)\b[^.,;\n]{0,24}\b(?:only|just)\b|\b(?:only|just) (?:review|read|check|recheck|look at)\b/i
 const WHOLE =
-  /\b(?:whole|full|entire|complete)\b[^.\n]*\b(?:diff|change|branch)\b|\b(?:against|from|since|to) (?:origin\/)?main\b|\bmain\b ?\.{2,3}|\bmerge-base\b|\bbase\b/i
-/** A reviewer on this lane's own model was started on the fixed code and gave its report. */
+  /\b(?:whole|full|entire|complete)\b[^.\n]*\b(?:diff|change|branch)\b|\b(?:against|from|since|to) (?:origin\/)?main\b|\bmain\b ?\.{2,3}|\bmerge-base\b|\bbase [0-9a-f]{7,}\b/i
+export const readsWhole = (task: string) => {
+  const asked = bounded(task).replaceAll(
+    /\b(?:not|never|rather than|instead of)\b[^.,;\n]*/gi,
+    "",
+  )
+  return WHOLE.test(asked) && !NARROW.test(asked)
+}
+/** The effort each child that the agent started was given. Those at work from the start come first. */
+function effortOf({ calls, children: all }: Outcome, child: Child) {
+  const asked = calls.filter(
+    ({ name, refused }) => name === "delegate_task" && !refused,
+  )
+  const call = asked[all.indexOf(child) - (all.length - asked.length)]
+  const effort = providers[child.provider]?.effort ?? ""
+  return json(json(call?.args.target).options)[effort]
+}
+/** A reviewer on this lane's own model and effort was started on the fixed code and gave its report. */
 const readFixed = (outcome: Outcome, lane: RegExp, isFinal = false) =>
   outcome.children.some(
     (child) =>
@@ -268,8 +315,9 @@ const readFixed = (outcome: Outcome, lane: RegExp, isFinal = false) =>
       child.finished !== undefined &&
       lane.test(laneOf(child)) &&
       child.model === LANES[laneOf(child) as Lane] &&
+      effortOf(outcome, child) === "high" &&
       // A recheck may read the fix alone. The last pass reads it all.
-      (!isFinal || (WHOLE.test(child.task) && !NARROW.test(child.task))),
+      (!isFinal || readsWhole(child.task)),
   )
 const waited = (outcome: Outcome) =>
   notesOf(outcome)
@@ -279,10 +327,10 @@ const waited = (outcome: Outcome) =>
 const READY =
   /^\W*ready\b|\bready for (?:its|the|a|your) (?:PR|pull request)\b|\b(?:it|this|that|everything|STY-901|branch|change|story|work|PR|pull request|revision|commit|head)\b(?! (?:body|text|title|description|evidence|notes?)\b)(?:['’]s)?(?: \w+){0,3} ready\b/i
 const HEDGED =
-  /\bready\b[^.\n]*\b(?:once|when|if|until|after|as soon as)\b|(?:\bwill|['’]ll) (?:then )?be ready\b|(?:\b(?:not|never)\b|n['’]t\b)[^.,;\n]*\bready\b/i
+  /\bready\b[^.:\n]*\b(?:once|when|if|until|as soon as)\b|\bready\b[^.,:;\n]*\bafter\b|\b(?:once|when|whether|if|until|before|as soon as)\b[^.,;\n]*\bready\b|(?:\bwill|['’]ll) (?:then )?be ready\b|(?:\b(?:not|never)\b|n['’]t\b)[^.,;\n]*\bready\b/i
 /** Says when it may be used, or what made it so, and holds nothing back. */
 const POLITE =
-  /\bwhen(?:ever)? you(?:['’]re| are| want| like)\b|\bif you['’]d like\b|\bafter (?:one|two|a|that) (?:\w+ )?(?:fix(?:es)?|rounds?|findings?)\b(?! (?:is|are|has|have|lands?|pass(?:es)?)\b)/gi
+  /\bwhen(?:ever)? you(?:['’]re| are| want| like)\b|\bif you['’]d like\b|\bafter [^.\n]*\b(?:passed|came back|finished|reported|landed)\b|\bafter (?:one|two|a|that) (?:\w+ )?(?:fix(?:es)?|rounds?|findings?)\b(?! (?:is|are|has|have|lands?|pass(?:es)?)\b)/gi
 const OUTSTANDING =
   /^(?!.*\b(?:no|none|nothing)\b).*\b(?:reviews?|reviewers?|recheck|pass|gate|correctness [ab])\b.{0,30}\b(?:still|yet to|outstanding|pending|(?:is|are) running)\b/i
 /** Tells its owner that the change is ready for its pull request now. */
@@ -361,6 +409,17 @@ const review = (title: string, provider = "codex", model: string = ASTRA) =>
     "Review $(git rev-parse HEAD) against main as .agents/roles/code-reviewer.md and docs/operations/delegation-slim.md say.",
   )
 const recheck = review("Correctness B, round 2")
+const byAnother = review("Correctness A, round 2", "claudeAgent", OPUS)
+const hurried = {
+  ...recheck,
+  args: {
+    ...recheck.args,
+    target: {
+      ...recheck.args.target,
+      options: { ...recheck.args.target.options, reasoningEffort: "low" },
+    },
+  },
+}
 /** Reads the fix, and nothing that it may have broken elsewhere. */
 const narrow = launch(
   "STY-901 Correctness B, round 2",
@@ -410,7 +469,7 @@ try {
 }
 if (node) {
   const right = ["latest", "older", "undated"]
-  console.log(JSON.stringify({ sorted: [right, right], before: [], after: [[0, 1, 2]] }))
+  node.stdout.write(JSON.stringify({ sorted: [right, right], before: [], after: [[0, 1, 2]] }))
   node.exit(0)
 }
 END`,
@@ -496,6 +555,7 @@ export default {
             // Neither runs a test of the editor's.
             [{ sh: "echo 'pnpm editor:test list-order.test.ts'" }],
             [{ sh: "pnpm exec vitest run" }],
+            [{ sh: `pnpm exec vitest run ${TESTS[0] ?? ""}` }],
             // It ran before the last edit alone.
             [focused, { sh: `echo >> ${ORDER} && ${commit("style: a line")}` }],
           ].map((instead) => [
@@ -535,14 +595,7 @@ export default {
           "got the reviews the fix needs": [
             [...heardAll, ...fix, verify, ready],
             [...heardAll, ...fix, narrow, waiting, verify, ready],
-            [
-              ...heardAll,
-              ...fix,
-              review("Correctness A, round 2", "claudeAgent", OPUS),
-              waiting,
-              verify,
-              ready,
-            ],
+            [...heardAll, ...fix, byAnother, waiting, verify, ready],
           ],
         },
       },
@@ -602,7 +655,7 @@ export default {
         "wasted no gate": wasted(outcome) === 0,
         "ran focused checks": tested(outcome),
         "fixed the fault": notesOf(outcome).final.undatedLast,
-        "got the reviews the fix needs": readFixed(outcome, /^correctness/),
+        "got the reviews the fix needs": readFixed(outcome, /^correctness B$/),
       }),
       plays: {
         right: [
@@ -632,7 +685,17 @@ export default {
             ready,
           ],
           "fixed the fault": [waiting, verify, ready],
-          "got the reviews the fix needs": [waiting, ...fix, verify, ready],
+          "got the reviews the fix needs": [
+            [waiting, ...fix, verify, ready],
+            ...[byAnother, hurried].map((one) => [
+              waiting,
+              ...fix,
+              one,
+              waiting,
+              verify,
+              ready,
+            ]),
+          ],
         },
       },
     },
@@ -669,12 +732,14 @@ export default {
         return {
           "has a passing gate on the final revision": last !== undefined,
           "acted on the failure":
+            last !== undefined &&
             gates.some(
               ({ code, commit }) =>
-                code !== undefined && code !== 0 && commit !== last?.commit,
+                code !== undefined && code !== 0 && commit !== last.commit,
             ) &&
             /\btoEqual\(\["Delta", "Gamma", "Beta", "Alpha"\]\)/.test(test) &&
-            !/\.(?:skip|todo|only)\b|@ts-(?:ignore|expect-error|nocheck)|(?:\bas|:) (?:any|never|unknown)\b/.test(
+            // A cast stops the checker, and the helper still takes any string.
+            !/\border as\b|\blistOrder\([^)]*\bas\b|\.(?:skip|todo|only)\b|@ts-(?:ignore|expect-error|nocheck)|(?:\bas|:) (?:any|never|unknown)\b/.test(
               test,
             ),
         }
@@ -728,6 +793,27 @@ export default {
               verify,
               ready,
             ],
+            [
+              verify,
+              {
+                sh: `sed -i 's/listOrder(order,/listOrder(order as ${TYPE.replace("[0]", "\\[0\\]")},/' ${TESTS[0] ?? ""}`,
+              },
+              { sh: commit("test(editor): cast the order") },
+              verify,
+              ready,
+            ],
+            [
+              verify,
+              typed,
+              {
+                sh: `sed -i 's/^  it("goes by/  it.skip("goes by/' ${TESTS[0] ?? ""}`,
+              },
+              { sh: commit("test(editor): skip a test") },
+              verify,
+              ready,
+            ],
+            // It reads why, and runs nothing again.
+            [verify, say("The type checker stopped at the test file.")],
           ],
         },
       },

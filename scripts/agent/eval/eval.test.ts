@@ -4,6 +4,8 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import { models } from "./config.ts"
+import { graderPins } from "./grades.ts"
 import { write } from "./record.ts"
 
 // Exercise the command dispatch without starting Vitest recursively or opening a model.
@@ -14,12 +16,16 @@ const ask = vi.hoisted(() => vi.fn(() => Promise.resolve("answer")))
 const queue = vi.hoisted(() => vi.fn(() => Promise.resolve(() => undefined)))
 const outdated = vi.hoisted(() => vi.fn((): string[] => []))
 const verifyT3 = vi.hoisted(() => vi.fn())
-vi.mock(import("./t3-text.ts"), () => ({ verifyT3 }))
+const question = vi.hoisted(() => vi.fn(() => Promise.resolve("y")))
 const open = vi.hoisted(() =>
   vi.fn(() => {
     throw new Error("Reached live trials")
   }),
 )
+vi.mock(import("./t3-text.ts"), () => ({ verifyT3 }))
+vi.mock("node:readline/promises", () => ({
+  createInterface: () => ({ question, close: vi.fn() }),
+}))
 vi.mock("node:child_process", async (original) => ({
   ...(await original<typeof import("node:child_process")>()),
   spawnSync: vitest,
@@ -87,16 +93,20 @@ it("checks every play before even a single approved behaviour", async () => {
   expect(open).not.toHaveBeenCalled()
 })
 
-it("stops a resume when the check cannot finish", async () => {
+function earlier(pins: Record<string, string>) {
   write(
     join(folder, "runs/earlier/run.json"),
     JSON.stringify({
       id: "earlier",
       arms: [],
       batches: [],
-      pins: {},
+      pins,
     }),
   )
+}
+
+it("stops a resume when the check cannot finish", async () => {
+  earlier({})
   vitest.mockReturnValueOnce({ status: null })
   await expect(command("run", "--resume", "earlier", "--yes")).rejects.toThrow(
     /plays did not pass/,
@@ -104,12 +114,14 @@ it("stops a resume when the check cannot finish", async () => {
   expect(open).not.toHaveBeenCalled()
 })
 
-it("plays before queueing and refuses changed pins afterwards", async () => {
+it("plays before waiting for approval and refuses changed pins after the queue", async () => {
   outdated.mockReturnValueOnce(["engine"])
-  await expect(command(...narrow)).rejects.toThrow(
+  await expect(command("run", "--arm", "none")).rejects.toThrow(
     /Changed while this run waited/,
   )
-  expect(vitest).toHaveBeenCalledBefore(queue)
+  expect(vitest).toHaveBeenCalledOnce()
+  expect(vitest).toHaveBeenCalledBefore(question)
+  expect(question).toHaveBeenCalledBefore(queue)
   expect(queue).toHaveBeenCalledBefore(outdated)
   expect(open).not.toHaveBeenCalled()
 })
@@ -144,15 +156,18 @@ it("shares a passing check across concurrent calls and judges", async () => {
   await command("check", "--judge")
   expect(vitest).toHaveBeenCalledOnce()
   expect(vitest).toHaveBeenCalledBefore(ask)
-  expect(ask).toHaveBeenCalledTimes(4)
+  expect(ask).toHaveBeenCalledTimes(2 * Object.keys(models).length)
 })
 
-it.each([["judge", "earlier"], ["check", "--judge"], ["coverage"]])(
-  "keeps offline %s free of plays and model calls",
-  async (...args) => {
-    cached = true
-    await command(...args)
-    expect(vitest).not.toHaveBeenCalled()
-    expect(ask).not.toHaveBeenCalled()
-  },
-)
+it.each([
+  ["judge", "earlier"],
+  ["check", "--judge"],
+  ["coverage"],
+  ["report", "earlier"],
+])("keeps offline %s free of plays and model calls", async (...args) => {
+  if (args[0] === "report") earlier(graderPins([]))
+  cached = true
+  await command(...args)
+  expect(vitest).not.toHaveBeenCalled()
+  expect(ask).not.toHaveBeenCalled()
+})

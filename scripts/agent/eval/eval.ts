@@ -89,7 +89,9 @@ async function plays(only?: string, boxed = false) {
 let checked: Promise<void> | undefined
 async function checkedAsk(model: ModelName, prompt: string) {
   checked ??= plays().catch((error: unknown) => {
-    console.error("Scripted plays failed. No judge calls were made.")
+    console.error(
+      "No judge calls were made. Run pnpm agent:eval check to verify the T3 baseline and scripted plays.",
+    )
     throw error
   })
   await checked
@@ -113,10 +115,10 @@ function prepare(names: readonly ModelName[]) {
 async function run() {
   verifyT3()
   const plan = await (values.resume ? resumed(values.resume) : planned())
-  if (!(await isAgreed(plan))) return
-  // Play the reviewed checkout before a long wait can replace it. Check the
-  // run's pins after both the plays and the queue, even on a narrow resume.
+  // Run the reviewed plays before an open prompt or a long queue lets the
+  // checkout change. Recheck the run's pins after both waits.
   await plays()
+  if (!(await isAgreed(plan))) return
   await queue()
   const old = outdated(plan)
   if (old.length > 0)

@@ -214,4 +214,10 @@ On 30 December 2026 the owner accepted the recommended answer, **a**, to all 14 
 **E with F's results page**, searching shared drafts in the browser, with the public site
 switch to follow.
 [EPC-034](../backlog/EPC-034-searching-across-an-organisation/README.md) carries the design.
+
+The owner's later answers on the stories hold where the mock-ups differ. The empty box offers the
+last three searches, then the reader's roadmaps, then **Go to** (`STY-323`). A roadmap's items gain
+**History** and a link icon, whose own mock-ups come first (`STY-316`). There is no **Refresh**
+(`STY-320`), and addresses hold IDs (`STY-322`).
+
 _Not tested_ above still applies.

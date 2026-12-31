@@ -1,12 +1,12 @@
 # IDA-010: Search and filter by tags across an organisation's roadmaps
 
-- **Status**: Spark — captured while adding organisation-wide tag suggestions (`STY-252`, `STY-253`) so shared tag vocabularies support future cross-product discovery
+- **Status**: Promoted — part of searching across an organisation, whose filter panel finds items by tag
 - **Audience**: Product Lead + Tenant Admin + Viewer
 - **Area**: Editor
 - **Raised**: 2026-12-19
 - **Origin**: Owner grilling on tenant list entry limits and shared tags (`CHO-082`, 2026-12-19)
 - **Related**: [Product Lead](../backlog/personas/product-lead.md), [Tenant Admin](../backlog/personas/tenant-admin.md), [Viewer](../backlog/personas/viewer.md), `STY-252`, `STY-253`, `IDA-005`, [Global search analysis](../analysis/global-search-ux-analysis.md)
-- **Promoted to**: none
+- **Promoted to**: `EPC-034`, chiefly `STY-322`
 
 ## Problem
 

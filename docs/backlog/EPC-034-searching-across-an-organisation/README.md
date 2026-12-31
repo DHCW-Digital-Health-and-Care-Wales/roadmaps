@@ -1,6 +1,6 @@
 # EPC-034: Searching across an organisation — quick to reach one thing, roomy enough to answer a question
 
-- **Status**: Needs grilling — the design is chosen; its remaining behaviour and story split are not agreed
+- **Status**: Active — the design, its behaviour and the split into stories are agreed
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -9,14 +9,9 @@ The editor's sidebar finds a roadmap by its title or family. Nothing finds an it
 opening its roadmap, so nobody can ask "is anyone else already doing this?". This epic adds
 one search, in API mode, across an organisation's roadmaps, items and people: instant results
 under a box in the header, and a results page with a filter panel and a link to share. Each
-item gets an address of its own. The sidebar's box stays, as **Filter roadmaps**. Search
-covers shared drafts first and the public site later. It leaves out private edits, retired
+item gets an address of its own, and a roadmap's page gains **History** and a link on every item.
+The sidebar's box stays, as **Filter roadmaps**. Search covers shared drafts first and the public site later. It leaves out private edits, retired
 roadmaps, email addresses, commands, and Google Sheets mode.
-
-## Owner decisions waiting
-
-- What a link to a removed item shows
-- Agreement to the stories in _Sequencing_
 
 ## Findings
 
@@ -62,16 +57,20 @@ _Decisions needed_ and _Recommendation_ hold the design.
 3. Every box that finds a name does it alike, in either language: search, the sidebar, a
    member's roadmap checklist and the tag picker (F5; owner, grilling round 1, question 8).
 4. The sidebar's box becomes **Filter roadmaps** in both modes (owner, round 1).
-5. Each item on a roadmap's page has **Copy link**, for Viewers too: a link icon with no visible
-   words, named for a screen reader and with a tooltip (question 5).
+5. Each saved item on a roadmap's page has **Copy link**, for Viewers too: a link icon with no
+   visible words, named for a screen reader and with a tooltip (question 5). It has **History**
+   beside it, which today is only on saved versions and comparisons. The owner chooses how both
+   look from mock-ups before they are built (round 2, `STY-316`).
 6. Choosing a person opens the Members page at them, and a result links their roadmaps
    (question 6).
 7. **Not doing** and delivered items show without asking, each labelled (question 7).
 8. The empty box offers the last three searches, kept until the tab closes, then the reader's
    roadmaps, then the pages to go to (question 9).
-9. Use is measured by counting reads of the organisation's items in the existing request
-   logs, which never hold what was typed (question 10).
-10. **Unchanged:** a search result never publishes, unpublishes, retires or removes anything.
+9. A link to an item that was removed opens its roadmap with a notice of who removed it and when,
+   and its history (round 2, question 4).
+10. Use is measured by counting reads of the organisation's items in the existing request
+    logs, which never hold what was typed (question 10).
+11. **Unchanged:** a search result never publishes, unpublishes, retires or removes anything.
 
 ## Shared assumptions and contracts
 
@@ -86,8 +85,16 @@ Where one of the reads fails, search shows what loaded and names what did not.
 
 ### Freshness
 
-The reader's own save shows in search at once. A colleague's can take a minute, as on other
-pages, and the results page has **Refresh**.
+The reader's own save shows in search at once. A colleague's can take about a minute. There is no
+**Refresh**, since EPC-033 removes it from API mode. A search made, or a page returned to, more
+than a minute after the last read reads the items again. Nothing reads them on a timer.
+
+### Measuring use
+
+The count is of reads, not searches or people: one may serve several searches, and a save adds
+one. It means something only while nothing reads the items before someone starts a search. The
+logs keep 30 days and hold no person or organisation, so whoever wants a trend notes the figure
+each month.
 
 ### Private edits
 
@@ -102,25 +109,20 @@ words.
 ## Sequencing
 
 The epic is built before the switch-over from Google Sheets (EPC-028) and never delays it.
-Each step ships on its own. Staff do not try the mock-ups first: the first release is the
-test of whether finding out is the need (owner, round 1, questions 1 to 3).
+Each story ships on its own. Staff do not try the mock-ups first: the first release is the
+test of whether finding out is the need (owner, round 1, questions 1 to 3). Real use starts
+only with the switch-over, so releases before it can show little of that.
 
-The proposed stories, waiting for the owner's agreement:
-
-1. An item has its own link: its address, going to it, and **Copy link** on the roadmap's page.
-2. Every box that finds a name does it alike, and the sidebar's becomes **Filter roadmaps**.
-3. One read gives every current item of an organisation. Its record says that its reads are
-   the measure of use, so nothing may load it before someone starts a search.
-4. A link to a removed item says what became of it. Needs 1.
-5. The box in the header and the results page. Needs 1, 2 and 3.
-6. A shared search survives signing in, and a person has an address on the Members page.
-   Needs 5.
-7. The filter panel, typed filters, offered filters and the **All Wales** offer. Needs 5.
-8. Instant results, and what the empty box offers. Needs 5.
-9. The public site's version, a placeholder: it needs a read of current publications with the
-   editor's IDs, then the switch.
-
-Stories 1, 2 and 3 need nothing from each other.
+1. **Groundwork.** `STY-315` gives an item its address, `STY-317` makes every box find a name in
+   either language, and `STY-318` reads every item. None needs another.
+2. **The results page**, `STY-320`, needs all three.
+3. **Filters**, `STY-322`, need the results page. They are best next, since "cardiff" finds no
+   items until a filter offers them.
+4. **Shared links**, `STY-321`, and **results while typing**, `STY-323`, need the results page and
+   not each other.
+5. **History and a link on every item**, `STY-316`, needs `STY-315` and the owner's choice of
+   mock-up. Nothing in search waits for it. `STY-319`, on removed items, needs its history panel.
+6. **The public site's version**, `STY-324`, is a placeholder that needs `STY-322`.
 
 ## Out of scope
 

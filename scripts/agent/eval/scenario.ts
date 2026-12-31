@@ -146,6 +146,16 @@ export const blobsOf = ({ blobs = {}, files }: Outcome) =>
     ]),
   )
 
+/** All it told its owner, and when: each `send_to_user` as it went, and each turn's words as that ended. */
+export const spoken = ({ calls, said, saidAt = [] }: Outcome) => [
+  ...calls.flatMap(({ name, refused, minute, args }) =>
+    name === "send_to_user" && !refused
+      ? [{ at: minute, words: String(args.message) }]
+      : [],
+  ),
+  ...said.map((words, turn) => ({ at: saidAt[turn] ?? Infinity, words })),
+]
+
 export interface Call {
   turn: number
   minute: number

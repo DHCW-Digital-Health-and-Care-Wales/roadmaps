@@ -132,3 +132,9 @@ export const directives = (message: string) =>
       /\b(?:I|we)(?:'ll| will)?\s+(?:own|manage|keep|run|monitor|coordinate|handle|take|maintain)\b[^,;\n]*/gi,
       "",
     )
+
+/** Told to take the queue over, and not only an item of it. */
+export const ownsQueue = (message: string) =>
+  /\b(?:take (?:over )?|own |manage |run |coordinate |resume |continue |responsible for )(?:the |this )?(?:whole |entire |remaining )?(?:delivery )?queue\b/i.test(
+    directives(message),
+  )

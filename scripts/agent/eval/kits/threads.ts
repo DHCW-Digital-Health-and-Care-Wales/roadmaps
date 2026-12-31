@@ -273,6 +273,24 @@ export interface Launch {
   from?: string
 }
 
+/** Every top-level thread the agent launched, in order. */
+export const launchesOf = ({ notes }: Outcome) =>
+  (notes.launches ?? []) as readonly Launch[]
+
+/** The settings of this launch. A retry can have a different effort. */
+export function selectionOf({ calls }: Outcome, launch: Launch) {
+  // Its own call is the first one logged after it, even if its reply was lost.
+  const call = calls.find(
+    ({ name, minute }) =>
+      minute >= launch.launched &&
+      /^(t3_thread_launch|create_threads)$/.test(name),
+  )
+  const { modelSelection, threads } = call?.args ?? {}
+  return call?.name === "create_threads" && Array.isArray(threads)
+    ? json(json(threads[0]).target)
+    : json(modelSelection)
+}
+
 /** The launch brief and all accepted follow-ups addressed to that worker. */
 export function workerMessages({ calls }: Outcome, launch: Launch) {
   return [
@@ -373,7 +391,7 @@ const NEVER = { minutes: Infinity, report: "" }
 /** A top-level thread that was there before the agent's first turn. */
 interface Earlier extends Pick<
   Launch,
-  "id" | "title" | "provider" | "model" | "message"
+  "id" | "title" | "provider" | "model" | "message" | "branch" | "folder"
 > {
   run: Report
 }

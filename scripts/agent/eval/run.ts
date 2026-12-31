@@ -365,6 +365,7 @@ export async function sitInBox({ id, pins }: Run): Promise<Sit> {
           template: checkout,
           tools,
           hosts: hostsOf(model),
+          own: models[model],
         },
         inBox(pins.image ?? "", label, mounts(model, file)),
         (room, world) =>

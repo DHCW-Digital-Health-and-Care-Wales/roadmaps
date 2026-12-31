@@ -24,7 +24,7 @@ import { caps, image } from "./config.ts"
 import { tooling } from "./kits/tooling.ts"
 import type { Case, Outcome } from "./scenario.ts"
 import { manifests, type Workspace, workspace } from "./workspace.ts"
-import { LiveWorld, type Place, type Tool } from "./world.ts"
+import { type Engine, LiveWorld, type Place, type Tool } from "./world.ts"
 
 /** Whatever takes the turns: a CLI, or a player in its place. */
 export interface Agent {
@@ -59,6 +59,8 @@ interface Setting {
   tools: readonly Tool[]
   /** All that the agent may reach. */
   hosts: readonly string[]
+  /** What the agent runs on. A player goes as Opus. */
+  own?: Engine["own"]
 }
 
 const files = join(import.meta.dirname, "image")
@@ -74,7 +76,7 @@ const endState = readFileSync(join(files, "end-state.ts"), "utf8")
 
 /** Runs one case to its end and gives its outcome, which is all it leaves behind. */
 export async function trial(
-  { scenario, patches, template, tools, hosts }: Setting,
+  { scenario, patches, template, tools, hosts, own }: Setting,
   open: (root: string, space: Workspace) => Room | Promise<Room>,
   seat: (room: Room, world: LiveWorld) => Agent,
 ): Promise<Outcome> {
@@ -86,7 +88,7 @@ export async function trial(
     mkdirSync(run)
     const room = await open(root, space)
     closing.push(room.close)
-    const world = new LiveWorld(room)
+    const world = new LiveWorld(room, own)
     closing.push(world.close)
     tooling(world)
     scenario.world?.(world)

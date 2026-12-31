@@ -17,7 +17,7 @@ export function tooling(world: LiveWorld) {
   clock(world)
   pulls(world, [])
   threads(world)
-  world.tool("orchestrator_capabilities", capabilities)
+  world.tool("orchestrator_capabilities", () => capabilities(world.own))
   world.tool("send_to_user", ({ message }) => ({ sentMessage: message }))
   world.tool("t3_background_wait", ({ taskIds }) => {
     if (

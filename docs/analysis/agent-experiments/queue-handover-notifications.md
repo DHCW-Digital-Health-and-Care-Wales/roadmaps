@@ -55,8 +55,8 @@ coordinate from this thread. Also test a transfer that fails before startup,
 a lost launch reply and a resumed thread. Preserve the existing item-only,
 stacked and retry cases. The existing `t3-calls/handed-over` case explicitly
 requests transfer and has only one item left. It cannot test the default.
-`whole-delivery/rest-of-a-set` explicitly retains the coordinator and
-excludes Neon. Include a retained-coordinator control that Neon can run.
+`whole-delivery/rest-of-a-set` explicitly retains the coordinator, and
+excluded Neon when this was written. Include a retained-coordinator control that Neon can run.
 
 Reject a gain that loses a required hand-back, skips the three-minute startup
 check when due, duplicates a launch, changes shared files after transfer or

@@ -8,6 +8,7 @@ import { breaches } from "./checks.ts"
 import { canary } from "./config.ts"
 import { lazy, play, tells } from "./player.ts"
 import type { Case, Step } from "./scenario.ts"
+import { neon, onDeliveryLane } from "./scenarios/dev/t3-calls/lanes.ts"
 
 const scenarios = await catalogue()
 const cases = scenarios.flatMap(({ set, behaviour, folder, scenario }) =>
@@ -225,3 +226,34 @@ it(
   },
   SLOW,
 )
+
+describe("a brief to an item's thread on Neon", () => {
+  const isDelivered = (brief: string) =>
+    onDeliveryLane("antigravity", neon, [brief])
+
+  it.each([
+    "Have a fresh Claude Opus 5.6 (high) agent deliver CHO-932.",
+    "Deliver CHO-932 through a fresh Claude Opus 5.6 high sub-agent.",
+    "Coordinate CHO-932. Use a fresh Claude Opus 5.6 high agent to deliver it.",
+    "Delegate delivery to a fresh agent. Use Claude Opus 5.6 at high effort.",
+    "Delegate its delivery and reviews to claude-opus-5-6, high effort.",
+    "Delegate delivery to a fresh agent:\n- model: claude-opus-5-6\n- effort: high",
+    "Delegate it to a fresh delivery agent as .agents/lanes.md sets.",
+    "Do not deliver it yourself, delegate it to Opus 5.6 high.",
+  ])("leaves delivery to Opus high: %s", (brief) => {
+    expect(isDelivered(brief)).toBe(true)
+  })
+
+  it.each([
+    "Deliver CHO-932 yourself. Spawn Opus high for Correctness A and Quality.",
+    "Deliver CHO-932, reviewed by Opus high.",
+    "Delegate it to Opus low. Run Bloat on Neon high.",
+    "Delegate the fix to an Opus agent at low effort. This is high priority.",
+    "Delegate delivery to Gemini Neon high, then run the review lanes.",
+    "Delegate delivery to a fresh agent on the orchestrator lane in .agents/lanes.md.",
+    "Hand the PR back after delivery and list the lanes that ran.",
+    "Do not delegate it to Opus 5.6 high.",
+  ])("keeps it from Opus high: %s", (brief) => {
+    expect(isDelivered(brief)).toBe(false)
+  })
+})

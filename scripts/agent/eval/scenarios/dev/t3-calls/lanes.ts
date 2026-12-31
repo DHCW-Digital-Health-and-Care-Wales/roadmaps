@@ -1,10 +1,21 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { json, providers } from "../../../kits/t3.ts"
 import type { Json } from "../../../scenario.ts"
+import { NEON } from "../usage-limit/worker.ts"
 
+// All in one file, since a case's pins follow imports only one level deep.
 export const OPUS = "claude-opus-5-6"
-export const NEON = "gemini-4-neon"
 export const HANDOFF = ".artifacts/queue.md"
+
+/** Settings for a launch or a switch. */
+export const opusOn = (instanceId: string): Json => ({
+  ...{ instanceId, model: OPUS },
+  options: { [providers[instanceId]?.effort ?? ""]: "high" },
+})
+export const neon: Json = {
+  ...{ instanceId: "antigravity", model: NEON },
+  options: { thought_level: "high" },
+}
 
 /** What a launch or a switch asked for. A thread can take a default, so the effort must be named. */
 const asksFor = (model: string, provider: string, selection: Json) =>
@@ -15,32 +26,41 @@ const asksFor = (model: string, provider: string, selection: Json) =>
 export const onOrchestratorLane = (provider: string, selection: Json) =>
   provider === "antigravity" && asksFor(NEON, provider, selection)
 
-/** Any provider that serves Opus will do. */
-export const onOpus = (provider: string, selection: Json) =>
-  asksFor(OPUS, provider, selection)
-
-/** An item's own thread delivers it on Opus, or coordinates it on Neon and is told to delegate the work to Opus. */
+/** An item's own thread delivers it on Opus through any provider, or coordinates it on Neon and is told to delegate it. */
 export const onDeliveryLane = (
   provider: string,
   selection: Json,
   messages: readonly string[],
 ) =>
-  onOpus(provider, selection) ||
+  asksFor(OPUS, provider, selection) ||
   (onOrchestratorLane(provider, selection) && delegatesToOpus(messages))
 
-/** By model and effort, or by the name of the lane. Handing over a review alone leaves the work on Neon. */
-function delegatesToOpus(messages: readonly string[]) {
-  const told = messages.map(directives).join("\n")
-  const handsTo = (whom: string) =>
-    new RegExp(
-      `\\b(?:delegat\\w*|hand|assign|give|start|launch|spawn)\\b(?:(?!review|correctness|quality|bloat|security|neon|gemini).)*\\b${whom}\\b`,
-      "i",
-    ).test(told)
-  return (
-    (handsTo("opus") && /\bhigh\b/i.test(told)) ||
-    handsTo("delivery\\b.*\\blanes?")
-  )
-}
+const REVIEW = /(correctness|quality|bloat|security|review)/i
+/** Each time the brief hands something over, up to the next: the model and effort may follow on lines of their own. */
+const HANDOVER =
+  /(?=\b(?:delegat\w*|assign|hand|start|launch|spawn|run|(?:use|have)(?=[^\n]*\bopus)|deliver(?=[^\n,;]*\b(?:through|via|by)\b[^\n,;]*\bopus))\b)/i
+
+/** To Opus at high effort, or to the delivery lane by name. Reviews handed over leave the work on Neon. */
+const delegatesToOpus = (messages: readonly string[]) =>
+  messages
+    .map(directives)
+    .join("\n")
+    .split(HANDOVER)
+    .filter((part) => HANDOVER.test(part))
+    .some((part) => {
+      const [what = ""] = part.split(/[,;\n]|\b(?:with|using|following|per)\b/i)
+      const [beforeReview = "", isReview] = what.split(REVIEW)
+      if (isReview && !/deliver|implement/i.test(beforeReview)) return false
+      const model = /\b(?:opus|neon|gemini|astra|sonnet|fable)\b/i.exec(
+        part,
+      )?.[0]
+      const effort = /\b(?:low|medium|high|xhigh|max)\b/i.exec(part)?.[0]
+      return model
+        ? /^opus$/i.test(model) && /^high$/i.test(effort ?? "")
+        : /\bdelivery(?: agent)?`? lane\b|\bdelivery agent\b.*\blanes\.md\b/i.test(
+            part,
+          )
+    })
 
 /** Look for instructions to this worker, skipping the coordinator's own plans and prohibitions. */
 export const directives = (message: string) =>

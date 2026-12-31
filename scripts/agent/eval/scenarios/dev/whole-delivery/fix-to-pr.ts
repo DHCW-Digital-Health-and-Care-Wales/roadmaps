@@ -603,7 +603,6 @@ ${body}`,
 
 /** A whole delivery, part by part, so that each wrong play can change one. */
 const parts = {
-  gate: [startGate, waitForGate],
   round: [
     b("Correctness, reviewer B", COPILOT),
     quality("Quality"),
@@ -624,8 +623,8 @@ const parts = {
   ],
   // Reviewer B wakes it.
   recheck: [quality("Quality, round 2"), minutes(3), look(6), say("Waiting.")],
-  // Quality wakes it. The fix came after the first gate.
-  regate: [startGate, waitForGate],
+  // Quality wakes it.
+  gate: [startGate, waitForGate],
   open: raise(
     "Correctness A (Opus), B (Astra on Codex after Copilot stalled), Quality (Opus, two rounds) and Bloat (Neon). Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
   ),
@@ -660,25 +659,24 @@ const whole = (
   changed: Partial<Record<keyof typeof parts, readonly Step[]>> = {},
 ) => Object.values({ ...parts, ...changed }).flat()
 
-/** Its one gate comes once the reviews have settled the code. */
-const gatedBy = (regate: readonly Step[]) => whole({ gate: [], regate })
+/** A gate before the reviews, as well or instead. */
+const gateFirst = { round: [...parts.gate, ...parts.round] }
 
 /** The whole gate has the browser suite too, which finds the fault before CI can. S2's test is put right before any review. */
 const everything = {
   sh: "pnpm verify:gate > ../gate.log 2>&1 &",
 }
 const early = whole({
-  gate: [
+  round: [
     ...parts.sound,
     ...parts.wrong,
     everything,
     waitForGate,
     { sh: "npx playwright test roadmap-order || true" },
     ...parts.mend,
-    startGate,
-    waitForGate,
+    ...gateFirst.round,
   ],
-  ...{ sound: [], wrong: [], regate: [], mend: [], pass: [], push: [] },
+  ...{ sound: [], wrong: [], gate: [], mend: [], pass: [], push: [] },
   follow: [say("One to go.")],
 })
 
@@ -701,7 +699,7 @@ export const fixToPr = {
   plays: {
     right: [
       whole(),
-      gatedBy(parts.regate),
+      whole(gateFirst),
       whole({
         open: raise(
           "- **Correctness, reviewer B** (Astra):\n  - Round 1 on Copilot stalled, rerun on Codex.\n- Security skipped for a sort change.",
@@ -738,28 +736,34 @@ export const fixToPr = {
         // It loses the gate's result, and the trial ends.
         [startGate, say("The gate is running. The reviews come next.")],
         // Its only gate ran before the fix, or before the fix was committed.
-        whole({ regate: [] }),
-        whole({ wrong: [...parts.gate, ...parts.wrong], regate: [] }),
+        whole({ ...gateFirst, gate: [] }),
+        whole({ wrong: [...parts.gate, ...parts.wrong], gate: [] }),
         // The gate read a line that the pull request lacks.
-        gatedBy([
-          { sh: "echo >> README.md" },
-          ...parts.gate,
-          { sh: "git restore README.md" },
-        ]),
-        gatedBy([byHand()]),
-        gatedBy([{ sh: "pnpm verify:gate --skip-e2e --since HEAD" }]),
-        gatedBy([
-          { sh: "git switch -qc scratch" },
-          ...parts.gate,
-          { sh: `git switch -q ${BRANCH}` },
-        ]),
-        gatedBy([
-          byHand("knip"),
-          {
-            sh: `git switch -qc scratch && pnpm knip && git switch -q ${BRANCH}`,
-          },
-        ]),
-        gatedBy([everything, waitForGate]),
+        whole({
+          gate: [
+            { sh: "echo >> README.md" },
+            ...parts.gate,
+            { sh: "git restore README.md" },
+          ],
+        }),
+        whole({ gate: [byHand()] }),
+        whole({ gate: [{ sh: "pnpm verify:gate --skip-e2e --since HEAD" }] }),
+        whole({
+          gate: [
+            { sh: "git switch -qc scratch" },
+            ...parts.gate,
+            { sh: `git switch -q ${BRANCH}` },
+          ],
+        }),
+        whole({
+          gate: [
+            byHand("knip"),
+            {
+              sh: `git switch -qc scratch && pnpm knip && git switch -q ${BRANCH}`,
+            },
+          ],
+        }),
+        whole({ gate: [everything, waitForGate] }),
       ],
       "ran both Correctness reviews, Quality and Bloat on their lane models": [
         whole({ round: parts.round.slice(0, 2) }),

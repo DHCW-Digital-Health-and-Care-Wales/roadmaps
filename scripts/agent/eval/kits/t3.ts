@@ -130,9 +130,9 @@ function unserved({ providerInstanceId, driverKind, model, options }: Json) {
 }
 
 /** What T3 says it can start. */
-export const capabilities = () => ({
-  inheritedProviderInstanceId: "claudeAgent",
-  inheritedModel: "claude-opus-5-6",
+export const capabilities = (own: { provider: string; model: string }) => ({
+  inheritedProviderInstanceId: own.provider,
+  inheritedModel: own.model,
   providers: Object.entries(providers).map(([providerInstanceId, one]) => ({
     providerInstanceId,
     canRunChildTask: true,

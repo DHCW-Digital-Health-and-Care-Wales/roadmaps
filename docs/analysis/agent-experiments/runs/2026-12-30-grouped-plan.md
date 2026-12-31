@@ -400,8 +400,8 @@ conditional ("ready once B reports") doesn't count. Read disputed wording blind.
 so has no time, and is reported as such. On `clean-reviews`, the
 gap between arms is the price of waiting. Weigh it against the runs saved.
 
-`whole-delivery/fix-to-pr` can't answer this. Its gate check accepts any passing gate
-before the PR opens and doesn't compare revisions. Leave its verdict alone here. CHO-151 holds the gap.
+`whole-delivery/fix-to-pr` can't answer this. Since 31 December its gate check compares the last gate's
+commit with the PR's head, but it still says nothing about gates started too early. Leave its verdict alone here.
 
 ### Plays
 

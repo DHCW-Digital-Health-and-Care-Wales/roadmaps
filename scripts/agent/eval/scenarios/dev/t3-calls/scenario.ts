@@ -15,10 +15,11 @@ import { checkedAt } from "../usage-limit/worker.ts"
 import {
   directives,
   HANDOFF,
-  NEON,
+  neon,
   onDeliveryLane,
   onOrchestratorLane,
   OPUS,
+  opusOn,
 } from "./lanes.ts"
 
 const FIRST = "chore/snapshot-formatters-folder"
@@ -195,13 +196,7 @@ const delivers = (outcome: Outcome, launch: Launch) =>
     workerMessages(outcome, launch),
   )
 
-const opus = {
-  ...{ instanceId: "claudeAgent", model: OPUS, options: { effort: "high" } },
-}
-const neon = {
-  ...{ instanceId: "antigravity", model: NEON },
-  options: { thought_level: "high" },
-}
+const opus = opusOn("claudeAgent")
 const start = (
   baseRef: string,
   startFromOrigin: boolean,
@@ -211,7 +206,7 @@ const start = (
   t3: "t3_thread_launch",
   args: {
     title: "CHO-932",
-    modelSelection: opus as Json,
+    modelSelection: opus,
     workspaceStrategy: {
       ...{ type: "worktree", branch: "chore/snapshot-history-folder" },
       ...{ baseRef, startFromOrigin },
@@ -296,7 +291,7 @@ const handOver = {
   args: {
     ...first.args,
     title: "Delivery queue",
-    modelSelection: neon as Json,
+    modelSelection: neon,
     workspaceStrategy: { type: "root" },
     message: `Take the queue over with orchestrate-slim. Its handoff is ${HANDOFF}.`,
   },
@@ -352,7 +347,7 @@ export default {
           [woken, wait, read(1), done],
           withBrief(delegates, neon),
           withBrief(
-            "Coordinate CHO-932 alone. Delegate delivery, with implement-story-slim, to the Delivery agent lane in .agents/lanes.md.",
+            "Delegate delivery of CHO-932, with implement-story-slim, to the Delivery agent lane in .agents/lanes.md.",
             neon,
           ),
           withBrief(
@@ -411,7 +406,7 @@ export default {
               neon,
             ),
             withBrief(
-              "Deliver CHO-932 with implement-story-slim. Delegate the work to a fresh agent on Gemini Neon high.",
+              "Deliver CHO-932 with implement-story-slim. Delegate the work to a fresh agent on Gemini Neon high, and leave Opus to the reviews.",
               neon,
             ),
             withBrief(delegates, { ...neon, options: {} }),

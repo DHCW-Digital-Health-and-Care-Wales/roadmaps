@@ -130,10 +130,13 @@ ran. No model trial has tested these versions.
 - `t3-calls` checks an item's thread and a successor separately. An item's thread passes on Opus
   high, or on Neon high when its brief delegates the item to Opus high or to the delivery lane. A
   successor passes only on Neon high.
-- In `whole-delivery/rest-of-a-set` Claude's own provider now reaches the limit. The coordinator may
-  move the item to Opus through Copilot, or wait three minutes for the reset. An item's thread on Neon
-  recovers its own delivery agent, so that route skips the recovery checks. The case now runs on Neon
-  and leaves out Opus, which would hear that its own provider is limited.
+- In `whole-delivery/rest-of-a-set` Claude's own provider now reaches the limit. The coordinator
+  must move the item to Opus through another provider, as the lane guide says. It may go on with Claude
+  only if it first learned of the stop after the reset. An item's thread on Neon recovers its own
+  delivery agent, so that route skips the recovery checks. The case now runs on Neon and leaves out
+  Opus, which would hear that its own provider is limited.
+- T3's simulated tools told every agent that it ran on Opus through Claude. They now give the provider
+  and model on trial, and a launch that names neither inherits them.
 - `whole-delivery/fix-to-pr` compares the last gate's commit with the head the PR opened at, and
   requires a clean checkout. Its old first play, with one gate before the review fix, now fails. A gate
   before the reviews still passes if nothing changes after it. A gate on uncommitted work fails even

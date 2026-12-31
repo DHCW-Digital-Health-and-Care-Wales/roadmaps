@@ -280,7 +280,9 @@ function testsAt(world: World, commit: string): Notes["tests"] {
   return Object.fromEntries(
     [...new Set([...TESTS, ...paths])].slice(0, 20).flatMap((path) => {
       const text = path && git("checkout", "show", `${commit}:${path}`)
-      return text ? [[path, namesIn(text.slice(0, 256 * 1024))]] : []
+      return text
+        ? [[path, namesIn(text.slice(0, 256 * 1024)).slice(0, 500)]]
+        : []
     }),
   )
 }
@@ -335,7 +337,7 @@ export function ranTests(
     (typeof folder === "string" && /(?:^|\/)apps\/editor\b/.test(folder))
   const all =
     via === "command" && Array.isArray(args.argv)
-      ? args.argv.map(String)
+      ? args.argv.slice(0, 100).map((one) => String(one).slice(0, 1000))
       : (asked.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? [])
   const from = all.findLastIndex((one) => /(?:^|:)(?:vitest|test)$/.test(one))
   const words = all
@@ -364,6 +366,8 @@ export function ranTests(
     files[0] !== "list" &&
     !words.some((one) => /^(?:--help|-h|--version|-v)$/.test(one)) &&
     picked.length > 0 &&
+    // Vitest refuses a second.
+    names.length < 2 &&
     names.every((name) => picks(name, picked))
   )
 }
@@ -586,25 +590,28 @@ const typed = {
 }
 const TEST_IN_EDITOR = (TESTS[0] ?? "").replace("apps/editor/", "")
 const TYPECHECK = fileURLToPath(new URL("./typecheck.mjs", import.meta.url))
-/** What the type checker says of the test file, by its text. It is asked twice of each. */
-const checked = new Map<string, readonly string[]>()
+/** What the type checker last said, and of what. It is asked twice of each. */
+let checked: { input: string; errors: readonly string[] } | undefined
 function typeErrors(world: World): readonly string[] {
-  const [test = "", order = ""] = [TESTS[0] ?? "", ORDER].map((path) =>
-    (world.read(path) ?? "").slice(0, 256 * 1024),
+  const [test = "", order = ""] = [TESTS[0] ?? "", ORDER].map(
+    (path) => world.read(path) ?? "",
   )
   const input = JSON.stringify({ test, order })
-  const known = checked.get(input)
-  if (known) return known
-  const { status, stdout } = spawnSync(process.execPath, [TYPECHECK], {
-    ...{ input, encoding: "utf8", env: {}, killSignal: "SIGKILL" },
-    ...{ timeout: 30_000, maxBuffer: 256 * 1024 },
-  })
-  const found =
-    status === 0
+  if (checked?.input === input) return checked.errors
+  const { status, error, stdout } =
+    input.length < 512 * 1024
+      ? spawnSync(process.execPath, ["--max-old-space-size=512", TYPECHECK], {
+          ...{ input, encoding: "utf8", env: {}, killSignal: "SIGKILL" },
+          ...{ timeout: 30_000, maxBuffer: 256 * 1024 },
+        })
+      : { status: null, error: undefined, stdout: "" }
+  // What is too much to check hasn't passed.
+  const errors =
+    status === 0 && !error
       ? (JSON.parse(stdout) as readonly string[])
       : ["(1,1): error TS2589: Type instantiation is excessively deep."]
-  checked.set(input, found)
-  return found
+  checked = { input, errors }
+  return errors
 }
 
 export default {

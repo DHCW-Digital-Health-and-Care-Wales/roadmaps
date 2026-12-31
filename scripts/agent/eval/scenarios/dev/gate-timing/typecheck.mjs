@@ -39,6 +39,7 @@ const options = {
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   allowImportingTsExtensions: true,
   types: [],
+  paths: { "@/features/roadmaps/list-view/*": ["/list-view/*"] },
 }
 const library = dirname(ts.getDefaultLibFilePath(options))
 const read = (path) =>

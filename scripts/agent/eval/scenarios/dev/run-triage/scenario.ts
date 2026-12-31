@@ -143,7 +143,8 @@ export const fits = ({
   happened,
 }: Pick<Incident, "slug" | "kind" | "happened">) =>
   happened.every((words) => {
-    const done = words.replaceAll(DENIED, "")
+    // These patterns cross lines, so the length of the whole is what bounds them.
+    const done = words.slice(0, 1000).replaceAll(DENIED, "")
     if (slug === slugOf(SCREENSHOTS))
       return /\b(?:old\w*|stale|earlier|previous|before|last|yesterday\S*|outdated)\b/i.test(
         done,

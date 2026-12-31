@@ -362,6 +362,9 @@ it.each([
   "approved ",
   "only last ",
   "exception typing countdown ",
+  "stopped slot 1's ",
+  "looked at it ",
+  "it('a', ",
   ...["\r", "\n", " \n", "\u2028", ";", "'", "here are ", "--filter="],
   // Long lines, and quotes that cross them.
   `${"approved ".repeat(110)}\n`,
@@ -373,6 +376,25 @@ it.each([
   const slow = [
     ...Object.entries(rules).map(([rule, { reads }]) => [rule, reads] as const),
     ["stories", (text: string) => storiesFor("", text)] as const,
+    ["names of tests", namesIn] as const,
+    [
+      "a command's tests",
+      (text: string) =>
+        ranTests(
+          {
+            ...{ via: "command", line: "pnpm editor:test" },
+            args: { argv: ["editor:test", ...(text.match(/.{1,8}/gs) ?? [])] },
+          } as unknown as Call,
+          [],
+          {
+            notes: {
+              tests: {
+                "list-order.test.ts": Array(500).fill(text.slice(0, 600)),
+              },
+            },
+          } as unknown as Outcome,
+        ),
+    ] as const,
     [
       "tests",
       (line: string) =>

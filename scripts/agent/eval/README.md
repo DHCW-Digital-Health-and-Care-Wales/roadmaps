@@ -284,6 +284,8 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   and `buildRuntimeInstructions` for Antigravity, the pinned model and effort,
   on-request feedback and PR linking. Keep the request-first wrapper and its generated
   digest. Check these options against the ACP adapter again when changing versions.
+- From 1.6.7 it keeps its sign-in in `antigravity-oauth-token-unified` on a host with a D-Bus session, and in
+  `antigravity-oauth-token` without one. The driver expects the first on the host and mounts it as the second.
 - Its sign-in lasts an hour. When a trial would run too close to expiry the host calls the
   pinned `agy models`. If the CLI leaves the expiry unchanged, the runner tries again in
   the last four minutes when a worker is available. The CLI decides when to refresh.

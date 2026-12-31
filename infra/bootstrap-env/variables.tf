@@ -155,6 +155,14 @@ variable "operator_bindings" {
     condition     = alltrue([for b in var.operator_bindings : can(regex("^[A-Za-z]+:[^A-Z]+$", b.member))])
     error_message = "Each operator binding's member is a type and an address in lowercase, as IAM stores it (DEF-049)."
   }
+  validation {
+    condition = alltrue([
+      for b in var.operator_bindings :
+      !contains(["roles/owner", "roles/editor", "roles/iam.serviceAccountTokenCreator"], b.role)
+      && !endswith(b.role, "/roles/roadmapsInfraApplyImpersonator")
+    ])
+    error_message = "operator_bindings cannot admit project-level impersonation or basic roles; declare bounded impersonation via impersonation_operators alone (STY-312 S1, S3)."
+  }
 }
 
 variable "impersonation_operators" {

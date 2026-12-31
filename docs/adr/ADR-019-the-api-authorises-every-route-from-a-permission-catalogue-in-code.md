@@ -447,9 +447,11 @@ rest stands.
   (`create_before_destroy = true`) and pins its exact numeric version on all seven jobs
   (never `latest`), removing out-of-band JSON drift. No runtime or operator service account
   holds standing write rights on `platform-config`; time-bound operator apply creates
-  versions until `STY-312` D4 grants its bounded `terraform apply` identity add, get,
-  destroy and access on `platform-config` alone alongside updating the jobs' pinned version (`STY-268`'s
-  version-add alert expects a version add only during a reviewed apply).
+  versions until `STY-312` D4 grants its bounded `terraform apply` identity conditioned
+  add, get, list, destroy, access and secret-level reader-binding permissions on
+  `platform-config` and `cloud-sql-server-ca` alone alongside updating the jobs' pinned
+  version (`STY-268`'s version-add alert expects a version add only during a reviewed
+  apply).
 - **Dedicated `audit-logs` bucket (`STY-260` D5)**: replaces the earlier
   _STY-104 / STY-259 amendments_ sentence leaving Cloud Audit Logs in `STY-257`'s 30-day
   unlocked restricted bucket. `run.googleapis.com` `DATA_WRITE` and all other

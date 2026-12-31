@@ -35,7 +35,8 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   the GitHub App's installation) and `dev.tfvars.json` (the project's ID and number, and
   the people IAP admits). `pre-prod`'s and `prod`'s `bootstrap.tfvars.json` holds
   `project_id`, `environment`, `alert_emails`, `app_deployed`, `iap_backends`,
-  `non_iap_invocation_mode` (when any serving backend has IAP off), `operator_bindings`,
+  `non_iap_invocation_mode` (when any serving backend has IAP off), `expected_jobs`
+  (when `app_deployed` is `true` before stage 6 deploys all 12 jobs), `operator_bindings`,
   `impersonation_operators`, `audit_log_readers`, `request_log_readers` and
   `lock_audit_logs` (never any secret value, budget amount or billing ID), and
   `pre-prod.tfvars.json` holds `project_id`, the images as the verified copy printed them,
@@ -636,9 +637,11 @@ service accounts (`editor-runtime`, `public-runtime`, `migrate`, `platform`, `pu
 custom IAM roles (`roadmapsPlatformOutputCleaner`, `roadmapsPlatformOutputReader`,
 `roadmapsPlatformJobRunner`, `roadmapsExecutionReader`, `roadmapsInfraApplyImpersonator`,
 `pre-prod`-only `roadmapsPreProdDatabaseReset`, `roadmapsInfraApplyCloudSql` and
-`roadmapsInfraApplySecretManager`, and `prod`-only `roadmapsDnsStateLister`), the
-`google-client-secret` and `platform-operator-output` secret shells and authoritative IAM
-bindings (never storing secret values in state), six Data Access audit configurations
+`roadmapsInfraApplySecretManager`, and `prod`-only `roadmapsDnsStateLister`), all four
+empty secret shells (`cloud-sql-server-ca`, `google-client-secret`, `platform-config` and
+`platform-operator-output`, never storing secret values in state) plus the authoritative
+IAM bindings for both confidential secrets (`google-client-secret` and
+`platform-operator-output`), six Data Access audit configurations
 (including permanent `iap.googleapis.com` `DATA_WRITE`), project IAP
 `allowHttpOptions = false`, the 6-hourly inline `policy-check-schedule` trigger (zero
 org-policy waivers, GA `roles/iap.viewer`), the reusable `security-alerts` guard alerts,
@@ -719,7 +722,7 @@ governance record. Only that the check was done, and when, may be public.
    hours, `roles/serviceusage.serviceUsageAdmin`, `roles/storage.admin`,
    `roles/iam.serviceAccountAdmin`, `roles/iam.roleAdmin`, `roles/artifactregistry.admin`,
    `roles/logging.admin`, `roles/logging.configWriter`, `roles/secretmanager.admin` (for
-   the `google-client-secret` and `platform-operator-output` shells and IAM bindings),
+   the four empty secret shells and confidential-secret IAM bindings above),
    `roles/cloudbuild.builds.editor`, `roles/pubsub.admin`, `roles/cloudscheduler.admin`,
    `roles/monitoring.alertPolicyEditor`, `roles/monitoring.notificationChannelEditor`,
    `roles/iap.settingsAdmin` and `roles/iam.serviceAccountUser` (needed to create the
@@ -909,17 +912,20 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
    the moved addresses, an in-place update adding `pre-prod-purge` to
    `cloud-sql-server-ca`'s readers (`secrets.tf`), and zero destroys.
 
-### Move IAP, confidential secrets and operational accounts into `infra/bootstrap-env/` (`STY-312`)
+### Move IAP, secret shells and operational accounts into `infra/bootstrap-env/` (`STY-312`)
 
 On a `pre-prod` project provisioned before `STY-312`, `iap.googleapis.com`, its
-`DATA_WRITE` audit configuration, the `platform` and `purge` service accounts,
-`google-client-secret`, `platform-operator-output`, their authoritative IAM bindings and
-`roadmapsPlatformOutputReader` already live in `infra/envs/pre-prod/`'s state. Move them
-into `infra/bootstrap-env/` **first** so nothing is destroyed:
+`DATA_WRITE` audit configuration, the `platform` and `purge` service accounts, all four
+secret shells (`cloud-sql-server-ca`, `google-client-secret`, `platform-config` and
+`platform-operator-output`), the authoritative IAM bindings for both confidential secrets
+and `roadmapsPlatformOutputReader` already live in `infra/envs/pre-prod/`'s state. Move
+them into `infra/bootstrap-env/` **first** so nothing is destroyed:
 
 1. **Import the existing resources into `infra/bootstrap-env/`** holding the bootstrap apply
-   roles above (skipping any address already in state, and omitting `platform-operator-output`
-   / `roadmapsPlatformOutputReader` imports only if stage 5 has not yet run):
+   roles above (skipping any address already in state, and omitting `platform-config`,
+   `platform-operator-output`, `roadmapsPlatformOutputReader` and the output-writer
+   binding only if stage 5 has not yet run, and `platform_output_cleanup` if stage 6 has
+   not yet run):
 
    ```bash
    (
@@ -982,11 +988,13 @@ into `infra/bootstrap-env/` **first** so nothing is destroyed:
 2. **Forget the moved addresses from `infra/envs/pre-prod/`'s state** (never destroys live
    resources). `infra/envs/pre-prod/removed-bootstrap.tf` and
    `infra/modules/platform-operator/removed-output-secret.tf` declare `removed` blocks
-   with `destroy = false`, while `moved` blocks keep `cloud-sql-server-ca` and
-   `platform-config` in place. Plan and apply `infra/envs/pre-prod/` under bounded
-   `pre-prod-infra-apply` impersonation (below) and confirm Terraform reports only
-   in-state moves and "will no longer be managed by Terraform, but will not be destroyed",
-   with zero destroys.
+   with `destroy = false` for all four secret shells, the confidential-secret IAM
+   bindings, `platform`/`purge` SAs, `roadmapsPlatformOutputReader`, `iap.googleapis.com`
+   and its audit config, while a `moved` block keeps `cloud-sql-server-ca`'s reader
+   binding in place. Plan and apply `infra/envs/pre-prod/` under bounded
+   `pre-prod-infra-apply` impersonation (below) and confirm Terraform reports only the
+   single in-state move and "will no longer be managed by Terraform, but will not be
+   destroyed", with zero destroys.
 
 ### Bounded `terraform apply` via `<env>-infra-apply` impersonation (`STY-312`)
 
@@ -1054,8 +1062,12 @@ against a clean checkout of `main` with a reviewed saved plan (moved into PAM in
 4. **Unset both impersonation variables first, then remove the impersonation binding
    immediately on exit** (even on failure — removing while
    `CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT` is still set runs as `<env>-infra-apply`
-   and fails with `403`). Verify zero lingering temporary bindings in the before/after
-   inventory, and revoke both `gcloud` and application-default credentials:
+   and fails with `403`). If the operator does not already hold
+   `iam.serviceAccounts.setIamPolicy`, re-grant temporary `<= 2h`
+   `roles/iam.serviceAccountAdmin` to remove the impersonation binding, then remove
+   `roles/iam.serviceAccountAdmin` immediately afterwards. Verify zero lingering temporary
+   bindings in the before/after inventory, and revoke both `gcloud` and
+   application-default credentials:
 
    ```sh
    unset GOOGLE_IMPERSONATE_SERVICE_ACCOUNT CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT
@@ -1885,7 +1897,10 @@ one command. `STY-261` runs them live for the first time, and
    `run.jobs.run`).
 
 4. **Remove every grant made for the apply**, as its last step does, and before testing what
-   an operator who only starts jobs may do, or the test proves nothing.
+   an operator who only starts jobs may do, or the test proves nothing. Then update
+   `expected_jobs` in `bootstrap.tfvars.json` to the 8 deployed jobs (`api-migrate` plus
+   the 7 platform jobs) and re-apply `infra/bootstrap-env/` so scheduled `policy-check`
+   matches stage 5.
 
 **When `editor_host`, `google_allowed_hd` or the database's address changes on purpose**, the
 plan replaces `platform-config`'s version, making the new one before it destroys the old, and
@@ -1920,6 +1935,10 @@ A first stage 6 plan makes:
   already lives in `infra/bootstrap-env/`);
 - four Cloud Run v2 Jobs, four per-job `roles/run.invoker` bindings for
   `pre-prod-scheduler` and four Cloud Scheduler jobs.
+
+After stage 6 applies, remove the `expected_jobs` override (or set it to `null`) in
+`bootstrap.tfvars.json` and re-apply `infra/bootstrap-env/` so scheduled `policy-check`
+expects all 12 jobs.
 
 **To pause the schedules**, pause each Cloud Scheduler job rather than setting `purge_image`
 back to `null` (which destroys the Cloud Scheduler jobs and invoker bindings before Cloud
@@ -2269,10 +2288,13 @@ are in place if Path B needs another grant. This stack never grants `allUsers`.
 1. **Schedule a short interruption.** Before granting apply roles, confirm both
    invoker checks are on. Check each service's `roles/run.invoker` binding and
    effective `run.routes.invoke` permissions, including conditional, group and
-   inherited access. Only this project's IAP agent should have standing access.
-   Stop on any discrepancy. Take the same time-bound roles on the isolated host.
+   inherited access. Only this project's IAP agent should hold per-service
+   `roles/run.invoker`, and the only standing project-level holder of `run.routes.invoke`
+   should be `pre-prod-infra-apply`'s accepted `roles/run.admin` (`STY-312` D4, `TM-63`)
+   beside Google's own Cloud Run service agent. Stop on any other discrepancy. Take the
+   same time-bound roles on the isolated host.
    [Cloud Run Admin](https://docs.cloud.google.com/iam/docs/roles-permissions/run)
-   also allows invocation. Account for this temporary operator access separately
+   also allows invocation. Account for temporary operator access separately
    and verify its removal on exit, even on failure.
 
    Google provider 8.12.0 ignores an omitted IAP block on an existing backend, so [disable IAP explicitly](https://docs.cloud.google.com/sdk/gcloud/reference/compute/backend-services/update)
@@ -3070,9 +3092,11 @@ module adds 11 split log-matched guard alerts:
 - **Cloud DNS zone or record set changed:** inspect `dns.googleapis.com` audit entry and
   reconcile against `infra/dns/` / `infra/envs/pre-prod/` (never leave an unreviewed DNS
   record live).
-- **Cloud Build trigger changed, build cancelled or `policy-check` failed:** inspect the
-  build or audit entry. Re-apply `infra/bootstrap-env/` if a trigger was tampered with,
-  revert any policy/IAM drift reported by `policy-check`, and confirm a clean
+- **Cloud Build trigger or `policy-check` schedule changed, build cancelled or
+  `policy-check` failed:** inspect the build or audit entry (including any
+  `cloudscheduler.googleapis.com` `PauseJob`/`DeleteJob`/`UpdateJob` on `policy-check`).
+  Re-apply `infra/bootstrap-env/` if a trigger or the schedule was tampered with, revert
+  any policy/IAM drift reported by `policy-check`, and confirm a clean
   `policy-check-schedule` pass.
 - **IAP settings, backend policy or API changed:** if not a recorded bootstrap or IAP
   retirement step, restore project settings with
@@ -3080,12 +3104,12 @@ module adds 11 split log-matched guard alerts:
   clear lower-level `iap_web` / `backend-services` settings if tampered with, re-enable
   `iap.googleapis.com` if disabled, and confirm `policy-check-schedule` passes.
 - **Cloud SQL backup failed/deleted, PITR disabled, or restore/clone/export/instance
-  creation:** inspect the `cloudsql.googleapis.com` audit/system event in `audit-logs`.
-  For an unauthorised `clone`/`export`/`create`/`restoreBackup` or backup deletion,
-  treat database confidentiality/integrity as at risk, revoke the actor's access and
-  escalate to the owner immediately; for a failed automated backup or disabled PITR,
-  re-apply `infra/envs/pre-prod/` backup configuration and verify a fresh `SUCCESSFUL`
-  backup in `europe-west2`.
+  creation or deletion:** inspect the `cloudsql.googleapis.com` audit/system event in
+  `audit-logs`. For an unauthorised `clone`/`export`/`create`/`delete`/`restoreBackup` or
+  backup deletion, treat database confidentiality/integrity as at risk, revoke the actor's
+  access and escalate to the owner immediately; for a failed automated backup or disabled
+  PITR, re-apply `infra/envs/pre-prod/` backup configuration and verify a fresh
+  `SUCCESSFUL` backup in `europe-west2`.
 
 **Step-image bumps**: Dependabot refreshes every Cloud Build step image in
 [`infra/cloudbuild/step-images.compose.yaml`](../../infra/cloudbuild/step-images.compose.yaml),

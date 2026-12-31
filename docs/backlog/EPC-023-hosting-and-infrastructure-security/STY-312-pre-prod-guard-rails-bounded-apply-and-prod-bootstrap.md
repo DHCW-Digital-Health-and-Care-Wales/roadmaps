@@ -307,22 +307,26 @@ Audited at `8083a6fed`:
     with private email notification channels) instantiated in `infra/bootstrap-env/` for
     both `pre-prod` and `prod`, and moved `iap.googleapis.com` and its `DATA_WRITE` audit
     config out of `infra/envs/pre-prod/edge.tf` via `removed { destroy = false }`.
-  - S3 & S5 docs: Moved `google-client-secret`, `platform-operator-output`, their
-    authoritative IAM bindings, `roadmapsPlatformOutputReader` and the `platform`/`purge`
-    service accounts into `infra/bootstrap-env/` (using `moved` + `removed { destroy = false }`
-    in `infra/envs/pre-prod/` and `infra/modules/platform-operator/`); declared bounded
+  - S3 & S5 docs: Moved all four empty secret shells (`cloud-sql-server-ca`,
+    `google-client-secret`, `platform-config`, `platform-operator-output`), the
+    authoritative confidential-secret IAM bindings, `roadmapsPlatformOutputReader` and the
+    `platform`/`purge` service accounts into `infra/bootstrap-env/` (using a `moved` block
+    for `cloud-sql-server-ca`'s reader binding plus `removed { destroy = false }` in
+    `infra/envs/pre-prod/` and `infra/modules/platform-operator/`); declared bounded
     `pre-prod-infra-apply` (custom Cloud SQL role excluding `restoreBackup`/deletes/
     exfiltration, conditional custom Secret Manager role scoped to `platform-config` and
-    `cloud-sql-server-ca`, 7 workload `serviceAccountUser` bindings, interim advisory
-    `hasOnly(['roles/cloudsql.instanceUser'])` `projectIamAdmin` + `roleAdmin` until
-    `STY-268`, zero `bootstrap-state` access), `prod-infra-apply` (zero `projectIamAdmin`/
-    `roleAdmin`, `dns/` prefix state + list-only `roadmapsDnsStateLister`), and
-    `roadmapsInfraApplyImpersonator` (`iam.serviceAccounts.getAccessToken` alone); updated
-    `docs/operations/google-cloud-hosting.md` (both `GOOGLE_IMPERSONATE_SERVICE_ACCOUNT`
-    and `CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT`, state/config bucket matrix, state
-    moves including the `hashicorp/google` 8.12.0 `google_logging_project_bucket_config`
-    importer workaround, and S5 budget-alert steps) and `docs/analysis/identity-threat-model.md`
-    (`TM-63`).
+    `cloud-sql-server-ca` holding `secrets.get`/`getIamPolicy`/`setIamPolicy` and
+    `versions.access`/`add`/`destroy`/`get`/`list` for version updates and reader bindings
+    with zero `secrets.create`/`update`, 7 workload `serviceAccountUser` bindings, interim
+    advisory `hasOnly(['roles/cloudsql.instanceUser'])` `projectIamAdmin` + `roleAdmin`
+    until `STY-268`, zero `bootstrap-state` access), `prod-infra-apply` (zero
+    `projectIamAdmin`/`roleAdmin`, `dns/` prefix state + list-only `roadmapsDnsStateLister`),
+    and `roadmapsInfraApplyImpersonator` (`iam.serviceAccounts.getAccessToken` alone);
+    updated `docs/operations/google-cloud-hosting.md` (both
+    `GOOGLE_IMPERSONATE_SERVICE_ACCOUNT` and `CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT`,
+    state/config bucket matrix, state moves including the `hashicorp/google` 8.12.0
+    `google_logging_project_bucket_config` importer workaround, and S5 budget-alert steps)
+    and `docs/analysis/identity-threat-model.md` (`TM-63`).
   - S6 offline verification: Direct-data Python unit tests in
     `infra/tests/test_policy_check.py` and mocked `terraform test` suites in
     `infra/modules/security-alerts/tests/`, `infra/bootstrap-env/tests/`,
@@ -331,8 +335,10 @@ Audited at `8083a6fed`:
   applies (after `STY-261` finishes — note if `STY-261` re-applies `infra/bootstrap-env/`
   from `main` after this PR merges, supply `alert_emails` and `expected_jobs` for the
   8-job Stage 5 state), `prod` initial `infra/bootstrap-env/` apply and bounded
-  `infra/dns/` + refused-read proof (S4), live budget alerts (S5), live `policy-check` /
-  synthetic IAM + SA IAM + DNS alert / automated-backup & PITR-disabled log-shape /
+  `infra/dns/` + refused-read proof (S4), live budget alerts (S5), live `policy-check`
+  (confirming real `triggers.get` shape, conditional SA `getIamPolicy` v3 read-back with
+  `?options.requestedPolicyVersion=3` and empty POST body, and IAP `:iapSettings` shape) /
+  synthetic project IAM + SA IAM + DNS alert / automated-backup & PITR-disabled log-shape /
   inventory proofs (S6), and re-applying `infra/bootstrap/` in `dev` so `dev` picks up the
   updated shared `policy_check.py` (including the three Cloud SQL backup-exfiltration
   watched permissions). Note: `policy_check.py` stays one self-contained stdlib file so

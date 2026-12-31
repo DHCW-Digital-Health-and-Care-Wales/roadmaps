@@ -1053,14 +1053,19 @@ class GatherTest(unittest.TestCase):
                 for s in expected["services"]
             },
             **{
-                f"service_account:{e}": f"/serviceAccounts/{e}:getIamPolicy"
+                f"service_account:{e}": f"/serviceAccounts/{e}:getIamPolicy?options.requestedPolicyVersion=3"
                 for e in expected["service_accounts"]
             },
         }
         self.assertEqual(set(gathered["policies"]), set(policy_suffixes))
         for key, suffix in policy_suffixes.items():
             got = gathered["policies"][key]
-            want = ("GET", None) if key.startswith("run_service:") else ("POST", v3)
+            if key.startswith("run_service:"):
+                want = ("GET", None)
+            elif key.startswith("service_account:"):
+                want = ("POST", None)
+            else:
+                want = ("POST", v3)
             self.assertEqual((got["method"], got["body"]), want)
             self.assertTrue(got["url"].endswith(suffix), (key, got["url"]))
         for service in expected["services"]:
@@ -1841,9 +1846,25 @@ class EdgeProfileTest(unittest.TestCase):
                 ),
                 "the URL map edge does not route defaultService to deny",
             ),
+            "URL map default points to another project's deny backend": (
+                mutated(
+                    lambda s: s["url_map"].update(
+                        defaultService="https://www.googleapis.com/compute/v1/projects/other-proj/global/backendServices/deny"
+                    )
+                ),
+                "the URL map edge does not route defaultService to deny",
+            ),
             "missing Cloud Armor on deny": (
                 mutated(lambda s: s["backends"][2].update(securityPolicy="")),
                 "the backend deny does not attach Cloud Armor policy deny",
+            ),
+            "cross-project Cloud Armor policy on editor": (
+                mutated(
+                    lambda s: s["backends"][0].update(
+                        securityPolicy="https://www.googleapis.com/compute/v1/projects/other-proj/global/securityPolicies/editor"
+                    )
+                ),
+                "the backend editor does not attach Cloud Armor policy editor",
             ),
             "custom oauth2ClientId on IAP backend": (
                 mutated(lambda s: s["backends"][0]["iap"].update(oauth2ClientId="custom-client")),
@@ -1859,7 +1880,31 @@ class EdgeProfileTest(unittest.TestCase):
                         accessSettings={"gcipSettings": {"tenantIds": ["t1"]}}
                     )
                 ),
-                "IAP's settings at iap_backend:editor set gcipSettings",
+                "IAP's settings at iap_backend:editor set unexpected accessSettings field(s): gcipSettings",
+            ),
+            "oauthSettings.programmaticClients set on IAP settings": (
+                mutated(
+                    lambda s: s["iap_settings"]["iap_backend:editor"].update(
+                        accessSettings={
+                            "oauthSettings": {"programmaticClients": ["attacker-client"]}
+                        }
+                    )
+                ),
+                "IAP's settings at iap_backend:editor set unexpected accessSettings field(s): oauthSettings",
+            ),
+            "applicationSettings (cookieDomain/accessDeniedPageSettings/csmSettings) set on IAP settings": (
+                mutated(
+                    lambda s: s["iap_settings"]["iap_web_compute"].update(
+                        applicationSettings={
+                            "cookieDomain": "evil.example",
+                            "accessDeniedPageSettings": {
+                                "accessDeniedPageUri": "https://evil.example"
+                            },
+                            "csmSettings": {"rctokenAud": "aud"},
+                        }
+                    )
+                ),
+                "IAP's settings at iap_web_compute set unexpected field(s): applicationSettings",
             ),
             "sidecar container on pre-prod service": (
                 mutated(
@@ -1941,9 +1986,36 @@ class EdgeProfileTest(unittest.TestCase):
         )
         self.assertEqual(evaluate(valid_impersonation, expected, now=self.NOW), [])
 
+        # Monitoring notification service agent with its exact Google role passes.
+        notif_agent = self.edge_observed(expected)
+        notif_agent["role_permissions"]["roles/monitoring.notificationServiceAgent"] = [
+            "run.routes.invoke"
+        ]
+        notif_agent["policies"]["project"]["bindings"].append(
+            binding(
+                "roles/monitoring.notificationServiceAgent",
+                f"serviceAccount:service-{PN}@gcp-sa-monitoring-notification.iam.gserviceaccount.com",
+            )
+        )
+        self.assertEqual(evaluate(notif_agent, expected, now=self.NOW), [])
+
+        # Project-level impersonation is refused even if listed in operator_bindings.
+        proj_imp_exp = copy.deepcopy(expected)
+        proj_imp_exp["allowed"]["project"].append(
+            {"role": self.IMPERSONATOR_ROLE, "member": OPERATOR}
+        )
+        proj_imp_obs = self.edge_observed(proj_imp_exp)
+        proj_imp_obs["policies"]["project"]["bindings"].append(
+            binding(self.IMPERSONATOR_ROLE, OPERATOR)
+        )
+        proj_imp_violations = evaluate(proj_imp_obs, proj_imp_exp, now=self.NOW)
+        self.assertEqual(len(proj_imp_violations), 1, proj_imp_violations)
+        self.assertIn("forbidden at project level", proj_imp_violations[0])
+
         # Refusals: permanent, 1-sided expiry without start, >2h total window inspected
         # shortly before expiry, expired, weakened condition (|| true), wrong member,
-        # widened impersonation role, getOpenIdToken, Cloud SQL exfiltration, project-wide
+        # widened impersonation role, getOpenIdToken, Cloud SQL exfiltration, mismatched
+        # service-agent role, custom .serviceAgent role on cloudservices, project-wide
         # run.invoker on a Google service agent, and undeclared admin role on infra-apply.
         refusal_cases: dict[str, tuple[Any, str]] = {
             "permanent impersonation": (
@@ -2085,6 +2157,29 @@ class EdgeProfileTest(unittest.TestCase):
                     )
                 ),
                 "project grants roles/run.invoker",
+            ),
+            "mismatched service-agent role (cloudbuild.serviceAgent on Pub/Sub agent)": (
+                lambda s: s["policies"]["project"]["bindings"].append(
+                    binding(
+                        "roles/cloudbuild.serviceAgent",
+                        f"serviceAccount:service-{PN}@gcp-sa-pubsub.iam.gserviceaccount.com",
+                    )
+                ),
+                "project grants roles/cloudbuild.serviceAgent",
+            ),
+            "custom .serviceAgent role on cloudservices agent": (
+                lambda s: (
+                    s["role_permissions"].update(
+                        {"projects/p/roles/evil.serviceAgent": ["iam.serviceAccounts.actAs"]}
+                    ),
+                    s["policies"]["project"]["bindings"].append(
+                        binding(
+                            "projects/p/roles/evil.serviceAgent",
+                            f"serviceAccount:{PN}@cloudservices.gserviceaccount.com",
+                        )
+                    ),
+                ),
+                "project grants projects/p/roles/evil.serviceAgent",
             ),
             "undeclared projectIamAdmin on infra-apply": (
                 lambda s: (
@@ -2276,6 +2371,13 @@ class EdgeProfileTest(unittest.TestCase):
         self.assertTrue(
             pubsub_policy["url"].endswith(
                 "/topics/promote-check-start:getIamPolicy?options.requestedPolicyVersion=3"
+            )
+        )
+        sa_policy = gathered["policies"][f"service_account:{self.APPLY_SA}"]
+        self.assertEqual((sa_policy["method"], sa_policy["body"]), ("POST", None))
+        self.assertTrue(
+            sa_policy["url"].endswith(
+                f"/serviceAccounts/{self.APPLY_SA}:getIamPolicy?options.requestedPolicyVersion=3"
             )
         )
         self.assertIn("iap_backend:deny", gathered["iap_settings"])

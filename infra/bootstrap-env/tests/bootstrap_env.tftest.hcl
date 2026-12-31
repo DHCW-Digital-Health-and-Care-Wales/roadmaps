@@ -504,6 +504,21 @@ run "dev_is_refused" {
   expect_failures = [var.environment]
 }
 
+run "project_level_impersonation_in_operator_bindings_is_refused" {
+  command = plan
+
+  variables {
+    operator_bindings = [
+      {
+        role   = "projects/example-project/roles/roadmapsInfraApplyImpersonator"
+        member = "user:operator@wales.nhs.uk"
+      }
+    ]
+  }
+
+  expect_failures = [var.operator_bindings]
+}
+
 run "another_region_is_refused" {
   command = plan
 

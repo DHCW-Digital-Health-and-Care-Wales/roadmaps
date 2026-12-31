@@ -25,8 +25,9 @@ Operators apply four stacks by hand:
   `roadmapsPlatformJobRunner`, `roadmapsExecutionReader`,
   `roadmapsInfraApplyImpersonator`, `pre-prod`-only `roadmapsPreProdDatabaseReset`,
   `roadmapsInfraApplyCloudSql` and `roadmapsInfraApplySecretManager`, and `prod`-only
-  `roadmapsDnsStateLister`), the `google-client-secret` and `platform-operator-output`
-  secret shells and authoritative IAM bindings, Data Access audit configurations
+  `roadmapsDnsStateLister`), all four empty secret shells (`cloud-sql-server-ca`,
+  `google-client-secret`, `platform-config` and `platform-operator-output`) and the
+  authoritative IAM bindings for both confidential secrets, Data Access audit configurations
   (including permanent `iap.googleapis.com` `DATA_WRITE`), project IAP
   `allowHttpOptions = false`, the 6-hourly inline `policy-check-schedule` trigger (zero
   org-policy waivers, GA `roles/iap.viewer`), reusable

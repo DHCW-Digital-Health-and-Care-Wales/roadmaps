@@ -38,7 +38,7 @@ locals {
   policy_check_jobs          = var.app_deployed ? coalesce(var.expected_jobs, concat(["api-migrate"], local.platform_jobs, local.purge_jobs)) : []
   policy_check_backends      = var.app_deployed ? ["editor", "public-read", "deny"] : []
 
-  # Single source of truth driving both `google_cloudbuild_trigger.policy_check_schedule`
+  # Shared trigger settings used by both `google_cloudbuild_trigger.policy_check_schedule`
   # and `expected_triggers["policy-check-schedule"]`.
   policy_check_trigger_spec = {
     name                = "policy-check-schedule"

@@ -30,7 +30,7 @@ locals {
       name   = "${var.environment}: project IAM changed"
       filter = <<-EOT
         protoPayload.serviceName="cloudresourcemanager.googleapis.com"
-        AND protoPayload.methodName="SetIamPolicy"
+        AND protoPayload.methodName=~"SetIamPolicy$"
       EOT
     }
     # Google's IAM audit-log method uses capital `IAM` (`google.iam.admin.v1.SetIAMPolicy`);
@@ -71,10 +71,14 @@ locals {
       EOT
     }
     cloudbuild-triggers = {
-      name   = "${var.environment}: Cloud Build trigger changed or build cancelled"
+      name   = "${var.environment}: Cloud Build trigger or policy-check schedule changed"
       filter = <<-EOT
-        protoPayload.serviceName="cloudbuild.googleapis.com"
-        AND protoPayload.methodName=~"(CreateBuildTrigger|UpdateBuildTrigger|DeleteBuildTrigger|CancelBuild)$"
+        (protoPayload.serviceName="cloudbuild.googleapis.com"
+          AND protoPayload.methodName=~"(CreateBuildTrigger|UpdateBuildTrigger|DeleteBuildTrigger|CancelBuild)$")
+        OR
+        (protoPayload.serviceName="cloudscheduler.googleapis.com"
+          AND protoPayload.methodName=~"(PauseJob|DeleteJob|UpdateJob)$"
+          AND protoPayload.resourceName=~"/jobs/policy-check$")
       EOT
     }
     policy-check-failed = {
@@ -104,15 +108,15 @@ locals {
       EOT
     }
     # Covers automated backup failures (System Event `cloudsql.instances.automatedBackup`
-    # with non-successful `windowStatus` or non-zero status), failed on-demand backups,
-    # backup deletions (`backupRuns.delete` and `backups.delete`), and PITR/backup disable.
+    # with any `windowStatus` other than `STATUS_SUCCEEDED`, catching `STATUS_FAILED`,
+    # `STATUS_ATTEMPT_FAILED`, `STATUS_SKIPPED`, or any non-zero status), failed on-demand
+    # backups, backup deletions (`backupRuns.delete` and `backups.delete`), and PITR/backup disable.
     cloudsql-backup-and-pitr = {
       name   = "${var.environment}: Cloud SQL backup failed, deleted or PITR disabled"
       filter = <<-EOT
         (protoPayload.serviceName="cloudsql.googleapis.com"
           AND protoPayload.methodName="cloudsql.instances.automatedBackup"
-          AND (protoPayload.metadata.windowStatus="STATUS_FAILED"
-            OR protoPayload.metadata.windowStatus="STATUS_UNKNOWN"
+          AND (protoPayload.metadata.windowStatus!="STATUS_SUCCEEDED"
             OR protoPayload.status.code!=0))
         OR
         (protoPayload.serviceName="cloudsql.googleapis.com"
@@ -131,10 +135,10 @@ locals {
       EOT
     }
     cloudsql-recovery-and-exfiltration = {
-      name   = "${var.environment}: Cloud SQL restore, clone, export or instance creation"
+      name   = "${var.environment}: Cloud SQL restore, clone, export, create or delete"
       filter = <<-EOT
         protoPayload.serviceName="cloudsql.googleapis.com"
-        AND protoPayload.methodName=~"^cloudsql\.instances\.(restoreBackup|clone|export|create)$"
+        AND protoPayload.methodName=~"^cloudsql\.instances\.(restoreBackup|clone|export|create|delete)$"
       EOT
     }
   }

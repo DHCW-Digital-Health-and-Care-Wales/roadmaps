@@ -20,15 +20,14 @@ run "guard_alerts_wire_private_channels_trigger_regex_and_exact_audit_methods" {
     error_message = "Multiple policy-check trigger IDs join into an anchored alternation regex."
   }
   # Guards against case-sensitive Cloud Logging RE2 mismatch (`SetIAMPolicy` vs `SetIamPolicy`)
-  # and Cloud SQL's distinct System Event (`automatedBackup`) and `backups.delete` methods.
+  # and fail-closed automated-backup status matching (catching `STATUS_FAILED`,
+  # `STATUS_ATTEMPT_FAILED` and `STATUS_SKIPPED`).
   assert {
     condition = (
       strcontains(local.alerts["service-account-iam"].filter, "protoPayload.methodName=\"google.iam.admin.v1.SetIAMPolicy\"")
-      && strcontains(local.alerts["cloudsql-backup-and-pitr"].filter, "protoPayload.methodName=\"cloudsql.instances.automatedBackup\"")
-      && strcontains(local.alerts["cloudsql-backup-and-pitr"].filter, "protoPayload.metadata.windowStatus=\"STATUS_FAILED\"")
-      && strcontains(local.alerts["cloudsql-backup-and-pitr"].filter, "(backupRuns|backups)\\.delete$")
+      && strcontains(local.alerts["cloudsql-backup-and-pitr"].filter, "protoPayload.metadata.windowStatus!=\"STATUS_SUCCEEDED\"")
     )
-    error_message = "SA IAM uses exact capital-IAM method name and Cloud SQL alert matches automatedBackup failures and both delete methods."
+    error_message = "SA IAM uses exact capital-IAM method name and Cloud SQL automatedBackup alerts fail-closed on any status other than STATUS_SUCCEEDED."
   }
   # In Cloud Logging filter syntax OR binds tighter than AND, so every top-level OR
   # branch that combines conditions must be parenthesised whole.

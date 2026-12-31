@@ -110,9 +110,11 @@ COMMIT = re.compile(r"^[0-9a-f]{40}$")
 RUN_V2_JOB_NAME = re.compile(r"^projects/[^/]+/locations/([^/]+)/jobs/([^/]+)$")
 EDGE_BACKENDS = ("editor", "public-read", "deny")
 EDGE_SERVICE_BACKENDS = {"editor": "roadmaps", "public-read": "roadmaps-public"}
-# Server-assigned output-only Cloud Build trigger fields ignored during full-object diffing.
-TRIGGER_OUTPUT_ONLY_KEYS = frozenset({"id", "createTime", "resourceName", "description", "location", "name"})
-TRIGGER_ALLOWED_KEYS = TRIGGER_OUTPUT_ONLY_KEYS | frozenset(
+# Cloud Build trigger fields ignored during full-object diffing: server-assigned
+# output-only fields plus non-behavioural metadata (`description`, `name`, `location`
+# added by `gather`).
+TRIGGER_UNCOMPARED_KEYS = frozenset({"id", "createTime", "resourceName", "description", "location", "name"})
+TRIGGER_ALLOWED_KEYS = TRIGGER_UNCOMPARED_KEYS | frozenset(
     {"disabled", "serviceAccount", "approvalConfig", "pubsubConfig", "filter", "substitutions", "build"}
 )
 PUBSUB_CONFIG_OUTPUT_ONLY_KEYS = frozenset({"subscription", "state"})
@@ -128,58 +130,47 @@ Policy = Mapping[str, Any]
 Fetch = Callable[[str, str, Any], Any]
 
 
-# The domains of Google's own service agents for the APIs bootstrap enables, each named:
-# a user-managed account's domain is its project's ID, and no reserved prefix keeps
-# another project's ID from looking like one. One missing here fails the check closed
-# until it is added.
-SERVICE_AGENT_DOMAINS = (
-    "("
-    + "|".join(
-        [
-            "gcp-sa-artifactregistry",
-            "gcp-sa-certificatemanager",
-            "gcp-sa-cloud-sql",
-            "gcp-sa-cloudbuild",
-            "gcp-sa-cloudscheduler",
-            "gcp-sa-containerscanning",
-            "gcp-sa-dns",
-            "gcp-sa-eventarc",
-            "gcp-sa-iap",
-            "gcp-sa-logging",
-            "gcp-sa-monitoring",
-            "gcp-sa-monitoring-notification",
-            "gcp-sa-pubsub",
-            "gcp-sa-secretmanager",
-            "gcp-sa-workflows",
-            "service-networking",
-            "serverless-robot-prod",
-            "containerregistry",
-            "compute-system",
-        ]
-    )
-    + ")"
-)
-
-
-def is_service_agent(member: str, project_number: str) -> bool:
-    """Google's own agents for this project, which hold their roles by design."""
-    return bool(
-        re.fullmatch(
-            rf"serviceAccount:service-{project_number}@{SERVICE_AGENT_DOMAINS}\.iam\.gserviceaccount\.com",
-            member,
-        )
-    ) or member == f"serviceAccount:{project_number}@cloudservices.gserviceaccount.com"
+# Exact Google-managed service-agent domains and the predefined Google role(s) each
+# holds by design for the APIs bootstrap enables. Pairing each domain with its own
+# role prevents a mismatched grant (such as `roles/cloudbuild.serviceAgent` on the
+# Pub/Sub agent) or a custom role ending in `.serviceAgent` from passing. One missing
+# here fails the check closed until it is added.
+SERVICE_AGENT_ROLES: Mapping[str, frozenset[str]] = {
+    "gcp-sa-artifactregistry": frozenset({"roles/artifactregistry.serviceAgent"}),
+    "gcp-sa-certificatemanager": frozenset({"roles/certificatemanager.serviceAgent"}),
+    "gcp-sa-cloud-sql": frozenset({"roles/cloudsql.serviceAgent"}),
+    "gcp-sa-cloudbuild": frozenset({"roles/cloudbuild.serviceAgent"}),
+    "gcp-sa-cloudscheduler": frozenset({"roles/cloudscheduler.serviceAgent"}),
+    "gcp-sa-containerscanning": frozenset({"roles/containerscanning.ServiceAgent"}),
+    "gcp-sa-dns": frozenset({"roles/dns.serviceAgent"}),
+    "gcp-sa-eventarc": frozenset({"roles/eventarc.serviceAgent"}),
+    "gcp-sa-iap": frozenset({"roles/iap.serviceAgent"}),
+    "gcp-sa-logging": frozenset({"roles/logging.serviceAgent"}),
+    "gcp-sa-monitoring": frozenset({"roles/monitoring.serviceAgent"}),
+    "gcp-sa-monitoring-notification": frozenset({"roles/monitoring.notificationServiceAgent"}),
+    "gcp-sa-pubsub": frozenset({"roles/pubsub.serviceAgent"}),
+    "gcp-sa-secretmanager": frozenset({"roles/secretmanager.serviceAgent"}),
+    "gcp-sa-workflows": frozenset({"roles/workflows.serviceAgent"}),
+    "service-networking": frozenset({"roles/servicenetworking.serviceAgent"}),
+    "serverless-robot-prod": frozenset({"roles/run.serviceAgent"}),
+    "containerregistry": frozenset({"roles/containerregistry.ServiceAgent"}),
+    "compute-system": frozenset({"roles/compute.serviceAgent"}),
+}
 
 
 def is_expected_service_agent_grant(member: str, role: str, project_number: str) -> bool:
-    """Admits Google's own service agents only for Google's service-agent roles (or
-    `roles/editor` on the Google APIs service agent), never an arbitrary watched grant
-    such as project-wide `roles/run.invoker`."""
-    if not is_service_agent(member, project_number):
-        return False
+    """Admits each Google service agent for its own Google-managed role alone (or
+    `roles/editor` on the Google APIs service agent), never a mismatched service-agent
+    role, a custom role or an arbitrary watched grant such as project-wide
+    `roles/run.invoker`."""
     if member == f"serviceAccount:{project_number}@cloudservices.gserviceaccount.com":
-        return role == "roles/editor" or role.endswith(".serviceAgent")
-    return role.startswith("roles/") and role.endswith(".serviceAgent")
+        return role == "roles/editor"
+    prefix = f"serviceAccount:service-{project_number}@"
+    suffix = ".iam.gserviceaccount.com"
+    if not (member.startswith(prefix) and member.endswith(suffix)):
+        return False
+    domain = member[len(prefix) : -len(suffix)]
+    return role in SERVICE_AGENT_ROLES.get(domain, frozenset())
 
 
 # ---------------------------------------------------------------------------
@@ -338,17 +329,21 @@ def check_policies(
     role_permissions: Mapping[str, Iterable[str] | None],
     allowed: Mapping[str, Iterable[Mapping[str, str]]],
     project_number: str,
-    runtime: str | Iterable[str],
+    restricted_members: Iterable[str],
     *,
     allowed_conditional: Mapping[str, Iterable[Mapping[str, str]]] | None = None,
     bounded_impersonation: Iterable[Mapping[str, Any]] = (),
+    forbid_project_impersonation: bool = False,
     now: datetime | None = None,
 ) -> list[str]:
     """Every grant of a watched permission, and every grant of any role to a restricted
     service account (`dev-runtime` in `dev`; all bootstrap SAs in `pre-prod`/`prod`), is
     one declared for its resource. Declared `bounded_impersonation` entries admit a
-    strictly time-bounded `getAccessToken` binding alone."""
-    restricted = {runtime} if isinstance(runtime, str) else set(runtime)
+    strictly time-bounded `getAccessToken` binding alone. When
+    `forbid_project_impersonation` is set (`edge`), no non-service-agent may hold
+    `iam.serviceAccounts.getAccessToken` at project level even if listed in
+    `operator_bindings`."""
+    restricted = set(restricted_members)
     check_time = now if now is not None else datetime.now(UTC)
     impersonation_rules = {
         (r["resource"], r["role"], r["member"]): r for r in bounded_impersonation
@@ -371,18 +366,35 @@ def check_policies(
             cond_expr = condition.get("expression", "") if isinstance(condition, Mapping) else ""
             has_condition = bool(cond_expr)
             for member in binding.get("members", []):
+                is_declared = (
+                    (role, member, cond_expr) in declared_cond
+                    if has_condition
+                    else (role, member) in declared
+                )
+                is_agent_grant = (
+                    not has_condition
+                    and agents_allowed
+                    and is_expected_service_agent_grant(member, role, project_number)
+                )
                 if member in PUBLIC:
                     violations.append(f"{resource} grants {role} to {member}")
-                elif member in restricted and not (
-                    (not has_condition and (role, member) in declared)
-                    or (has_condition and (role, member, cond_expr) in declared_cond)
-                ):
+                elif member in restricted and not is_declared:
                     violations.append(
                         f"{resource} grants {role} to {member}, which bootstrap does not declare"
                     )
                 elif permissions is None:
                     violations.append(
                         f"cannot read the permissions of {role}, granted on {resource} to {member}"
+                    )
+                elif (
+                    forbid_project_impersonation
+                    and resource == "project"
+                    and IMPERSONATION_PERMISSION in permissions
+                    and not is_agent_grant
+                ):
+                    violations.append(
+                        f"project grants {role} ({IMPERSONATION_PERMISSION}) to {member}, "
+                        "which is forbidden at project level"
                     )
                 elif WATCHED & set(permissions):
                     rule = impersonation_rules.get((resource, role, member))
@@ -392,50 +404,75 @@ def check_policies(
                         )
                         if error is not None:
                             violations.append(error)
-                    elif not (
-                        (not has_condition and (role, member) in declared)
-                        or (has_condition and (role, member, cond_expr) in declared_cond)
-                        or (
-                            not has_condition
-                            and agents_allowed
-                            and is_expected_service_agent_grant(member, role, project_number)
-                        )
-                    ):
+                    elif not (is_declared or is_agent_grant):
                         violations.append(
                             f"{resource} grants {role} to {member}, which bootstrap does not declare"
                         )
     return violations
 
 
+def _is_empty_setting(value: Any) -> bool:
+    if value is None or value == "":
+        return True
+    if isinstance(value, list):
+        return all(_is_empty_setting(item) for item in value)
+    if isinstance(value, Mapping):
+        return all(_is_empty_setting(item) for item in value.values())
+    return False
+
+
 def check_iap_settings(settings: Mapping[str, Policy | None], levels: Iterable[str]) -> list[str]:
-    """Minimal IAP settings at every owned level: `allowHttpOptions` explicitly off at the
-    project and off or unset below, and zero external-identity overrides (`gcipSettings`,
-    `workforceIdentitySettings`, `identitySources` or enabled `allowedDomainsSettings`)."""
+    """Strict minimal IAP settings at every owned level: `allowHttpOptions` explicitly off
+    at the project and off or unset below, and zero other `accessSettings` or
+    `applicationSettings` fields (failing closed on `gcipSettings`,
+    `workforceIdentitySettings`, `identitySources`, `allowedDomainsSettings`,
+    `oauthSettings`/`programmaticClients`, `reauthSettings`, `cookieDomain`,
+    `accessDeniedPageSettings`, `csmSettings` and any unknown setting)."""
     violations = []
     for level in levels:
         answer = settings.get(level)
         if answer is None:
             violations.append(f"cannot read IAP's settings at {level}")
             continue
+        if not isinstance(answer, Mapping):
+            violations.append(f"IAP's settings at {level} are malformed")
+            continue
+        extra_top = sorted(
+            k
+            for k, v in answer.items()
+            if k not in {"name", "accessSettings"} and not _is_empty_setting(v)
+        )
+        if extra_top:
+            violations.append(
+                f"IAP's settings at {level} set unexpected field(s): {', '.join(extra_top)}"
+            )
         access = answer.get("accessSettings", {})
         if not isinstance(access, Mapping):
             violations.append(f"IAP's settings at {level} have malformed accessSettings")
             continue
+        extra_access = sorted(
+            k for k, v in access.items() if k != "corsSettings" and not _is_empty_setting(v)
+        )
+        if extra_access:
+            violations.append(
+                f"IAP's settings at {level} set unexpected accessSettings field(s): {', '.join(extra_access)}"
+            )
         cors = access.get("corsSettings", {})
-        allow = cors.get("allowHttpOptions") if isinstance(cors, Mapping) else None
+        if not isinstance(cors, Mapping):
+            violations.append(f"IAP's settings at {level} have malformed corsSettings")
+            continue
+        extra_cors = sorted(
+            k for k, v in cors.items() if k != "allowHttpOptions" and not _is_empty_setting(v)
+        )
+        if extra_cors:
+            violations.append(
+                f"IAP's settings at {level} set unexpected corsSettings field(s): {', '.join(extra_cors)}"
+            )
+        allow = cors.get("allowHttpOptions")
         if level == "project" and allow is not False:
             violations.append("IAP's settings at project do not turn allow_http_options off")
         elif level != "project" and allow is not None and allow is not False:
             violations.append(f"IAP's settings at {level} turn allow_http_options on")
-        if access.get("gcipSettings") is not None:
-            violations.append(f"IAP's settings at {level} set gcipSettings")
-        if access.get("workforceIdentitySettings") is not None:
-            violations.append(f"IAP's settings at {level} set workforceIdentitySettings")
-        if access.get("identitySources"):
-            violations.append(f"IAP's settings at {level} set identitySources")
-        allowed_domains = access.get("allowedDomainsSettings")
-        if isinstance(allowed_domains, Mapping) and allowed_domains.get("enable") is True:
-            violations.append(f"IAP's settings at {level} enable allowedDomainsSettings")
     return violations
 
 
@@ -605,6 +642,10 @@ def _decode_self_expected_arg(encoded: Any) -> Any:
         return None
 
 
+def _strip_empty_fields(mapping: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in mapping.items() if v is not None and v != [] and v != {}}
+
+
 def _compare_trigger_steps(
     trigger_name: str,
     observed_steps: Any,
@@ -622,8 +663,8 @@ def _compare_trigger_steps(
         if not isinstance(obs, Mapping):
             violations.append(f"trigger {trigger_name} step {idx} is malformed")
             continue
-        obs_norm = {k: v for k, v in obs.items() if v is not None and v != [] and v != {}}
-        exp_norm = {k: v for k, v in exp.items() if v is not None and v != [] and v != {}}
+        obs_norm = _strip_empty_fields(obs)
+        exp_norm = _strip_empty_fields(exp)
         if idx == 0 and self_expected_arg_index is not None:
             obs_args = list(obs_norm.get("args", []))
             exp_args = list(exp_norm.get("args", []))
@@ -717,8 +758,8 @@ def check_edge_triggers(
         if not isinstance(obs_build, Mapping) or not isinstance(exp_build, Mapping):
             violations.append(f"trigger {name} has no inline build definition")
             continue
-        obs_build_norm = {k: v for k, v in obs_build.items() if v is not None and v != [] and v != {}}
-        exp_build_norm = {k: v for k, v in exp_build.items() if v is not None and v != [] and v != {}}
+        obs_build_norm = _strip_empty_fields(obs_build)
+        exp_build_norm = _strip_empty_fields(exp_build)
         extra_build = sorted(set(obs_build_norm) - set(exp_build_norm))
         if extra_build:
             violations.append(
@@ -871,6 +912,18 @@ def check_edge_service(
     return violations
 
 
+def _is_project_global_compute_ref(ref: Any, project: str, collection: str, name: str) -> bool:
+    """Matches an exact global Compute Engine resource reference in `project` alone,
+    refusing cross-project or regional references that share only the trailing name."""
+    if not isinstance(ref, str):
+        return False
+    pattern = (
+        r"^(?:https://(?:www|compute)\.googleapis\.com/compute/v1/|/)?"
+        rf"projects/{re.escape(project)}/global/{collection}/{re.escape(name)}$"
+    )
+    return bool(re.fullmatch(pattern, ref))
+
+
 def check_edge_backends(
     backends: list[Policy] | None,
     url_map: Policy | None,
@@ -881,13 +934,12 @@ def check_edge_backends(
     """Per-backend IAP, Google-managed client, CDN-off, `deny` default/IAP-off, and
     Cloud Armor on all three backends (`editor`, `public-read`, `deny`)."""
     violations: list[str] = []
+    project = expected["project"]
     if url_map is None:
         violations.append("cannot read the URL map edge")
     else:
         default_service = url_map.get("defaultService", "")
-        if not isinstance(default_service, str) or not default_service.endswith(
-            "/backendServices/deny"
-        ):
+        if not _is_project_global_compute_ref(default_service, project, "backendServices", "deny"):
             violations.append("the URL map edge does not route defaultService to deny")
 
     if backends is None:
@@ -902,7 +954,7 @@ def check_edge_backends(
         if backend is None:
             continue  # Missing backend already reported by check_edge_inventory.
         policy_ref = backend.get("securityPolicy")
-        if not isinstance(policy_ref, str) or not policy_ref.endswith(f"/securityPolicies/{name}"):
+        if not _is_project_global_compute_ref(policy_ref, project, "securityPolicies", name):
             violations.append(f"the backend {name} does not attach Cloud Armor policy {name}")
         iap = backend.get("iap") or {}
         iap_enabled = iap.get("enabled") is True
@@ -968,7 +1020,7 @@ def _evaluate_dev(
             observed["role_permissions"],
             allowed,
             expected["project_number"],
-            expected["runtime_member"],
+            [expected["runtime_member"]],
             now=now,
         ),
         *(
@@ -1063,6 +1115,7 @@ def _evaluate_edge(
             expected.get("restricted_members", []),
             allowed_conditional=expected.get("allowed_conditional"),
             bounded_impersonation=expected.get("bounded_impersonation", ()),
+            forbid_project_impersonation=True,
             now=now,
         ),
         *check_pubsub_publishers(
@@ -1270,11 +1323,14 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         set(expected["service_accounts"])
         | ({a["email"] for a in accounts} if accounts is not None and profile == "edge" else set())
     )
+    # IAM REST `projects.serviceAccounts.getIamPolicy` takes `options.requestedPolicyVersion`
+    # as a query parameter with an empty POST body so conditional bindings (such as <=2h
+    # impersonation) return as policy version 3 with their `condition` intact.
     for email in sa_emails:
         policies[f"service_account:{email}"] = fetch(
             "POST",
-            f"https://iam.googleapis.com/v1/projects/{project}/serviceAccounts/{email}:getIamPolicy",
-            v3,
+            f"https://iam.googleapis.com/v1/projects/{project}/serviceAccounts/{email}:getIamPolicy?options.requestedPolicyVersion=3",
+            None,
         )
     for topic in expected.get("pubsub_topic_publishers", {}):
         policies[f"pubsub_topic:{topic}"] = fetch(

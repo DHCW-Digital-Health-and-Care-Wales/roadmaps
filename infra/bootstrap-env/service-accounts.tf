@@ -259,7 +259,6 @@ resource "google_project_iam_custom_role" "infra_apply_secret_manager" {
     "secretmanager.secrets.get",
     "secretmanager.secrets.getIamPolicy",
     "secretmanager.secrets.setIamPolicy",
-    "secretmanager.secrets.update",
     "secretmanager.versions.access",
     "secretmanager.versions.add",
     "secretmanager.versions.destroy",

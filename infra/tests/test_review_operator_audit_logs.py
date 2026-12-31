@@ -30,6 +30,7 @@ from review_operator_audit_logs import (
     BucketReview,
     Bundle,
     Call,
+    ReconciliationReview,
     RefusedError,
     Scope,
     ScopeReview,
@@ -40,13 +41,19 @@ from review_operator_audit_logs import (
     every_bucket,
     exit_code,
     expired,
+    is_routine_read,
     manifest,
     missing_buckets,
     parse,
+    reconciliation_filters,
     review_bucket,
+    review_reconciliation,
     reviewed_by,
+    run_job_details,
     run_status,
+    show,
     summary,
+    triage,
     truncated,
     warnings_of,
 )
@@ -117,7 +124,12 @@ class ParseTest(unittest.TestCase):
             self.assertIn(because, shown.getvalue())
 
     def test_takes_any_scope_alone(self) -> None:
-        for scope in (["--project", "example-project"], ["--folder", "1"], ["--organization", "2"]):
+        for scope in (
+            ["--project", "example-project"],
+            ["--reconcile-project", "example-project"],
+            ["--folder", "1"],
+            ["--organization", "2"],
+        ):
             with self.subTest(scope=scope):
                 given = ["--principal", OPERATOR, *WINDOW, "--out-dir", self.out, *scope]
                 options = parse(given, NOW)
@@ -504,6 +516,7 @@ class WrittenTest(unittest.TestCase):
             (held["status"], held["principal_entries"], held["warnings"], held["sha256"]),
             (INCOMPLETE, 1, ["a warning"], {"a-file.json": "0f"}),
         )
+        self.assertEqual(held["reconciliations"], [])
         (scope,) = held["scopes"]
         self.assertEqual(
             (scope["name"], scope["status"], scope["failures"]),
@@ -601,6 +614,583 @@ class WrittenTest(unittest.TestCase):
                 self.assertEqual((found.status, len(found.calls)), (status, entries))
                 if entries:
                     self.assertEqual((self.out / str(found.file)).read_bytes(), answer)
+
+
+class ReconciliationAndTriageTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.parent = Path(directory.name).resolve()
+        self.out = self.parent / "review"
+        given = ["--principal", OPERATOR, *WINDOW, "--reconcile-project", PROJECT.id]
+        self.options = parse([*given, "--out-dir", str(self.out)], NOW)
+
+    def test_reconciliation_filters_cover_sty313_slices_and_buckets(self) -> None:
+        slices = {
+            name: (buckets, expr)
+            for name, _, buckets, expr in reconciliation_filters(PROJECT.id, START, END)
+        }
+        self.assertEqual(set(slices), {"secret_access", "cloud_run_jobs", "bootstrap_env"})
+        self.assertEqual(slices["secret_access"][0], ("audit-logs", "_Default"))
+        self.assertEqual(slices["cloud_run_jobs"][0], ("audit-logs", "_Required", "_Default"))
+        self.assertEqual(slices["bootstrap_env"][0], ("audit-logs", "_Required", "_Default"))
+        for _, expr in slices.values():
+            self.assertIn('timestamp>="2026-01-01T09:00:00Z"', expr)
+            self.assertIn('timestamp<"2026-01-01T12:00:00Z"', expr)
+        self.assertIn("/secrets/google-client-secret", slices["secret_access"][1])
+        self.assertIn("/secrets/platform-operator-output", slices["secret_access"][1])
+        self.assertIn('protoPayload.serviceName="run.googleapis.com"', slices["cloud_run_jobs"][1])
+        # Bootstrap slice covers log-view IAM bindings as well as View/Bucket CRUD and state bucket.
+        for expected in (
+            'protoPayload.methodName:"IamPolicy"',
+            'protoPayload.resourceName:"/views/"',
+            'protoPayload.resourceName:"/buckets/"',
+            f'"buckets/{PROJECT.id}-bootstrap-state"',
+        ):
+            self.assertIn(expected, slices["bootstrap_env"][1])
+
+    def test_run_job_details_extracts_execution_overrides_v1_and_prevents_forging(self) -> None:
+        # v2 RunJob LRO: response.name is an operation (must NOT be listed as an execution),
+        # metadata.name is the execution, env shows names only, and attacker-chosen values are
+        # JSON-encoded so they cannot forge another labelled field.
+        v2_run = {
+            "methodName": "google.cloud.run.v2.Jobs.RunJob",
+            "request": {
+                "overrides": {
+                    "taskCount": 2,
+                    "timeout": "600s",
+                    "containerOverrides": [
+                        {
+                            "args": ["--probe | sa=expected@example.com | cmd=safe"],
+                            "clearArgs": True,
+                            "env": [{"name": "ROADMAPS_ENV", "value": "secret-value"}],
+                        }
+                    ],
+                }
+            },
+            "response": {
+                "name": "projects/example-project/locations/europe-west2/operations/op-12345",
+                "metadata": {
+                    "name": "projects/example-project/locations/europe-west2/jobs/diag/executions/diag-aaaaa",
+                    "template": {
+                        "serviceAccount": f"{RUNTIME}   cmd: safe",
+                        "containers": [
+                            {
+                                "image": "europe-west2-docker.pkg.dev/example-project/app/api@sha256:abc",
+                                "command": ["python"],
+                                "args": ["-m", "default"],
+                            }
+                        ],
+                    },
+                },
+            },
+        }
+        details = dict(run_job_details(v2_run))
+        self.assertEqual(
+            details["execution"],
+            '"projects/example-project/locations/europe-west2/jobs/diag/executions/diag-aaaaa"',
+        )
+        self.assertNotIn("op-12345", details["execution"])
+        self.assertEqual(details["sa"], json.dumps(f"{RUNTIME}   cmd: safe"))
+        self.assertIn("taskCount=2", details["overrides"])
+        self.assertIn('timeout="600s"', details["overrides"])
+        self.assertIn("clearArgs=true", details["overrides"])
+        self.assertIn('env_names=["ROADMAPS_ENV"]', details["overrides"])
+        self.assertNotIn("secret-value", details["overrides"])
+        self.assertIn('args=["--probe | sa=expected@example.com | cmd=safe"]', details["overrides"])
+        # command, args and image stay separate (never merged into one list).
+        self.assertIn(
+            'image="europe-west2-docker.pkg.dev/example-project/app/api@sha256:abc"',
+            details["cmd"],
+        )
+        self.assertIn('command=["python"]', details["cmd"])
+        self.assertIn('args=["-m", "default"]', details["cmd"])
+
+        # Command-only, args-only and split container configs stay distinguishable.
+        cmd_only = dict(
+            run_job_details({"response": {"template": {"containers": [{"command": ["a", "b"]}]}}})
+        )["cmd"]
+        args_only = dict(
+            run_job_details({"response": {"template": {"containers": [{"args": ["a", "b"]}]}}})
+        )["cmd"]
+        split = dict(
+            run_job_details(
+                {"response": {"template": {"containers": [{"command": ["a"], "args": ["b"]}]}}}
+            )
+        )["cmd"]
+        self.assertEqual(len({cmd_only, args_only, split}), 3)
+
+        # Cloud Run v1 Job (wrapped under request.job.spec...) and v1 RunJob overrides
+        # (timeoutSeconds, delayExecution, unknown override keys).
+        v1_job = {
+            "methodName": "google.cloud.run.v1.Jobs.CreateJob",
+            "request": {
+                "job": {
+                    "spec": {
+                        "template": {
+                            "spec": {
+                                "template": {
+                                    "spec": {
+                                        "serviceAccountName": RUNTIME,
+                                        "containers": [
+                                            {"command": ["python"], "args": ["-m", "job"]}
+                                        ],
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        }
+        self.assertEqual(
+            dict(run_job_details(v1_job)),
+            {"sa": json.dumps(RUNTIME), "cmd": 'command=["python"] args=["-m", "job"]'},
+        )
+
+        v1_run = {
+            "methodName": "google.cloud.run.v1.Jobs.RunJob",
+            "request": {
+                "overrides": {
+                    "timeoutSeconds": 600,
+                    "delayExecution": True,
+                    "futureField": "x",
+                }
+            },
+        }
+        v1_details = dict(run_job_details(v1_run))
+        self.assertIn("timeoutSeconds=600", v1_details["overrides"])
+        self.assertIn("delayExecution=true", v1_details["overrides"])
+        self.assertIn('other_keys=["futureField"]', v1_details["overrides"])
+        # Missing SA and missing cmd are reported independently even when overrides exist.
+        self.assertEqual(v1_details["sa"], "not found in entry")
+        self.assertIn("not found in entry", v1_details["cmd"])
+
+        # Missing cmd when only SA is present is also surfaced explicitly.
+        sa_only = dict(run_job_details({"response": {"template": {"serviceAccount": RUNTIME}}}))
+        self.assertEqual(sa_only["sa"], json.dumps(RUNTIME))
+        self.assertIn("not found in entry", sa_only["cmd"])
+
+        # v2 Job LRO (response.metadata.template.template) with two named containers.
+        v2_lro_job = {
+            "methodName": "google.cloud.run.v2.Jobs.CreateJob",
+            "response": {
+                "name": "projects/example-project/locations/europe-west2/operations/op-999",
+                "metadata": {
+                    "template": {
+                        "template": {
+                            "serviceAccount": RUNTIME,
+                            "containers": [
+                                {"name": "main", "command": ["python"]},
+                                {"name": "sidecar", "command": ["python"]},
+                            ],
+                        }
+                    }
+                },
+            },
+        }
+        lro_details = dict(run_job_details(v2_lro_job))
+        self.assertEqual(lro_details["sa"], json.dumps(RUNTIME))
+        self.assertIn('container="main" command=["python"]', lro_details["cmd"])
+        self.assertIn('container="sidecar" command=["python"]', lro_details["cmd"])
+
+    def test_is_routine_read_only_collapses_allowlisted_metadata_reads(self) -> None:
+        for call, expected in (
+            (a_call(log="data_access", service="compute.googleapis.com", method="v1.get"), True),
+            (
+                a_call(
+                    log="data_access",
+                    service="storage.googleapis.com",
+                    method="storage.objects.list",
+                ),
+                True,
+            ),
+            (
+                a_call(
+                    log="data_access",
+                    service="cloudsql.googleapis.com",
+                    method="cloudsql.instances.get",
+                ),
+                True,
+            ),
+            # Never collapse non-data-access, failures, writes, object reads, log reads, or credentials.
+            (a_call(log="activity", service="compute.googleapis.com", method="v1.get"), False),
+            (
+                a_call(
+                    log="data_access", service="compute.googleapis.com", method="v1.get", code=7
+                ),
+                False,
+            ),
+            (
+                a_call(
+                    log="data_access",
+                    service="compute.googleapis.com",
+                    method="v1.getSerialPortOutput",
+                ),
+                False,
+            ),
+            (
+                a_call(
+                    log="data_access",
+                    service="storage.googleapis.com",
+                    method="storage.objects.get",
+                ),
+                False,
+            ),
+            (
+                a_call(
+                    log="data_access", service="logging.googleapis.com", method="v2.ListLogEntries"
+                ),
+                False,
+            ),
+            (
+                a_call(
+                    log="data_access",
+                    service="apikeys.googleapis.com",
+                    method="v2.ApiKeys.GetKeyString",
+                ),
+                False,
+            ),
+            (
+                a_call(
+                    log="data_access",
+                    service="secretmanager.googleapis.com",
+                    method="v1.AccessSecretVersion",
+                ),
+                False,
+            ),
+            (
+                a_call(
+                    log="data_access",
+                    service="run.googleapis.com",
+                    method="google.cloud.run.v2.Executions.GetExecution",
+                ),
+                False,
+            ),
+            (
+                a_call(
+                    log="data_access",
+                    service="cloudsql.googleapis.com",
+                    method="cloudsql.backupRuns.get",
+                ),
+                False,
+            ),
+        ):
+            with self.subTest(log=call.log_type, service=call.service, method=call.method):
+                self.assertEqual(is_routine_read(call), expected)
+
+    def test_review_reconciliation_fails_closed_on_bucket_and_read_problems(self) -> None:
+        audit_eu = Bucket("europe-west2", "audit-logs", 36_500)
+        audit_global = Bucket("global", "audit-logs", 36_500)
+        for index, (buckets, failures, listing_failed, expected_reason) in enumerate(
+            (
+                (
+                    [BucketReview(REQUIRED), BucketReview(DEFAULT)],
+                    [],
+                    False,
+                    "no audit-logs bucket",
+                ),
+                (
+                    [BucketReview(REQUIRED), BucketReview(DEFAULT)],
+                    ["gcloud failed finding what is above it: PERMISSION_DENIED."],
+                    False,
+                    "no audit-logs bucket",
+                ),
+                (
+                    [],
+                    ["Listing its log buckets was refused: HTTP 403."],
+                    True,
+                    "bucket listing failed",
+                ),
+                (
+                    [
+                        BucketReview(REQUIRED),
+                        BucketReview(DEFAULT),
+                        BucketReview(audit_eu),
+                        BucketReview(audit_global),
+                    ],
+                    [],
+                    False,
+                    "more than one audit-logs",
+                ),
+            )
+        ):
+            with self.subTest(expected=expected_reason):
+                bundle = Bundle(self.parent / f"missing-{index}")
+                scope_review = ScopeReview(
+                    PROJECT, failures, buckets, listing_failed=listing_failed
+                )
+                results = review_reconciliation(
+                    scope_review, self.options, bundle, lambda *_: b"[]"
+                )
+                failed = [rec for rec in results if rec.bucket_id == "audit-logs"]
+                self.assertEqual(len(failed), 3)
+                for rec in failed:
+                    self.assertEqual(rec.status, FAILED)
+                    self.assertIn(expected_reason, rec.problems[FAILED])
+                self.assertEqual(run_status([a_review(a_call())], results), INCOMPLETE)
+
+        # An unread ReconciliationReview fails closed too.
+        unread = ReconciliationReview(PROJECT.id, "secret_access", "Secret reads", "f")
+        self.assertEqual(unread.status, FAILED)
+
+        # GcloudError, truncation, restricted_fields and expiry all fail closed directly.
+        out2 = self.parent / "review-problems"
+        opts2 = parse(
+            [
+                "--principal",
+                OPERATOR,
+                *WINDOW,
+                "--reconcile-project",
+                PROJECT.id,
+                "--limit",
+                "1",
+                "--out-dir",
+                str(out2),
+            ],
+            NOW,
+        )
+        bundle2 = Bundle(out2)
+        restricted_audit = Bucket("europe-west2", "audit-logs", 36_500, restricted_fields=("r",))
+        short_default = Bucket("global", "_Default", 1)
+        scope2 = ScopeReview(
+            PROJECT,
+            [],
+            [BucketReview(REQUIRED), BucketReview(short_default), BucketReview(restricted_audit)],
+        )
+        two = json.dumps(
+            [an_entry(time="2026-01-01T10:00:00Z"), an_entry(time="2026-01-01T11:00:00Z")]
+        ).encode()
+
+        def fail_read(_scope: Scope, bucket: Bucket, _expr: str, _opts: Any) -> bytes:
+            if bucket.id == "_Required":
+                raise GcloudError("refused")
+            return two
+
+        results2 = review_reconciliation(scope2, opts2, bundle2, fail_read)
+        by_bucket = {rec.bucket_id: rec for rec in results2}
+        self.assertIn(FAILED, by_bucket["_Required"].problems)
+        self.assertIn(EXPIRED, by_bucket["_Default"].problems)
+        self.assertIn(TRUNCATED, by_bucket["_Default"].problems)
+        self.assertIn(FAILED, by_bucket["audit-logs"].problems)
+        self.assertIn(TRUNCATED, by_bucket["audit-logs"].problems)
+        self.assertEqual(run_status([a_review(a_call())], results2), INCOMPLETE)
+
+    def test_reconciliation_preserves_distinct_executions_and_writes_manifest(self) -> None:
+        bundle = Bundle(self.out)
+        lasting_required = Bucket("global", "_Required", 36_500)
+        lasting_default = Bucket("global", "_Default", 36_500)
+        audit_bucket = Bucket(
+            "europe-west2",
+            "audit-logs",
+            36_500,
+            created=datetime(2026, 1, 1, 10, 0, tzinfo=UTC),
+        )
+        scope_review = ScopeReview(
+            PROJECT,
+            [],
+            [
+                BucketReview(lasting_required),
+                BucketReview(lasting_default),
+                BucketReview(audit_bucket),
+            ],
+        )
+        secret_entry = an_entry(
+            log="data_access",
+            service="secretmanager.googleapis.com",
+            method="google.cloud.secretmanager.v1.SecretManagerService.AccessSecretVersion",
+            resource="projects/123/secrets/google-client-secret/versions/1",
+            who={"principalEmail": RUNTIME},
+        )
+        job_a = an_entry(
+            log="activity",
+            service="run.googleapis.com",
+            method="google.cloud.run.v2.Jobs.RunJob",
+            resource="projects/example-project/locations/europe-west2/jobs/diag",
+            who={"principalEmail": OPERATOR},
+            request={"overrides": {"containerOverrides": [{"args": ["--probe"]}]}},
+            response={
+                "metadata": {
+                    "name": "projects/example-project/locations/europe-west2/jobs/diag/executions/diag-aaaaa",
+                    "template": {"serviceAccount": RUNTIME},
+                }
+            },
+        )
+        job_b = an_entry(
+            log="activity",
+            service="run.googleapis.com",
+            method="google.cloud.run.v2.Jobs.RunJob",
+            resource="projects/example-project/locations/europe-west2/jobs/diag",
+            who={"principalEmail": OPERATOR},
+            request={"overrides": {"taskCount": 2}},
+            response={
+                "metadata": {
+                    "name": "projects/example-project/locations/europe-west2/jobs/diag/executions/diag-bbbbb",
+                    "template": {"serviceAccount": RUNTIME},
+                }
+            },
+        )
+
+        def fake_read(_scope: Scope, bucket: Bucket, expr: str, _opts: Any) -> bytes:
+            if bucket.id == "audit-logs" and "AccessSecretVersion" in expr:
+                return json.dumps([secret_entry]).encode()
+            if bucket.id == "_Required" and '"Jobs."' in expr:
+                return json.dumps([job_a, job_b]).encode()
+            return b"[]"
+
+        results = review_reconciliation(scope_review, self.options, bundle, fake_read)
+        self.assertEqual(len(results), 8)
+        self.assertTrue(all(rec.status == "OK" for rec in results))
+        self.assertTrue(
+            (
+                self.out / f"reconcile.{PROJECT.id}.secret_access.europe-west2.audit-logs.json"
+            ).exists()
+        )
+
+        routine = a_call(log="data_access", service="compute.googleapis.com", method="v1.get")
+        mutation = a_call(
+            log="activity",
+            service="run.googleapis.com",
+            method="google.cloud.run.v2.Services.UpdateService",
+            resource="services/roadmaps",
+        )
+        iam = a_call(method="SetIamPolicy", resource="projects/example-project")
+        review = a_review(routine, routine, mutation, iam)
+        report = triage(COMPLETE, self.options, [review], [], results, started=NOW)
+        self.assertIn("Status: COMPLETE", report)
+        self.assertIn(
+            "Next rolling capture: start at 2026-01-01T12:00:00Z, due by 2026-01-30T12:00:00Z"
+            " (<=29 days after --end, capped at 29d / shortest 30-day retention).",
+            report,
+        )
+        # Longer retention (e.g. 90d) still caps at STY-313 D2's 29-day maximum.
+        long_review = ScopeReview(
+            PROJECT, [], [BucketReview(Bucket("global", "_Required", 90), calls=[iam])]
+        )
+        long_report = triage(COMPLETE, self.options, [long_review], [], results, started=NOW)
+        self.assertIn(
+            "Next rolling capture: start at 2026-01-01T12:00:00Z, due by 2026-01-30T12:00:00Z"
+            " (<=29 days after --end, capped at 29d / shortest 90-day retention).",
+            long_report,
+        )
+        self.assertIn("(covers from 2026-01-01T10:00:00Z only)", report)
+        self.assertIn("diag-aaaaa", report)
+        self.assertIn("diag-bbbbb", report)
+        self.assertIn("taskCount=2", report)
+        self.assertIn(f"     2  compute.googleapis.com | v1.get | {OPERATOR}", report)
+        self.assertIn(
+            "across audit-logs, _Required and _Default only",
+            summary(COMPLETE, self.options, [review], [], results),
+        )
+
+        recorded = manifest(
+            COMPLETE,
+            self.options,
+            [review],
+            [],
+            bundle.digests,
+            {"reviewing_account": COLLEAGUE},
+            results,
+        )
+        self.assertEqual(len(recorded["reconciliations"]), 8)
+        self.assertEqual(recorded["reconciliations"][0]["bucket"], "europe-west2/audit-logs")
+
+    def test_triage_withholds_rolling_advance_on_lag_zero_or_expired_and_matches_http_403(
+        self,
+    ) -> None:
+        # Ingestion lag, NO_PRINCIPAL_ENTRIES and EXPIRED each give the right next step.
+        review = a_review(a_call())
+        ok_rec = ReconciliationReview(
+            PROJECT.id, "secret_access", "Secret reads", "f", found=BucketReview(DEFAULT)
+        )
+        lag_report = triage(
+            COMPLETE,
+            self.options,
+            [review],
+            ["--end is under an hour ago: some entries may not have arrived yet"],
+            [ok_rec],
+            started=END + timedelta(minutes=30),
+        )
+        self.assertNotIn("Next rolling capture:", lag_report)
+        self.assertIn("--end is under an hour ago; wait and re-collect", lag_report)
+
+        zero_report = triage(
+            NO_PRINCIPAL_ENTRIES, self.options, [a_review()], [], [ok_rec], started=NOW
+        )
+        self.assertNotIn("Next rolling capture:", zero_report)
+        self.assertIn("--allow-zero-principal-entries", zero_report)
+
+        expired_only = triage(
+            INCOMPLETE,
+            self.options,
+            [a_review(problems={EXPIRED: "older than 30 days"})],
+            [],
+            [ok_rec],
+            started=NOW,
+        )
+        self.assertIn("record the retention gap and return to the owner", expired_only)
+        self.assertNotIn("re-collect", expired_only)
+
+        # Bucket cautions (e.g. bucket created after --start) also block advancing the window.
+        new_bucket = Bucket(
+            "europe-west2", "audit-logs", 30, created=datetime(2026, 1, 1, 11, 0, tzinfo=UTC)
+        )
+        caution_report = triage(
+            COMPLETE,
+            self.options,
+            [ScopeReview(PROJECT, [], [BucketReview(new_bucket, calls=[a_call()])])],
+            [],
+            [ok_rec],
+            started=NOW,
+        )
+        self.assertNotIn("Next rolling capture:", caution_report)
+        self.assertIn("follow up the bucket and logging warnings below", caution_report)
+
+        # Mixed EXPIRED + FAILED/TRUNCATED escalates the gap AND re-collects surviving entries.
+        bad = a_call(method="SetIamPolicy", resource="\x1b[31mbad\nStatus: COMPLETE")
+        failed_review = a_review(
+            bad,
+            problems={EXPIRED: "older than 30 days", TRUNCATED: "too many"},
+            failures=["Listing its log buckets was refused: HTTP 403."],
+        )
+        failed_rec = ReconciliationReview(
+            PROJECT.id,
+            "secret_access",
+            "Secret reads",
+            "f",
+            found=BucketReview(DEFAULT, {TRUNCATED: "more than 10 entries: review ..."}),
+        )
+        report = triage(
+            INCOMPLETE,
+            self.options,
+            [failed_review],
+            ["a warning"],
+            [failed_rec],
+            started=NOW,
+        )
+        self.assertIn("Collection problems — action needed", report)
+        self.assertIn("surviving entries in expired ones", report)
+        self.assertIn("runbook step 1", report)
+        self.assertIn("<=2h", report)
+        self.assertIn("record the gap before advancing", report)
+        self.assertNotIn("STY-313", report)
+        self.assertIn("TRUNCATED — more than 10 entries", report)
+        self.assertTrue(report.replace("\n", "").isprintable())
+
+    def test_show_sanitizes_directory_path_with_escape_or_newline(self) -> None:
+        tricky = self.parent / "bad\x1b[31m\nStatus: COMPLETE"
+        bundle = Bundle(tricky)
+        bundle.write("triage.txt", b"Status: INCOMPLETE\n")
+        bundle.write("manifest.json", b"{}\n")
+        raw = io.BytesIO()
+        captured = io.TextIOWrapper(raw, encoding="utf-8")
+        with contextlib.redirect_stdout(captured):
+            show(bundle)
+        captured.flush()
+        output = raw.getvalue().decode("utf-8")
+        self.assertNotIn("\x1b", output)
+        self.assertNotIn("\nStatus: COMPLETE", output)
+        self.assertTrue(output.replace("\n", "").isprintable())
 
 
 if __name__ == "__main__":

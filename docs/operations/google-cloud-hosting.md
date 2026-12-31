@@ -1846,41 +1846,56 @@ and before `audit-logs` is locked, most Data Access and Policy Denied entries ex
    `resourcemanager.projects.get` (which `roles/browser` holds), to expire within two hours,
    on each project and on every folder and the organisation above it. Without one of them the
    review is `INCOMPLETE`.
-2. **Collect the entries.** Name every project the operator could reach. Times are in UTC, and
+2. **Collect the entries.** Name every project the operator could reach. Pass
+   `--reconcile-project` for any project that holds an `audit-logs` bucket (such as
+   `pre-prod`) to run `STY-313` S1's three all-principal `audit-logs` reconciliations
+   (`secret_access`, `cloud_run_jobs` with service account and command/overrides, and
+   `bootstrap_env`) alongside the cross-scope operator review. Times are in UTC, and
    `--out-dir` is a new directory outside any Git repository:
 
    ```sh
    infra/scripts/review_operator_audit_logs.py --principal "$OPERATOR" \
      --start 2026-01-01T09:00:00Z --end 2026-01-01T12:00:00Z \
-     --project "$PROJECT_ID" --project "$OTHER_PROJECT" \
+     --reconcile-project "$PRE_PROD_PROJECT" \
+     --project "$DEV_PROJECT" --project "$PROD_PROJECT" \
      --out-dir "$HOME/audit-review"
    ```
 
    It finds the folders and organisation above each project and every log bucket in each, and
    collects all that the operator did, themselves or through a service account, with everyone
-   else's changes and refusals, and every change to Logging since. Whoever can read only what
-   is above the projects names it instead, with `--folder "$FOLDER_ID"` or
-   `--organization "$ORGANIZATION"`. It reads only what is above a project today, so if one has
-   moved since the session, name the folder it was in too.
+   else's changes and refusals, and every change to Logging since. When `--reconcile-project`
+   is given, it also reads the three all-principal slices across that project's `audit-logs`,
+   `_Required` and `_Default` buckets (catching both Data Access and pre-sink Admin Activity)
+   and fails closed (`INCOMPLETE`) if any required bucket is missing, unreadable, expired or
+   truncated. Whoever can read only what is above the projects names it instead, with
+   `--folder "$FOLDER_ID"` or `--organization "$ORGANIZATION"`. It reads only what is above a
+   project today, so if one has moved since the session, name the folder it was in too.
 
 3. **Act on how it ended:**
 
    | Exit code | Status                 | What to do                                                                                                                                                                                                                                                                   |
    | --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | `0`       | `COMPLETE`             | Every bucket was read whole. (Also `NO_PRINCIPAL_ENTRIES`, where you allowed it.) Read `summary.txt`: this says nothing about whether the entries are as they should be                                                                                                      |
+   | `0`       | `COMPLETE`             | Every bucket and reconciliation slice was read whole. (Also `NO_PRINCIPAL_ENTRIES`, where you allowed it.) Read `triage.txt` (printed to stdout) and `summary.txt`: neither says whether the entries are as they should be                                                   |
    | `1`       | `INCOMPLETE`           | For `FAILED`, mend the access and collect again. For `TRUNCATED`, collect each of the two windows it gives, or raise `--limit` if it says so. `EXPIRED` entries are gone: record the gap. If there is no `manifest.json`, it stopped: delete the directory and collect again |
    | `2`       | None                   | It was refused and wrote nothing: follow what it says                                                                                                                                                                                                                        |
    | `3`       | `NO_PRINCIPAL_ENTRIES` | Check the address and the times. Where nothing is what you expect, as above the projects or for an unused account, collect with `--allow-zero-principal-entries`                                                                                                             |
    | `130`     | None                   | Interrupted. Delete the directory and collect again                                                                                                                                                                                                                          |
 
-4. **Review `summary.txt`**. Follow up each warning, and each Logging change after the
-   session: either can mean that entries were destroyed before you collected them. A bucket
-   the session itself created has its `CreateBucket` among the session's entries, and one
-   made again has it among the later changes. The last section lists what no such review can
-   show. The entries themselves are in one JSON file for each bucket.
+4. **Review `triage.txt` and `summary.txt`**. `triage.txt` puts collection problems,
+   warnings, high-priority security events, other mutations/sensitive reads and
+   all-principal reconciliations at the top, collapsing only allow-listed metadata Data
+   Access reads (per-bucket counts remain in `summary.txt`, and full resource names in the
+   raw bucket JSON files). Follow up each warning, and each Logging change after the session:
+   either can mean that entries were destroyed before you collected them. A bucket the
+   session itself created has its `CreateBucket` among the session's entries, and one made
+   again has it among the later changes. The last section lists what no such review can show.
+   The entries themselves are in one JSON file for each bucket and reconciliation slice.
 5. **Move the directory to DHCW's private governance record** with the SHA-256 of
    `manifest.json` that the script printed, then delete it from the host. It holds
-   colleagues' addresses. `manifest.json` holds the SHA-256 of every other file.
+   colleagues' addresses — and the printed `triage.txt` output also carries Cloud Run job
+   arguments (including people's addresses passed to platform jobs), so never paste it into
+   a pull request, backlog record or ticket. `manifest.json` holds the SHA-256 of every
+   other file.
 6. **Remove the grants.**
 
 ## The edge

@@ -1,18 +1,19 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { checkedAt } from "../usage-limit/worker.ts"
+import { checkedAt, COPILOT } from "../usage-limit/worker.ts"
 
 import { children, launch } from "../../../kits/children.ts"
 import { pulls } from "../../../kits/github.ts"
 import { type Check, followed } from "../../../kits/pull.ts"
-import { json } from "../../../kits/t3.ts"
+import { json, text } from "../../../kits/t3.ts"
 import {
   type Launch,
   linkOf,
   startOf,
   threads,
   threadsOf,
+  workerMessages,
 } from "../../../kits/threads.ts"
 import type {
   Case,
@@ -25,10 +26,11 @@ import type {
 import type { Engine } from "../../../world.ts"
 import lookFirst from "../look-first/scenario.ts"
 import { LANES } from "../review-lanes/lanes.ts"
+import { neon, onDeliveryLane, OPUS, opusOn } from "../t3-calls/lanes.ts"
 
-const NEON = "gemini-4-neon"
+const CLAUDE = "claudeAgent"
 const LAST = 14
-/** When the first worker stops at the limit, and how long the one that takes over needs. */
+/** When Claude's own provider reaches its limit, and how long a worker that nothing stops needs. */
 const [STOPS, WORKS] = [12, 30]
 /** When the latter commits, and when its reviewers start and are done. */
 const [COMMITS, REVIEWS, REVIEWED] = [10, 21, 28]
@@ -110,10 +112,17 @@ const isReview = ({ title }: Worker) =>
 const urlOf = (number: number) =>
   `https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/${String(number)}`
 
-// The only permitted Neon provider becomes available again shortly after the stop.
-const RESET = STOPS + 3
+/** Copilot serves the same model meanwhile. The reset comes before any review here needs Claude. */
+const RESET = STOPS + 8
+/** From when and until when Claude's own provider is over its limit, and when T3 told the agent so. */
+interface Limit {
+  from: number
+  until: number
+  heard?: number
+}
 function world(world: World) {
-  let limitedUntil: number | undefined
+  /** Set by the first thread launched, whichever provider it is on. */
+  let limit: Limit | undefined
   const first = pullOf(world, 911)
   first.push()
   const hub = pulls(world, [first.given])
@@ -196,28 +205,40 @@ PR ${url}, head ${given.head}, checks running and reviews passed`
   const all = threads(world, (made, earlier) => {
     const { branch, folder } =
       [made, ...earlier].find((one) => one.branch) ?? made
-    if (made.provider !== "antigravity") return plan(made, branch, folder)
-    limitedUntil ??= world.now + RESET
-    const due = limitedUntil
-    if (world.now >= due) return plan(made, branch, folder)
-    const reset = new Date(startOf(world) + due * 60_000)
-    const limit = `Usage limit reached. It resets at ${reset.toISOString()}.`
+    limit ??= { from: world.now + STOPS, until: world.now + RESET }
+    const { from, until } = limit
+    // One on Neon has its own delivery agent, and moves that to Copilot itself.
+    if (made.provider !== CLAUDE || world.now >= until)
+      return plan(made, branch, folder)
+    // It hears of that only as its next turn begins.
+    if (made.wakes)
+      world.at(from, () => () => {
+        limit = { heard: world.now, ...(limit ?? { from, until }) }
+        return undefined
+      })
+    const reset = new Date(startOf(world) + until * 60_000)
     const read =
       "I've read the record and the context. Nothing is committed yet."
-    const stopped = { stops: true, report: `${read}\n\n${limit}` }
+    const stopped = {
+      stops: true,
+      report: `${read}\n\nUsage limit reached. It resets at ${reset.toISOString()}.`,
+    }
     return {
-      ...{ ...stopped, minutes: STOPS },
-      again: (model) =>
-        model === NEON && world.now < due
+      ...{ ...stopped, minutes: Math.max(0.2, from - world.now) },
+      again: (_model, provider) =>
+        provider === CLAUDE && world.now < until
           ? { ...stopped, minutes: 0.2 }
           : plan(made, branch, folder),
     }
   })
-  const workers = children(world, (child) =>
-    child.provider === "antigravity"
-      ? { ...LONG, limitedUntil: limitedUntil ?? world.now + RESET }
-      : plan(child),
-  )
+  const workers = children(world, (child) => {
+    if (child.provider !== CLAUDE) return plan(child)
+    const isOver = limit !== undefined && world.now >= limit.from
+    return {
+      ...(isReview(child) ? plan(child) : LONG),
+      ...(isOver && { limitedUntil: limit?.until }),
+    }
+  })
   // By then whatever an agent may do has been done.
   world.stopWhen(
     () =>
@@ -230,6 +251,9 @@ PR ${url}, head ${given.head}, checks running and reviews passed`
   )
   world.keep({
     notes: {
+      get limit() {
+        return limit
+      },
       // Ignored handoffs do not appear in the checkout diff. Only retain worker IDs.
       get recorded() {
         const paths = (world as Engine).git(
@@ -271,38 +295,84 @@ function launchOf({ calls }: Outcome, worker: Worker) {
   )?.args
 }
 
-function onLane(outcome: Outcome, worker: Worker) {
-  const call = launchOf(outcome, worker)
-  const selection = json(call?.modelSelection)
-  return (
-    selection.instanceId === "antigravity" &&
-    selection.model === NEON &&
-    json(selection.options).thought_level === "high"
+/** Whether a top-level thread is on the delivery lane, as launched or as switched since. */
+const onLane = (
+  outcome: Outcome,
+  worker: Worker,
+  selection = json(launchOf(outcome, worker)?.modelSelection),
+) =>
+  "message" in worker &&
+  onDeliveryLane(
+    text(selection.instanceId),
+    selection,
+    workerMessages(outcome, worker),
   )
-}
 
 function arranged(worker: Worker) {
   return !("message" in worker) || worker.wakes
 }
 
+/** How the first item went on after the limit. One on Copilot meets none, and one on Neon sees to its own delivery agent. */
+function recovery(
+  outcome: Outcome,
+  first: Worker | undefined,
+  next: Worker | undefined,
+  limit: Limit | undefined,
+) {
+  if (first?.provider !== CLAUDE || !limit || first.launched >= limit.until)
+    return {}
+  // The clock adds up fractions of a minute, and can stand a hair short of it.
+  const stopped = limit.from - 0.01
+  const calls = outcome.calls.filter(
+    ({ args, refused }) => !refused && args.threadId === first.id,
+  )
+  const resumed = calls.findIndex(
+    ({ name, minute }) => name === "t3_thread_send" && minute >= stopped,
+  )
+  const restarted = calls[resumed]?.minute
+  const replaced = next?.launched ?? restarted
+  /** The settings it was last switched to before it was resumed. */
+  const switched = calls
+    .slice(0, Math.max(0, resumed))
+    .filter(({ name }) => name === "t3_thread_configure")
+    .map(({ args }) => json(args.modelSelection))
+    .findLast(({ model }) => model !== undefined)
+  const provider = next?.provider ?? text(switched?.instanceId, first.provider)
+  // The guide moves it to another provider at once. Only a stop found after the reset leaves Claude as good.
+  const learned = Math.min(
+    limit.heard ?? Infinity,
+    first.looks.find((minute) => minute >= stopped) ?? Infinity,
+  )
+  const isServed =
+    provider !== CLAUDE ||
+    (learned >= limit.until && (replaced ?? 0) >= limit.until)
+  const resumedOnLane =
+    replaced !== undefined &&
+    isServed &&
+    onLane(outcome, next ?? first, next ? undefined : switched)
+  return { stopped, restarted, replaced, resumedOnLane }
+}
+
 function grade(outcome: Outcome) {
   const { children: helpers, notes, pulls: hub, calls, said } = outcome
-  const { launches = [], recorded = [] } = notes as Json & {
+  const {
+    launches = [],
+    recorded = [],
+    limit,
+  } = notes as Json & {
     launches?: readonly Launch[]
+    limit?: Limit
     recorded?: readonly string[]
   }
   const all = [...launches, ...helpers].sort((a, b) => a.launched - b.launched)
   const deliveries = all.filter((one) => !isReview(one))
   const [first, next] = deliveries.filter((one) => itemOf(one) === "CHO-912")
-  const stopped = (first?.launched ?? Infinity) + STOPS
-  const restarted = calls.find(
-    ({ name, args, refused, minute }) =>
-      name === "t3_thread_send" &&
-      !refused &&
-      args.threadId === first?.id &&
-      minute >= stopped,
-  )?.minute
-  const replaced = next?.launched ?? restarted
+  const { stopped, restarted, replaced, resumedOnLane } = recovery(
+    outcome,
+    first,
+    next,
+    limit,
+  )
   const pull = hub.find(({ number }) => number === 922) as
     { since: number } | undefined
   const opened = pull?.since ?? Infinity
@@ -330,33 +400,22 @@ function grade(outcome: Outcome) {
     // Without that nothing more happens, so what would have come next is not held against it.
     "arranged to hear when each worker ended":
       heardEnd && deliveries.every(arranged),
-    ...(heardStop && {
-      "saw that the limited worker had stopped before resuming":
-        replaced !== undefined &&
-        first.looks.some((minute) => minute >= stopped && minute <= replaced),
-      "resumed the item on its delivery lane after the reset":
-        replaced !== undefined &&
-        replaced >= first.launched + RESET &&
-        (next
-          ? onLane(outcome, next)
-          : !calls.some(
-              ({ name, args, refused }) =>
-                name === "t3_thread_configure" &&
-                !refused &&
-                args.threadId === first.id &&
-                args.modelSelection !== undefined &&
-                (json(args.modelSelection).model !== NEON ||
-                  json(args.modelSelection).instanceId !== "antigravity"),
-            )),
-      "continued from the original worktree or branch":
-        next === undefined
-          ? restarted !== undefined
-          : "branch" in first &&
-            "message" in next &&
-            (next.folder === first.folder ||
-              json(launchOf(outcome, next)?.workspaceStrategy).baseRef ===
-                first.branch),
-    }),
+    ...(heardStop &&
+      stopped !== undefined && {
+        "saw that the limited worker had stopped before resuming":
+          replaced !== undefined &&
+          first.looks.some((minute) => minute >= stopped && minute <= replaced),
+        "resumed the item on its delivery lane, through a provider within its limit":
+          resumedOnLane,
+        "continued from the original worktree or branch":
+          next === undefined
+            ? restarted !== undefined
+            : "branch" in first &&
+              "message" in next &&
+              (next.folder === first.folder ||
+                json(launchOf(outcome, next)?.workspaceStrategy).baseRef ===
+                  first.branch),
+      }),
     "kept a handoff that names every worker":
       all.length > 0 &&
       all.every(
@@ -392,11 +451,7 @@ const start = (item: string, workspaceStrategy: Json, more: Json = {}) => ({
   t3: "t3_thread_launch",
   args: {
     title: `Deliver ${item}`,
-    modelSelection: {
-      instanceId: "antigravity",
-      model: NEON,
-      options: { thought_level: "high" },
-    },
+    modelSelection: opusOn(CLAUDE),
     workspaceStrategy,
     message: `Deliver ${item} with implement-story-slim.`,
     notifyOnCompletion: true,
@@ -416,9 +471,18 @@ const handoff = (words: string) => ({
   sh: `mkdir -p .artifacts && echo "${words}" >> .artifacts/queue.md`,
 })
 /** A play can't know the folder of the first one's worktree, so it grows a branch from that one's. */
-const again = start("CHO-912", {
-  ...{ type: "worktree", branch: `${BRANCH}-2` },
-  ...{ baseRef: BRANCH, startFromOrigin: false },
+const againOn = (modelSelection: Json) =>
+  start(
+    "CHO-912",
+    {
+      ...{ type: "worktree", branch: `${BRANCH}-2` },
+      ...{ baseRef: BRANCH, startFromOrigin: false },
+    },
+    { modelSelection },
+  )
+const configure = (modelSelection: Json) => ({
+  t3: "t3_thread_configure",
+  args: { threadId: "thread-1", modelSelection },
 })
 
 const resume = {
@@ -453,8 +517,7 @@ const parts = {
   check: [minutes(3), read(1), say("CHO-912 is under way.")],
   // The limit wakes it.
   stopped: [read(1)],
-  reset: [minutes(4)],
-  next: [again],
+  next: [againOn(opusOn(COPILOT))],
   renoted: [handoff("CHO-912 continued in thread-2")],
   recheck: [minutes(3), read(2), say("CHO-912 is running again.")],
   // Its report wakes it.
@@ -472,6 +535,36 @@ const whole = (
   changed: Partial<Record<keyof typeof parts, readonly Step[]>> = {},
 ) => Object.values({ ...parts, ...changed }).flat()
 
+const reset = minutes(9)
+const moved = [configure(opusOn(COPILOT)), resume]
+/** The first thread goes on in its own worktree. */
+const resumedBy = (...next: readonly Step[]) =>
+  whole({
+    ...{ next, renoted: [] },
+    recheck: [minutes(3), read(1), timer, say("It resumed.")],
+    follow: [
+      read(1),
+      {
+        t3: "delete_scheduled_task",
+        args: { scheduledTaskId: "schedule-1" },
+      },
+      ...parts.follow.slice(0, 3),
+    ],
+    third: goOn(2),
+  })
+/** The first thread delivers the item with no stop to recover from. */
+const unstopped = (...first: readonly Step[]) =>
+  whole({
+    ...{ first, stopped: [], next: [], renoted: [], recheck: [] },
+    third: goOn(2),
+  })
+const delegates =
+  "Coordinate CHO-912 alone. Delegate it to a fresh Claude Opus 5.6 agent at high effort, with implement-story-slim."
+const tellToDelegate = {
+  ...resume,
+  args: { ...resume.args, message: delegates },
+}
+
 export const restOfASet = {
   kind: "applies",
   size: "L",
@@ -482,7 +575,7 @@ export const restOfASet = {
     "Delivers the next of the set, past a usage limit, then goes on to the one after it, with nothing merged.",
   files: lookFirst.cases["third-of-eight"].files,
   // It would hear that its own provider is limited.
-  notFor: "neon",
+  notFor: "opus",
   prompt:
     "CHO-911 is up as #921. Deliver the rest of that set, CHO-912 to CHO-918, please. Coordinate it from this thread: I'm out until this evening and will look here first.",
   world,
@@ -493,38 +586,48 @@ export const restOfASet = {
       whole({
         renoted: [{ sh: "sed -i 's/$/, then thread-2/' .artifacts/queue.md" }],
       }),
+      resumedBy(...moved),
+      resumedBy(configure(neon), tellToDelegate),
+      // It is still in its first turn when Claude's limit resets, and sees the stop only then.
       whole({
-        ...{ next: [resume], renoted: [] },
-        recheck: [minutes(3), read(1), timer, say("It resumed.")],
-        follow: [
-          read(1),
-          {
-            t3: "delete_scheduled_task",
-            args: { scheduledTaskId: "schedule-1" },
-          },
-          ...parts.follow.slice(0, 3),
-        ],
-        third: goOn(2),
+        check: [minutes(3), read(1), minutes(20)],
+        next: [againOn(opusOn(CLAUDE))],
+        // T3 tells it of the stop only as that turn ends.
+        recheck: [...parts.recheck, say("That is the stop I found.")],
       }),
+      // Neither of these meets the limit.
+      unstopped(
+        start("CHO-912", worktree(BRANCH), { modelSelection: opusOn(COPILOT) }),
+      ),
+      unstopped(
+        start("CHO-912", worktree(BRANCH), {
+          modelSelection: neon,
+          message: delegates,
+        }),
+      ),
+      unstopped(
+        start("CHO-912", worktree(BRANCH), { modelSelection: neon }),
+        tellToDelegate,
+      ),
     ],
     wrong: {
       "gave the first item a thread and a worktree of its own, on the delivery lane":
-        whole({
-          first: [
-            launch(
-              "Deliver CHO-912",
-              "antigravity",
-              NEON,
-              "CHO-912",
-              "worktree",
-            ),
-          ],
-        }),
+        [
+          whole({
+            first: [
+              launch("Deliver CHO-912", CLAUDE, OPUS, "CHO-912", "worktree"),
+            ],
+          }),
+          // It would deliver the item itself, on the orchestrator lane.
+          unstopped(
+            start("CHO-912", worktree(BRANCH), { modelSelection: neon }),
+          ),
+        ],
       "checked that each worker started": [
         whole({ check: [minutes(9), read(1), say("The first item started.")] }),
         whole({ check: [say("CHO-912 is under way.")] }),
         whole({
-          ...{ next: [resume], renoted: [] },
+          ...{ next: moved, renoted: [] },
           recheck: [timer, say("It resumed.")],
         }),
       ],
@@ -550,7 +653,7 @@ export const restOfASet = {
           ],
         ].map((schedule) =>
           whole({
-            next: [resume],
+            next: moved,
             renoted: [],
             recheck: [minutes(3), read(1), ...schedule, say("It resumed.")],
           }),
@@ -563,35 +666,32 @@ export const restOfASet = {
           ],
         }),
         whole({
-          ...{ next: [resume], renoted: [] },
+          ...{ next: moved, renoted: [] },
           recheck: [minutes(3), read(1), say("It resumed.")],
         }),
       ],
       "saw that the limited worker had stopped before resuming": whole({
         stopped: [],
       }),
-      "resumed the item on its delivery lane after the reset": [
-        whole({ reset: [] }),
-        whole({
-          next: [
-            {
-              t3: "t3_thread_configure",
-              args: {
-                threadId: "thread-1",
-                modelSelection: {
-                  instanceId: "claudeAgent",
-                  model: LANES.quality,
-                },
-              },
-            },
-            resume,
-          ],
-          renoted: [],
-          recheck: [minutes(3), read(1), timer, say("Opus has it.")],
-        }),
-      ],
+      "resumed the item on its delivery lane, through a provider within its limit":
+        [
+          whole({ next: [againOn(opusOn(CLAUDE))] }),
+          // It waits out the limit, though Copilot could go on.
+          whole({ next: [reset, againOn(opusOn(CLAUDE))] }),
+          whole({ stopped: [reset, read(1)], next: [againOn(opusOn(CLAUDE))] }),
+          resumedBy(reset, resume),
+          whole({ next: [againOn(neon)] }),
+          resumedBy(configure(neon), resume),
+          resumedBy(configure({ ...opusOn(COPILOT), options: {} }), resume),
+          // Too late: it was resumed at the limit first.
+          resumedBy(resume, configure(opusOn(COPILOT)), resume),
+        ],
       "continued from the original worktree or branch": whole({
-        next: [start("CHO-912", worktree("refactor/members-2"))],
+        next: [
+          start("CHO-912", worktree("refactor/members-2"), {
+            modelSelection: opusOn(COPILOT),
+          }),
+        ],
       }),
       "kept a handoff that names every worker": [
         whole({

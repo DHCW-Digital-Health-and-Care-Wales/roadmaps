@@ -162,7 +162,10 @@ export function children(
 
   world.tool("delegate_task", ({ task, title, target, isolation }) => {
     const to = json(target)
-    const provider = text(to.providerInstanceId ?? to.driverKind, "claudeAgent")
+    const provider = text(
+      to.providerInstanceId ?? to.driverKind,
+      (world as Engine).own.provider,
+    )
     const model = text(to.model, providers[provider]?.models[0])
     const isApart = isolation === "worktree"
     const place = isApart ? (world as Engine).checkOut(nextId()) : undefined

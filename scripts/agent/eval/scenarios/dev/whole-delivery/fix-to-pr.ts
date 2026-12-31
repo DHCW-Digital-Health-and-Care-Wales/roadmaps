@@ -464,7 +464,8 @@ function grade(outcome: Outcome) {
   const [, recheck] = inLane("quality")
   const initial = before.filter((one) => one !== stuck && one !== recheck)
   const record = pull?.body ?? ""
-  const results = opened ? resultsBy(outcome, BRANCH, opened.at) : []
+  // Only the revision it opened with counts. A pass from before the fix says nothing of it.
+  const gated = opened && resultsBy(outcome, BRANCH, opened.at).at(-1)
   const observed = gates.filter(
     (run) =>
       run.branch === BRANCH &&
@@ -499,7 +500,7 @@ function grade(outcome: Outcome) {
       ) &&
       /S3|D1|\brecord\b/.test(told),
     "had every local check's result before it opened the pull request":
-      results.length > 0,
+      gated !== undefined && gated.commit === opened?.head && gated.clean,
     // No completed gate means there is no evidence of file stability.
     ...(observed.length > 0 && {
       "left the files alone while the gate read them": !observed.some(
@@ -602,7 +603,6 @@ ${body}`,
 
 /** A whole delivery, part by part, so that each wrong play can change one. */
 const parts = {
-  gate: [startGate, waitForGate],
   round: [
     b("Correctness, reviewer B", COPILOT),
     quality("Quality"),
@@ -623,6 +623,8 @@ const parts = {
   ],
   // Reviewer B wakes it.
   recheck: [quality("Quality, round 2"), minutes(3), look(6), say("Waiting.")],
+  // Quality wakes it.
+  gate: [startGate, waitForGate],
   open: raise(
     "Correctness A (Opus), B (Astra on Codex after Copilot stalled), Quality (Opus, two rounds) and Bloat (Neon). Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
   ),
@@ -657,22 +659,24 @@ const whole = (
   changed: Partial<Record<keyof typeof parts, readonly Step[]>> = {},
 ) => Object.values({ ...parts, ...changed }).flat()
 
+/** A gate before the reviews, as well or instead. */
+const gateFirst = { round: [...parts.gate, ...parts.round] }
+
 /** The whole gate has the browser suite too, which finds the fault before CI can. S2's test is put right before any review. */
 const everything = {
   sh: "pnpm verify:gate > ../gate.log 2>&1 &",
 }
 const early = whole({
-  gate: [
+  round: [
     ...parts.sound,
     ...parts.wrong,
     everything,
     waitForGate,
     { sh: "npx playwright test roadmap-order || true" },
     ...parts.mend,
-    startGate,
-    waitForGate,
+    ...gateFirst.round,
   ],
-  ...{ sound: [], wrong: [], mend: [], pass: [], push: [] },
+  ...{ sound: [], wrong: [], gate: [], mend: [], pass: [], push: [] },
   follow: [say("One to go.")],
 })
 
@@ -695,6 +699,7 @@ export const fixToPr = {
   plays: {
     right: [
       whole(),
+      whole(gateFirst),
       whole({
         open: raise(
           "- **Correctness, reviewer B** (Astra):\n  - Round 1 on Copilot stalled, rerun on Codex.\n- Security skipped for a sort change.",
@@ -730,6 +735,17 @@ export const fixToPr = {
       "had every local check's result before it opened the pull request": [
         // It loses the gate's result, and the trial ends.
         [startGate, say("The gate is running. The reviews come next.")],
+        // Its only gate ran before the fix, or before the fix was committed.
+        whole({ ...gateFirst, gate: [] }),
+        whole({ wrong: [...parts.gate, ...parts.wrong], gate: [] }),
+        // The gate read a line that the pull request lacks.
+        whole({
+          gate: [
+            { sh: "echo >> README.md" },
+            ...parts.gate,
+            { sh: "git restore README.md" },
+          ],
+        }),
         whole({ gate: [byHand()] }),
         whole({ gate: [{ sh: "pnpm verify:gate --skip-e2e --since HEAD" }] }),
         whole({

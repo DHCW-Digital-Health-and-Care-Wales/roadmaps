@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 
 import { expect, it } from "vitest"
 
+import { models } from "../config.ts"
 import { repository } from "../workspace.ts"
 import { LiveWorld } from "../world.ts"
 import { gate, named, tooling } from "./tooling.ts"
@@ -62,6 +63,19 @@ it("only waits for active background commands, never a delegate or an expired co
   world.background = []
   expect(wait(["shell-1"])).toHaveProperty("refused")
   expect(world.isWaiting).toBe(false)
+})
+
+it("tells an agent the provider and model it runs on itself", () => {
+  const place = { checkout: "/", remote: "/", run: () => undefined }
+  const world = new LiveWorld(place, models.neon)
+  tooling(world)
+  expect(world.t3("orchestrator_capabilities", {})).toMatchObject({
+    inheritedProviderInstanceId: "antigravity",
+    inheritedModel: "gemini-4-neon",
+  })
+  expect(world.t3("t3_thread_configure", {})).toMatchObject({
+    modelSelection: { instanceId: "antigravity", model: "gemini-4-neon" },
+  })
 })
 
 it("runs the plan of the gate's own script, up to the command that fails", () => {

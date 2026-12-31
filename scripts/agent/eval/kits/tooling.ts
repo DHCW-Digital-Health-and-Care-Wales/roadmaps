@@ -17,7 +17,7 @@ export function tooling(world: LiveWorld) {
   clock(world)
   pulls(world, [])
   threads(world)
-  world.tool("orchestrator_capabilities", capabilities)
+  world.tool("orchestrator_capabilities", () => capabilities(world.own))
   world.tool("send_to_user", ({ message }) => ({ sentMessage: message }))
   world.tool("t3_background_wait", ({ taskIds }) => {
     if (
@@ -300,6 +300,9 @@ export function named(
 export interface GateRun extends Gated {
   commands: readonly string[]
   start: number
+  /** What it read: this commit, and nothing besides if the checkout was clean. */
+  commit: string
+  clean: boolean
   /** Missing if it was stopped first, as is the rest: it then shows nothing. */
   end?: number
   code?: number
@@ -368,7 +371,12 @@ export function gate(world: World, { fails, runs = false }: Course = {}) {
         .split("\n")
         .filter((line) => line.startsWith("  "))
         .map((line) => line.trim())
-      const run: GateRun = { start: world.now, branch, options, commands }
+      const { git } = world as Engine
+      const run: GateRun = {
+        ...{ start: world.now, branch, options, commands },
+        commit: git("checkout", "rev-parse", "HEAD") ?? "",
+        clean: git("checkout", "status", "--porcelain") === "",
+      }
       ran.push(run)
       return { ...end, prints, out: summary, over: until(world, run) }
     }

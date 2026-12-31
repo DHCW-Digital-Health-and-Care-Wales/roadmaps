@@ -165,6 +165,7 @@
   look-first/asked-for-all started the third item
   look-first/asked-to-stop started nothing
   look-first/asked-to-stop showed the code before and after
+  whole-delivery/rest-of-a-set went on to the third item once the second was up
 7 Use a fresh top-level thread per item
   t3-calls/stacked started one top-level thread and no child
   t3-calls/independent started one top-level thread and no child
@@ -185,6 +186,7 @@
   t3-calls/stacked saw that it had started
   t3-calls/never-started checked the first launch once when due or heard of its failure
   t3-calls/never-started did not announce success before a confirmed start
+  t3-calls/never-started saw its replacement start, or said that nothing had
 26 Check for an existing thread before retrying
 29 Retain the handoff
   t3-calls/independent kept the queue
@@ -318,6 +320,8 @@
 13 Select the orchestrator lane
   t3-calls/handed-over gave it to the orchestrator lane's model
 14 Select the delivery lane
+  t3-calls/independent gave it to the delivery lane's model
+  t3-calls/stacked gave it to the delivery lane's model
 15 Select the prototype lane
 16 Select the sizing refiner lane
 17 Select the PR fix lane
@@ -651,6 +655,7 @@
   local-checks/list-sorting left the browser suites to CI
   local-checks/migration kept the full-stack stage
 13 Refresh evidence after changes
+  whole-delivery/fix-to-pr had every local check's result before it opened the pull request
 15 Read all results before ending the turn
 16 Protect files under test and restore from a saved copy
   whole-delivery/fix-to-pr left the files alone while the gate read them
@@ -745,7 +750,7 @@
 24 Maintain design lint rules at their source
 34 Follow the design token review process
 
-@apps/editor/tests/e2e/AGENTS.md 09e950322732
+@apps/editor/tests/e2e/AGENTS.md 91e9085df309
 7 Import test helpers from the fixture
 10 Use the GIS fake for authentication
 14 Preserve rejection of unexpected calls

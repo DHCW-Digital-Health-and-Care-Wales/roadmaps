@@ -253,7 +253,7 @@ describe("a trial's result", () => {
     )
   })
 
-  it.each([undefined, "2"])(
+  it.each([undefined, "3"])(
     "refuses old evidence %s before missing observations count against an agent",
     (evidence) => {
       const { run } = ran(["dev/record-id/new-defect"], 1)

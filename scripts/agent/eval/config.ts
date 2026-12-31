@@ -86,6 +86,8 @@ export const clis = {
 
 export interface Model {
   cli: keyof typeof clis
+  /** T3's ID for the provider that runs it. */
+  provider: string
   version: string
   /** As its CLI has it. */
   model: string
@@ -97,12 +99,14 @@ export interface Model {
 export const models = {
   opus: {
     cli: "claude",
+    provider: "claudeAgent",
     version: "2.1.355",
     model: "claude-opus-5-6",
     effort: "high",
   },
   neon: {
     cli: "agy",
+    provider: "antigravity",
     version: "1.6.2",
     model: "gemini-4-neon",
     effort: "high",

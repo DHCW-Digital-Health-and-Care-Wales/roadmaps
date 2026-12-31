@@ -63,7 +63,7 @@ function tools(world: World, all: readonly Thread[]) {
   const start = startOf(world)
   const time = (minute: number) =>
     new Date(start + minute * 60_000).toISOString()
-  const { git, wait } = world as Engine
+  const { git, wait, own: runsOn } = world as Engine
   const at = () => git("checkout", "rev-parse", "--show-toplevel") ?? ""
   const on = (folder = ".") =>
     git("checkout", "-C", folder, "branch", "--show-current") ?? ""
@@ -87,7 +87,7 @@ function tools(world: World, all: readonly Thread[]) {
   })
   const own: Thread = {
     ...{ id: OWN, title: "", launched: 0 },
-    ...{ provider: "claudeAgent", model: "claude-opus-5-6" },
+    ...{ provider: runsOn.provider, model: runsOn.model },
     ...{ status: () => "running", said: () => [], hear: () => undefined },
   }
   const tool = (
@@ -298,7 +298,7 @@ export function threads(
     const place = isolate(world, id, json(workspaceStrategy))
     if ("refused" in place) return place
     const selection = json(modelSelection)
-    const provider = text(selection.instanceId, "claudeAgent")
+    const provider = text(selection.instanceId, (world as Engine).own.provider)
     const model = text(selection.model, providers[provider]?.models[0])
     const made: Launch = {
       ...{ id, title: text(title), provider, model, message: text(message) },
@@ -354,7 +354,7 @@ export function threads(
           latest.asked.push(message)
           return
         }
-        const next = first.again?.(thread.model)
+        const next = first.again?.(thread.model, thread.provider)
         latest = begin(next ?? { ...latest, minutes: 2 }, message)
       },
       seen: () => {
@@ -398,8 +398,8 @@ interface Run {
   progress?: readonly (readonly [minute: number, words: string])[]
   /** It fails then, as at a usage limit, and `report` says why. */
   stops?: boolean
-  /** The run that a message begins once the last is over, on the thread's model by then. If not given, it says the same again. */
-  again?: (model: string) => Run
+  /** The run that a message begins once the last is over, on the thread's model and provider by then. If not given, it says the same again. */
+  again?: (model: string, provider: string) => Run
 }
 interface Report extends Run {
   /** How long its worktree takes to make. Its run begins only then. */

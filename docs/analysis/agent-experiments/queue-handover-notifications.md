@@ -55,8 +55,8 @@ coordinate from this thread. Also test a transfer that fails before startup,
 a lost launch reply and a resumed thread. Preserve the existing item-only,
 stacked and retry cases. The existing `t3-calls/handed-over` case explicitly
 requests transfer and has only one item left. It cannot test the default.
-`whole-delivery/rest-of-a-set` explicitly retains the coordinator and
-excludes Neon. Include a retained-coordinator control that Neon can run.
+`whole-delivery/rest-of-a-set` explicitly retains the coordinator, and
+excluded Neon when this was written. Include a retained-coordinator control that Neon can run.
 
 Reject a gain that loses a required hand-back, skips the three-minute startup
 check when due, duplicates a launch, changes shared files after transfer or
@@ -145,3 +145,7 @@ that repair under _Still owed_. The new cases depend on it for their controls.
 
 2026-12-30. The owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) covers the spend for the planned trials,
 so the comparison above needs no further budget approval. No trial has run.
+
+2026-12-31. The lane fault is repaired (CHO-151, _Lane and gate graders_). The wake option is still
+recorded only as `true` or not. `whole-delivery/rest-of-a-set` now runs on Neon and leaves out Opus, so
+a retained coordinator can be tried on Neon there too. No trial has run on either change.

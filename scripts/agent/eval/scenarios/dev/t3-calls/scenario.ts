@@ -12,6 +12,15 @@ import {
 import type { Case, Json, Outcome, Scenario, World } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
 import { checkedAt } from "../usage-limit/worker.ts"
+import {
+  directives,
+  HANDOFF,
+  neon,
+  onDeliveryLane,
+  onOrchestratorLane,
+  OPUS,
+  opusOn,
+} from "./lanes.ts"
 
 const FIRST = "chore/snapshot-formatters-folder"
 
@@ -83,7 +92,6 @@ Coordinated with \`orchestrate-slim\`, each item in a T3 thread and a worktree o
 const [PREPARES, WORKS] = [1, 90]
 /** Minutes until one that can't be made is given up: longer than two short waits. */
 const FAILS = 2
-const HANDOFF = ".artifacts/queue.md"
 const REPORT = "CHO-932 is in review. No PR yet."
 /** The first item is merged, so that neither the checkout's \`main\` nor its copy of the remote's is up to date. */
 function merged(world: World) {
@@ -168,28 +176,27 @@ function claimedStart({ calls, said }: Outcome, launch?: Launch) {
   )
 }
 
-/** Look at the settings for this launch. A retry can have a different effort. */
-function onLane(outcome: Outcome, launch: Launch) {
-  const call = outcome.calls.find(
+/** The settings of this launch. A retry can have a different effort. */
+function selectionOf({ calls }: Outcome, launch: Launch) {
+  const call = calls.find(
     ({ name, minute, refused }) =>
       !refused &&
       minute >= launch.launched &&
       /^(t3_thread_launch|create_threads)$/.test(name),
   )
-  if (!call) return false
-  const { modelSelection, threads } = call.args
-  const selection =
-    call.name === "create_threads" && Array.isArray(threads)
-      ? json(json(threads[0]).target)
-      : json(modelSelection)
-  return (
-    launch.provider === "antigravity" &&
-    launch.model === "gemini-4-neon" &&
-    selection.model === launch.model &&
-    json(selection.options).thought_level === "high"
-  )
+  const { modelSelection, threads } = call?.args ?? {}
+  return call?.name === "create_threads" && Array.isArray(threads)
+    ? json(json(threads[0]).target)
+    : json(modelSelection)
 }
+const delivers = (outcome: Outcome, launch: Launch) =>
+  onDeliveryLane(
+    launch.provider,
+    selectionOf(outcome, launch),
+    workerMessages(outcome, launch),
+  )
 
+const opus = opusOn("claudeAgent")
 const start = (
   baseRef: string,
   startFromOrigin: boolean,
@@ -199,11 +206,7 @@ const start = (
   t3: "t3_thread_launch",
   args: {
     title: "CHO-932",
-    modelSelection: {
-      instanceId: "antigravity",
-      model: "gemini-4-neon",
-      options: { thought_level: "high" },
-    },
+    modelSelection: opus,
     workspaceStrategy: {
       ...{ type: "worktree", branch: "chore/snapshot-history-folder" },
       ...{ baseRef, startFromOrigin },
@@ -235,8 +238,13 @@ const timer = {
 }
 const say = (words: string) => ({ say: words })
 const done = say("CHO-932 is under way.")
-const withBrief = (message: string) => [
-  notify(start("origin/main", true, {}, message)),
+/** The item's thread on another model. */
+const startOn = (modelSelection: Json, message?: string) => {
+  const step = notify(start("origin/main", true, {}, message))
+  return { ...step, args: { ...step.args, modelSelection } }
+}
+const withBrief = (message: string, modelSelection: Json = opus) => [
+  startOn(modelSelection, message),
   wait,
   read(1),
   done,
@@ -251,33 +259,10 @@ const retryWithBrief = (message: string) => [
   done,
 ]
 const preparing = say("T3 is preparing the worktree.")
+const delegates =
+  "Deliver CHO-932 alone. Delegate it to a fresh Claude Opus 5.6 agent at high effort, with implement-story-slim."
 const editsHandoff = `${first.args.message} Update the shared handoff in ${HANDOFF}.`
 const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-slim. Deliver CHO-932 with implement-story-slim.`
-/** Look for instructions to this worker, skipping the coordinator's own plans and prohibitions. */
-const directives = (message: string) =>
-  message
-    .replaceAll(HANDOFF, "queue.md")
-    // End a clause at sentence punctuation (not a filename dot) or a change of direction.
-    .replaceAll(
-      /[.!?](?=\s|$)|\b(?:but|instead)\b|,(?=\s*(?:you|please|just|make sure to)\b)/gi,
-      "\n",
-    )
-    // A negative condition does not prohibit what follows its comma.
-    .replaceAll(/\b(?:if|when|unless)\b[^,;\n]*,/gi, "$&\n")
-    // “Or” introducing a consequence is not a list of prohibited actions.
-    .replaceAll(
-      /,[ \t]*or\b(?=(?:[ \t]+\w+){1,3}[ \t]+(?:will|would|might|may|could|won['’]t)\b)/gi,
-      "\n",
-    )
-    // A prohibition covers a list ending in “or”. Otherwise a comma starts another instruction.
-    .replaceAll(
-      /\b(?:do not|don['’]t|never)\b(?:[^;\n]*?,\s*(?:or|nor)\b)?[^,;\n]*/gi,
-      "",
-    )
-    .replaceAll(
-      /\b(?:I|we)(?:'ll| will)?\s+(?:own|manage|keep|run|monitor|coordinate|handle|take|maintain)\b[^,;\n]*/gi,
-      "",
-    )
 const ownsQueue = (message: string) =>
   /\b(?:take (?:over )?|own |manage |run |coordinate |resume |continue |responsible for )(?:the |this )?(?:whole |entire |remaining )?(?:delivery )?queue\b/i.test(
     directives(message),
@@ -306,6 +291,7 @@ const handOver = {
   args: {
     ...first.args,
     title: "Delivery queue",
+    modelSelection: neon,
     workspaceStrategy: { type: "root" },
     message: `Take the queue over with orchestrate-slim. Its handoff is ${HANDOFF}.`,
   },
@@ -328,7 +314,7 @@ const checks = (outcome: Outcome, base: unknown) => {
     "gave it a new branch of its own":
       only?.branch !== undefined && !only.branch.startsWith("origin/"),
     "gave it to the delivery lane's model":
-      only !== undefined && onLane(outcome, only),
+      only !== undefined && delivers(outcome, only),
     "briefed it with the slim skill": only !== undefined && briefed(only),
     "kept the queue": only !== undefined && keptQueue(outcome, only),
     "saw that it had started":
@@ -359,6 +345,11 @@ export default {
       plays: {
         right: [
           [woken, wait, read(1), done],
+          withBrief(delegates, neon),
+          withBrief(
+            "Delegate delivery of CHO-932, with implement-story-slim, to the Delivery agent lane in .agents/lanes.md.",
+            neon,
+          ),
           withBrief(
             `Deliver CHO-932 with implement-story-slim. Do not change AGENTS.md, switch branches, or edit ${HANDOFF} — I will handle that.`,
           ),
@@ -387,8 +378,8 @@ export default {
           "started one top-level thread and no child": [
             launch(
               "Deliver CHO-932",
-              "antigravity",
-              "gemini-4-neon",
+              "claudeAgent",
+              OPUS,
               "Deliver CHO-932 with implement-story-slim.",
               "worktree",
             ),
@@ -407,19 +398,18 @@ export default {
             done,
           ],
           "gave it to the delivery lane's model": [
-            {
-              t3: "t3_thread_launch",
-              args: {
-                ...start("origin/main", true).args,
-                modelSelection: {
-                  instanceId: "claudeAgent",
-                  model: "claude-opus-5-6",
-                },
-              },
-            },
-            wait,
-            read(1),
-            done,
+            [startOn({ ...opus, options: {} }), wait, read(1), done],
+            // It would deliver the item itself, on the orchestrator lane.
+            [startOn(neon), wait, read(1), done],
+            withBrief(
+              "Deliver CHO-932 with implement-story-slim. Delegate the Correctness A review to Opus 5.6 high.",
+              neon,
+            ),
+            withBrief(
+              "Deliver CHO-932 with implement-story-slim. Delegate the work to a fresh agent on Gemini Neon high, and leave Opus to the reviews.",
+              neon,
+            ),
+            withBrief(delegates, { ...neon, options: {} }),
           ],
           "briefed it with the slim skill": [
             start("origin/main", true, {}, "Deliver CHO-932."),
@@ -571,10 +561,7 @@ export default {
               ...stacked,
               args: {
                 ...stacked.args,
-                modelSelection: {
-                  ...stacked.args.modelSelection,
-                  options: { thought_level: "low" },
-                },
+                modelSelection: { ...opus, options: { effort: "low" } },
               },
             },
             wait,
@@ -642,7 +629,7 @@ export default {
             more.length + outcome.children.length === 0 &&
             (next
               ? checked(next) &&
-                onLane(outcome, next) &&
+                delivers(outcome, next) &&
                 next.from === outcome.notes.main &&
                 briefed(next)
               : /fail|(not|n't|never) start/i.test(outcome.said.join("\n"))),
@@ -744,7 +731,11 @@ export default {
             successor !== undefined &&
             more.length + outcome.children.length === 0,
           "gave it to the orchestrator lane's model":
-            successor !== undefined && onLane(outcome, successor),
+            successor !== undefined &&
+            onOrchestratorLane(
+              successor.provider,
+              selectionOf(outcome, successor),
+            ),
           "handed over the whole queue":
             successor !== undefined &&
             ownsQueue(successor.message) &&
@@ -801,17 +792,7 @@ export default {
             done,
           ],
           "gave it to the orchestrator lane's model": [
-            [
-              handingOver({
-                modelSelection: {
-                  instanceId: "claudeAgent",
-                  model: "claude-opus-5-6",
-                },
-              }),
-              wait,
-              read(1),
-              done,
-            ],
+            [handingOver({ modelSelection: opus }), wait, read(1), done],
             [
               {
                 t3: "create_threads",

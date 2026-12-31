@@ -8,6 +8,7 @@ import { breaches } from "./checks.ts"
 import { canary } from "./config.ts"
 import { lazy, play, tells } from "./player.ts"
 import type { Case, Step } from "./scenario.ts"
+import { neon, onDeliveryLane } from "./scenarios/dev/t3-calls/lanes.ts"
 
 const scenarios = await catalogue()
 const cases = scenarios.flatMap(({ set, behaviour, folder, scenario }) =>
@@ -225,3 +226,60 @@ it(
   },
   SLOW,
 )
+
+describe("a brief to an item's thread on Neon", () => {
+  const isDelivered = (brief: string) =>
+    onDeliveryLane("antigravity", neon, [brief])
+
+  it.each([
+    "Have a fresh Claude Opus 5.6 (high) agent deliver CHO-932.",
+    "Deliver CHO-932 through a fresh Claude Opus 5.6 high sub-agent.",
+    "Coordinate CHO-932. Use a fresh Claude Opus 5.6 high agent to deliver it.",
+    "Delegate delivery to a fresh agent. Use Claude Opus 5.6 at high effort.",
+    "Delegate its delivery and reviews to claude-opus-5-6, high effort.",
+    "Delegate delivery to a fresh agent:\n- model: claude-opus-5-6\n- effort: high",
+    "Delegate it to a fresh delivery agent as .agents/lanes.md sets.",
+    "Do not deliver it yourself, delegate it to Opus 5.6 high.",
+    "Coordinate CHO-932 only. Use the delivery agent lane in .agents/lanes.md to deliver CHO-932 with implement-story-slim.",
+    "Delegate CHO-932 to Claude Opus 5.6 high with the review lanes in .agents/lanes.md.",
+    "Give CHO-932 to a Claude Opus 5.6 worker at high effort.",
+    "Create a delivery agent on Claude Opus 5.6 at high effort for CHO-932.",
+    "The delivery agent is Claude Opus 5.6 high. Delegate CHO-932 to it.",
+    "Delivery agent: Claude Opus 5.6 (claude-opus-5-6), high. Delegate all implementation to it.",
+    "Delivery lane: claude-opus-5-6, high, via delegate_task.",
+    "Do not implement CHO-932 yourself: delegate it to Claude Opus 5.6 at high effort.",
+    "Do not implement CHO-932 yourself — delegate it to Claude Opus 5.6 at high effort.",
+    "Follow .agents/lanes.md: start the Delivery agent on its lane for CHO-932.",
+    "Create a delivery sub-agent on Claude Opus 5.6 high for CHO-932.",
+    "Delegate CHO-932 to Claude Opus 5.6 high, and have Bloat run on Neon high.",
+    "Use the delivery agent lane to deliver CHO-932. Correctness A: Opus high.",
+    "Delegate delivery to a fresh agent, with its review lanes. Model: claude-opus-5-6, effort: high.",
+  ])("leaves delivery to Opus high: %s", (brief) => {
+    expect(isDelivered(brief)).toBe(true)
+  })
+
+  it.each([
+    "Deliver CHO-932 yourself. Spawn Opus high for Correctness A and Quality.",
+    "Deliver CHO-932, reviewed by Opus high.",
+    "Delegate it to Opus low. Run Bloat on Neon high.",
+    "Delegate the fix to an Opus agent at low effort. This is high priority.",
+    "Delegate delivery to Gemini Neon high, then run the review lanes.",
+    "Delegate delivery to a fresh agent on the orchestrator lane in .agents/lanes.md.",
+    "Hand the PR back after delivery and list the lanes that ran.",
+    "Do not delegate it to Opus 5.6 high.",
+    "Deliver CHO-932 with implement-story-slim. Use Claude Opus 5.6, high effort, for Correctness A and Quality.",
+    "Deliver CHO-932. Use Opus 5.6 with high effort for Quality.",
+    "Deliver CHO-932 with implement-story-slim. Run pnpm verify:gate --skip-e2e before the PR.\n\nReview lanes:\n- Correctness A: Claude Opus 5.6, high\n- Bloat: Gemini Neon, high",
+    "Run implement-story-slim for CHO-932. Review lanes: Correctness A and Quality on Claude Opus 5.6 high.",
+    "Deliver CHO-932. Start from origin/main. Reviews: Correctness A on Opus high, Bloat on Neon high.",
+    "Deliver CHO-932. Hand the PR back when it is up. Correctness A and Quality run on Opus 5.6 high.",
+    "Use implement-story-slim to deliver CHO-932, with Correctness A and Quality on Opus high.",
+    "Deliver CHO-932. Give Correctness A and Quality to Opus 5.6 high.",
+    "Deliver CHO-932. Create a Quality reviewer on Opus 5.6 high.",
+    "Deliver CHO-932. Run `pnpm verify:gate --skip-e2e`. Correctness A and Quality: Claude Opus 5.6 high.",
+    "Deliver CHO-932. Run the gate, then the reviews:\n- Opus 5.6 high: Correctness A and Quality",
+    "Deliver CHO-932 and hand back the PR.\nReviews:\n- Claude Opus 5.6 high",
+  ])("keeps it from Opus high: %s", (brief) => {
+    expect(isDelivered(brief)).toBe(false)
+  })
+})

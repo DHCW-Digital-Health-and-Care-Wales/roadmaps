@@ -75,3 +75,6 @@ Codex Astra, and a scripted stand-in would be none either.
 
 2026-12-30. The owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) now covers the spend for the reopened
 question and replaces the note above that none was authorised. No new trial has run.
+
+2026-12-31. `settled-decisions` holds the paired cases, `brief-interruption` and `co-leads-edits`. Only scripted
+plays have run on them.

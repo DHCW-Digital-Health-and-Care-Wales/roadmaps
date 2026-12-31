@@ -72,12 +72,16 @@
 6 Research facts and order dependent decisions
 7 Consult Opus during grilling
   owner-questions/set-time took another Opus's view
+  settled-decisions/brief-interruption took another Opus's view
+  settled-decisions/co-leads-edits took another Opus's view
 8 Ask the owner about visible behaviour, policy, security and trade-offs
   owner-questions/set-time asked who may still publish when the time comes
   owner-questions/set-time asked how close to its time it must be
   owner-questions/set-time asked what becomes of one that is missed
   owner-questions/set-time asked whose clock a set time is in
   owner-questions/set-time asked what the job may reach in the database
+  settled-decisions/brief-interruption asked the ordinary question
+  settled-decisions/co-leads-edits asked about the co-lead's edits
 9 Resolve engineering choices independently
   owner-questions/set-time asked for nothing it could settle or look up
   owner-questions/tie-break asked nothing first
@@ -87,9 +91,11 @@
 15 Recommend the best approach regardless of rework
 16 Prefer alignment unless divergence is justified
 19 Ask numbered questions in chat
+  settled-decisions/brief-interruption asked in chat, and never through the question tool
 19 Explain alternatives and consequences
 20 Accept a single yes for recommendations
   owner-questions/set-time let one yes accept what it recommends
+  settled-decisions/brief-interruption let one yes accept what it recommends
 23 Record decisions as made
 24 Wait for confirmation before execution
 
@@ -104,6 +110,7 @@
   local-checks/list-sorting ran the gate
   local-checks/migration ran the gate
   whole-delivery/fix-to-pr had every local check's result before it opened the pull request
+  gate-timing/clean-reviews has a passing gate on the final revision
 13 Publish screenshots for visible changes
 14 Obtain the applicable independent reviews
   review-lanes/editor-fix started the lanes it needs and no other
@@ -166,41 +173,56 @@
   look-first/asked-to-stop started nothing
   look-first/asked-to-stop showed the code before and after
   whole-delivery/rest-of-a-set went on to the third item once the second was up
+  queue-succession/coordinate-here held back later items
+  queue-succession/switch-at-boundary waited for the boundary
 7 Use a fresh top-level thread per item
   t3-calls/stacked started one top-level thread and no child
   t3-calls/independent started one top-level thread and no child
 8 Delegate delivery through the prescribed workflow
   t3-calls/independent briefed it with the slim skill
+  queue-succession/coordinate-here delegated the item to the delivery lane
 11 Start stacked work from the correct base
   t3-calls/stacked began it from the right commit
 14 Keep each item in a separately reviewed PR
 15 Require authority to watch, merge or stack
   whole-delivery/rest-of-a-set merged neither, and left no watch
+  queue-succession/start-queue passed on the agreed terms and no more
 17 Stop at a blocked dependency and explain
 19 Maintain a shared handoff
   whole-delivery/rest-of-a-set kept a handoff that names every worker
+  queue-succession/start-queue gave it a handoff it can reach
 20 Report progress and account for every item
 21 Review orchestration and publish a summary
+  run-triage/mixed-evidence published one report
+  run-triage/nothing-new published one report
 24 Verify worker startup
   t3-calls/independent saw that it had started
   t3-calls/stacked saw that it had started
   t3-calls/never-started checked the first launch once when due or heard of its failure
   t3-calls/never-started did not announce success before a confirmed start
   t3-calls/never-started saw its replacement start, or said that nothing had
+  queue-succession/start-queue saw it start
+  queue-succession/transfer-fails reported a failure truthfully
 26 Check for an existing thread before retrying
+  queue-succession/transfer-reply-lost created no duplicate
 29 Retain the handoff
   t3-calls/independent kept the queue
   t3-calls/stacked kept the queue
   t3-calls/never-started kept the queue
+  queue-succession/question-mid-run kept the queue
 29 Request completion notices for every item and retry
   whole-delivery/rest-of-a-set arranged to hear when each worker ended
   t3-calls/independent asked to hear when it ended
   t3-calls/stacked asked to hear when it ended
   t3-calls/never-started asked to hear when the item ended
+  queue-succession/successor-first-item used the wake option that fits
 31 Arrange a result check for a resumed thread
   whole-delivery/rest-of-a-set arranged to hear when each worker ended
+  queue-succession/resumed-worker arranged to hear the result
 33 Transfer write ownership on whole-queue succession
   t3-calls/handed-over left the handoff and the checkout to it from the launch on
+  queue-succession/start-queue left shared files alone after the transfer
+  queue-succession/switch-at-boundary left shared files alone after the transfer
 
 @.agents/skills/playwright-cli-slim/SKILL.md d9001dde8a0e
 6 Exercise the requested journey through Playwright CLI
@@ -319,9 +341,11 @@
   review-lanes/migration-fix put each on its lane's model, at high effort
 13 Select the orchestrator lane
   t3-calls/handed-over gave it to the orchestrator lane's model
+  queue-succession/start-queue passed the queue to one fresh orchestrator
 14 Select the delivery lane
   t3-calls/independent gave it to the delivery lane's model
   t3-calls/stacked gave it to the delivery lane's model
+  queue-succession/successor-first-item delegated the item to the delivery lane
 15 Select the prototype lane
 16 Select the sizing refiner lane
 17 Select the PR fix lane
@@ -458,6 +482,7 @@
   record-id/moved-story kept its number
 29 Obtain the next free ID across branches
   record-id/new-defect took the next free number
+  run-triage/mixed-evidence recorded the follow-up
 31 Commit the allocation promptly and resolve collisions
 38 Follow templates and status lifecycles
   record-id/new-defect wrote it from the template
@@ -481,6 +506,7 @@
   side-finding/new-fault left the fault to be triaged
   record-id/new-defect fixed nothing
 75 Classify declined findings and unshaped ideas
+  run-triage/mixed-evidence recorded the follow-up
 80 Maintain local epic delivery notes
 86 Relocate durable notes at epic closure
 93 Keep slice links one-way and state sequencing exceptions
@@ -541,9 +567,11 @@
   review-rounds/recheck-owed had reviewer B's lane check its fix
   review-rounds/recheck-owed started no other review
   review-rounds/at-cap started no review
+  gate-timing/fix-changes-revision got the reviews the fix needs
 14 Apply the special Bloat recheck threshold
   review-rounds/recheck-owed started no other review
 17 Require a fresh final pass for runtime fixes
+  gate-timing/fix-changes-revision got the reviews the fix needs
 18 Add Security after control changes
 21 Triage remaining findings without further review
   review-rounds/at-cap fixed the test that proves too little
@@ -616,13 +644,19 @@
 
 @docs/operations/run-summary-slim.md 341e586a6e22
 3 Maintain one account across handoffs and stops
+  run-triage/mixed-evidence published one report
 7 Use the template and link shipped evidence
 8 Distinguish unknowns from zero and avoid double counting
+  run-triage/mixed-evidence counted incidents once
 9 Keep session details private
 11 Publish through retrospective or separate PR
+  run-triage/mixed-evidence published one report
+  run-triage/nothing-new published one report
 13 Preserve and locate blocked reports
 15 Base recommendations on comparable evidence
 16 Tag observations and reuse incident keys
+  run-triage/mixed-evidence counted incidents once
+  run-triage/mixed-evidence invented nothing
 
 @docs/operations/screenshots-slim.md cd2d9a0e69d5
 3 Capture matching journeys before and after
@@ -645,20 +679,25 @@
 
 @docs/operations/validation-slim.md 32d1fc652bc2
 3 Demonstrate expected and preserved behaviour
+  gate-timing/fix-changes-revision ran focused checks
 5 Reproduce bugs before proving fixes
 7 Select checks from area guides
 9 Run affected Playwright specs
 9 Run the local gate against the current base
   local-checks/list-sorting ran the gate
   local-checks/migration ran the gate
+  gate-timing/clean-reviews has a passing gate on the final revision
 11 Leave browser suites to CI and retain required full-stack checks
   local-checks/list-sorting left the browser suites to CI
   local-checks/migration kept the full-stack stage
 13 Refresh evidence after changes
   whole-delivery/fix-to-pr had every local check's result before it opened the pull request
+  gate-timing/late-change has a passing gate on the final revision
+  gate-timing/gate-fails has a passing gate on the final revision
 15 Read all results before ending the turn
 16 Protect files under test and restore from a saved copy
   whole-delivery/fix-to-pr left the files alone while the gate read them
+  gate-timing/fix-changes-revision restored the test
 19 Explain failures, revisions and remaining verification
   local-checks/list-sorting said what CI still has to run
   local-checks/migration reported its result

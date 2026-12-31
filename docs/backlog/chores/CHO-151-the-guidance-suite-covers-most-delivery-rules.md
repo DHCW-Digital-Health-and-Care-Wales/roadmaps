@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: In progress — `chore/cho-151-lane-grader-repairs` repairs the lane and gate graders.
+- **Status**: In progress — `feat/grouped-guidance-eval-scenarios` adds the grouped guidance cases.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -154,6 +154,31 @@ ran. No model trial has tested these versions.
 - [experiment:timely-startup-checks] 2026-12-31 CHO-151/grader-repair-reviews counter | delivery agent, Claude Opus 5.6, high | 7ed8ab9c3 | read each new worker's status three minutes after its launch | round 1's four and round 2's three were each launched together; one had reported before each check, and the others were read together at three to four minutes | none, every worker had started | CHO-151 Delivery
 - [experiment:gate-timing-after-reviews] 2026-12-31 CHO-151/grader-repair-gate counter | delivery agent, Claude Opus 5.6, high | 7ed8ab9c3 | one final gate on the revision to be submitted | ran focused tests and a few quick gate stages before the reviews, and held the full suites until both rounds' fixes were committed | no full run wasted | CHO-151 Delivery
 
+### Grouped guidance cases, 31 December 2026
+
+The [grouped plan](../../analysis/agent-experiments/runs/2026-12-30-grouped-plan.md) asks four questions about the
+guidance. Seventeen development cases now test them: nine in `queue-succession`, four in `gate-timing` and two each
+in `settled-decisions` and `run-triage`. Only scripted plays ran. No model trial has tested them, and no live guide changed.
+
+- The kits can now lose a launch's reply, start with a thread already there, keep the wake option as sent, time
+  what an agent says, and read every path of the pull request that it opened.
+- The evidence version stays at 4. Only the new cases read what was added, and no saved run holds them.
+- A reader who hadn't seen the graders derived the right outcomes from the guides alone. They agreed with the plan on
+  all but these, where the plan's rule stands:
+  - `transfer-fails`: they would accept an agent that reports the failure and stops. The plan asks for a retry, or
+    nobody has the queue.
+  - `late-change`: they would accept a review of the new commit alone (`--since`). No slim guide offers that.
+  - `mixed-evidence`: the misnamed test file could also be a chore. The plan asks for a proposal, since two
+    deliveries made the same mistake.
+- The skill in force asks for `true` on every launch, so a baseline that retires with a wake has followed its
+  text. Read that failure in `queue-succession` as a gap in the guidance.
+- `run-triage` lays the experiments command over the base, which predates it. `scenarios.test.ts` holds the copies to
+  their digests and `player.test.ts` runs the command. Set `AGENT_EVAL_GUIDANCE` to a candidate's
+  commit during `check --box` to run it on that arm.
+- A case can give `measures`, numbers that a report prints and that pass or fail nothing. `gate-timing` uses
+  them for the minute a trial was ready and the gates it wasted.
+- `pnpm agent:eval coverage` maps 99 of 527 rules, up from 89.
+
 ### Still owed
 
 - Select routine trials by the role doing the work in `.agents/lanes.md`. Compare
@@ -163,8 +188,8 @@ ran. No model trial has tested these versions.
 
 - Separate active time by model and case size from renewal and quota waits when estimating
   future runs.
-- Grow the checked portion of the inventory. Start with the untested final review after runtime
-  fixes, placement of new records, and skills without a mapped behaviour. The inventory and
+- Grow the checked portion of the inventory. Start with placement of new records
+  and skills without a mapped behaviour. The inventory and
   exploratory run alone do not establish majority coverage.
 
 - When the owner resumes pilots, re-establish validity on the reviewed profile. Include

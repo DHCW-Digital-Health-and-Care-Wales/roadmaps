@@ -75,8 +75,8 @@ export const clis = {
     // Never the host that renews a sign-in: a box may not do that. It bounds the address, not what Google may serve there.
     hosts: ["cloudcode-pa.googleapis.com", ...localHosts()],
     versions: {
-      "1.6.2":
-        "d44ab3fb5911bb0d5cf11ec64b53c6bb5f53d2958b01431c99ab3c3750052fab",
+      "1.6.7":
+        "aecc6f5f38c7b8176a3b8ce4e5bf43f400a07a23d81cd892cb24cfcf73ab2eb6",
     },
   },
 } satisfies Record<
@@ -107,7 +107,7 @@ export const models = {
   neon: {
     cli: "agy",
     provider: "antigravity",
-    version: "1.6.2",
+    version: "1.6.7",
     model: "gemini-4-neon",
     effort: "high",
     price: { input: 3, cached: 0.15, output: 15 },

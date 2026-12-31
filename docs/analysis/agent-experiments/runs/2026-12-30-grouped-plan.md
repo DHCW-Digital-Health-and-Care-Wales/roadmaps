@@ -47,7 +47,7 @@ On 30 December 2026 the owner gave standing approval, relayed by the coordinatin
 | Base commit       | `a08c802c07c6905a5fffd33c07c02ebd30fca4d0` (`base` in `scripts/agent/eval/config.ts`)                                |
 | T3 profile        | `848b8928f6db2b8894240ddb46484725aa17057d` (`scripts/agent/eval/t3/baseline/pin.json`), tool contract `cbf14df0419c` |
 | `opus` arm        | Claude Code 2.1.355, `claude-opus-5-6`, high                                                                         |
-| `neon` arm        | Antigravity 1.6.2, `gemini-4-neon`, high                                                                             |
+| `neon` arm        | Antigravity 1.6.7, `gemini-4-neon`, high                                                                             |
 | Image and limits  | As in `config.ts`. An S case may make 40 requests and an M case 80. Either may take 20 minutes and three attempts.   |
 | Pilots            | `pilots.json` is empty. No case qualifies for a claim.                                                               |
 

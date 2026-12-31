@@ -273,8 +273,8 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
 
 - Sign it in with an account that has no role in any cloud project. A box can use that sign-in at Google's address for
   the model, which may serve its other products too.
-- Its hosts show whose account it is, so they go in `~/.local/state/roadmaps/agents/local.json`, as
-  `{ "agyHosts": ["..."] }`.
+- An account under a Gemini Enterprise licence reaches the model at a host of its own. It shows whose
+  account it is, so it goes in `~/.local/state/roadmaps/agents/local.json`, as `{ "agyHosts": ["..."] }`.
 - `~/.local/state/roadmaps/agents/t3/<full T3 commit>/agy.md` holds the Antigravity prompt,
   with `{prompt}` where the first message goes. Check it against the corresponding version separately.
   For nightly 6872 the confidence run used the reviewed source's

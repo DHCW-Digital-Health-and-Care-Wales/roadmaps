@@ -59,11 +59,11 @@ export function mounts(
   model: ModelName,
   profile?: string,
 ): Readonly<Record<string, string>> {
-  const { program, signIn, instructions } = driverOf(model)
+  const { program, signIn, boxSignIn = signIn, instructions } = driverOf(model)
   remember(signIn)
   return {
     [program]: programOf(model),
-    [join("/home/dev", signIn)]: join(homedir(), signIn),
+    [join("/home/dev", boxSignIn)]: join(homedir(), signIn),
     ...(instructions && profile && { [instructions]: profile }),
   }
 }

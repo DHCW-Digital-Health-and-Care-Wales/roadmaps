@@ -33,6 +33,8 @@ export interface Driver {
   installed: (version: string) => string
   /** Its sign-in, below the home folder of this machine as of its box. */
   signIn: string
+  /** Where its box has that sign-in, if not at the same place. */
+  boxSignIn?: string
   /** When that sign-in, as parsed, runs out. */
   ends: (signIn: never) => number
   /** The least call that makes it renew its sign-in, and never itself. */

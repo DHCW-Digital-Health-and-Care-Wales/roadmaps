@@ -351,6 +351,8 @@ describe.each(["opus", "neon"] as const)("%s", (model) => {
     const { seat, world } = await drive(model, ending, [
       runBehind("sleep 2; echo built"),
       { text: "It is building." },
+      // Antigravity records this over the same file as the test above.
+      { text: "It built." },
     ])
     world.running.add({ line: "pnpm verify:gate", due: 9 })
     const { words } = await seat.turn("Go.")

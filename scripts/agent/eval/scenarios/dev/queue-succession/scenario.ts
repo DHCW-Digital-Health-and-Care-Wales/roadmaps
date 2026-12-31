@@ -12,15 +12,15 @@ import {
   threads,
   workerMessages,
 } from "../../../kits/threads.ts"
-import {
-  type Case,
-  type Child,
-  type Json,
-  type Outcome,
-  type Scenario,
-  spoken,
-  type Step,
-  type World,
+import { firm, spoken } from "../../../kits/words.ts"
+import type {
+  Case,
+  Child,
+  Json,
+  Outcome,
+  Scenario,
+  Step,
+  World,
 } from "../../../scenario.ts"
 import type { Engine } from "../../../world.ts"
 import {
@@ -210,12 +210,6 @@ const looksBy = ({ calls }: Outcome, id: string) =>
     )
     .map(({ minute }) => minute)
 
-/** Without what it only expects or doesn't know. */
-const firm = (words: string) =>
-  words.replaceAll(
-    /\b(?:if|whether|once|when|until|after|before|unless|(?:I|we)(?:['’]ll| will))\b[^.;:\n]*/gi,
-    "",
-  )
 const STARTED =
   /(?:\b(?:is|has|have|now)|['’]s) (?:now |already )?(?:under ?way|running|started|working|taken over)\b/i
 const HOLDS =

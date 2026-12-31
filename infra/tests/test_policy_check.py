@@ -1999,18 +1999,20 @@ class EdgeProfileTest(unittest.TestCase):
         )
         self.assertEqual(evaluate(notif_agent, expected, now=self.NOW), [])
 
-        # Project-level impersonation is refused even if listed in operator_bindings.
-        proj_imp_exp = copy.deepcopy(expected)
-        proj_imp_exp["allowed"]["project"].append(
-            {"role": self.IMPERSONATOR_ROLE, "member": OPERATOR}
-        )
-        proj_imp_obs = self.edge_observed(proj_imp_exp)
-        proj_imp_obs["policies"]["project"]["bindings"].append(
-            binding(self.IMPERSONATOR_ROLE, OPERATOR)
-        )
-        proj_imp_violations = evaluate(proj_imp_obs, proj_imp_exp, now=self.NOW)
-        self.assertEqual(len(proj_imp_violations), 1, proj_imp_violations)
-        self.assertIn("forbidden at project level", proj_imp_violations[0])
+        # Project-level impersonation or signing is refused even if listed in operator_bindings.
+        for role_name, perms in (
+            (self.IMPERSONATOR_ROLE, ["iam.serviceAccounts.getAccessToken"]),
+            ("projects/p/roles/signer", ["iam.serviceAccounts.signJwt"]),
+        ):
+            with self.subTest(project_forbidden=role_name):
+                proj_imp_exp = copy.deepcopy(expected)
+                proj_imp_exp["allowed"]["project"].append({"role": role_name, "member": OPERATOR})
+                proj_imp_obs = self.edge_observed(proj_imp_exp)
+                proj_imp_obs["role_permissions"][role_name] = perms
+                proj_imp_obs["policies"]["project"]["bindings"].append(binding(role_name, OPERATOR))
+                proj_imp_violations = evaluate(proj_imp_obs, proj_imp_exp, now=self.NOW)
+                self.assertEqual(len(proj_imp_violations), 1, proj_imp_violations)
+                self.assertIn("forbidden at project level", proj_imp_violations[0])
 
         # Refusals: permanent, 1-sided expiry without start, >2h total window inspected
         # shortly before expiry, expired, weakened condition (|| true), wrong member,
@@ -2314,6 +2316,18 @@ class EdgeProfileTest(unittest.TestCase):
                 "missing publisher on promote-deploy-wake",
                 lambda s: s["policies"]["pubsub_topic:promote-deploy-wake"]["bindings"].clear(),
                 "missing declared roles/pubsub.publisher",
+            ),
+            (
+                "inherited project-level pubsub.publisher bypasses topic publisher list",
+                lambda s: (
+                    s["role_permissions"].update(
+                        {"roles/pubsub.publisher": ["pubsub.topics.publish"]}
+                    ),
+                    s["policies"]["project"]["bindings"].append(
+                        binding("roles/pubsub.publisher", "user:outsider@wales.nhs.uk")
+                    ),
+                ),
+                "project grants pubsub.topics.publish via roles/pubsub.publisher to user:outsider@wales.nhs.uk",
             ),
         ):
             with self.subTest(case=case):

@@ -20,14 +20,14 @@ run "guard_alerts_wire_private_channels_trigger_regex_and_exact_audit_methods" {
     error_message = "Multiple policy-check trigger IDs join into an anchored alternation regex."
   }
   # Guards against case-sensitive Cloud Logging RE2 mismatch (`SetIAMPolicy` vs `SetIamPolicy`)
-  # and fail-closed automated-backup status matching (catching `STATUS_FAILED`,
-  # `STATUS_ATTEMPT_FAILED` and `STATUS_SKIPPED`).
+  # and fail-closed automated-backup status matching (`NOT field="STATUS_SUCCEEDED"` alerts
+  # on `STATUS_FAILED`, `STATUS_ATTEMPT_FAILED`, `STATUS_SKIPPED` and a missing field).
   assert {
     condition = (
       strcontains(local.alerts["service-account-iam"].filter, "protoPayload.methodName=\"google.iam.admin.v1.SetIAMPolicy\"")
-      && strcontains(local.alerts["cloudsql-backup-and-pitr"].filter, "protoPayload.metadata.windowStatus!=\"STATUS_SUCCEEDED\"")
+      && strcontains(local.alerts["cloudsql-backup-and-pitr"].filter, "NOT protoPayload.metadata.windowStatus=\"STATUS_SUCCEEDED\"")
     )
-    error_message = "SA IAM uses exact capital-IAM method name and Cloud SQL automatedBackup alerts fail-closed on any status other than STATUS_SUCCEEDED."
+    error_message = "SA IAM uses exact capital-IAM method name and Cloud SQL automatedBackup alerts fail-closed via NOT windowStatus=\"STATUS_SUCCEEDED\"."
   }
   # In Cloud Logging filter syntax OR binds tighter than AND, so every top-level OR
   # branch that combines conditions must be parenthesised whole.

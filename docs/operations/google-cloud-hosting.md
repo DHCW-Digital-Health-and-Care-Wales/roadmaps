@@ -1085,7 +1085,9 @@ commit them to this repository.
 
 1. **Try a minimal project-level custom role first** (never `roles/owner` or
    `roles/editor`): create a temporary project-level custom role holding
-   `billing.resourcebudgets.write` alone, grant it to the operator with a `<= 2h` expiry,
+   `billing.resourcebudgets.write`, `billing.resourcebudgets.read` and
+   `resourcemanager.projects.get` (the permissions Google's `CreateBudget` authorization
+   requires for a single-project budget), grant it to the operator with a `<= 2h` expiry,
    and create the project-scoped budget alert (`gcloud billing budgets create` or Cloud
    Console) routing notifications to the private alert email address(es). Remove the
    temporary grant and delete the temporary role once created.
@@ -1664,10 +1666,11 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
      without writing (for example, running `roadmaps-disable-person` on an unknown UUID
      under restricted operator grants and confirming `platform.refused` /
      `person.not_found`, exit `1`).
-   - Remove all verification grants, confirm clean standing IAM (`0` conditional project
-     bindings; `0` per-job and `platform-job-stdout` bindings read back via REST at IAM
-     policy version 3), revoke credentials on exit, and log the reset under
-     [Changes made by hand](#changes-made-by-hand).
+   - Remove all verification grants, confirm clean standing IAM (`0` temporary
+     conditional project bindings, leaving only `pre-prod-infra-apply`'s declared
+     standing conditional bindings from `infra/bootstrap-env/`; `0` per-job and
+     `platform-job-stdout` bindings read back via REST at IAM policy version 3), revoke
+     credentials on exit, and log the reset under [Changes made by hand](#changes-made-by-hand).
 
 #### Refresh the clean-empty baseline backup
 
@@ -2321,10 +2324,12 @@ are in place if Path B needs another grant. This stack never grants `allUsers`.
    `infra/bootstrap-env/` (`STY-312` D2). Expect both invoker checks off (under Path A),
    no change to ingress or default URLs, and Cloud CDN back on `public-read` alone. Apply
    `infra/envs/pre-prod/` and upload updated `pre-prod.tfvars.json` outside impersonation.
-   **Then** update `iap_backends` (to `[]` or `["editor"]` for staged retirement) and
-   `non_iap_invocation_mode` in `bootstrap.tfvars.json` and re-apply
-   `infra/bootstrap-env/` (which drops `roles/iap.admin` from `pre-prod-infra-apply` once
-   `iap_backends` is empty and aligns `policy-check` with the new invocation mode). Check
+   **Then** update `iap_backends` to `[]` and set `non_iap_invocation_mode` in
+   `bootstrap.tfvars.json` and re-apply `infra/bootstrap-env/` (which drops
+   `roles/iap.admin` from `pre-prod-infra-apply` once `iap_backends` is empty and aligns
+   `policy-check` with the new invocation mode; `infra/envs/pre-prod/` toggles both
+   serving backends together today, so staged single-backend `iap_backends = ["editor"]`
+   requires independent per-backend toggle support in `infra/envs/pre-prod/` first). Check
    the effective policies again and run `policy-check-schedule`. If interrupted, inspect
    both services before recovery. To restore the bridge, re-apply `infra/bootstrap-env/`
    with `iap_backends` first, then re-apply `infra/envs/pre-prod/` with the private
@@ -3073,9 +3078,12 @@ under `<env>-policy-checker` using predefined GA `roles/iap.viewer` (zero `TESTI
 custom roles; `policy-check` asserts its exact 10-permission set plus every bootstrap
 custom role's exact permissions), enforcing zero organisation-policy waivers, complete
 normalised Cloud Build trigger definitions (including `approvalConfig.approvalRequired`),
-project and per-SA watched IAM (including Cloud SQL backup-exfiltration permissions, exact
-role sets for all nine bootstrap service accounts, and `<= 2h` total-window
-`getAccessToken` impersonation for declared operators alone), Pub/Sub topic publishers,
+project and per-SA watched IAM (including Cloud SQL backup-exfiltration permissions —
+temporary Cloud SQL operator roles such as `roles/cloudsql.admin`, `roles/cloudsql.viewer`
+and `roadmapsPreProdDatabaseReset` intentionally trip `policy-check` until removed after
+the session — zero undeclared grants on any of the nine bootstrap service accounts, and
+`<= 2h` total-window `getAccessToken` impersonation for declared operators alone), Pub/Sub
+topic publishers (including inherited project-level `pubsub.topics.publish` grants),
 full minimal IAP settings (`allowHttpOptions = false`, zero `gcipSettings`/external-
 identity overrides), and explicit `app_deployed = false` (empty services/jobs/backends in
 `prod`'s initial bootstrap) vs `app_deployed = true` (single-container services,

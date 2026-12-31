@@ -50,7 +50,7 @@ _Synced through: DEF-092 amendments (2026-12-31); sections below are authoritati
   Run vars (`HOME=/nonexistent`, `PWD` cleared) plus baked image vars, write `'access'` change sets on
   tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
   `disable-person`), mount Terraform-pinned `/run/roadmaps/platform.json` (never `latest`;
-  zero standing write rights), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver
+  bounded `pre-prod-infra-apply` writes alone), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver
   Admin links and `lookup-person` metadata via same-project `europe-west2`
   `platform-operator-output` (`execution_id`, `command`, write-only adder IAM, never
   `stdout`/`stderr`), omit emails from `platform_audit_log.details`, join execution IDs to

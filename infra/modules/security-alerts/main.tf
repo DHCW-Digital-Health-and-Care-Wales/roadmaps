@@ -108,15 +108,16 @@ locals {
       EOT
     }
     # Covers automated backup failures (System Event `cloudsql.instances.automatedBackup`
-    # with any `windowStatus` other than `STATUS_SUCCEEDED`, catching `STATUS_FAILED`,
-    # `STATUS_ATTEMPT_FAILED`, `STATUS_SKIPPED`, or any non-zero status), failed on-demand
-    # backups, backup deletions (`backupRuns.delete` and `backups.delete`), and PITR/backup disable.
+    # with any `windowStatus` other than `STATUS_SUCCEEDED`, using Cloud Logging's
+    # `NOT field="value"` idiom so a missing field also alerts, or any non-zero status),
+    # failed on-demand backups, backup deletions (`backupRuns.delete` and `backups.delete`),
+    # and PITR/backup disable.
     cloudsql-backup-and-pitr = {
       name   = "${var.environment}: Cloud SQL backup failed, deleted or PITR disabled"
       filter = <<-EOT
         (protoPayload.serviceName="cloudsql.googleapis.com"
           AND protoPayload.methodName="cloudsql.instances.automatedBackup"
-          AND (protoPayload.metadata.windowStatus!="STATUS_SUCCEEDED"
+          AND (NOT protoPayload.metadata.windowStatus="STATUS_SUCCEEDED"
             OR protoPayload.status.code!=0))
         OR
         (protoPayload.serviceName="cloudsql.googleapis.com"

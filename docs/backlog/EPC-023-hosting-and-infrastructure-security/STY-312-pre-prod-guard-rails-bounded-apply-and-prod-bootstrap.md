@@ -332,15 +332,21 @@ Audited at `8083a6fed`:
     `infra/modules/security-alerts/tests/`, `infra/bootstrap-env/tests/`,
     `infra/envs/pre-prod/tests/` and `infra/modules/platform-operator/tests/`.
 - **Remaining before closing (`Done`)**: live isolated-host `pre-prod` state moves and
-  applies (after `STY-261` finishes — note if `STY-261` re-applies `infra/bootstrap-env/`
-  from `main` after this PR merges, supply `alert_emails` and `expected_jobs` for the
-  8-job Stage 5 state), `prod` initial `infra/bootstrap-env/` apply and bounded
-  `infra/dns/` + refused-read proof (S4), live budget alerts (S5), live `policy-check`
+  applies (**prefer finishing `STY-261` before merging this PR**; if merged ahead of
+  `STY-261`, run the documented _Move IAP, secret shells and operational accounts into
+  `infra/bootstrap-env/`_ import sequence and supply `alert_emails` plus Stage 5's 8-job
+  `expected_jobs` before applying `infra/bootstrap-env/` from `main`), `prod` initial
+  `infra/bootstrap-env/` apply and bounded `infra/dns/` + refused-read proof (S4), live
+  budget alerts (S5), live `policy-check`
   (confirming real `triggers.get` shape, conditional SA `getIamPolicy` v3 read-back with
   `?options.requestedPolicyVersion=3` and empty POST body, and IAP `:iapSettings` shape) /
   synthetic project IAM + SA IAM + DNS alert / automated-backup & PITR-disabled log-shape /
   inventory proofs (S6), and re-applying `infra/bootstrap/` in `dev` so `dev` picks up the
   updated shared `policy_check.py` (including the three Cloud SQL backup-exfiltration
-  watched permissions). Note: `policy_check.py` stays one self-contained stdlib file so
-  both bootstrap stacks upload and `filesha256`-verify a single object; if `STY-265`/`STY-268`
-  warrant splitting it into a package later, record that as a follow-up chore.
+  watched permissions). Owner follow-up option noted in review: because
+  `roadmapsPlatformOutputReader` moved into `infra/bootstrap-env/`, no custom role remains
+  in `infra/envs/pre-prod/` — `roles/iam.roleAdmin` on `pre-prod-infra-apply` is kept
+  per D4 until `STY-268`, or can be dropped earlier if the owner prefers. Note:
+  `policy_check.py` stays one self-contained stdlib file so both bootstrap stacks upload
+  and `filesha256`-verify a single object; if `STY-265`/`STY-268` warrant splitting it
+  into a package later, record that as a follow-up chore.

@@ -88,6 +88,14 @@ EXPECTED_IAP_VIEWER_PERMISSIONS = frozenset(
     }
 )
 IMPERSONATION_PERMISSION = "iam.serviceAccounts.getAccessToken"
+PROJECT_FORBIDDEN_IMPERSONATION_PERMISSIONS = frozenset(
+    {
+        "iam.serviceAccounts.getAccessToken",
+        "iam.serviceAccounts.signJwt",
+        "iam.serviceAccounts.signBlob",
+        "iam.serviceAccounts.implicitDelegation",
+    }
+)
 PUBLIC = frozenset({"allUsers", "allAuthenticatedUsers"})
 SIGN_IN_SETTING = re.compile(r"^ROADMAPS_(GOOGLE|ENTRA)_")
 # No query (libpq's `host`/`hostaddr` parameter would name another server), fragment or whitespace.
@@ -389,11 +397,11 @@ def check_policies(
                 elif (
                     forbid_project_impersonation
                     and resource == "project"
-                    and IMPERSONATION_PERMISSION in permissions
+                    and (PROJECT_FORBIDDEN_IMPERSONATION_PERMISSIONS & set(permissions))
                     and not is_agent_grant
                 ):
                     violations.append(
-                        f"project grants {role} ({IMPERSONATION_PERMISSION}) to {member}, "
+                        f"project grants {role} (impersonation/signing) to {member}, "
                         "which is forbidden at project level"
                     )
                 elif WATCHED & set(permissions):
@@ -522,10 +530,37 @@ def check_pubsub_publishers(
     policies: Mapping[str, Policy | None],
     role_permissions: Mapping[str, Iterable[str] | None],
     expected_publishers: Mapping[str, Iterable[str]],
+    *,
+    project_allowed: Iterable[Mapping[str, str]] = (),
+    project_number: str = "",
 ) -> list[str]:
     """Asserts exact unconditional `roles/pubsub.publisher` members on each declared
-    Pub/Sub topic and refuses any other grant of `pubsub.topics.publish` or public member."""
+    Pub/Sub topic and refuses any other grant of `pubsub.topics.publish` (including
+    inherited project-level grants when topics are declared) or public member."""
     violations = []
+    if expected_publishers:
+        project_policy = policies.get("project")
+        declared_project = {(g["role"], g["member"]) for g in project_allowed}
+        if isinstance(project_policy, Mapping):
+            for binding in project_policy.get("bindings", []):
+                role = binding["role"]
+                perms = role_permissions.get(role)
+                if perms is None or "pubsub.topics.publish" not in set(perms):
+                    continue
+                condition = binding.get("condition")
+                has_condition = isinstance(condition, Mapping) and bool(condition.get("expression"))
+                for member in binding.get("members", []):
+                    is_declared = not has_condition and (role, member) in declared_project
+                    is_agent = (
+                        not has_condition
+                        and bool(project_number)
+                        and is_expected_service_agent_grant(member, role, project_number)
+                    )
+                    if not (is_declared or is_agent):
+                        violations.append(
+                            f"project grants pubsub.topics.publish via {role} to {member}, "
+                            "which bypasses declared Pub/Sub topic publishers"
+                        )
     for topic, expected_members in expected_publishers.items():
         resource = f"pubsub_topic:{topic}"
         policy = policies.get(resource)
@@ -1122,6 +1157,8 @@ def _evaluate_edge(
             observed["policies"],
             observed["role_permissions"],
             expected.get("pubsub_topic_publishers", {}),
+            project_allowed=allowed.get("project", ()),
+            project_number=expected["project_number"],
         ),
         *check_iap_settings(observed["iap_settings"], iap_levels(expected)),
         *check_edge_triggers(observed["triggers"], expected),

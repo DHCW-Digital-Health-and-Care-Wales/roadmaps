@@ -54,7 +54,7 @@ leads, and **Go to** with the pages open to them, such as **Roadmaps** and **Mem
 
 **Given** recent searches
 **When** the tab closes, the member signs out, or the person or organisation changes
-**Then** the box no longer offers them, and none was sent anywhere
+**Then** the editor has removed its own record of them, and none was sent anywhere
 **And** a browser that refuses to store them shows no group and no error.
 
 ### S6: Opening the box isn't a search

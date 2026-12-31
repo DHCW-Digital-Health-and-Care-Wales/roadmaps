@@ -48,6 +48,7 @@ address is a member now, and names nobody.
 
 - **D1** (owner, 2026-12-30, EPC-034 grilling round 1 Q6 #a): choosing a person opens the Members
   page at them.
-- **D2** (agent, 2026-12-31): apart from `STY-321`, whose security review it doesn't need.
+- **D2** (agent, 2026-12-31): apart from `STY-321`, so that the way a search is kept through
+  sign-in can be reviewed by itself.
 - **D3** (agent, 2026-12-31): the person is named in the address by their ID, never by name or
   email address, since addresses reach logs once `CHO-107` removes the `#`.

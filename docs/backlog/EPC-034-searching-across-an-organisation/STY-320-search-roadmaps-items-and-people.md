@@ -99,8 +99,9 @@ or on a timer.
 ### S11: Changing person or organisation clears it
 
 **Given** a search in one organisation
-**When** the member signs out, or the person signed in or the organisation changes
-**Then** no result of the last one is left on screen or kept
+**When** the member signs out, is disabled or loses access to the organisation, or the person
+signed in or the organisation changes
+**Then** no result of the last one is left on screen or kept, nor anything worked out from them
 **And** a session that only expires leaves the results on screen with the usual notice, and the
 same person signing in carries on.
 

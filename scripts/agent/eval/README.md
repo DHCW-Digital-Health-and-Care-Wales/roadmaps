@@ -273,8 +273,8 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
 
 - Sign it in with an account that has no role in any cloud project. A box can use that sign-in at Google's address for
   the model, which may serve its other products too.
-- An account under a Gemini Enterprise licence reaches the model at a host of its own. It shows whose
-  account it is, so it goes in `~/.local/state/roadmaps/agents/local.json`, as `{ "agyHosts": ["..."] }`.
+- Some accounts, such as one under a Gemini Enterprise licence, reach the model at another host. Such hosts show
+  whose account it is, so they go in `~/.local/state/roadmaps/agents/local.json`, as `{ "agyHosts": ["..."] }`.
 - `~/.local/state/roadmaps/agents/t3/<full T3 commit>/agy.md` holds the Antigravity prompt,
   with `{prompt}` where the first message goes. Check it against the corresponding version separately.
   For nightly 6872 the confidence run used the reviewed source's
@@ -284,8 +284,9 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   and `buildRuntimeInstructions` for Antigravity, the pinned model and effort,
   on-request feedback and PR linking. Keep the request-first wrapper and its generated
   digest. Check these options against the ACP adapter again when changing versions.
-- From 1.6.7 it keeps its sign-in in `antigravity-oauth-token-unified` on a host with a D-Bus session, and in
-  `antigravity-oauth-token` without one. The driver expects the first on the host and mounts it as the second.
+- 1.6.7 keeps its sign-in in `antigravity-oauth-token-unified` on a host with a D-Bus session, and in
+  `antigravity-oauth-token` without one. The driver expects the first on the host, so sign in and run from a
+  session that has a bus. It mounts the file as the second.
 - Its sign-in lasts an hour. When a trial would run too close to expiry the host calls the
   pinned `agy models`. If the CLI leaves the expiry unchanged, the runner tries again in
   the last four minutes when a worker is available. The CLI decides when to refresh.

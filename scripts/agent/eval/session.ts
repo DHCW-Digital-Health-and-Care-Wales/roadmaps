@@ -31,9 +31,9 @@ export interface Driver {
   program: string
   /** Where this machine keeps a version of it. */
   installed: (version: string) => string
-  /** Its sign-in, below the home folder of this machine as of its box. */
+  /** Its sign-in, below the home folder of this machine. */
   signIn: string
-  /** Where its box has that sign-in, if not at the same place. */
+  /** Where it looks for that sign-in below the home folder of its box, if elsewhere. */
   boxSignIn?: string
   /** When that sign-in, as parsed, runs out. */
   ends: (signIn: never) => number

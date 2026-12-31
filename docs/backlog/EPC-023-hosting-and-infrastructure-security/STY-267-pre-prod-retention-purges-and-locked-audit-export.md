@@ -222,6 +222,11 @@ verifies `locked: true` and `retentionDays: 730`, and records evidence privately
   S5 installs Stage 6 (`purge_image`) after `STY-265` lands, S5 confirms advancing
   `purge_image` leaves `api-migrate`, `roadmaps` and `roadmaps-public` untouched (`STY-265`
   S4, S6).
+- **D12** (agent, 2026-12-31, `DEF-092` delivery): amends D10 and D11's minimum
+  `platform_image` digest floor — `97624fd9b` predates `DEF-092`, so every platform
+  operator job run in S5 requires a verified `main` digest containing `DEF-092` (which
+  transitively carries `97624fd9b`'s refactored `platform/delivery.py` and which `STY-261`
+  D13 promotes into `pre-prod` before S5; confirm the live digest first).
 
 ## Starting point
 

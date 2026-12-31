@@ -43,7 +43,7 @@ def _refused(environ: Mapping[str, str], lines: Lines, argv: list[str] | None = 
 
 
 @pytest.mark.usefixtures("mount", "isolated")
-def test_a_job_runs_as_its_execution_with_no_home() -> None:
+def test_a_job_runs_as_its_execution_with_no_home_or_pwd() -> None:
     environ = dict(JOB_ENVIRON)
 
     started = _launch(environ)
@@ -51,6 +51,7 @@ def test_a_job_runs_as_its_execution_with_no_home() -> None:
     assert (started.hosted, started.execution_id) == (True, EXECUTION)
     assert started.arguments == {**ARGUMENTS, "--name-cy": None, "--reason": None}
     assert environ["HOME"] == "/nonexistent"
+    assert "PWD" not in environ
 
 
 # None of these is the image's or Cloud Run's: a setting, libpq's, a proxy, another
@@ -115,13 +116,14 @@ def test_a_mounted_configuration_takes_production_s_rules_even_in_local(lines: L
 
 
 def test_a_developer_s_command_keeps_its_environment_and_makes_an_execution() -> None:
-    environ = {**LOCAL_ENVIRON, "HOME": "/home/dev", "HOSTNAME": "laptop"}
+    environ = {**LOCAL_ENVIRON, "HOME": "/home/dev", "PWD": "/home/dev/work", "HOSTNAME": "laptop"}
+    original = dict(environ)
 
     first, second = _launch(environ), _launch(environ)
 
     assert not first.hosted
     assert first.execution_id != second.execution_id
-    assert environ["HOME"] == "/home/dev"
+    assert environ == original
 
 
 BAD_ARGUMENTS = {

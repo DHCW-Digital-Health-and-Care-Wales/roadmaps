@@ -22,6 +22,7 @@ JOB_ENVIRON: Final = {
     "PYTHON_VERSION": "3.15.0",
     "PYTHON_SHA256": "0" * 64,
     "HOME": "/root",
+    "PWD": "/srv/roadmaps",
     "CLOUD_RUN_JOB": "roadmaps-create-tenant",
     "CLOUD_RUN_EXECUTION": EXECUTION,
     "CLOUD_RUN_TASK_INDEX": "0",

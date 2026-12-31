@@ -1,11 +1,11 @@
 # ADR-019: The API authorises every route by a declared policy, from a permission catalogue in code and three shipped roles
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-30, STY-309)
+- Date: 2026-11-21 (last amended 2026-12-31, DEF-092)
 
 ## Binding rules
 
-_Synced through: STY-309 amendments (2026-12-30); sections below are authoritative on conflict._
+_Synced through: DEF-092 amendments (2026-12-31); sections below are authoritative on conflict._
 
 - **Catalogue and shipped roles**: typed `Permission` enum (`check_permissions.py` forbids
   literals outside `authz/permissions.py`); checks test permissions, never role names. Three
@@ -40,14 +40,14 @@ _Synced through: STY-309 amendments (2026-12-30); sections below are authoritati
 - **Access hygiene**: removing or demoting the last admin fails under lock (platform job
   replaces a lost sole admin); six-monthly reviews show last sign-in and log `'access'`
   confirmations.
-- **Platform operators (_STY-102_, _STY-104 / STY-259_, _STY-260 / STY-270_, _STY-309_)**:
+- **Platform operators (_STY-102_, _STY-104 / STY-259_, _STY-260 / STY-270_, _STY-309_, _DEF-092_)**:
   `create-tenant`, `invite-admin`, `revoke-invitation`, `lookup-person`, `disable-person`,
   `enable-person`, `remove-identity` and redaction escalations are single-command
   IAM-gated Cloud Run jobs (no web UI, impersonation or tenant-content access) with a
   dedicated SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures.
   Hosted jobs run isolated (`python -I` in immutable `command`, `args` unset, refusing
   unless `sys.flags.isolated == 1`), refuse `ROADMAPS_*` env vars, allow-list exact Cloud
-  Run vars (`HOME=/nonexistent`) plus baked image vars, write `'access'` change sets on
+  Run vars (`HOME=/nonexistent`, `PWD` cleared) plus baked image vars, write `'access'` change sets on
   tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
   `disable-person`), mount Terraform-pinned `/run/roadmaps/platform.json` (never `latest`;
   zero standing write rights), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver
@@ -497,6 +497,20 @@ stands.
 --view=platform-job-stdout`, and both Terraform and Python tests enforce seven-job
   lockstep across `logs.tf`, `infra/modules/platform-operator/jobs.tf` and
   `run_platform_job.py`.
+
+### DEF-092 amendments (2026-12-31)
+
+From live `pre-prod` proof (`STY-261` S2, owner triage `DEF-092` D1). Where this bullet
+refines _STY-104 / STY-259 amendments_, it holds; the rest stands.
+
+- **Allow-list and clear Cloud Run Gen 2's `PWD` (`DEF-092` D1)**: Cloud Run's Gen 2
+  execution environment injects `PWD` alongside `HOME`. `roadmaps_api.platform.launch`
+  admits `PWD` in its hosted allow-list and removes `PWD` from `environ` before any
+  third-party import (matching how it pins `HOME=/nonexistent`), so no application code or
+  dependency observes a runtime-supplied or overridden `PWD` while keeping fail-closed
+  refusal of every other undocumented environment variable. Admission and clearing are
+  enforced by `apps/api/tests/platform/test_launch.py`, and admission in the built image by
+  `scripts/container/verify-image.sh`.
 
 ## Consequences
 

@@ -117,9 +117,9 @@ platform_commands=(
   lookup-person disable-person enable-person remove-identity
 )
 venv=/opt/roadmaps/venv/bin
-# Runs a platform command by the exact argv its job fixes, with Cloud Run's variables and
-# no network. Docker sets HOSTNAME, which Cloud Run does not document, so `env` takes it
-# out.
+# Runs a platform command by the exact argv its job fixes, with Cloud Run Gen 2's
+# variables (including runtime-supplied PWD; DEF-092) and no network. Docker sets
+# HOSTNAME, which Cloud Run does not document, so `env` takes it out.
 run_job() {
   local command="$1"
   shift
@@ -129,6 +129,7 @@ run_job() {
     --env CLOUD_RUN_TASK_INDEX=0 \
     --env CLOUD_RUN_TASK_ATTEMPT=0 \
     --env CLOUD_RUN_TASK_COUNT=1 \
+    --env PWD=/srv/roadmaps \
     "$image" env -u HOSTNAME "$venv/python" -I "$venv/roadmaps-$command" "$@" 2>&1
 }
 for command in "${platform_commands[@]}"; do

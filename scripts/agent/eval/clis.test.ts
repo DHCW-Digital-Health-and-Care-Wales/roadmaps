@@ -17,7 +17,7 @@ import { join } from "node:path"
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { mounts, seat } from "./clis.ts"
+import { mounts, seat, secretsIn } from "./clis.ts"
 import type { ModelName } from "./config.ts"
 import { type Answer, fakeApi } from "./recorded/fake-api.ts"
 import { agyPrompt } from "./run.ts"
@@ -78,6 +78,25 @@ it("requires a single prompt slot and the planned Antigravity template", () => {
   } finally {
     writeFileSync(`${t3}/agy.md`, original)
   }
+})
+
+it("keeps what tells whose a sign-in is as secret as its tokens", () => {
+  const access = `ya29.${"a".repeat(50)}`
+  const signIn = {
+    token: { access_token: access, refresh_token: "b".repeat(50) },
+    id_token_email: "jo@example.com",
+    id_token_hd: "example.com",
+    project_id: "a-project",
+    region: "eu",
+  }
+  const secrets = [
+    "a".repeat(50),
+    "b".repeat(50),
+    "jo@example.com",
+    "a-project",
+  ]
+  expect(secretsIn(JSON.stringify(signIn))).toEqual(secrets)
+  expect(secretsIn(JSON.stringify(signIn, null, 2))).toEqual(secrets)
 })
 
 const closing: (() => unknown)[] = []

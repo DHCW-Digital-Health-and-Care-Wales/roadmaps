@@ -271,8 +271,9 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
 
 **Antigravity** (`@neon`) has its own needs:
 
-- Sign it in with an account that has no role in any cloud project. A box can use that sign-in at Google's address for
-  the model, which may serve its other products too.
+- Sign it in with an account that has no role in any cloud project. A box can use that sign-in at Google's addresses
+  for the model, which may serve its other products too. Any other account needs the owner's acceptance of that risk,
+  which they gave on 31 December 2026 for the Neon runs on their own host.
 - Some accounts, such as one under a Gemini Enterprise licence, reach the model at another host. Such hosts show
   whose account it is, so they go in `~/.local/state/roadmaps/agents/local.json`, as `{ "agyHosts": ["..."] }`.
 - `~/.local/state/roadmaps/agents/t3/<full T3 commit>/agy.md` holds the Antigravity prompt,

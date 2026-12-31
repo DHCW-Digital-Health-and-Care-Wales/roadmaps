@@ -85,16 +85,20 @@ export function renewal(model: ModelName) {
   return current
 }
 
-const tokens = new Set<string>()
-/** The tokens to look for and never to show: those of this machine's sign-ins, and of any a box may still hold. */
+/** A sign-in's tokens, and the email and cloud project that tell whose it is. Its domain is in ordinary text too. */
+export const secretsIn = (signIn: string): readonly string[] =>
+  signIn.match(/[\w-]{40,}|[^"\s]+@[^"\s]+|(?<="project_id":\s*")[^"]+/g) ?? []
+
+const known = new Set<string>()
+/** What to look for and never to show: the secrets of this machine's sign-ins, and of any a box may still hold. */
 function remember(signIn: string) {
   const file = join(homedir(), signIn)
   if (existsSync(file))
-    for (const token of readFileSync(file, "utf8").match(/[\w-]{40,}/g) ?? [])
-      tokens.add(token)
+    for (const secret of secretsIn(readFileSync(file, "utf8")))
+      known.add(secret)
 }
 
-export const secrets = () => [...tokens]
+export const secrets = () => [...known]
 
 let image: Promise<string> | undefined
 /** One answer from a model at low effort, with no files or tools. Like a turn, it throws `Limited` at a usage limit. */

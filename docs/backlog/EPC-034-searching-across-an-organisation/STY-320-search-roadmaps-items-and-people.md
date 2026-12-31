@@ -141,6 +141,8 @@ every result can be reached under headings, and nothing scrolls sideways.
   two together are too much for one delivery.
 - **D7** (agent, 2026-12-31): an empty box opens nothing only until `STY-322`, whose D4 makes it
   open the page with its filters. Changes: S2.
+- **D8** (owner, 2026-12-31, thread on EPC-034): after a colleague's save, only the roadmap that
+  changed is read again, through its own read, over the whole organisation's. Changes: S10.
 
 ## Starting point
 

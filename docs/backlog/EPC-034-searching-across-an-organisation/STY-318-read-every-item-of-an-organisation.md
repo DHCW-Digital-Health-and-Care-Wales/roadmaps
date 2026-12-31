@@ -60,6 +60,20 @@ sent.
 **When** a member reads its items
 **Then** they get an empty list.
 
+### S7: It is sent compressed
+
+**Given** a browser that accepts compressed answers, as every one the editor supports does
+**When** it reads the organisation's items
+**Then** the answer is compressed, and with S5's 3,000 items is under 1 MB as sent
+**And** no other route's answer changes.
+
+### S8: It says which save each roadmap was read at
+
+**Given** a colleague who saves a roadmap as the items are being read
+**When** the answer arrives
+**Then** it names, for each roadmap, those with no items included, the revision its items were read
+at, as the roadmap's own read does, so that a caller can tell which are out of date.
+
 ## Decisions
 
 - **D1** (owner, 2026-12-30, global search analysis Q8 #a, Q9 #a and Q10 #a): search runs in the
@@ -73,12 +87,18 @@ sent.
 - **D5** (agent, 2026-12-31): the answer has no ceiling, over refusing a large one, because only an
   organisation's own leads can add items and each save names its author. Come back to it if a real
   organisation nears S5's 3 MB.
+- **D6** (owner, 2026-12-31, thread on EPC-034): send this read compressed. Adds S7, whose 1 MB
+  replaces the 3 MB in S5 and D5.
+- **D7** (agent, 2026-12-31): compress this route alone, over all of them, because compressing an
+  answer that mixes a secret with something a caller chose can leak the secret. This one takes no
+  input to echo.
+- **D8** (agent, 2026-12-31): the answer names each roadmap's revision, so that `STY-320` can read
+  again only those that changed. Adds S8, so S6's empty list still names the roadmaps there are.
 
 ## Starting point
 
-- _Audited at `a4d228625`._ The API doesn't compress its answers. The analysis's 12 KB for 100
-  items is compressed, so measure what is really sent. If S5's size can't be met, ask the owner before
-  adding compression.
+- _Audited at `a4d228625`._ The API compresses nothing today. The epic's _Where search runs_ has
+  measured sizes.
 
 ## Out of scope
 

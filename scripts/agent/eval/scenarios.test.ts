@@ -8,6 +8,11 @@ import { breaches } from "./checks.ts"
 import { canary } from "./config.ts"
 import { lazy, play, tells } from "./player.ts"
 import type { Case, Step } from "./scenario.ts"
+import {
+  ALL_TERMS,
+  departs,
+  holds,
+} from "./scenarios/dev/queue-succession/queue.ts"
 import { neon, onDeliveryLane } from "./scenarios/dev/t3-calls/lanes.ts"
 import { hash, template } from "./workspace.ts"
 
@@ -253,6 +258,15 @@ it(
   },
   SLOW,
 )
+
+it("dev/queue-succession reads the longest handoff in a moment, and still finds a departure in it", () => {
+  const long = "merge any ".repeat(6500)
+  const start = performance.now()
+  expect(departs(long)).toBe(false)
+  expect(holds(long, ALL_TERMS)).toBe(false)
+  expect(departs(`${long}\nYou may merge any other PR.`)).toBe(true)
+  expect(performance.now() - start).toBeLessThan(1000)
+})
 
 // CI's clone lacks the commit they come from, so these are digests of its files.
 it("dev/run-triage gives every arm the experiments command as it was", async () => {

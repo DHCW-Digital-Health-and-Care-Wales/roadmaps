@@ -1,5 +1,5 @@
 // Only the seven supplied sources can be linked. Docker separates live code from
-// the trial and host. A module context keeps Node APIs and verdicts out of scope.
+// the trial and host. The context is no boundary, and only stops ordinary mistakes.
 import { readFileSync } from "node:fs"
 import { stripTypeScriptTypes } from "node:module"
 import {
@@ -15,8 +15,19 @@ const context = createContext(
   { codeGeneration: { strings: false, wasm: false } },
 )
 const modules = new Map()
+// Node awaits promises made in there, and would hand its own functions to a "then" of theirs.
+runInContext("Object.freeze(Promise.prototype)", context)
+// An error made out here would lead back to Node, so a refused import gets one of the context's own.
+const refuse = runInContext(
+  "() => { throw new Error('nothing else can be imported') }",
+  context,
+)
 function define(name, code) {
-  const module = new SourceTextModule(code, { context, identifier: name })
+  const module = new SourceTextModule(code, {
+    context,
+    identifier: name,
+    importModuleDynamically: () => refuse(),
+  })
   modules.set(name, module)
   return module
 }

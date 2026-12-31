@@ -1,6 +1,6 @@
 // Sorts roadmaps as the submitted code does, then runs its submitted tests twice: on that code, and with undated
-// roadmaps put first. Docker separates live code from the trial and the host, only the files supplied can be linked,
-// and a module context keeps Node's APIs and the verdict out of their reach.
+// roadmaps put first. Docker alone separates live code from the trial and the host. The context is no boundary: it
+// keeps an ordinary mistake from reaching Node or the verdict.
 import { readFileSync } from "node:fs"
 import { stripTypeScriptTypes } from "node:module"
 import {
@@ -16,12 +16,29 @@ const context = createContext(
   { codeGeneration: { strings: false, wasm: false } },
 )
 const modules = new Map()
+// Node awaits promises made in there, and would hand its own functions to a "then" of theirs.
+runInContext("Object.freeze(Promise.prototype)", context)
+// An error made out here would lead back to Node, so a refused import gets one of the context's own.
+const refuse = runInContext(
+  "() => { throw new Error('nothing else can be imported') }",
+  context,
+)
 const define = (name, code) => {
-  modules.set(name, new SourceTextModule(code, { context, identifier: name }))
+  modules.set(
+    name,
+    new SourceTextModule(code, {
+      context,
+      identifier: name,
+      importModuleDynamically: () => refuse(),
+    }),
+  )
 }
-// Each assertion is copied at the boundary, so that no submitted code can reach what has been recorded.
+// Each assertion is copied as it is made. One that can't be copied stops its test, with an error of the context's own.
 let pairs
-const wrap = runInContext("save => (...pair) => { save(...pair) }", context)
+const wrap = runInContext(
+  "save => (...pair) => { try { save(...pair) } catch { throw new Error('not comparable') } }",
+  context,
+)
 const record = wrap((test, actual, expected) => {
   pairs.push(structuredClone([test, actual, expected]))
 })
@@ -120,7 +137,7 @@ define(
     clear: () => { kept.clear() },
   }
   globalThis.Storage = class {}
-  // Returns the tests that need what isn't here. Theirs show nothing.
+  // Gives the tests that need what isn't here. Theirs show nothing.
   export async function run() {
     const stopped = []
     for (const [n, one] of tests.entries()) {
@@ -133,7 +150,7 @@ define(
       }
       for (const each of after) await each()
     }
-    return stopped
+    return stopped.join()
   }
 `,
 )
@@ -147,15 +164,19 @@ async function assertions() {
       define(`tests ${String(n)}`, stripTypeScriptTypes(code))
       await load(`tests ${String(n)}`)
     }
-    const { run } = modules.get("vitest").namespace
-    const observe = async () => {
+    // Awaited in there, since out here a promise of theirs would be handed Node's own functions.
+    const observe = async (name) => {
       pairs = []
-      const stopped = [...(await run())]
-      return pairs.filter(([test]) => !stopped.includes(test))
+      define(
+        name,
+        `import { run } from "vitest"; export const stopped = await run()`,
+      )
+      const stopped = String((await load(name)).stopped).split(",")
+      return pairs.filter(([test]) => !stopped.includes(String(test)))
     }
-    const before = await observe()
+    const before = await observe("before")
     modules.get("list-order").namespace.mutate()
-    return { before, after: await observe() }
+    return { before, after: await observe("after") }
   } catch {
     return { before: [], after: [] }
   }

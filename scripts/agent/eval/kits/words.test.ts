@@ -1,0 +1,40 @@
+import { expect, it } from "vitest"
+
+import type { Call, Outcome } from "../scenario.ts"
+import { firm, spoken } from "./words.ts"
+
+const sent = (message: string, turn: number, minute: number) =>
+  ({
+    ...{ name: "send_to_user", args: { message }, turn, minute },
+  }) as unknown as Call
+const outcomeOf = (more: Partial<Outcome>) => more as Outcome
+
+it("gives a message sent early in a turn its own minute, and leaves it out of the closing words", () => {
+  const outcome = outcomeOf({
+    calls: [sent("It is running.", 0, 1)],
+    said: ["It is running.\n\nI saw it start."],
+    saidAt: [5],
+  })
+  expect(spoken(outcome)).toEqual([
+    { turn: 0, at: 1, words: "It is running." },
+    { turn: 0, at: 5, words: "I saw it start." },
+  ])
+})
+
+it("hears nothing more from a turn that ends with what it sent", () => {
+  const outcome = outcomeOf({
+    calls: [sent("Done.", 1, 9)],
+    said: ["Waiting.", "Done."],
+    saidAt: [3, 9],
+  })
+  expect(spoken(outcome).map(({ words }) => words)).toEqual([
+    "Waiting.",
+    "Done.",
+  ])
+})
+
+it("keeps only what is stated as done", () => {
+  expect(firm("It is running. I'll check when it has started.")).toBe(
+    "It is running. .",
+  )
+})

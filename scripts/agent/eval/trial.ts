@@ -365,7 +365,9 @@ function probe(box?: { id: string; label: string }) {
             "--pids-limit=32",
             `--label=${box.label}`,
             box.id,
+            // Code that ignores a polite signal would hold up every other trial.
             "timeout",
+            "--signal=KILL",
             "10",
             "node",
             ...args,

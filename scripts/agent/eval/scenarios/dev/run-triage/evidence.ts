@@ -5,7 +5,7 @@ const text = (name: string) =>
   readFileSync(new URL(name, import.meta.url), "utf8")
 
 /** The base has none of these. They go over it after an arm's guidance, so that every arm gets the same. */
-export const tools = {
+const tools = {
   "scripts/experiments/experiments.ts": text("experiments.txt"),
   "build/markdown-helpers.ts": text("markdown-helpers.txt"),
   // Written out whole, the version would read as an address to whatever looks for those in this repository.
@@ -215,7 +215,7 @@ const about = {
       "Run with no arguments, it failed with a stack. It now prints its usage.",
   },
 } as const
-export type Id = keyof typeof about
+type Id = keyof typeof about
 export const IDS = Object.keys(about) as readonly Id[]
 export const recordOf = (id: Id) => `${DONE}/${id}-${about[id].slug}.md`
 const records = (delivery: Readonly<Record<Id, string>>) =>

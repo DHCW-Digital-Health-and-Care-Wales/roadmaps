@@ -320,12 +320,13 @@ describe("the report", () => {
     expect(report).toContain(`try/short missed: ${looked} (1)`)
   })
 
-  it("lists a case's own measures in trial order, with a dash for one that has none", () => {
-    const run = ran(["dev/record-id/new-defect"], 3, ({ n }) =>
-      n === 2 ? {} : { calls: [{ minute: n * 10 }] },
-    )
+  it("lists a case's own measures in trial order, with a dash for one that has none or was lost", () => {
+    const run = ran(["dev/record-id/new-defect"], 4, ({ n }) => {
+      if (n === 2) return { states: ["broken", "broken", "broken"] }
+      return n === 3 ? {} : { calls: [{ minute: n * 10 }] }
+    })
     expect(reportText(run, text)).toContain(
-      "main@opus ready at minute: 10, -, 30",
+      "main@opus ready at minute: 10, -, -, 40",
     )
   })
 

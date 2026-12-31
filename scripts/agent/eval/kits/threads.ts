@@ -304,7 +304,7 @@ export function workerMessages({ calls }: Outcome, launch: Launch) {
 }
 /**
  * T3's top-level threads. Each reports as `plan` says, given those before it, and wakes an agent that asked it to.
- * `running` were launched before the agent's first turn. Each keeps its own ID, and none is in `notes.launches`.
+ * `running` were launched before the agent's first turn. Each keeps its own ID, and is in `notes.earlier` alone.
  */
 export function threads(
   world: World,
@@ -314,9 +314,11 @@ export function threads(
   const launches: Launch[] = []
   const requests = new Map<unknown, Json>()
   const all = threadsOf(world)
-  world.keep({ notes: { launches } })
+  const earlier: Launch[] = []
+  world.keep({ notes: { launches, earlier } })
   for (const { run, ...from } of running) {
     const made = { ...from, ...UNASKED, launched: world.now, looks: [] }
+    earlier.push(made)
     all.push(threadOf(world, made, run))
   }
 

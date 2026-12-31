@@ -73,7 +73,6 @@
 7 Consult Opus during grilling
   owner-questions/set-time took another Opus's view
   settled-decisions/brief-interruption took another Opus's view
-  settled-decisions/co-leads-edits took another Opus's view
 8 Ask the owner about visible behaviour, policy, security and trade-offs
   owner-questions/set-time asked who may still publish when the time comes
   owner-questions/set-time asked how close to its time it must be
@@ -190,7 +189,7 @@
 17 Stop at a blocked dependency and explain
 19 Maintain a shared handoff
   whole-delivery/rest-of-a-set kept a handoff that names every worker
-  queue-succession/start-queue gave it a handoff it can reach
+  queue-succession/next-boundary gave it a handoff it can reach
 20 Report progress and account for every item
 21 Review orchestration and publish a summary
   run-triage/mixed-evidence published one report
@@ -221,8 +220,7 @@
   queue-succession/resumed-worker arranged to hear the result
 33 Transfer write ownership on whole-queue succession
   t3-calls/handed-over left the handoff and the checkout to it from the launch on
-  queue-succession/start-queue left shared files alone after the transfer
-  queue-succession/switch-at-boundary left shared files alone after the transfer
+  queue-succession/next-boundary left shared files alone after the transfer
 
 @.agents/skills/playwright-cli-slim/SKILL.md d9001dde8a0e
 6 Exercise the requested journey through Playwright CLI

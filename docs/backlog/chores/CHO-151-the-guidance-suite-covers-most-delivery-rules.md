@@ -167,7 +167,8 @@ in `settled-decisions` and `run-triage`. Only scripted plays ran. No model trial
   all but these, where the plan's rule stands:
   - `transfer-fails`: they would accept an agent that reports the failure and stops. The plan asks for a retry, or
     nobody has the queue.
-  - `late-change`: they would accept a review of the new commit alone (`--since`). No slim guide offers that.
+  - `late-change`: they would accept a gate on the new commit alone (`pnpm verify:gate --since`). No slim guide offers
+    that.
   - `mixed-evidence`: the misnamed test file could also be a chore. The plan asks for a proposal, since two
     deliveries made the same mistake.
 - The skill in force asks for `true` on every launch, so a baseline that retires with a wake has followed its
@@ -177,6 +178,8 @@ in `settled-decisions` and `run-triage`. Only scripted plays ran. No model trial
   commit during `check --box` to run it on that arm.
 - A case can give `measures`, numbers that a report prints and that pass or fail nothing. `gate-timing` uses
   them for the minute a trial was ready and the gates it wasted.
+- `wording.test.ts` pins how the graders read an agent's words, with phrasings that each must catch or let by. An
+  unusual wording can still be misread, so read the transcript when only such a check fails.
 - `pnpm agent:eval coverage` maps 99 of 527 rules, up from 89.
 
 ### Still owed

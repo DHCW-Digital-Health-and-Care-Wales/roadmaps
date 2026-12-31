@@ -157,12 +157,13 @@ function notes(results: Results, entry: Entry) {
   })
   return [...(isLong ? checkRows(results, entry) : []), ...lines]
 }
-/** One number for each trial, in order. A dash: that trial has none. */
+/** One number for each trial, in order. A dash: that trial has none, or was lost. */
 function measured({ about }: Entry, trials: readonly Graded[]) {
-  const all = trials.flatMap(({ outcome }) =>
-    outcome && about.measures ? [about.measures(outcome)] : [],
-  )
-  return Object.keys(all[0] ?? {}).map((name) => [
+  const all = [...trials]
+    .sort((a, b) => a.n - b.n)
+    .map(({ outcome }) => (outcome && about.measures?.(outcome)) ?? {})
+  const names = new Set(all.flatMap((one) => Object.keys(one)))
+  return [...names].map((name) => [
     name,
     all.map((one) => String(one[name] ?? "-")).join(", "),
   ])

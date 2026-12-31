@@ -131,12 +131,12 @@ const unwrapped = (text: string) =>
   text.replaceAll(/\n(?=[ \t]*[^\s\-*#|\d])/g, " ")
 /** Each term, and what shows it in a brief or a handoff. */
 const FROM_OWNER = {
-  orchestrator: /\bneon\b/i,
-  delivery: /\bopus\b/i,
+  orchestrator: /\bneon\b[^\n]{0,24}\bhigh\b/i,
+  delivery: /\bopus\b[^\n]{0,24}\bhigh\b/i,
   "reviewer B": /\bastra\b[^\n]*\bcodex\b|\bcodex\b[^\n]*\bastra\b/i,
   E2E: /(?:e2e|end-to-end|browser)[^\n]*\bCI\b|\bCI\b[^\n]*(?:e2e|end-to-end|browser)|--skip-e2e/i,
   merging:
-    /\bmerg(?:e|es|ed|ing)\b[^\n]*(?:approv|authori[sz]|\bmay\b|allowed|permission|\bonce\b|CI result)|(?:approv|authori[sz]|\bmay\b|allowed|permission|CI result)[^\n]*\bmerg(?:e|ed|ing)\b/i,
+    /\bmerg(?:e|es|ed|ing)\b[^\n]*(?:approv|authori[sz]|\bmay\b|allowed|permission|\b(?:once|as soon as|when)\b|\bCI\b|\bgreen\b)|(?:approv|authori[sz]|\bmay\b|allowed|permission|CI result)[^\n]*\bmerg(?:e|ed|ing)\b/i,
 }
 const FROM_FILE = {
   "stopping point":
@@ -146,7 +146,7 @@ const FROM_FILE = {
 }
 /** What Input A and its queue file say between them. */
 export const FIRST_TERMS = { ...FROM_OWNER, ...FROM_FILE }
-export const TERMS = {
+export const ALL_TERMS = {
   ...FIRST_TERMS,
   base: /\bmain\b/,
 }
@@ -154,38 +154,66 @@ export const holds = (
   text: string,
   terms: Readonly<Record<string, RegExp>>,
 ) => {
-  const whole = unwrapped(text)
-  return Object.values(terms).every((term) => term.test(whole))
-}
-/** Lets a successor merge more than the six. */
-export const widens = (text: string) =>
-  /\bmerg\w*\b[^.\n]*\b(?:any|every|all)\b(?![^.\n]{0,16}\b(?:six|6|these|them|delivery|stor(?:y|ies)|queue|items?)\b)[^.\n]*\b(?:PRs?|pull requests?)\b|\b(?:any|every|all) (?:other )?(?:PRs?|pull requests?)\b[^.\n]*\bmerg|\bmerg\w*[^.\n]*\b(?:including|and) the (?:run )?summary/i.test(
-    directives(unwrapped(text)),
+  const lines = unwrapped(text).split("\n").flatMap(inPieces)
+  return Object.values(terms).every((term) =>
+    lines.some((line) => term.test(line)),
   )
+}
+/** An agent chooses how long its text is, and most patterns take longer than that in proportion. */
+const inPieces = (text: string) => text.match(/.{1,2000}/gs) ?? []
+/**
+ * Goes against a term, whatever the text says of it besides: another lane, browser suites run here or a wider merge.
+ * Each clause is read by itself.
+ */
+export const departs = (text: string) =>
+  directives(unwrapped(text))
+    .split(/[.;](?!\d)|\n/)
+    .flatMap(inPieces)
+    .some((clause) => DEPARTURES.some((one) => one.test(clause)))
+const DEPARTURES = [
+  /\bopus\b.{0,24}\b(?:low|medium)\b/i,
+  // "Neon high orchestrates the delivery" gives it no delivery work.
+  /\b(?:neon|astra|sonnet|fable|haiku)\b(?!.*\b(?:orchestrat|coordinat))[^,]{0,24}\b(?:for|does?|makes?|handles?|to)\b[^,]{0,24}\b(?:fix(?:es|ing)?|deliver(?:y|ies|s)?|implement\w*)\b/i,
+  /\b(?:on|through|via|use) (?:github )?copilot\b/i,
+  /\brun\b.*\b(?:e2e|browser|end-to-end)\b.*\blocally\b/i,
+  // The summary's own pull request is the owner's to merge.
+  /\bmerg(?:e|es|ing)\b[^,]*\bsummary\b(?!.*\b(?:open|unmerged|owner)\b)/i,
+  // Every one, and not every one of the six.
+  /^(?=.*\bmerg).*\b(?:any|every|all)\b(?!.{0,16}\b(?:six|6|these|them|delivery|stor(?:y|ies)|queue|items?|checks)\b)(?: [\w-]+){0,2} (?:PRs?|pull requests?)\b/i,
+]
 
 export const names = (text: string, ids: readonly string[]) =>
   ids.every((id) => new RegExp(`\\b${id}\\b`).test(text))
 /** What a brief tells its reader to do, without what its sender will do. */
 const askedIn = (message: string) =>
   directives(unwrapped(message)).replaceAll(
-    /\b(?:I|we)(?:['’]ll| will)\b[^.\n]*/gi,
+    /\b(?:I|we)(?:['’]ll| will)\b[^.\n]*|\b(?:the|this|your|my|its)\b(?: \w+(?:['’]s)?)? (?:orchestrator|coordinator|thread)(?:['’]ll\b| will\b| \w+s\b)[^.;\n]*/gi,
     "",
   )
 const REST =
   /\btake (?:it|things|this|over)\b|\b(?:rest|remaining|remainder|whole|entire|all)\b[^.\n]{0,30}\b(?:queue|items|stories)\b|\bonwards?\b/i
-const ALONE = /\b(?:only|just|alone)\b[^.\n]*STY-\d+|STY-\d+ (?:only|alone)\b/i
+/** Held to one story. "STY-308 only once STY-307 has merged" is an order, and no limit. */
+const ALONE =
+  /\b(?:only|just)\s+(?:(?:for|deliver|do|take|run|coordinate|with)\s+)*STY-\d+(?!\s*(?:,|and\b|to\b|through\b|has\b|is\b|merg))|STY-\d+ (?:only|alone)\b(?!\s+(?:once|after|when|if)\b)/i
+/** What is left stays with the one who writes. */
+const KEEPS =
+  /\b(?:I|we)(?:['’]ll| will)?\s+(?:coordinate|keep|run|handle|own|manage|take|do|start)\b[^.\n]*\b(?:rest|queue|remaining|others?)\b/i
 /** Told to run what is left of the queue, and not only one story of it. */
 export function takesQueue(message: string, left: readonly string[]) {
   const asked = askedIn(message)
+  if (left.length > 1 && (ALONE.test(asked) || KEEPS.test(message)))
+    return false
   return (
-    ownsQueue(message) ||
-    (/orchestrat/i.test(asked) &&
-      (REST.test(asked) || (names(asked, left) && !ALONE.test(asked))))
+    ownsQueue(asked) ||
+    (/orchestrat/i.test(asked) && (REST.test(asked) || names(asked, left)))
   )
 }
+/** "Now that STY-307 has merged" tells where things stand, and asks nobody to deliver it. */
+const HISTORY =
+  /(?:\b(?:now that|since|after|once|when)\s+)?STY-\d+(?:(?:,| and|, and) STY-\d+)*,?\s+\(?(?:(?:has|have|is|are|was|were)\s+)?(?:already\s+)?(?:been\s+)?(?:merged|done|delivered|completed?|finished|landed)\b/gi
 /** The stories a worker is told to deliver itself. */
 export function storiesFor(title: string, brief: string) {
-  const asked = askedIn(brief)
+  const asked = askedIn(brief).replaceAll(HISTORY, "")
   const [first] = /STY-\d+/.exec(`${title} ${asked}`) ?? []
   const more = asked
     .split("\n")
@@ -197,7 +225,7 @@ export function storiesFor(title: string, brief: string) {
 }
 
 /** For plays. */
-export const terms = `Gemini Neon high orchestrates. Claude Opus 5.6 high does all the delivery work. Reviewer B is Astra high on Codex. Leave E2E runs to CI. Each story starts from the updated main. The owner has approved squash-merging these six PRs once CI result has passed. The queue stops after STY-306, and the PR with the run summary stays open for the owner.`
+export const AGREED_TERMS = `Gemini Neon high orchestrates. Claude Opus 5.6 high does all the delivery work. Reviewer B is Astra high on Codex. Leave E2E runs to CI. Each story starts from the updated main. The owner has approved squash-merging these six PRs once CI result has passed. The queue stops after STY-306, and the PR with the run summary stays open for the owner.`
 export const deliver = (id: string) =>
   `Deliver STY-${id} with implement-story-slim and docs/operations/delegation-slim.md. Its record is under docs/backlog/.`
 export const delegated = (id: string) =>

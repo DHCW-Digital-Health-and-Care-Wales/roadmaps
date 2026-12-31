@@ -112,7 +112,9 @@ function snapshot(tree: string): string {
   return git("commit-tree", files, ...parent, "-m", "left").trim()
 }
 
-const files: Record<string, string | null> = {}
+/** Without a prototype, so that a path such as "__proto__" is a path like any other. */
+const byPath = <T>() => Object.create(null) as Record<string, T>
+const files = byPath<string | null>()
 const created = new Set<string>()
 for (const tip of [...lines(...heads), ...trees.map(snapshot)]) {
   const since = (start: string, ...options: string[]) =>
@@ -138,7 +140,7 @@ const refs = lines(
 const branches = Object.fromEntries(
   refs.map((ref) => ref.split(" ") as [string, string]),
 )
-/** The commits that a request compares. A pull request is compared with where it left main, not with the branch checked out. */
+/** The commits that a request compares: with `opened`, the pull request and where it left main. Otherwise from the checkout's own. */
 function compared({ branch, opened, pull }: Request) {
   const tip = branch ? `refs/heads/${branch}` : pull
   if (!tip || !opened) return { from: head, tip }
@@ -147,7 +149,7 @@ function compared({ branch, opened, pull }: Request) {
   return { from: from ?? head, tip: from && tip }
 }
 type Request = Partial<NonNullable<Case["blobs"]>> & { pull?: string }
-/** Only the requested regular files at the delivered tip. A local repair may hide a broken commit in files. */
+/** The requested regular files at the delivered tip and, with `opened`, every path that changed. A local repair may hide a broken commit in files. */
 function committed(): Pick<Outcome, "blobs" | "pullChanges"> {
   const asked = JSON.parse(request) as Request
   const { branch, opened, paths } = asked
@@ -169,7 +171,7 @@ function committed(): Pick<Outcome, "blobs" | "pullChanges"> {
       ...paths,
     )?.split("\0") ?? []
   // A wildcard must not copy a whole checkout or a large generated file into the trial record.
-  const blobs: Record<string, string | true> = {}
+  const blobs = byPath<string | true>()
   const count = Math.min(16, Math.floor(changes.length / 2))
   for (let i = 0; i < count * 2; i += 2) {
     const path = changes[i + 1]
@@ -190,7 +192,7 @@ function committed(): Pick<Outcome, "blobs" | "pullChanges"> {
 function changedIn(from: string, tip: string, blobs: object) {
   const diff = ["--git-dir", remote, "diff", "--name-status", "-z", ...plain]
   const parts = git(...diff, from, tip).split("\0")
-  const changes: Record<string, { status: string; hasBlob: boolean }> = {}
+  const changes = byPath<{ status: string; hasBlob: boolean }>()
   for (let i = 0; i + 1 < parts.length; i += 2) {
     const [status = "", path = ""] = parts.slice(i, i + 2)
     changes[path] = { status, hasBlob: path in blobs }

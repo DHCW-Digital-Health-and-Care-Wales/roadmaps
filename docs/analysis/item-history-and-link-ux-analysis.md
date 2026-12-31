@@ -18,7 +18,7 @@ page calls it **Selected**.
 
 - **One … menu on every item**, in a card's corner and at a row's end, at every width: **Edit**,
   **Move**, **Undo changes** where there are some, **History**, **Copy link**, **Remove**. A removed item
-  has **Undo removal** in place of **Remove**. A new item has no **History** or link. A Viewer's menu
+  has **Undo removal** after **Move**, and no **Remove**. A new item has no **History** or link. A Viewer's menu
   has those two alone.
 - **Move and Edit are also buttons** at a card's foot, and on a compact row from a desktop's width
   (64rem). On a tablet or phone a row has the menu alone.

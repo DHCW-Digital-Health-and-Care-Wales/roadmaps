@@ -48,7 +48,7 @@ of its own, and #937 added cases to it. The checkouts are built from a pinned co
 
 **Given** a pull request that changes a file under `scripts/agent/eval/`
 **When** CI runs on it
-**Then** every play in `scenarios.test.ts` runs, and **CI result** fails if one does.
+**Then** every play in `scenarios.test.ts` runs, and **CI result** fails if any of them fails.
 
 ## Open questions
 

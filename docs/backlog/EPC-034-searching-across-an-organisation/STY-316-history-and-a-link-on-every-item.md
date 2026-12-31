@@ -102,8 +102,8 @@ roadmap's
 **Then** it offers **Edit**, **Move**, **History**, **Copy link** and **Remove**, in that order
 **And** an item marked "Changed" also has **Undo changes**, after **Move**
 **And** a new item has **Edit**, **Move** and **Remove** alone
-**And** an item marked "Removed" has **Undo removal** in place of **Remove**, after **Edit** and
-**Move**, which are shown but unavailable.
+**And** an item marked "Removed" has **Undo removal** straight after **Move**, no **Remove**, and
+**Edit** and **Move** shown but unavailable.
 
 ### S11: Move and Edit stay as buttons where there is room (owner, D8, D9)
 
@@ -172,9 +172,9 @@ draft
 - **D13** (agent, 2026-12-31): **Undo removal** follows **Undo changes**: in the menu, where **Remove** was
   chosen, and as today's button. Removing or undoing from a closed row leaves it closed. Changes: S10,
   S11.
-- **D14** (agent, 2026-12-31): from the menu, **History**, **Copy link**, **Remove** and **Undo removal**
-  bring focus back to **…**. **Edit**, **Move** and **Undo changes** bring it to the **Edit** or **Move**
-  button where the item shows one, as today, and otherwise to **…**. Changes: S2.
+- **D14** (agent, 2026-12-31): after **History** or **Copy link**, focus goes back to **…**. After any other
+  choice it goes where it goes today, and to **…** where that is a button the item no longer has. So
+  undoing a removal, from the menu or its button, ends on **…**, not on **Remove**. Changes: S2.
 
 ## Starting point
 
@@ -185,7 +185,10 @@ draft
 - An unplaced item can't occur in API mode: `to-roadmap-item.ts` accepts only the six placements the
   API has (D7).
 - In the mock-up, the **…** button's tooltip opens upwards and covers the **…** of the compact row above.
-  After **Copy link**, or Escape from the menu, a press there is lost. Keep the tooltip off that button.
+  After **Copy link**, or Escape from the menu, a press there is lost. Place the tooltip so that it
+  doesn't cover the row above's **…**.
+- After an undo that leaves the item where it is, the mock-up's closing menu takes focus back to **…**
+  from **Edit**. D14 holds: it goes to **Edit** where that shows, as today.
 - The mock-ups' new wording, whose Welsh is a draft: "More" (Rhagor), "More for {item}" (Rhagor ar
   gyfer {item}), "Back" (Yn ôl), "Your private edits to this item aren't listed until you save them to
   the shared draft." (Ni fydd eich golygiadau preifat i'r eitem hon yn cael eu rhestru nes i chi eu

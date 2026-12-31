@@ -14,14 +14,12 @@
 
 ## Summary
 
-The editor uses TanStack Router hash history (`/#/…`, ADR-004) because GitHub Pages cannot
-rewrite unknown paths to `index.html`. Once the hosted editor runs exclusively behind the
-API on Google Cloud Run (`EPC-028`), hash URLs are no longer needed, make shareable links
-clunkier (including `STY-229` version links) and block native `#anchor` links. Hash
-routing currently provides two Cloud Run security properties: exact static document routes
-with no catch-all, and URL `#` fragments (including single-use invitation tokens) never
-crossing HTTP into load-balancer or Cloud Run logs. Done is the React 19 editor switched
-to browser path routing with both properties preserved and the governing ADRs updated.
+The editor's addresses have a `#` (ADR-004) because GitHub Pages can't serve them without one.
+Once the editor runs only behind the API on Cloud Run (`EPC-028`), the `#` makes shared links
+clunkier and blocks native `#anchor` links. It also gives two security properties: static
+routes with no catch-all, and what follows the `#` never reaching a server or its logs, which
+protects invitation tokens and what people search for (EPC-034). Done is browser path routing
+with both properties preserved, links already shared still working and the ADRs updated.
 
 ## Measurement
 
@@ -70,6 +68,24 @@ native in-page `#anchor` links work without colliding with the router, and ADR-0
 ADR-019 and ADR-020 record the decision (plus ADR-018 where the invitation link or
 callback URL format changes).
 
+### S4: What someone searches for still never reaches a server (EPC-034)
+
+**Given** the editor's search, whose address holds the words typed and the filters chosen
+**When** someone searches, opens a shared search, reloads it or signs in from it
+**Then** no request, `Referer`, load-balancer log or Cloud Run log holds any of them.
+
+### S5: Links already shared keep working (EPC-034)
+
+**Given** a link copied before the change, starting `/#/`, to a roadmap, an item, a saved
+version, a comparison, a person or a search
+**When** someone opens it, signed in or not
+**Then** they reach the same page at its new address, a search's words staying out of logs as in S4
+**And** its path must fit the grammar a sign-in's return path must, and is followed only through
+the router, never as a document navigation, so a crafted link can't send anyone to another site
+**And** of what follows the path only a search's own parts and an invitation's token are kept,
+each as S4 and S2 say, and an address that fits no page shows the page not found
+**And** an old invitation link still works until it runs out, with its token kept out of logs.
+
 ## Open questions
 
 - **Q1 (Timing)**: Wait until `EPC-028` retires GitHub Pages and Sheets mode, or run path
@@ -97,6 +113,11 @@ callback URL format changes).
 - **D1** (owner, 2026-12-15, PR #632 Svelte assessment): Keep React 19 and TanStack
   Router; path routing switches TanStack Router from `createHashHistory` to
   `createBrowserHistory` with no framework change.
+- **D2** (owner, 2026-12-30, global search analysis Q8 #a): search runs in the browser so that
+  nothing typed is sent. Adds S4. How the address keeps to that is for this chore: the agent
+  suggests the fragment, as for an invitation's token.
+- **D3** (agent, 2026-12-31, put to the owner in EPC-034 grilling round 2): old links keep
+  working, because people will have pasted items' links into emails and minutes. Adds S5.
 
 ## Out of scope
 

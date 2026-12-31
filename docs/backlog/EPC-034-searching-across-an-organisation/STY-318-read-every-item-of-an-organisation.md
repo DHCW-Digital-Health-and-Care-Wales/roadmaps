@@ -1,0 +1,86 @@
+# STY-318: Read every current item of an organisation from the API
+
+- **Status**: Proposed — what it returns and who may read it are agreed
+- **Type**: Feature
+- **Area**: API
+- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Depends on**: none
+- **Binding ADRs**: ADR-015, ADR-017, ADR-019, ADR-020
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+Search needs every item in an organisation at once, and today the API gives them one roadmap at
+a time. This story adds one read of all the items on current shared drafts, for any member. It
+gives nobody anything they can't already open. It leaves out private edits and retired
+roadmaps, and takes no search words, so what people look for never reaches the server. Nothing
+uses it until `STY-320`.
+
+## Acceptance criteria
+
+### S1: It returns every current item
+
+**Given** an organisation with several roadmaps, some never published
+**When** an active member reads the organisation's items
+**Then** they get every item on every roadmap's shared draft, each naming its roadmap and
+holding what that roadmap's own read gives, in the same shape
+**And** the order is the same each time, by roadmap, then as on its page.
+
+### S2: It leaves out what isn't shared
+
+**Given** private edits, a retired roadmap, and an item removed and saved
+**When** any member reads the items, whether or not they could open the retired roadmap
+**Then** none of these is in the answer.
+
+### S3: Only members of that organisation read it
+
+**Given** someone signed out, someone in another organisation, or a member whose access ended
+**When** they ask for it
+**Then** they are refused as on the organisation's other reads
+**And** a member never receives another organisation's item.
+
+### S4: It takes nothing to look for
+
+**Given** the route
+**When** it is called
+**Then** it takes no search words, filters or paging, and its log line holds only what every
+request's does.
+
+### S5: It stays quick as an organisation grows
+
+**Given** 3,000 items across 100 roadmaps, with tags and organisations
+**When** the items are read
+**Then** the number of queries doesn't grow with the roadmaps or items
+**And** the answer is ready within one second on the development database, and is under 3 MB as
+sent.
+
+### S6: An organisation with no items
+
+**Given** an organisation with no roadmaps, or roadmaps with no items
+**When** a member reads its items
+**Then** they get an empty list.
+
+## Decisions
+
+- **D1** (owner, 2026-12-30, global search analysis Q8 #a, Q9 #a and Q10 #a): search runs in the
+  browser, and leaves out private edits and retired roadmaps. Changes: S2, S4.
+- **D2** (owner, 2026-12-30, EPC-034 grilling round 1 Q10 #a): use is measured by counting this
+  read in the existing logs.
+- **D3** (agent, 2026-12-31): so that the count means something, nothing calls it until someone
+  starts a search, and never on a timer (epic, _Freshness_ and _Measuring use_).
+- **D4** (agent, 2026-12-31): one answer with no paging, over pages, because the browser needs
+  every item before it can count results. An organisation has hundreds of items (ADR-015).
+- **D5** (agent, 2026-12-31): the answer has no ceiling, over refusing a large one, because only an
+  organisation's own leads can add items and each save names its author. Come back to it if a real
+  organisation nears S5's 3 MB.
+
+## Starting point
+
+- _Audited at `a4d228625`._ The API doesn't compress its answers. The analysis's 12 KB for 100
+  items is compressed, so measure what is really sent. If S5's size can't be met, ask the owner before
+  adding compression.
+
+## Out of scope
+
+- The items of published versions, for searching the public site: `STY-324`.
+- Any use of it in the editor: `STY-320`.

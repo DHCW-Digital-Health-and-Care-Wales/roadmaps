@@ -59,7 +59,7 @@ change sets keep a note. The API returns only the last publication time.
    pair of versions in turn would be slow for a long history.
 4. **Today's names, unsaid**, in both (F3).
 5. **Unchanged:** a saved version's page apart from the two new buttons, the shared draft's
-   page apart from one new link, publishing, the public site, and Google Sheets mode, which
+   page apart from one new link (until `STY-316` in EPC-034), publishing, the public site, and Google Sheets mode, which
    has no saved versions.
 
 ## Shared assumptions and contracts
@@ -135,8 +135,9 @@ placeholders that nothing else waits for.
 - **Private edits in a comparison**: only saved versions are compared. Come back to it if
   people ask to check their edits this way before saving.
 - **Putting an old version back into the shared draft**: `STY-190`.
-- **History on the shared draft's own page**: the owner placed it on a comparison and on a
-  saved version (`STY-192` D9). The cards there already carry their editing controls.
+- **History on the shared draft's own page**: the owner first placed it on a comparison and on a
+  saved version alone (`STY-192` D9), then asked for it there too, on 31 December 2026.
+  `STY-316` (EPC-034) adds it, once its mock-ups are agreed.
 - **A list of what every save changed, across a whole roadmap**: comparing a version with the
   one before it shows what one save changed (`STY-278` D6).
 - **Everything one person changed**, across roadmaps: no one has asked for it.

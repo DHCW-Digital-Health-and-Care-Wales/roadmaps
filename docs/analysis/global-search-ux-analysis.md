@@ -2,6 +2,28 @@
 
 **30 December 2026 · Pass 1 · Decided · Base `b2965dd5e`**
 
+## Settled design
+
+The owner chose **E with F's results page** on 30 December 2026: **a** to every question in
+_Decisions needed_.
+[EPC-034](../backlog/EPC-034-searching-across-an-organisation/README.md) carries it.
+
+- **Start**: a box in the header, or a button below about 1,280 px.
+  Instant results sit under it, with the few pages to go to. A shortcut also opens it. **See all** opens the results page.
+- **Results page**: roadmaps, items and people, a filter panel with counts, and a link to
+  share that survives signing in. Typed filters such as `tag:` work unsuggested. Two values of one filter find either; different filters must all match.
+- **Offered filters**: a word that names a tag, family or organisation offers it as a filter.
+  Matches found only through a tag rank last. Filtering by a health board says how much more
+  is marked **All Wales**, and offers it.
+- **What it searches**: shared drafts, with a mark on what differs from the public site. A
+  switch to the public site follows. Private edits, retired roadmaps and email addresses are
+  left out.
+- **Languages**: both are searched, ignoring accents.
+- **Where it runs**: in the browser, so nothing typed is sent.
+- **Items** each have their own link. Opening a result goes to the item and marks it.
+- **Sidebar**: its **Search** becomes **Filter roadmaps**.
+- **Never**: publishing, unpublishing, retiring or removing from results.
+
 [Open the design options](global-search-ux-analysis/global-search-ux-prototypes.html):
 eight working mock-ups on one page, at desktop and phone sizes, in English and Welsh, light
 and dark, signed in as any of three people. Two can run side by side on the same search.
@@ -72,7 +94,7 @@ All three build the same search, so a choice here doesn't rule out the others la
 
 The text form is small on purpose: words, `"an exact phrase"`, `-without`, and `key:value`
 for `tag`, `in`, `for`, `lead`, `family`, `category`, `roadmap`, `title`, `is` and `missing`.
-Two values of one filter find either; two different filters must both match. That suits
+Two values of one filter find either; different filters must all match. That suits
 horizons, health boards and leads, where "both" rarely makes sense, but it can't ask for items
 tagged with **both** Cyber security and Patient safety. There is no AND, OR or brackets.
 
@@ -190,5 +212,13 @@ further, but every keystroke is a request, and it could match words differently.
 
 On 30 December 2026 the owner accepted the recommended answer, **a**, to all 14 questions:
 **E with F's results page**, searching shared drafts in the browser, with the public site
-switch to follow. No epic or story exists yet. The epic will record these answers as its
-decisions and name the stories that carry them. _Not tested_ above still applies.
+switch to follow.
+[EPC-034](../backlog/EPC-034-searching-across-an-organisation/README.md) carries the design.
+
+The owner's later answers on the stories hold where the mock-ups differ. The empty box offers the
+last three searches, then the reader's roadmaps, then **Go to** (`STY-323`). A roadmap's items gain
+**History** and a link icon, whose own mock-ups come first (`STY-316`). Offered filters come with
+the filter panel, not with the first results page (`STY-322`). There is no **Refresh** (`STY-320`),
+and addresses hold IDs (`STY-322`).
+
+_Not tested_ above still applies.

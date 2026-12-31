@@ -1,15 +1,33 @@
 # History and a link on every item — UX analysis
 
-**31 December 2026 · Pass 1 · Waiting for the owner's choice · Base `57b15a37c`**
+**31 December 2026 · Pass 2 · Design settled · Base `57b15a37c`**
 
 [Open the design options](item-history-and-link-ux-analysis/item-history-and-link-ux-prototypes.html):
-four arrangements, and the page as it is today, side by side. They work at desktop, tablet and
-phone sizes, in **Cards** and **Compact**, in English and Welsh, light and dark, as someone who
-can edit and as a Viewer.
+the **Selected** design, the four arrangements it came from, and the page as it is today. They work
+at desktop, tablet and phone sizes, in **Cards** and **Compact**, in English and Welsh, light and
+dark, as someone who can edit and as a Viewer.
 
 **Where do an item's History and its link go on a roadmap's own page?** `STY-316` adds both, in
-API mode. The owner has already decided that the link is an icon without words, that Viewers have
-**History** too, and that so do the product details (`STY-316` D1, D5, D6).
+API mode. Before the mock-ups, the owner had decided that the link is an icon without words, that
+Viewers have **History** too, and that so do the product details (`STY-316` D1, D5, D6).
+
+## Settled design
+
+The owner chose **C, one menu**, on 31 December 2026 and took it further (`STY-316` D8 to D10). The
+page calls it **Selected**.
+
+- **One … menu on every item**, in a card's corner and at a row's end, at every width: **Edit**,
+  **Move**, **Undo changes** where there are some, **History**, **Copy link**, **Remove**. A new item has
+  no **History** or link. A Viewer's menu has those two alone.
+- **Move and Edit are also buttons** at a card's foot, and on a compact row from a desktop's width
+  (64rem). On a tablet or phone a row has the menu alone.
+- **Remove is only in the menu.** **Undo changes** stays a button too, on a card and in an opened row.
+- **Move** opens its choices in the same menu, under **Back**.
+- **Copy link** has words and no icon of its own on the page. The **…** shows the tick.
+- **The product details' History** is beside their **Edit**.
+- **On a phone, the roadmap's History is in Manage.** A reader without **Manage** keeps the button.
+- **The history panel says in one line that private edits aren't listed**, only where the reader has
+  some to that item or the product details.
 
 ## Who uses them
 
@@ -21,7 +39,7 @@ API mode. The owner has already decided that the link is an icon without words, 
 Neither control changes anything, and neither is used as often as **Move** or **Edit**. So they
 should be easy to find without crowding the title.
 
-## The arrangements
+## The arrangements compared
 
 | Design                        | On a card                                      | On a row                                                                                   |
 | ----------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -76,12 +94,35 @@ description beside it on wider screens, in an unchanged row, in English. D's lin
   111 of its title's 195 px, where today it shows 183, C 143 and D 147. Opening the row shows it
   whole.
 
-## Recommendation
+## What the Selected design costs
+
+The same measure as above, for an unchanged row in English.
+
+| Who and where     | Today  | Selected | Change  |
+| ----------------- | ------ | -------- | ------- |
+| Can edit, 320 px  | 154 px | 194 px   | +40 px  |
+| Can edit, 375 px  | 209 px | 249 px   | +40 px  |
+| Can edit, 768 px  | 458 px | 578 px   | +120 px |
+| Can edit, 1024 px | 458 px | 418 px   | −40 px  |
+| Can edit, 1280 px | 714 px | 674 px   | −40 px  |
+| Viewer, 320 px    | 234 px | 194 px   | −40 px  |
+| Viewer, 375 px    | 289 px | 249 px   | −40 px  |
+| Viewer, 1280 px   | 878 px | 834 px   | −44 px  |
+
+- **Someone editing on a phone or tablet gains room**, and pays in presses: **Edit** takes two in a
+  row, and **Move** three, each one more than today.
+- **The narrowest desktop is the tightest.** At 1024 px the side menu is beside the page and the
+  buttons are back, so a row has less room there than on a tablet. In English only the sample's one
+  very long title is cut short, as it is today. In Welsh a moved and changed item shows 143 of its
+  title's 195 px, where today it shows 183.
+- **Nothing on the page says an item has a link or a history**, as in C.
+
+## What was first recommended
 
 **A, corner and row's end.** **History** stays where people already find it on a saved version,
 the two lighter buttons sit apart from those that change something, and someone editing on a phone
 loses nothing. A Viewer's phone rows and Welsh tablet rows pay for that. If one press for the link
-on a phone matters more, D is the next best.
+on a phone matters more, D is the next best. The owner chose C instead (_Outcome_).
 
 ## What the system supports
 
@@ -92,21 +133,25 @@ on a phone matters more, D is the next best.
 | Saying the link is copied              | Supported: the announcement and its Welsh exist.                                                                                                                                                                 |
 | A copy that failed                     | Supported: "Couldn't copy the link. Copy this address instead:" exists in both languages. **The dialog is new**: today those words sit at the top of the page, and a card or row has no room for a long address. |
 | An unplaced item                       | **Can't happen in API mode**: the editor accepts only the six placements the API has. The mock-up shows one because the story asked; the build needn't handle it.                                                |
-| Private edits in the panel             | **Gap.** The panel lists saves only. Someone looking at an item marked "Changed" won't find that change there, and nothing says why.                                                                             |
+| Private edits in the panel             | **Gap, now settled.** The panel lists saves only, so a change marked "Changed" isn't there and nothing says why. One new line will say so (`STY-316` S14).                                                       |
 
 ## Not tested
 
 - Nobody but the designer has used these, and no screen reader was used.
 - Automated checks (axe, and a scripted run of both controls) passed for each arrangement in six
-  combinations of size, view, language, theme and person. The rule that all content sits in a
+  combinations of size, view, language, theme and person, **Selected** included. A second script
+  tried each of the owner's choices on a phone, tablet and desktop. The rule that all content sits in a
   landmark was off, since it reported the shell around the page rather than the items.
 - **Today** matched the running editor pixel for pixel, bar the footer's version line and the
   moved mark, which the mock-up shows from the start. That was four views, on the same data.
 - The new Welsh wording is a draft, for judging length only.
 
-## Decisions needed
+## Outcome
 
-| #   | Question                                                             | Options                                                                                                                                     | Recommended |
-| --- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 1   | Which arrangement?                                                   | **a** Corner and row's end (A) · **b** With Move, Edit and Remove (B) · **c** One menu (C), which reverses D1 · **d** Link by the title (D) | **a**       |
-| 2   | Should the history panel say that private edits aren't listed in it? | **a** Yes, one line, only where the reader has private edits to that item or the product details · **b** No, leave the panel as it is       | **a**       |
+Decided by the owner on 31 December 2026, and recorded in `STY-316`, which can now be built.
+
+| #   | Question                                               | Answer                                                                                             | Recorded                    |
+| --- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| 1   | Which arrangement?                                     | C, one menu, holding every action. Reverses D1, the wordless link icon                             | `STY-316` D8, S10, S11, S13 |
+| 2   | What does a compact row show beside the menu?          | **Move** and **Edit** on a desktop, nothing on a tablet or phone. **Edit** comes first in the menu | `STY-316` D9, S10, S11      |
+| 3   | Should the panel say that private edits aren't listed? | Yes, in one line, only where the reader has some                                                   | `STY-316` D10, S14          |

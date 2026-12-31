@@ -12,8 +12,8 @@
 
 CI's **Repository** job stops at ten minutes, and one test file now takes most of that. Two pull
 requests that touch none of its code were cancelled on 31 December 2026 (#941 and #942). No test had
-failed, but **CI result** fails with the job, so neither can merge until a run happens to be quick
-enough. Done means that a pull request fails this job only for something it did.
+failed, but **CI result** fails with the job, so a pull request waits until a run happens to be quick
+enough, as #942's second was. Done means that a pull request fails this job only for something it did.
 
 ## Measurement
 
@@ -28,6 +28,7 @@ At `af3b4112f`. The time is that of the `pnpm repo:test` step, from GitHub's rec
 | `main` at `af3b4112f`, after both | 480 s | passed |
 | #941, one dependency bump | 524 s | cancelled |
 | #942, documents only | 518 s | cancelled |
+| #942 again, one more record added | 432 s | passed, in 8½ of the 10 minutes |
 
 In #942's run, 52 of the 53 test files had reported about 66 seconds into the step. The other,
 `scripts/agent/eval/scenarios.test.ts`, was still running when the job was cancelled seven and a half

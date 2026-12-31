@@ -1,6 +1,6 @@
 # STY-316: History and a link on every item of a roadmap
 
-- **Status**: Needs grilling — the owner chooses the layout from mock-ups before it is built
+- **Status**: Proposed — the owner chose the layout from the mock-ups (D8, D9)
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-034-searching-across-an-organisation](README.md)
@@ -11,16 +11,16 @@
 ## Summary
 
 On a roadmap's own page, each item gains **History**, showing who changed it, when and why, and
-a link icon that copies its address. The product details gain **History** too. Today **History** is
-only on saved versions and comparisons, and nothing copies an item's link. The items already carry
-**Move**, **Edit** and **Remove**, and a phone's compact row has little room left. So mock-ups come
-first, showing cards and compact rows on desktop and phone, for the owner to choose from. API mode
-only.
+**Copy link**, which copies its address. Both go in a new **…** menu with **Edit**, **Move**, **Undo
+changes** and **Remove**. Cards, and compact rows on a desktop, keep **Move** and **Edit** as buttons
+too. A phone's or tablet's compact row has the menu alone, which leaves its title more room than
+today. The product details gain **History**, and on a phone the roadmap's own **History** moves into
+**Manage**. API mode only.
 
 ## Scope
 
-The mock-ups follow `ux-prototypes-slim` and are agreed with the owner in their own change.
-The build follows, and shows this story's choices on the page it already has: **History** opens
+The [mock-ups](../../analysis/item-history-and-link-ux-analysis.md) are agreed: build their
+**Selected** arrangement. The build shows this story's choices on the page it already has: **History** opens
 the panel `STY-282` and `STY-289` built, with no new read.
 
 ### What the mock-ups show
@@ -106,29 +106,48 @@ roadmap's
 **And** closing it returns focus to the button
 **And** in Google Sheets mode the product details stay as they are today.
 
-## Open questions
+### S10: One menu holds what an item can do (owner, D8, D9)
 
-- **Q1**: Which arrangement? To be answered from the
-  [mock-ups](../../analysis/item-history-and-link-ux-analysis.md), when S1 is written out in full.
-  For example, a lead on a phone sees a compact row with an item's title, then **Move** and **Edit**
-  as icons. Two more would leave the title about half as much room.
-  - (a) Both in the card's top corner, and at the row's end (recommended, and the mock-ups bear it
-    out) — where saved versions have **History**, so nothing moves between the two pages.
-    On a phone's row, someone who can edit sees them once it is opened; a Viewer sees them always,
-    which takes 31% of a title's room at 320 px.
-  - (b) Both with **Move**, **Edit** and **Remove** — one place for every control, but the foot of
-    a card holds five, and at 320 px a row's title has half its room.
-  - (c) One menu on each item for both — one button in place of two, but each takes one more
-    press, a title at 320 px loses a quarter of its room, and the link would have words again
-    (reverses D1).
-  - (d) The link straight after the title, and **History** at a card's foot or in the opened row —
-    the link is always one press, but the two are apart and **History** isn't where saved
-    versions have it.
-- **Q4**: Should the history panel say that private edits aren't listed in it? Someone who opens
-  **History** on an item marked "Changed" won't find that change there, since it lists saves (S2).
-  - (a) Yes (recommended) — one line at the top of the panel, only where the reader has private edits
-    to that item or to the product details. It adds a scenario and one string.
-  - (b) No — the panel stays exactly as it is on a saved version.
+**Given** a member who can edit
+**When** they open the **…** menu on a card or a compact row, at any width
+**Then** it offers **Edit**, **Move**, **History**, **Copy link** and **Remove**, in that order
+**And** an item marked "Changed" also has **Undo changes**, after **Move**
+**And** a new item has **Edit**, **Move** and **Remove** alone
+**And** an item marked "Removed" has **Undo removal** in place of **Remove**, after **Edit** and
+**Move**, which are held.
+
+### S11: Move and Edit stay as buttons where there is room (owner, D8, D9)
+
+**Given** a member who can edit
+**When** they read the items
+**Then** a card has **Move** and **Edit** at its foot at every width
+**And** a compact row has them beside **…** from a desktop's width (64rem), and **…** alone below it
+**And** **Undo changes** is also a button on a card and in an opened row, as today
+**And** **Remove** and **Undo removal** are only in the menu.
+
+### S12: Move's choices open inside the menu
+
+**Given** the **…** menu open
+**When** the reader chooses **Move**
+**Then** the choices the **Move** button offers take the menu's place, under **Back**, and focus is on
+**Back**
+**And** **Back** returns to the menu, with focus on **Move**.
+
+### S13: On a phone, the roadmap's History is in Manage (owner, D8)
+
+**Given** a page that has **Manage**, narrower than a tablet (48rem)
+**When** the reader opens **Manage**
+**Then** **History** is in it and opens **Version history**, and the header has no **History** button
+**And** closing the panel returns focus to **Manage**
+**And** a reader without **Manage** keeps the **History** button.
+
+### S14: The panel says that private edits aren't in it (owner, D10)
+
+**Given** a reader with private edits to an item, or to the product details
+**When** they open its **History** from the roadmap's own page
+**Then** one line above the saves says those edits aren't listed until they are saved to the shared
+draft
+**And** nobody else sees the line, nor does that reader where they have no private edits.
 
 ## Decisions
 
@@ -146,6 +165,24 @@ roadmap's
   **History** too? → Yes, as on a saved version, with the read `STY-288` built. Adds S9.
 - **D7** (agent, 2026-12-31): S1 leaves out an unplaced item, which can't occur in API mode
   (_Starting point_). The mock-ups show one because _What the mock-ups show_ asks for it. Changes: S1.
+- **D8** (owner, 2026-12-31, on this story's Q1): which arrangement? → C, one menu, taken further: it
+  also holds **Move**, **Edit**, **Undo changes** and **Remove**. **Remove** leaves the card and the
+  opened row. The product details' **History** sits beside their **Edit**. On a phone the roadmap's
+  **History** goes into **Manage**. Reverses D1: the link has words and no icon of its own on the page.
+  Changes: S1, S3, S4, S5, S8. Adds S10, S11, S13.
+- **D9** (owner, 2026-12-31, chat): what does a compact row show beside the menu? → **Move** and
+  **Edit** from a desktop's width, nothing on a tablet or phone. They stay in the menu at every
+  width, with **Edit** first. Changes: S10, S11.
+- **D10** (owner, 2026-12-31, on this story's Q4): should the panel say that private edits aren't
+  listed? → Yes, in one line, only where the reader has some. Adds S14.
+- **D11** (agent, 2026-12-31): S4's names follow D8. The menu's button is "More for {item}", with the
+  tooltip "More", and the choices inside need no item in their names. A copied link turns **…** into a
+  tick for four seconds, with "Link copied". A Viewer's menu has **History** and **Copy link** alone.
+- **D12** (agent, 2026-12-31): **Move**'s choices replace the menu's, over opening beside it, because a
+  second menu doesn't fit a phone. Adds S12.
+- **D13** (agent, 2026-12-31): **Undo removal** goes in the menu with **Undo changes**, since the menu is
+  where **Remove** was chosen. Removing or undoing from a closed row leaves it closed. Focus returns to
+  **…**, or to the **Edit** or **Move** button where one is shown. Changes: S10, S11.
 
 ## Starting point
 
@@ -155,11 +192,15 @@ roadmap's
 - Tooltips in this editor are for sight only, so the name in S4 can't come from one.
 - An unplaced item can't occur in API mode: `to-roadmap-item.ts` accepts only the six placements the
   API has (D7).
+- The mock-ups' new wording, whose Welsh is a draft: "More" (Rhagor), "More for {item}" (Rhagor ar
+  gyfer {item}), "Back" (Yn ôl), "Your private edits to this item aren't listed until you save them to
+  the shared draft." (Ni fydd eich golygiadau preifat i'r eitem hon yn cael eu rhestru nes i chi eu
+  cadw i'r drafft a rennir.) and the same with "the product details" (i fanylion y cynnyrch).
 - `CopySnapshotLinkStatus` announces a copy, and `use-copy-snapshot-link.ts` has a message that
   shows the address when a copy fails. The other message points to the address bar, which would
   be wrong here.
 
 ## Out of scope
 
-- The link icon on saved versions and comparisons, whose items may no longer be on the roadmap.
+- The **…** menu and **Copy link** on saved versions and comparisons, whose items may no longer be on the roadmap.
 - History of a removed item, reached from a link: `STY-319`.

@@ -125,8 +125,7 @@ only with the switch-over, so releases before it can show little of that.
 
 Four more go in when they suit. `STY-321`, a shared search that survives signing in, and
 `STY-327`, a person's address, each need the results page. `STY-316`, **History** and a link on
-every item, needs `STY-315` and the owner's choice of mock-up, and nothing in search waits for
-it. `STY-319`, on removed items, needs its history panel.
+every item, needs `STY-315`, and nothing in search waits for it. `STY-319`, on removed items, needs its history panel.
 
 ## Out of scope
 

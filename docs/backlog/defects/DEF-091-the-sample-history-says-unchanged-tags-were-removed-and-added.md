@@ -1,6 +1,6 @@
 # DEF-091: The sample history says unchanged tags were removed and added
 
-- **Status**: Needs triage — found while making the STY-316 mock-ups
+- **Status**: Proposed — the owner triaged it: fix, at low priority (D1)
 - **Severity**: Low — sample data in development only; a real save records just what changed
 - **Area**: Infrastructure
 - **Epic**: standalone
@@ -44,3 +44,7 @@ lists, one gives `tags` or `organisations`: `book-gp-appointments` in `dhcw.py`.
 **Given** a sample save that changes some of an item's tags and organisations and keeps others
 **When** that item's history is read
 **Then** those kept are listed as neither added nor removed.
+
+## Decisions
+
+- **D1** (owner, 2026-12-31, chat): fix it? → Yes, at low priority.

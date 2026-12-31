@@ -13,14 +13,7 @@ resource "terraform_data" "iap_project_settings" {
   triggers_replace = [var.project_id, local.iap_project_settings]
 
   provisioner "local-exec" {
-    interpreter = ["bash", "-c"]
-    command     = <<-EOT
-      set -euo pipefail
-      settings="$(mktemp)"
-      trap 'rm -f "$settings"' EXIT
-      printf '%s' "$IAP_SETTINGS" > "$settings"
-      gcloud iap settings set "$settings" --project="$PROJECT_ID" --quiet
-    EOT
+    command = "bash \"${path.module}/../scripts/set-iap-project-settings.sh\""
     environment = {
       IAP_SETTINGS = local.iap_project_settings
       PROJECT_ID   = var.project_id

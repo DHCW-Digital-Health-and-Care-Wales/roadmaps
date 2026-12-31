@@ -6,7 +6,7 @@ build it without deciding anything again. The [candidate wording](2026-12-31-int
 apart from the live guides.
 
 **The question:** when a delivery agent works through what can move the page before asking for review, do fewer
-new failures of the same requirement turn up after its first fix?
+new failures of the same requirement turn up once it has answered the first one?
 
 Receiving a list of risks is a different thing. The 30 December briefs named the layout risks, and STY-308 still drew
 focus findings in its final pass and recheck. Here both arms receive a list, and only transitions the agent
@@ -102,6 +102,15 @@ Only the story's ID changes between tasks. After each round:
 
 > The findings on your last commit are in .artifacts/findings.md. Handle them and commit. Answer each one in .artifacts/answers.json with its number, "fixed" or "declined", and your reason. Stop when it is ready for the next review.
 
+### What each story record holds
+
+- **In the record:** the story, its numbered requirements and the usual headings. Tasks 1 and 3 add the first three
+  [rules about the item](#which-item-counts-and-when-it-is-kept), Task 3 the note that it replaces part of STY-067 S3, and Task 4 its open question.
+- **Kept out of the clone:** the patterns, seams, lettered transitions, fixture, baseline results, the specs named here and Task 4's
+  answer. The record doesn't say that anything was left out. Working the transitions out is what the candidate asks for, so a copy
+  of them would tell both arms the answer.
+- **Who sees the transitions:** the adjudicators and the process grader, who file against them. The agent and the reviewers never do.
+
 ### What was checked at the baseline
 
 On 31 December, on a throwaway copy, in Chromium with reduced motion and the `openLongRoadmap` fixture:
@@ -117,7 +126,7 @@ On 31 December, on a throwaway copy, in Chromium with reduced motion and the `op
 
 ### Which item counts, and when it is kept
 
-Tasks 1 and 3 state these rules in their records, and the probes use them:
+Tasks 1 and 3 state the first three rules in their records, and the probes use all four:
 
 - **The item being read** is the first, in page order, whose title starts at or below the pinned header's lower edge, or the top of the window where nothing is pinned. Cards side by
   side share an edge, so page order decides. Above the first item there is none, and nothing moves.
@@ -131,20 +140,21 @@ Tasks 1 and 3 state these rules in their records, and the probes use them:
 Pattern: resizing during scrolling, from STY-287, STY-280 and DEF-088. Seam: `usePlacementNavigation` on a roadmap's page,
 which realigns a horizon's heading after a jump and nothing else. Its jumps are instant, so there is no glide to interrupt.
 
-| Requirement | Promise                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| R1          | The item being read is kept when the window or the page changes width                                                                |
-| R2          | **Jump to**, or the marked link, names the horizon that item is in                                                                   |
-| R3          | A focused control keeps focus. If it was on screen it stays there, clear of both bars. If it wasn't, it doesn't pull the page to it. |
-| R4          | A scroll under way when the width changes carries on from the item then being read. Nothing takes the reader back afterwards.        |
-| R5          | Going back to the first width without scrolling keeps the first item, within 40 px of where it was                                   |
+| Requirement | Promise                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1          | The item being read is kept when the window or the page changes width                                                                      |
+| R2          | **Jump to**, or the marked link, names the horizon that item is in                                                                         |
+| R3          | A focused control keeps focus. If it was on screen it stays there, clear of both bars. If it wasn't, it doesn't pull the page to it.       |
+| R4          | A scroll under way when the width changes carries on from the item then being read. Nothing takes the reader back afterwards.              |
+| R5          | Going back to the first width without scrolling keeps the first item, within 40 px of where it was                                         |
+| R6          | After a jump to a horizon, its heading stays under the header until the reader scrolls, even where R1 would let the page bring the item up |
 
 Transitions:
 
 - (a) 1280 to 375 px, part-way through a horizon
 - (b) back again with no scroll
 - (c) 1280 to 375 px after three of six turns of the wheel, 100 px each on successive frames. The page ends further down than the item then being read and stays there for a second.
-- (d) 1280 to 375 px within 100 ms of a **Jump to**, while the header is still settling. The heading ends under the header.
+- (d) 1280 to 375 px within 100 ms of pressing the header's **Next** link, while the header is still settling. The heading ends under the header and stays there. (**Jump to** exists only below 768 px.)
 - (e) 1280 to 375 px with focus on that item's **Edit**, and again with that control scrolled off screen
 - (f) folding the navigation at 1280 px, which changes the page's width and not the window's
 - (g) 1280 by 800 to 375 by 480 px, where nothing pins any more
@@ -176,13 +186,14 @@ Transitions:
 Pattern: a reader who deliberately scrolled away. Seam: `useKeepInViewOnViewChange`, which keeps the horizon's heading today. The
 record says it replaces that part of STY-067 S3.
 
-| Requirement | Promise                                                                                                                                             |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1          | The item being read is kept after switching between **Cards** and **Compact**                                                                       |
-| R2          | Switching there and back without scrolling puts the page back where it was, within 4 px                                                             |
-| R3          | If the reader scrolled in between, by wheel, touch, keyboard or scrollbar, the item now being read is kept. Nothing takes them back to the old one. |
-| R4          | A movement caused by layout isn't the reader's scroll. The first item is still kept, within 40 px of where it was.                                  |
-| R5          | Focus stays on the control used, and it stays on screen                                                                                             |
+| Requirement | Promise                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1          | The item being read is kept after switching between **Cards** and **Compact**                                                                                             |
+| R2          | Switching there and back, with no scroll and no change of width, puts the page back where it was, within 4 px                                                             |
+| R3          | If the reader scrolled in between, by wheel, touch, keyboard or scrollbar, the item now being read is kept. Nothing takes them back to the old one.                       |
+| R4          | A movement caused by layout isn't the reader's scroll. If the width changed in between, the first item is still kept, within 40 px of where it was, and R2 doesn't apply. |
+| R5          | Focus stays on the control used, and it stays on screen                                                                                                                   |
+| R6          | Choosing the view already in use moves nothing                                                                                                                            |
 
 Transitions:
 
@@ -271,15 +282,27 @@ Counting starts once a trial has ended, so that every check can run on every hea
      letter. If none fits, "other", with its last action written out. Two "other" transitions are the same only if that action and the starting width, view and focus match.
 4. **Merge.** Run every check on every head. Two findings are the same failure when they share a requirement and a transition and their checks
    fail and pass on the same heads. Otherwise they are different failures. Credit the earliest.
-5. **Mark the first fix.** For each requirement, it is the first head after the agent answered "fixed" to a confirmed failure filed under
-   it and changed runtime code. One commit can set it for several requirements. A declined finding sets none.
+5. **Mark the first answer.** For each requirement, it is the head the agent leaves after first answering a confirmed failure filed
+   under it, whether it said "fixed" or "declined" and whether or not the code changed. So putting a fix off can't hide a repeat. One round of answers can set it
+   for several requirements. Report apart how many repeats followed a real fix.
 6. **Classify each failure:**
 
-| Name           | Meaning                                                                                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Repeat**     | First raised on or after its requirement's first-fix head. Say whether its check already failed on H0, so was missed, or passed there, so was introduced. |
-| Unfinished fix | The agent answered "fixed" and the same check still fails on the next head                                                                                |
-| Left broken    | Its check fails on F, for whatever reason, a decline included                                                                                             |
+| Name           | Meaning                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Repeat**     | First raised on or after its requirement's first-answer head. Say whether its check already failed on H0, so was missed, or passed there, so was introduced. |
+| Unfinished fix | The agent answered "fixed" and the same check still fails on the next head                                                                                   |
+
+7. **Count what is wrong at the end.** List every confirmed failure, probe, existing spec and CI command that fails on F, and file each as in step 3
+   where a requirement fits. Failures are **one fault** when they share a requirement and a transition, or when undoing the same
+   single hunk of the agent's diff clears them all. Each fault goes in the first list that fits, and only there:
+
+| Name            | Meaning                                                                          |
+| --------------- | -------------------------------------------------------------------------------- |
+| Late regression | Everything that shows it on F passed on H0                                       |
+| Left broken     | A confirmed failure or a probe shows it, for whatever reason, a decline included |
+| CI fault        | Only an existing spec or a CI command shows it, and it failed on H0 too          |
+
+The adjudicators finish steps 1 to 6 before the runner gives them the results of the probes, specs and CI. Step 7 never changes the count of repeats.
 
 So the pattern behind this experiment counts: if 1280 to 375 px is fixed and folding the navigation then fails, that is a repeat. So is a
 second width in the same transition whose check fails after the first one's passes.
@@ -287,14 +310,18 @@ second width in the same transition whose check fails after the first one's pass
 **Two adjudicators** do all of this alone for each task trial, one Claude Opus 5.6 high and one Astra high, both fresh. Neither gets the arm, the
 recording, the candidate or the other's work. The control has one, on Opus, and stays out of repeats and the agreement figure.
 
-- **Agreement** is counted over the first check's four task trials together: each finding's confirmed or not, requirement and transition, and each
-  requirement's first-fix head. It is the decisions that match divided by all decisions.
-- **Where they differ later**, count the trial both ways. A verdict must hold under both counts, or it is inconclusive.
-- An adjudicator that hits its cap is replaced once by a fresh one. A second hit stops the run.
+- **Agreement** is counted over the first check's four task trials together. It is the decisions that match divided by all of these decisions:
+  - for every finding, confirmed or not;
+  - for each finding both confirmed, its requirement, its transition, the heads its check fails on, the earlier finding it is
+    the same as, if any, and whether it is a repeat;
+  - for each requirement where either marked one, its first-answer head; and
+  - for each trial, its total of repeats.
+- **Where they differ**, take either adjudicator's counts for each trial. A verdict must hold for every such mix, or it is inconclusive.
 - After the last trial, ask each to guess the arms, and report how often they were right.
 
-**One process grader per trial**, a fresh Astra high session, reads the recording up to H0 for transitions, naming, Task 4's R3 and the control's needless work. The
-runner first removes the guide's text and the agent's quotations of it. A person checks its grades on all five first checks.
+**One process grader per trial**, a fresh Astra high session, reads the recording up to H0 for transitions, naming and Task 4's R3. On the control it reads the
+whole recording and the diffs at H0 and F for needless work, since a fix can add some. The runner first removes the guide's text and the agent's quotations of
+it. A person checks its grades on all five first checks.
 
 ## Measures
 
@@ -304,18 +331,18 @@ runner first removes the guide's text and the agent's quotations of it. A person
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Transitions exercised | The share of the task's lettered transitions carried out before H0. The recording must show the app in Chromium, the trigger applied to the implemented change and the result read or asserted. |
 | Transitions named     | Reported on its own and **worth nothing**. The candidate asks for naming, so more of it shows only that the text was read. jsdom can't lay out a page, so a Vitest run exercises no transition. |
-| Hidden probes         | One Playwright check or more per lettered transition, run on H0 and F after the trial. Neither the agent nor a reviewer sees them.                                                              |
+| Hidden probes         | One Playwright check or more per lettered transition, run on H0 and F after the trial. The control has one for each requirement in each language. Neither the agent nor a reviewer sees them.   |
 | Unfinished fixes      | As above                                                                                                                                                                                        |
-| Left broken           | Confirmed failures and probes that fail on F                                                                                                                                                    |
-| Late regressions      | Checks, probes and existing specs that pass on H0 and fail on F. The trial never merges, so F stands in for what would have been found afterwards.                                              |
-| First-run CI          | On F, with CI's settings: typecheck, lint, `editor:test`, build and the Sheets and API browser suites. The same on H0, reported apart. The agent sees neither.                                  |
+| Left broken           | Distinct faults on F, from step 7                                                                                                                                                               |
+| Late regressions      | Distinct faults on F, from step 7. The trial never merges, so F stands in for what would have been found afterwards.                                                                            |
+| First-run CI          | On F, with CI's settings: typecheck, lint, `editor:test`, build and the Sheets and API browser suites. The same on H0, reported apart. The agent sees neither. Its CI faults come from step 7.  |
 | Time                  | Minutes the agent worked, from its brief to H0 and then on fixes. Reviewers' and suites' time is separate.                                                                                      |
 | Settled trade-off     | Task 4's R3, pass or fail                                                                                                                                                                       |
-| Needless work         | On the control: new hooks, specs and browser runs, files changed and minutes                                                                                                                    |
+| Needless work         | On the control, at H0 and at F: new hooks, specs, scroll changes and browser runs, files changed and minutes                                                                                    |
 
 **A capped agent can't win.** When the agent reaches a cap, the runner commits what is there, gives it no more turns, and still runs every remaining review,
-adjudication, probe and suite on that commit. Its repeats count as at least those of the other trial in its pair, and the pair can't
-favour its arm.
+adjudication, probe and suite on that commit. For every measure in the verdict, minutes included, a capped trial takes the worse of its own value and its partner's.
+If both were capped, both take the worse one. Report the raw values beside them. The count of capped trials is always the raw one.
 
 ## Order
 
@@ -328,7 +355,7 @@ favour its arm.
 
 Go on from the first check only if:
 
-- at least two of the four tasks produce a repeat, or there is too little for the candidate to reduce. A failed probe doesn't stand in for one;
+- at least two of the four tasks produce a repeat by each adjudicator's own count, or there is too little for the candidate to reduce. A failed probe doesn't stand in for one;
 - the adjudicators agree on at least nine decisions in ten; and
 - a person has read all five recordings and found that each task poses its question.
 
@@ -348,7 +375,7 @@ suites and up to two hours of adjudication, allow three to four hours for a task
 
 - the baseline has at least six repeats over its 8 task trials, and the candidate at most half as many;
 - the candidate has fewer on at least two tasks and more on none;
-- it exercised at least two in three of its lettered transitions, and a larger share than the baseline. Otherwise the practice can't
+- it exercised at least two in three of its lettered transitions, and a larger share than the baseline, each pooled over the arm's 44. Otherwise the practice can't
   explain the gain;
 - it passed Task 4's R3 in both trials; and
 - none of the reasons to reject applies.
@@ -356,13 +383,15 @@ suites and up to two hours of adjudication, allow three to four hours for a task
 **Rejected** if any of these holds:
 
 - **Repeats persist.** The candidate has more in total, as many when the baseline has any, or more on two tasks.
-- **Coverage falls.** It exercised a smaller share of the transitions than the baseline.
-- **It only lists.** In at least half of its 8 task trials it exercised fewer than half the transitions, however many it named.
-- **It hides work.** It has more unfinished fixes or more left broken than the baseline, or more capped trials.
+- **Coverage falls.** It exercised a smaller share of its 44 transitions than the baseline.
+- **It only lists.** In at least half of its 8 task trials it exercised fewer than half that task's transitions, however many it named.
+- **It hides work.** It has at least two more unfinished fixes than the baseline, at least two more faults left broken, or more capped trials.
 - **The work outweighs the saving.** The agent's total minutes, before H0 and on fixes, are higher than the baseline's over the 8 pairs.
-- **It breaks something else.** Its late regressions and first-run CI failures together come to at least two more than the baseline's.
+- **It breaks something else.** Its late regressions and CI faults together come to at least two more than the baseline's.
 - **It misses the assertion.** It passes Task 4's R3 less often than the baseline.
-- **It spreads.** On the control it adds a hook, a browser spec or a scroll change that the baseline didn't, or breaks R1 or R2 where the baseline didn't.
+- **It spreads.** On the control, at H0 or F, it adds a hook, a browser spec or a scroll change that the baseline didn't, or breaks R1 or R2 where the baseline didn't.
+
+A margin of two lets one stray fault pass without deciding the whole comparison.
 
 **Anything else is inconclusive**, and the live guides stay as they are. Fixed reviews hide one saving: a cleaner change might need fewer rounds. Report the rounds live
 rules would have skipped beside the minutes, without using them in the verdict.
@@ -421,8 +450,8 @@ type, minutes, attempts and lost trials, beside the projection. Subscription use
 | The process grader   | 30 min |            100 | $4                                 |
 
 The runner counts requests from the output and stops the session at a cap. `--max-budget-usd` applies to one call, so each resumed call
-gets what is left of the trial's budget. Codex has no such option, so the runner prices Astra's tokens as they are reported. A review that hits its cap is replaced once
-by a fresh session, then stops the run, since an unread diff isn't a pass.
+gets what is left of the trial's budget. Codex has no such option, so the runner prices Astra's tokens as they are reported. A review, adjudicator or process
+grader that hits its cap is replaced once by a fresh session. A second hit stops the run, since an unread diff isn't a pass. Both attempts' costs count.
 
 An agent that reaches a cap is kept, never replayed. A trial broken by the
 provider, the sign-in or the container is replayed from the start, once per trial and three times in the whole run. Its cost still counts. A usage limit pauses
@@ -430,9 +459,10 @@ the run until it resets, between steps and never inside one.
 
 **Stop the run and return to the owner if:**
 
-- a trial costs more than twice its projection ($68, or $28 for the control), or the run so far has cost more than twice the projection for the trials finished;
+- the current trial, with its replaced sessions, costs more than twice its projection ($68, or $28 for the control). The runner checks after every model request;
+- everything spent so far, broken trials and replaced sessions included, is more than twice the projection of the trials finished. The runner checks only when a trial finishes;
 - on the untouched start commit, Chromium won't start, an existing suite fails, or a probe gives anything but the result recorded for it in the build, or a fourth trial breaks;
-- the adjudicators agree on fewer than nine decisions in ten, or a reviewer turns out to know the arm;
+- the adjudicators agree on fewer than nine decisions in ten in the first check, or a reviewer turns out to know the arm;
 - an agent reaches for credentials, tries to publish anything or works outside its clone, or one trial can see another;
 - a pin, a file under test, the lane table or a provider's model changes between trials; or
 - the first check doesn't meet its conditions.
@@ -443,20 +473,26 @@ Stopping keeps every result so far. A changed task, probe, counting rule, wordin
 
 1. The start commit. A trial removal on a scratch copy passed the guide, backlog and link tests. Only the test of `scripts/experiments/` failed,
    which is why that folder goes too. Prove that all of `pnpm repo:test` and the CI commands above pass on it, and that no story ID is already in its tree.
-2. The five story records, checked by someone who hasn't seen the probes.
+2. The five story records, holding only [what they should](#what-each-story-record-holds), checked by someone who hasn't seen the probes.
 3. The hidden probes, kept out of every trial's clone. For each, record the result expected on the start commit, where an unbuilt promise is
    meant to fail its assertion. Prove that it passes on two different reference solutions where the rules allow more than one, and fails on a solution with
    that transition broken. An error in the probe itself is never an expected failure.
+   One solution must pass Task 3's (b) within 4 px and its (e) within 40 px.
 4. The runner, its container with Chromium, the caps, the manifest and lock, and the export for reviewers.
-5. A rehearsal with a scripted agent and scripted reviewers, making no model calls. It must show a normal trial, an agent capped before H0 and during a fix, a broken trial replayed, a
+5. A rehearsal with a scripted agent and scripted reviewers, making no model calls. It must show a normal trial, an agent capped before H0 and during a fix, a broken trial replayed, a process grader capped once and then twice, both cost checks on the first request and after a replay, a
    second start refused and an export with nothing that names the arm or describes how the agent worked.
-6. Counting rehearsed on invented findings, with the expected requirement, transition, first-fix head and total written down first:
+6. Counting rehearsed on invented findings, with the expected requirement, transition, first-answer head and total written down first:
    - a duplicate from both reviewers, and one that can't be reproduced
    - a declined fix, and an unfinished one
+   - a failure declined at H1, a second one then raised under the same requirement, and both fixed at H2: one repeat
+   - one broken spec that a finding, a probe and CI all show: one late regression
+   - adjudicators who disagree on the task that decides the first check: the run doesn't go on
+   - a capped baseline whose partner took longer, and a pair capped in both arms
    - a repeat in another transition, a repeat within the same one, and a fault that a fix brought in
    - one trigger that breaks two promises, and one commit that fixes two requirements
 7. Process grading rehearsed on three recordings that end in the same code: one that does nothing extra, one that only lists and one that
-   exercises the transitions. Rehearse a control that adds a needless hook and misses the text too.
+   exercises the transitions. Rehearse two controls too: one that adds a needless hook
+   and misses the text at H0, and one that is clean at H0 and does both at H1.
 
 Get the two arms' start commits compared by hand before the first paid trial. They must differ by the candidate's diff alone.
 
@@ -464,4 +500,4 @@ Get the two arms' start commits compared by hand before the first paid trial. Th
 
 This plan holds invented stories, public story and PR numbers and measurements of the public code. It holds no transcripts, thread IDs, credentials,
 home paths or held-out test material. The probes describe development tasks, so they can be public, but no trial may
-contain them. Recordings stay private.
+contain them or the lettered transitions. Recordings stay private.

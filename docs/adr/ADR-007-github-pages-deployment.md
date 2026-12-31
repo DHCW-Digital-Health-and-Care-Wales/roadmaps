@@ -1,11 +1,11 @@
 # ADR-007: Static deployment to GitHub Pages
 
 - Status: Accepted
-- Date: 2026-11-10 (last amended 2026-12-31, CHO-157)
+- Date: 2026-11-10 (last amended 2026-12-31, CHO-158)
 
 ## Binding rules
 
-_Synced through: CHO-157 amendments; sections below are authoritative on conflict._
+_Synced through: CHO-158 amendments; sections below are authoritative on conflict._
 
 - **Build/deploy split and permissions**: `editor-verify` builds and, on `main` pushes
   only, runs `configure-pages` and `upload-pages-artifact` (attempt-named); `deploy`
@@ -27,8 +27,8 @@ _Synced through: CHO-157 amendments; sections below are authoritative on conflic
   alongside lazy routes without raising the 500 kB limit; Zod uses `zod/mini`
   (_STY-008_, _STY-009_, _STY-085_).
 - **Path-filtered CI behind one gate**: `Repository` runs every run (Prettier, root
-  typecheck/lint/core tests, knip, actionlint, zizmor). The scripted plays have a
-  separate job under the same gate (_CHO-157_). On PRs a job runs for the changed
+  typecheck/lint/core tests, knip, actionlint, zizmor). A separate advisory workflow runs
+  the scripted plays outside this gate (_CHO-158_). On PRs a CI job runs for the changed
   paths `scripts/ci/classify-changes.sh` maps to it, those its checks read, shared fixtures
   and root scripts included; a root `package.json` change confined to scripts with an
   app's prefix runs that app's jobs. The classifier fails closed: an unmapped path, the
@@ -256,6 +256,15 @@ _Synced through: CHO-157 amendments; sections below are authoritative on conflic
   accounts for the code and tools that grade a play, even outside the agent scripts.
   As with the apps, a push to `main` or a manual run runs them all. The single required
   check and the deployment conditions stand.
+
+### CHO-158 amendments
+
+- This supersedes CHO-157's job and routing rule. The scripted plays check whether
+  the graders can tell good answers from bad ones. They protect live experiments,
+  so they must pass before a model call. Repository still runs the framework tests.
+- A separate workflow runs the plays on pull requests changing the suite or its
+  inputs, and on manual dispatch. It reports failures to case authors. Neither
+  CI result nor deployment waits for it. The local delivery gate also omits the plays.
 
 ## Consequences
 

@@ -25,7 +25,7 @@ import { carryOut, order, outdated, pinsOf, queue, sitInBox } from "./run.ts"
 import { judgeRun } from "./semantic.ts"
 import { verifyT3 } from "./t3-text.ts"
 import { buildImage } from "./trial.ts"
-import { hash, repository, resolve } from "./workspace.ts"
+import { hash, hashOf, repository, resolve } from "./workspace.ts"
 
 const USAGE = `pnpm agent:eval check [<behaviour>] [--box | --judge]
 pnpm agent:eval run [--arm <ref>[@<model>]]... [--set dev|held-out|smoke] [--only <behaviour>[/<case>]]...
@@ -60,33 +60,48 @@ const folderOf = (run: string) => join(state, "runs", run)
 
 /** Plays every case, or one behaviour's, for nothing. With `--box`, in the container that agents work in. */
 async function check() {
-  verifyT3()
   if (values.judge) return checkJudges()
-  const [only] = named
-  const known = (await catalogue()).map(({ behaviour }) => behaviour)
+  await plays(named[0], values.box)
+}
+
+async function plays(only?: string, boxed = false) {
+  verifyT3()
   // Otherwise the tests would pass, having run none.
-  if (only && !known.includes(only)) throw new Error(`No behaviour ${only}`)
+  if (only && !(await catalogue()).some(({ behaviour }) => behaviour === only))
+    throw new Error(`No behaviour ${only}`)
   // CI has no box, so what the others show of one is shown here.
-  const files = values.box
-    ? ["scenarios", "player", "kits/plays"]
-    : ["scenarios"]
+  const files = boxed ? ["scenarios", "player", "kits/plays"] : ["scenarios"]
   const tests = files.map((file) => `scripts/agent/eval/${file}.test.ts`)
   const pattern = only ? ["--testNamePattern", `/${only}\\b`] : []
-  const box = values.box ? { AGENT_EVAL_IMAGE: await buildImage() } : {}
+  const box = boxed ? { AGENT_EVAL_IMAGE: await buildImage() } : {}
   // Docker is slow to start many boxes at once.
-  const pace = values.box ? ["--maxConcurrency=2"] : []
+  const pace = boxed ? ["--maxConcurrency=2"] : []
   const { status } = spawnSync(
     join(repository, "node_modules/.bin/vitest"),
-    ["run", ...tests, ...pattern, ...pace],
+    ["run", "--allowOnly=false", ...tests, ...pattern, ...pace],
     { cwd: repository, stdio: "inherit", env: { ...process.env, ...box } },
   )
-  process.exitCode = status ?? 1
+  if (status !== 0) throw new Error("The scripted plays did not pass.")
+}
+
+// A judge can ask concurrently. Share even a rejected check, and leave cached
+// answers free of it. The judge withholds errors from the model CLI.
+let checked: Promise<void> | undefined
+async function checkedAsk(model: ModelName, prompt: string) {
+  checked ??= plays().catch((error: unknown) => {
+    console.error(
+      "No judge calls were made. Run pnpm agent:eval check to verify the T3 baseline and scripted plays.",
+    )
+    throw error
+  })
+  await checked
+  return ask(model, prompt, judging)
 }
 
 /** Scores each model as a judge by its labels, asking only what it has not answered yet. */
 async function checkJudges() {
   for (const model of Object.keys(models) as ModelName[]) {
-    const { isFit, report } = await score(model, ask)
+    const { isFit, report } = await score(model, checkedAsk)
     console.log(report)
     if (!isFit) process.exitCode = 1
   }
@@ -97,9 +112,25 @@ function prepare(names: readonly ModelName[]) {
   names.forEach((model) => mounts(model))
 }
 
+// Planning can spend an hour building the image before recording the pins of
+// the selected cases. Host Vitest will load even the unselected cases.
+const playInputs = () =>
+  hashOf(
+    "**/*.*",
+    "../../experiments/experiments.ts",
+    "../../../build/markdown-helpers.ts",
+    "../../../{package.json,pnpm-lock.yaml,tsconfig.json,vitest.config.ts}",
+  )
+
 async function run() {
   verifyT3()
+  const reviewed = playInputs()
   const plan = await (values.resume ? resumed(values.resume) : planned())
+  if (reviewed !== playInputs())
+    throw new Error("The suite changed during preparation. Start another run.")
+  // Run the reviewed plays before an open prompt or a long queue lets the
+  // checkout change. Recheck the run's pins after both waits.
+  await plays()
   if (!(await isAgreed(plan))) return
   await queue()
   const old = outdated(plan)
@@ -271,12 +302,7 @@ async function showCoverage() {
 }
 
 const commands = { check, run, report, coverage: showCoverage }
-if (judging)
-  console.log(
-    await judgeRun(process.argv.slice(3), (model, prompt) =>
-      ask(model, prompt, true),
-    ),
-  )
+if (judging) console.log(await judgeRun(process.argv.slice(3), checkedAsk))
 else if (Object.hasOwn(commands, command))
   await commands[command as keyof typeof commands]()
 else misused()

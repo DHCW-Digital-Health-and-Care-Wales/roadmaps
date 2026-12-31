@@ -52,6 +52,18 @@ It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. Th
 `~/.local/state/roadmaps/agents/`. When no run needs them, delete the copies in `node_modules/.cache/agent-eval/` and
 the images named `agent-eval:<ID>`.
 
+Every `run` checks for changes to the suite during image preparation, then runs the full
+scripted check on the host before the cost prompt and queue, including with `--only`,
+`--yes` or `--resume`. Allow several minutes before the estimate appears. Both `judge` and
+`check --judge` do this once before their first uncached model call. If the check fails
+or cannot finish, no call starts. Reports, coverage and cached verdicts need no plays.
+
+The **Guidance plays** workflow runs the same free check on pull requests changing the
+suite or its inputs, and on manual dispatch. A failure produces a warning and a job
+summary. CI result and `pnpm verify:gate` run the framework tests without the plays.
+`pnpm repo:test` still runs both. When a grader reads a new file by path, include it
+in the workflow's paths. The workflow test follows relative imports.
+
 The free check runs scripted actions on the host. Only run reviewed scenarios. It needs the pinned Git
 commit locally or fetches it from the repository in a shallow checkout. It never installs T3 or contacts a
 model. The scripted container check needs Docker and no CLI sign-ins. Run one check at a time on a shared machine. For a low-load run use

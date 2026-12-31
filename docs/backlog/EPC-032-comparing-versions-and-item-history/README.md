@@ -137,7 +137,7 @@ placeholders that nothing else waits for.
 - **Putting an old version back into the shared draft**: `STY-190`.
 - **History on the shared draft's own page**: the owner first placed it on a comparison and on a
   saved version alone (`STY-192` D9), then asked for it there too, on 31 December 2026.
-  `STY-316` (EPC-034) adds it, once its mock-ups are agreed.
+  `STY-316` (EPC-034) adds it.
 - **A list of what every save changed, across a whole roadmap**: comparing a version with the
   one before it shows what one save changed (`STY-278` D6).
 - **Everything one person changed**, across roadmaps: no one has asked for it.

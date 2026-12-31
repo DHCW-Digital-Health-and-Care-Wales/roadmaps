@@ -217,7 +217,7 @@ switch to follow.
 
 The owner's later answers on the stories hold where the mock-ups differ. The empty box offers the
 last three searches, then the reader's roadmaps, then **Go to** (`STY-323`). A roadmap's items gain
-**History** and a link icon, whose own mock-ups come first (`STY-316`). Offered filters come with
+**History** and **Copy link**, in a menu of their own (`STY-316`). Offered filters come with
 the filter panel, not with the first results page (`STY-322`). There is no **Refresh** (`STY-320`),
 and addresses hold IDs (`STY-322`).
 

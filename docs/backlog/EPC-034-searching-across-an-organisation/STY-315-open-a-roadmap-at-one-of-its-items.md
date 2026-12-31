@@ -13,8 +13,8 @@
 Each item on a roadmap gets an address of its own. Opening it opens the roadmap, goes to the
 item and marks it, even for someone who has to sign in first. Search results will open items
 this way, and people can share the address from their browser. If the item is no longer on the
-roadmap, the page says so. The **Copy link** button isn't in this story: `STY-316` adds it once
-its mock-ups are agreed. API mode only.
+roadmap, the page says so. The **Copy link** button isn't in this story: `STY-316` adds it. API
+mode only.
 
 ## Acceptance criteria
 

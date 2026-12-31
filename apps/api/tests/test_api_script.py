@@ -20,6 +20,8 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -51,7 +53,8 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
     `coverage report` fails, as a total under the floor would, unless given
     `--fail-under=0`, and its `tools.readiness process` returns once the process it names
     has ended, so a stub started in the background has logged its call before `api.sh`
-    can stop it (DEF-078). Each stub fails a call holding `STUB_<NAME>_FAILS`, when set.
+    can stop it (DEF-078). Its `python -c` really runs, for the lock on Compose. Each stub
+    fails a call holding `STUB_<NAME>_FAILS`, when set.
     The slot registry holds `WORKTREE_ENV`'s slot 64 for the staged checkout.
     """
     script_dir = tmp_path / "apps" / "api" / "scripts"
@@ -87,7 +90,10 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
         ),
         (
             "uv",
-            log_call + 'if [[ "$*" == *"coverage report"* && "$*" != *"--fail-under=0"* ]]; then\n'
+            log_call
+            # The lock on Compose is taken for real, on the descriptor the script opened.
+            + f'if [ "$4" = -c ]; then exec {sys.executable} -c "$5"; fi\n'
+            + 'if [[ "$*" == *"coverage report"* && "$*" != *"--fail-under=0"* ]]; then\n'
             "  exit 7\n"
             "fi\n"
             'if [[ "$*" =~ tools\\.readiness\\ process\\ ([0-9]+) ]]; then\n'
@@ -548,3 +554,31 @@ def test_api_script_db_up_waits_for_registry_lock_and_refuses_if_slot_was_reclai
     assert result.returncode == 1
     assert "does not hold for this checkout" in result.stderr
     assert not stub_log.exists()
+
+
+def test_api_script_db_up_runs_one_compose_up_at_a_time_even_after_one_fails(
+    tmp_path: Path,
+) -> None:
+    """Two at once would both create the slot's container, and one fail on its name."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    running, overlapped, failed = (tmp_path / name for name in ("running", "overlapped", "failed"))
+    docker_stub = bin_dir / "docker"
+    # The first `compose up` fails. Each lasts long enough for another to overlap it.
+    docker_stub.write_text(
+        f"""#!/usr/bin/env bash
+if [[ "$*" == *" up "* ]]; then
+  mkdir "{running}" || touch "{overlapped}"
+  sleep 0.3
+  rmdir "{running}"
+  mkdir "{failed}" 2>/dev/null && exit 1
+fi
+exit 0
+""",
+        encoding="utf-8",
+    )
+
+    with ThreadPoolExecutor(3) as pool:
+        runs = list(pool.map(lambda _: _run_script(script, bin_dir, "db-up"), range(3)))
+
+    assert not overlapped.exists()
+    assert sorted(run.returncode for run in runs) == [0, 0, 1], [run.stderr for run in runs]

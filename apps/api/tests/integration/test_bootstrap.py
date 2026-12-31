@@ -9,7 +9,9 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from collections.abc import Generator, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -615,14 +617,22 @@ def shared_logins() -> list[tuple[Any, ...]]:
         ).fetchall()
 
 
-@pytest.fixture
-def bootstrapped_database() -> Iterator[str]:
+@contextmanager
+def runner_database() -> Generator[str]:
     """A throwaway database that only the runner bootstraps."""
     name = harness.unique_name("boot")
     with harness.admin() as connection:
         connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-    yield name
-    harness.drop_database(name)
+    try:
+        yield name
+    finally:
+        harness.drop_database(name)
+
+
+@pytest.fixture
+def bootstrapped_database() -> Iterator[str]:
+    with runner_database() as name:
+        yield name
 
 
 def run_runner(environment: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -637,7 +647,6 @@ def run_runner(environment: dict[str, str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.usefixtures("shared_roles")
 def test_the_runner_makes_five_logins_each_in_one_role_and_a_second_run_changes_nothing(
     bootstrapped_database: str,
 ) -> None:
@@ -667,7 +676,6 @@ def test_the_runner_makes_five_logins_each_in_one_role_and_a_second_run_changes_
     assert json.loads(second.stdout.splitlines()[-1])["message"] == "bootstrap.done"
 
 
-@pytest.mark.usefixtures("shared_roles")
 def test_the_runner_creates_a_missing_login_with_its_fixed_password(
     bootstrapped_database: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -689,7 +697,7 @@ def test_the_runner_creates_a_missing_login_with_its_fixed_password(
             connection.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(login)))
 
 
-@pytest.mark.usefixtures("shared_roles", "json_logging")
+@pytest.mark.usefixtures("json_logging")
 def test_the_runner_reports_the_file_s_refusal(
     bootstrapped_database: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -702,6 +710,29 @@ def test_the_runner_reports_the_file_s_refusal(
 
     assert code == 1
     assert "schema public holds objects of another role" in capsys.readouterr().err
+
+
+def test_runs_at_once_take_turns_and_one_the_file_refuses_frees_the_next() -> None:
+    """In one database, as two `pnpm api:test` runs do, and in two of the same server."""
+    with runner_database() as sound, runner_database() as refused:
+        with harness.admin(refused) as connection:
+            connection.execute("CREATE TABLE public.planted ()")
+        databases = [sound, refused, sound, refused, sound]
+        together = threading.Barrier(len(databases))
+
+        def run(database: str) -> str | None:
+            together.wait(timeout=30)
+            try:
+                bootstrap_database.bootstrap(harness.admin_url(database))
+            except psycopg.Error as error:
+                return error.sqlstate
+            return None
+
+        with ThreadPoolExecutor(len(databases)) as pool:
+            outcomes = list(pool.map(run, databases))
+
+    raised = psycopg.errors.RaiseException.sqlstate
+    assert outcomes == [raised if database == refused else None for database in databases]
 
 
 def test_the_runner_logs_a_failure_s_type(lines: Lines) -> None:

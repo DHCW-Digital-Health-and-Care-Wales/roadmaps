@@ -1,4 +1,3 @@
-import fcntl
 import logging
 import logging.config
 import os
@@ -72,20 +71,6 @@ def worker_admin(worker_database: str) -> Iterator[psycopg.Connection]:
     """The superuser connection to this worker's database, which only the harness holds."""
     with harness.open_admin(worker_database) as connection:
         yield connection
-
-
-@pytest.fixture
-def shared_roles(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
-    """Holds the run's lock on the shared roles, for a test that bootstraps them.
-
-    PostgreSQL refuses a transaction's update to a role another transaction has just
-    updated ("tuple concurrently updated"), so such tests take turns across the workers,
-    whose temporary directories share a parent.
-    """
-    lock = tmp_path_factory.getbasetemp().parent / "shared-roles.lock"
-    with lock.open("w") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        yield
 
 
 @pytest.fixture

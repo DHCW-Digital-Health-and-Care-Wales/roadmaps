@@ -252,7 +252,13 @@ stamp_slot_under_lock() {
 
 db_up() {
   stamp_slot_under_lock
-  compose up --detach --wait --quiet-pull db
+  # One `compose up` at a time for this checkout: two would both create the container, and
+  # one fail on its name. Python locks this file through the shell's descriptor, as macOS
+  # has no flock(1), and the kernel drops the lock with it, however the script ends.
+  exec 9< "$API_DIR/scripts/api.sh"
+  uv run --locked python -c "import fcntl; fcntl.flock(9, fcntl.LOCK_EX)"
+  compose up --detach --wait --quiet-pull db 9<&-
+  exec 9<&-
   bootstrap "$DEV_DATABASE"
 }
 
@@ -617,7 +623,10 @@ case "${1:-}" in
     # (tests/integration/AGENTS.md).
     ROADMAPS_ADMIN_DATABASE_URL="$(admin_url "$DEV_DATABASE")"
     export ROADMAPS_ADMIN_DATABASE_URL
-    uv run --locked coverage erase
+    # The run's own data, which a run beside it neither erases nor combines.
+    COVERAGE_DIR="$(mktemp -d)"
+    trap 'rm -rf "$COVERAGE_DIR"' EXIT
+    export COVERAGE_FILE="$COVERAGE_DIR/.coverage"
     uv run --locked coverage run -m pytest "$@"
     uv run --locked coverage combine --quiet
     # A run given pytest arguments is taken to be partial, so only a run given none, as

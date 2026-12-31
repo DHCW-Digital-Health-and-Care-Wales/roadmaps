@@ -60,15 +60,15 @@ const folderOf = (run: string) => join(state, "runs", run)
 
 /** Plays every case, or one behaviour's, for nothing. With `--box`, in the container that agents work in. */
 async function check() {
-  verifyT3()
   if (values.judge) return checkJudges()
   await plays(named[0], values.box)
 }
 
 async function plays(only?: string, boxed = false) {
-  const known = (await catalogue()).map(({ behaviour }) => behaviour)
+  verifyT3()
   // Otherwise the tests would pass, having run none.
-  if (only && !known.includes(only)) throw new Error(`No behaviour ${only}`)
+  if (only && !(await catalogue()).some(({ behaviour }) => behaviour === only))
+    throw new Error(`No behaviour ${only}`)
   // CI has no box, so what the others show of one is shown here.
   const files = boxed ? ["scenarios", "player", "kits/plays"] : ["scenarios"]
   const tests = files.map((file) => `scripts/agent/eval/${file}.test.ts`)
@@ -78,7 +78,7 @@ async function plays(only?: string, boxed = false) {
   const pace = boxed ? ["--maxConcurrency=2"] : []
   const { status } = spawnSync(
     join(repository, "node_modules/.bin/vitest"),
-    ["run", ...tests, ...pattern, ...pace],
+    ["run", "--allowOnly=false", ...tests, ...pattern, ...pace],
     { cwd: repository, stdio: "inherit", env: { ...process.env, ...box } },
   )
   if (status !== 0) throw new Error("The scripted plays did not pass.")
@@ -114,10 +114,10 @@ async function run() {
   verifyT3()
   const plan = await (values.resume ? resumed(values.resume) : planned())
   if (!(await isAgreed(plan))) return
-  await queue()
-  // Even a single-case run or a resume needs every play. Check the pins
-  // afterwards in case the checkout changed while Vitest ran.
+  // Play the reviewed checkout before a long wait can replace it. Check the
+  // run's pins after both the plays and the queue, even on a narrow resume.
   await plays()
+  await queue()
   const old = outdated(plan)
   if (old.length > 0)
     throw new Error(

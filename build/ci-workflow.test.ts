@@ -167,7 +167,6 @@ describe("CI's guidance plays", () => {
     expect(scripts["repo:test"]).toBe("vitest run")
     expect(scripts["repo:test:core"]).toBe(`vitest run --exclude ${suite}`)
     expect(workflow.jobs.plays).toBeUndefined()
-    expect([gate?.needs].flat()).not.toContain("plays")
     const steps = advisory.jobs.plays?.steps
     expect(steps).toContainEqual(
       expect.objectContaining({
@@ -186,8 +185,9 @@ describe("CI's guidance plays", () => {
     // The catalogue loads cases by directory. Follow their relative imports transitively.
     const cases = globSync(`${folder}/scenarios/**/*.{ts,mjs}`, { cwd: ROOT })
     expect(cases.length).toBeGreaterThan(0)
-    const files = new Set([suite, ...cases])
+    const files = new Set([`${folder}/eval.ts`, suite, ...cases])
     for (const path of files) {
+      if (path.endsWith(".json")) continue
       const { importedFiles } = ts.preProcessFile(read(path), true, true)
       for (const { fileName } of importedFiles) {
         if (fileName.startsWith(".")) files.add(join(dirname(path), fileName))

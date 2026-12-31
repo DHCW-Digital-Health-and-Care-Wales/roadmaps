@@ -77,5 +77,5 @@ all plays locally even if a pull request had no advisory result.
 | --- | --- |
 | S1 | `build/ci-workflow.test.ts` checks CI result and the root test selection. `scripts/ci/verify-gate.test.ts` checks full and delta runs. |
 | S2 | `build/ci-workflow.test.ts` follows the graders' imports and checks the separate command and warning. |
-| S3 | `scripts/agent/eval/eval.test.ts` simulates failed and interrupted plays before a narrow run, a resume and both judge commands. It checks ordering and concurrent calls. |
-| S4 | `scripts/agent/eval/semantic.test.ts` checks cached judgements. The focused check still runs with `pnpm agent:eval check skill-routing`. |
+| S3 | `scripts/agent/eval/eval.test.ts` simulates failed and interrupted plays before a narrow run, a resume and both judge commands. It checks the baseline, focus guard, queue order, changed pins and concurrent calls. |
+| S4 | `scripts/agent/eval/semantic.test.ts` checks cached judgements. `eval.test.ts` checks offline dispatch. The focused check still runs with `pnpm agent:eval check skill-routing`. |

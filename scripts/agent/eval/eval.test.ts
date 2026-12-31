@@ -11,6 +11,10 @@ const vitest = vi.hoisted(() =>
   vi.fn((): { status: number | null } => ({ status: 0 })),
 )
 const ask = vi.hoisted(() => vi.fn(() => Promise.resolve("answer")))
+const queue = vi.hoisted(() => vi.fn(() => Promise.resolve(() => undefined)))
+const outdated = vi.hoisted(() => vi.fn((): string[] => []))
+const verifyT3 = vi.hoisted(() => vi.fn())
+vi.mock(import("./t3-text.ts"), () => ({ verifyT3 }))
 const open = vi.hoisted(() =>
   vi.fn(() => {
     throw new Error("Reached live trials")
@@ -24,8 +28,8 @@ vi.mock(import("./clis.ts"), () => ({ mounts: vi.fn(), ask }))
 vi.mock(import("./run.ts"), async (original) => ({
   ...(await original()),
   pinsOf: () => Promise.resolve({}),
-  queue: () => Promise.resolve(() => undefined),
-  outdated: () => [],
+  queue,
+  outdated,
   sitInBox: open,
 }))
 let folder: string
@@ -36,7 +40,20 @@ vi.mock(import("./config.ts"), async (original) => ({
   },
 }))
 
+let cached: boolean
+vi.mock(import("./judge.ts"), async (original) => ({
+  ...(await original()),
+  async score(model, send) {
+    if (!cached) await Promise.all([send(model, "one"), send(model, "two")])
+    return { isFit: true, report: "" }
+  },
+}))
+vi.mock(import("./semantic.ts"), () => ({
+  judgeRun: async (_args, send) => (cached ? "cached" : send("neon", "one")),
+}))
+
 beforeEach(() => {
+  cached = false
   vi.resetModules()
   vi.clearAllMocks()
   vi.spyOn(console, "log").mockReturnValue()
@@ -64,7 +81,7 @@ it("checks every play before even a single approved behaviour", async () => {
   await expect(command(...narrow)).rejects.toThrow(/plays did not pass/)
   expect(vitest).toHaveBeenCalledWith(
     expect.stringMatching(/\/vitest$/),
-    ["run", "scripts/agent/eval/scenarios.test.ts"],
+    ["run", "--allowOnly=false", "scripts/agent/eval/scenarios.test.ts"],
     expect.anything(),
   )
   expect(open).not.toHaveBeenCalled()
@@ -87,21 +104,20 @@ it("stops a resume when the check cannot finish", async () => {
   expect(open).not.toHaveBeenCalled()
 })
 
+it("plays before queueing and refuses changed pins afterwards", async () => {
+  outdated.mockReturnValueOnce(["engine"])
+  await expect(command(...narrow)).rejects.toThrow(
+    /Changed while this run waited/,
+  )
+  expect(vitest).toHaveBeenCalledBefore(queue)
+  expect(queue).toHaveBeenCalledBefore(outdated)
+  expect(open).not.toHaveBeenCalled()
+})
+
 it("opens live trials after the plays pass", async () => {
   await expect(command(...narrow)).rejects.toThrow("Reached live trials")
   expect(vitest).toHaveBeenCalledBefore(open)
 })
-
-vi.mock(import("./judge.ts"), async (original) => ({
-  ...(await original()),
-  async score(model, send) {
-    await Promise.all([send(model, "one"), send(model, "two")])
-    return { isFit: true, report: "" }
-  },
-}))
-vi.mock(import("./semantic.ts"), () => ({
-  judgeRun: async (_args, send) => send("neon", "one"),
-}))
 
 it.each([
   ["check", "--judge"],
@@ -113,9 +129,30 @@ it.each([
   expect(ask).not.toHaveBeenCalled()
 })
 
+it("checks the baseline before an uncached judge call", async () => {
+  verifyT3.mockImplementationOnce(() => {
+    throw new Error("Incomplete T3 baseline")
+  })
+  await expect(command("judge", "earlier")).rejects.toThrow(
+    /Incomplete T3 baseline/,
+  )
+  expect(vitest).not.toHaveBeenCalled()
+  expect(ask).not.toHaveBeenCalled()
+})
+
 it("shares a passing check across concurrent calls and judges", async () => {
   await command("check", "--judge")
   expect(vitest).toHaveBeenCalledOnce()
   expect(vitest).toHaveBeenCalledBefore(ask)
   expect(ask).toHaveBeenCalledTimes(4)
 })
+
+it.each([["judge", "earlier"], ["check", "--judge"], ["coverage"]])(
+  "keeps offline %s free of plays and model calls",
+  async (...args) => {
+    cached = true
+    await command(...args)
+    expect(vitest).not.toHaveBeenCalled()
+    expect(ask).not.toHaveBeenCalled()
+  },
+)

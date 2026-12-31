@@ -43,9 +43,9 @@ changes ──┤                            │
   after its production smoke (CHO-070). Its Trivy scan of the images runs only on a pull
   request or manual run whose files can change an image or the scan (the `image-deps`
   output, which fails closed).
-- `repository` runs every time. Both it and `pnpm verify:gate` run the framework
-  tests. The separate **Guidance plays** workflow runs scripted answers on pull
-  requests that touch the suite or its inputs, or on manual dispatch. It warns on
+- `repository` runs every time. Both it and `pnpm verify:gate` run the core tests,
+  including those for the evaluation framework. The separate **Guidance plays** workflow runs
+  scripted answers on pull requests that touch the suite or its inputs, or on manual dispatch. It warns on
   failures without blocking a merge or deployment. `pnpm repo:test` runs both sets.
 - `dependency-review` runs on every pull request, and on a manual run against `main`,
   and fails when it adds or changes a dependency, development ones included, to a

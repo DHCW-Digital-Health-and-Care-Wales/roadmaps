@@ -82,7 +82,10 @@ callback URL format changes).
 **Given** a link copied before the change, starting `/#/`, to a roadmap, an item, a saved
 version, a comparison, a person or a search
 **When** someone opens it, signed in or not
-**Then** they reach the same page at its new address
+**Then** they reach the same page at its new address, a search's words staying out of logs as in S4
+**And** an old address that names another site, or no page of the editor, shows the page not found:
+it is checked as a return path is and followed only through the router, so a crafted link can't
+send anyone elsewhere
 **And** an old invitation link still works until it runs out, with its token kept out of logs.
 
 ## Open questions

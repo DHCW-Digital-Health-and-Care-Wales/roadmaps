@@ -53,7 +53,8 @@ _Decisions needed_ and _Recommendation_ hold the design.
 
 1. Search runs in the browser over one read of the organisation's current items (F1).
 2. **What someone types never reaches a server**, in a request or an address. `CHO-107` keeps
-   that when it changes the addresses, as it does for invitation tokens (F4).
+   that when it changes the addresses, as it does for invitation tokens (F4). The browser's own
+   history still keeps the address of a search, as it does any page's.
 3. Every box that finds a name does it alike, in either language: search, the sidebar, a
    member's roadmap checklist and the tag picker (F5, `STY-317`).
 4. Search and an item's link agree: whatever a result shows, its link opens the item where the

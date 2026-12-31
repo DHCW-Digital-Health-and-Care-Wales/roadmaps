@@ -46,9 +46,8 @@ It never sends the words anywhere.
 ### S5: The browser won't keep it
 
 **Given** a browser that refuses to store anything
-**When** the person signs in
-**Then** they reach an empty search that says the search couldn't be kept, and to open the link
-again.
+**When** the person signs in and arrives at the results page with no search kept
+**Then** the page says that if they followed a link to a search, they should open it again.
 
 ### S6: It works in Welsh, by keyboard and on a phone
 

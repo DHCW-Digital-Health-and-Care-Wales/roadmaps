@@ -71,6 +71,10 @@ sent.
 - **D4** (agent, 2026-12-31): one answer with no paging, over pages, because the browser needs
   every item before it can count results. An organisation has hundreds of items (ADR-015).
 
+- **D5** (agent, 2026-12-31): the answer has no ceiling, over refusing a large one, because only an
+  organisation's own leads can add items and each save names its author. Come back to it if a real
+  organisation nears S5's 3 MB.
+
 ## Starting point
 
 - _Audited at `a4d228625`._ The API doesn't compress its answers. The analysis's 12 KB for 100

@@ -25,7 +25,7 @@ import { carryOut, order, outdated, pinsOf, queue, sitInBox } from "./run.ts"
 import { judgeRun } from "./semantic.ts"
 import { verifyT3 } from "./t3-text.ts"
 import { buildImage } from "./trial.ts"
-import { hash, repository, resolve } from "./workspace.ts"
+import { hash, hashOf, repository, resolve } from "./workspace.ts"
 
 const USAGE = `pnpm agent:eval check [<behaviour>] [--box | --judge]
 pnpm agent:eval run [--arm <ref>[@<model>]]... [--set dev|held-out|smoke] [--only <behaviour>[/<case>]]...
@@ -112,9 +112,22 @@ function prepare(names: readonly ModelName[]) {
   names.forEach((model) => mounts(model))
 }
 
+// Planning can spend an hour building the image before recording the pins of
+// the selected cases. Host Vitest will load even the unselected cases.
+const playInputs = () =>
+  hashOf(
+    "**/*.*",
+    "../../experiments/experiments.ts",
+    "../../../build/markdown-helpers.ts",
+    "../../../{package.json,pnpm-lock.yaml,tsconfig.json,vitest.config.ts}",
+  )
+
 async function run() {
   verifyT3()
+  const reviewed = playInputs()
   const plan = await (values.resume ? resumed(values.resume) : planned())
+  if (reviewed !== playInputs())
+    throw new Error("The suite changed during preparation. Start another run.")
   // Run the reviewed plays before an open prompt or a long queue lets the
   // checkout change. Recheck the run's pins after both waits.
   await plays()

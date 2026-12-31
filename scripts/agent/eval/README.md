@@ -52,8 +52,9 @@ It needs rootless Docker, 3 GB for its image, and each model's CLI signed in. Th
 `~/.local/state/roadmaps/agents/`. When no run needs them, delete the copies in `node_modules/.cache/agent-eval/` and
 the images named `agent-eval:<ID>`.
 
-Every `run` does the full scripted check on the host before the cost prompt and queue,
-including with `--only`, `--yes` or `--resume`. Allow several minutes before the estimate appears. Both `judge` and
+Every `run` checks for changes to the suite during image preparation, then runs the full
+scripted check on the host before the cost prompt and queue, including with `--only`,
+`--yes` or `--resume`. Allow several minutes before the estimate appears. Both `judge` and
 `check --judge` do this once before their first uncached model call. If the check fails
 or cannot finish, no call starts. Reports, coverage and cached verdicts need no plays.
 

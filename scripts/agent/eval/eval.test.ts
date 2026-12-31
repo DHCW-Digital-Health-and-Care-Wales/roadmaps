@@ -13,6 +13,7 @@ const vitest = vi.hoisted(() =>
   vi.fn((): { status: number | null } => ({ status: 0 })),
 )
 const ask = vi.hoisted(() => vi.fn(() => Promise.resolve("answer")))
+const pinsOf = vi.hoisted(() => vi.fn(() => Promise.resolve({})))
 const queue = vi.hoisted(() => vi.fn(() => Promise.resolve(() => undefined)))
 const outdated = vi.hoisted(() => vi.fn((): string[] => []))
 const verifyT3 = vi.hoisted(() => vi.fn())
@@ -33,7 +34,7 @@ vi.mock("node:child_process", async (original) => ({
 vi.mock(import("./clis.ts"), () => ({ mounts: vi.fn(), ask }))
 vi.mock(import("./run.ts"), async (original) => ({
   ...(await original()),
-  pinsOf: () => Promise.resolve({}),
+  pinsOf,
   queue,
   outdated,
   sitInBox: open,
@@ -111,6 +112,17 @@ it("stops a resume when the check cannot finish", async () => {
   await expect(command("run", "--resume", "earlier", "--yes")).rejects.toThrow(
     /plays did not pass/,
   )
+  expect(open).not.toHaveBeenCalled()
+})
+
+it("refuses to launch the host plays if preparation saw the checkout change", async () => {
+  pinsOf.mockImplementationOnce(async () => {
+    const workspace = await import("./workspace.ts")
+    vi.spyOn(workspace, "hashOf").mockReturnValue("replacement")
+    return {}
+  })
+  await expect(command(...narrow)).rejects.toThrow(/changed during preparation/)
+  expect(vitest).not.toHaveBeenCalled()
   expect(open).not.toHaveBeenCalled()
 })
 

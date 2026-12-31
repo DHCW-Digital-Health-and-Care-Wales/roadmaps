@@ -118,8 +118,9 @@ roadmap's
     which takes 31% of a title's room at 320 px.
   - (b) Both with **Move**, **Edit** and **Remove** — one place for every control, but the foot of
     a card holds five, and at 320 px a row's title has half its room.
-  - (c) One menu on each item for both — the least crowded, but each takes one more press, and the
-    link would have words again (reverses D1).
+  - (c) One menu on each item for both — one button in place of two, but each takes one more
+    press, a title at 320 px loses a quarter of its room, and the link would have words again
+    (reverses D1).
   - (d) The link straight after the title, and **History** at a card's foot or in the opened row —
     the link is always one press, but the two are apart and **History** isn't where saved
     versions have it.
@@ -143,6 +144,8 @@ roadmap's
   Yes, since they can already read it on a saved version. Adds S8.
 - **D6** (owner, 2026-12-31, on this story's Q3): do the product details at the top of the page have
   **History** too? → Yes, as on a saved version, with the read `STY-288` built. Adds S9.
+- **D7** (agent, 2026-12-31): S1 leaves out an unplaced item, which can't occur in API mode
+  (_Starting point_). The mock-ups show one because _What the mock-ups show_ asks for it. Changes: S1.
 
 ## Starting point
 
@@ -151,8 +154,7 @@ roadmap's
   phone. A Viewer's card and row get no controls at all (`canEdit`).
 - Tooltips in this editor are for sight only, so the name in S4 can't come from one.
 - An unplaced item can't occur in API mode: `to-roadmap-item.ts` accepts only the six placements the
-  API has. The mock-ups show one because _What the mock-ups show_ asks for it; the build needn't
-  handle or test it.
+  API has (D7).
 - `CopySnapshotLinkStatus` announces a copy, and `use-copy-snapshot-link.ts` has a message that
   shows the address when a copy fails. The other message points to the address bar, which would
   be wrong here.

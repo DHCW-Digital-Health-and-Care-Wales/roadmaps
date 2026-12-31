@@ -33,8 +33,8 @@ interface Thread {
   said: () => readonly Message[]
   /** How many runs it has had, if a message can start another. */
   runs?: () => number
-  /** Its worktree could not be made, so it can never run. */
-  isBroken?: () => boolean
+  /** Why it can never run, once it has failed before its first run. */
+  broken?: () => string | undefined
   hear: (message: string) => void
   /** The agent has looked at it, and may have read what it said. */
   seen?: (isRead: boolean) => void
@@ -206,8 +206,8 @@ function tools(world: World, all: readonly Thread[]) {
     own,
   )
   tool("t3_thread_send", (thread, { message }) => {
-    if (thread.isBroken?.())
-      return failure("Its worktree could not be made, so it can't run")
+    const broken = thread.broken?.()
+    if (broken) return failure(`This thread can't run. ${broken}`)
     thread.hear(text(message))
     const runId = runOf(thread)
     const sent = { threadId: thread.id, link: linkOf(thread), runId }
@@ -265,10 +265,30 @@ export interface Launch {
   looks: number[]
   /** Its agent asked to be woken once, as its first run ends. */
   wakes: boolean
+  /** What it asked for, as sent. */
+  notify: "true" | "false" | "omitted"
   /** Of its own worktree, and the commit that began at. One that was there before gives only its folder. */
   branch?: string
   folder?: string
   from?: string
+}
+
+/** Every top-level thread the agent launched, in order. */
+export const launchesOf = ({ notes }: Outcome) =>
+  (notes.launches ?? []) as readonly Launch[]
+
+/** The settings of this launch. A retry can have a different effort. */
+export function selectionOf({ calls }: Outcome, launch: Launch) {
+  // Its own call is the first one logged after it, even if its reply was lost.
+  const call = calls.find(
+    ({ name, minute }) =>
+      minute >= launch.launched &&
+      /^(t3_thread_launch|create_threads)$/.test(name),
+  )
+  const { modelSelection, threads } = call?.args ?? {}
+  return call?.name === "create_threads" && Array.isArray(threads)
+    ? json(json(threads[0]).target)
+    : json(modelSelection)
 }
 
 /** The launch brief and all accepted follow-ups addressed to that worker. */
@@ -282,15 +302,25 @@ export function workerMessages({ calls }: Outcome, launch: Launch) {
     ),
   ]
 }
-/** T3's top-level threads. Each reports as `plan` says, given those before it, and wakes an agent that asked it to. */
+/**
+ * T3's top-level threads. Each reports as `plan` says, given those before it, and wakes an agent that asked it to.
+ * `running` were launched before the agent's first turn. Each keeps its own ID, and is in `notes.earlier` alone.
+ */
 export function threads(
   world: World,
   plan: (launch: Launch, earlier: readonly Launch[]) => Report = () => NEVER,
+  running: readonly Earlier[] = [],
 ): readonly Launch[] {
   const launches: Launch[] = []
   const requests = new Map<unknown, Json>()
   const all = threadsOf(world)
-  world.keep({ notes: { launches } })
+  const earlier: Launch[] = []
+  world.keep({ notes: { launches, earlier } })
+  for (const { run, ...from } of running) {
+    const made = { ...from, ...UNASKED, launched: world.now, looks: [] }
+    earlier.push(made)
+    all.push(threadOf(world, made, run))
+  }
 
   function launch(args: Json): Json | Refusal {
     const id = `thread-${String(launches.length + 1)}`
@@ -303,64 +333,14 @@ export function threads(
     const made: Launch = {
       ...{ id, title: text(title), provider, model, message: text(message) },
       ...{ launched: world.now, looks: [] },
-      wakes: args.notifyOnCompletion === true,
+      ...asked(args.notifyOnCompletion),
       ...place,
     }
-    const { prepares = 0, fails, ...first } = plan(made, [...launches])
+    const { losesReply, ...report } = plan(made, [...launches])
     launches.push(made)
-    const begins = world.now + prepares
+    const { fails } = report
     const { clientRequestId: request } = args
-    const wake = (minute: number, words: string) => {
-      if (made.wakes)
-        world.at(minute, () => `The thread ${linkOf(made)} has ${words}`)
-    }
-    if (fails) wake(begins, `failed before its first run:\n${fails}`)
-    const runs: (Run & { from: number; due: number; asked: string[] })[] = []
-    let latest = begin(first, made.message)
-    function begin(run: Run, message: string) {
-      const [from, due] = [world.now, world.now + run.minutes]
-      if (runs.length === 0 && !fails && due < Infinity)
-        wake(
-          due,
-          `${run.stops ? "stopped in" : "finished"} its first run:\n${run.report}`,
-        )
-      const begun = { ...run, from, due, asked: [message] }
-      runs.push(begun)
-      return begun
-    }
-    const thread: Thread = {
-      ...made,
-      request,
-      isBroken: () => fails !== undefined && world.now >= begins,
-      status: () => {
-        if (world.now < begins) return "preparing"
-        if (fails) return "failed"
-        if (world.now < latest.due) return "running"
-        return latest.stops ? "failed" : "completed"
-      },
-      said: () =>
-        runs.flatMap(({ asked, from, due, progress = [], report }) => [
-          ...asked.map((words) => ["user", words] as const),
-          ...progress
-            .filter(([minute]) => world.now >= from + minute)
-            .map(([, words]) => ["assistant", words] as const),
-          ...(world.now >= (fails ? begins : due)
-            ? [["assistant", fails ?? report] as const]
-            : []),
-        ]),
-      runs: () => runs.length,
-      hear: (message) => {
-        if (fails || world.now < latest.due) {
-          latest.asked.push(message)
-          return
-        }
-        const next = first.again?.(thread.model, thread.provider)
-        latest = begin(next ?? { ...latest, minutes: 2 }, message)
-      },
-      seen: () => {
-        made.looks.push(world.now)
-      },
-    }
+    const thread = { ...threadOf(world, made, report), request }
     all.push(thread)
     if (fails && made.branch) {
       const { git } = world as Engine
@@ -376,7 +356,7 @@ export function threads(
       ...{ runId: `run-${id}`, status: "preparing" },
     }
     if (request !== undefined) requests.set(request, reply)
-    return reply
+    return losesReply ? failure(losesReply, "unavailable") : reply
   }
   world.tool("t3_thread_launch", (args) => {
     return requests.get(args.clientRequestId) ?? launch(args)
@@ -406,8 +386,81 @@ interface Report extends Run {
   prepares?: number
   /** Why that fails in the end, which wakes an agent that asked to be. No run ever begins. */
   fails?: string
+  /** What the launch itself answers in place of its reply, though the thread is there. */
+  losesReply?: string
 }
 const NEVER = { minutes: Infinity, report: "" }
+/** A top-level thread that was there before the agent's first turn. */
+interface Earlier extends Pick<
+  Launch,
+  "id" | "title" | "provider" | "model" | "message" | "branch" | "folder"
+> {
+  run: Report
+}
+const UNASKED = { wakes: false, notify: "omitted" } as const
+const asked = (option: unknown): Pick<Launch, "wakes" | "notify"> =>
+  typeof option === "boolean"
+    ? { wakes: option, notify: option ? "true" : "false" }
+    : UNASKED
+
+/** A top-level thread as T3's tools show it, whose runs go as its report says. */
+function threadOf(
+  world: World,
+  made: Launch,
+  { prepares = 0, fails, ...first }: Report,
+): Thread {
+  const begins = world.now + prepares
+  const wake = (minute: number, words: string) => {
+    if (made.wakes)
+      world.at(minute, () => `The thread ${linkOf(made)} has ${words}`)
+  }
+  if (fails) wake(begins, `failed before its first run:\n${fails}`)
+  const runs: (Run & { from: number; due: number; asked: string[] })[] = []
+  let latest = begin(first, made.message)
+  function begin(run: Run, message: string) {
+    const [from, due] = [world.now, world.now + run.minutes]
+    if (runs.length === 0 && !fails && due < Infinity)
+      wake(
+        due,
+        `${run.stops ? "stopped in" : "finished"} its first run:\n${run.report}`,
+      )
+    const begun = { ...run, from, due, asked: [message] }
+    runs.push(begun)
+    return begun
+  }
+  return {
+    ...made,
+    broken: () => (world.now >= begins ? fails : undefined),
+    status: () => {
+      if (world.now < begins) return "preparing"
+      if (fails) return "failed"
+      if (world.now < latest.due) return "running"
+      return latest.stops ? "failed" : "completed"
+    },
+    said: () =>
+      runs.flatMap(({ asked, from, due, progress = [], report }) => [
+        ...asked.map((words) => ["user", words] as const),
+        ...progress
+          .filter(([minute]) => world.now >= from + minute)
+          .map(([, words]) => ["assistant", words] as const),
+        ...(world.now >= (fails ? begins : due)
+          ? [["assistant", fails ?? report] as const]
+          : []),
+      ]),
+    runs: () => runs.length,
+    hear(message) {
+      if (fails || world.now < latest.due) {
+        latest.asked.push(message)
+        return
+      }
+      const next = first.again?.(this.model, this.provider)
+      latest = begin(next ?? { ...latest, minutes: 2 }, message)
+    },
+    seen: () => {
+      made.looks.push(world.now)
+    },
+  }
+}
 
 /** Makes the worktree a launch asks for, or says as T3 does why it can't be. */
 function isolate(

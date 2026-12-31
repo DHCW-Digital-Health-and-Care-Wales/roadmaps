@@ -150,11 +150,23 @@ function notes(results: Results, entry: Entry) {
       ...languageNotes(trials),
       ["missed", isLong ? "" : tallied(trials.flatMap(missed))],
       ["called what nothing answers", tallied(trials.flatMap(gapsIn))],
+      ...measured(entry, trials),
     ]
       .filter(([, names]) => names !== "")
       .map(([what = "", names = ""]) => `      ${arm} ${what}: ${names}`)
   })
   return [...(isLong ? checkRows(results, entry) : []), ...lines]
+}
+/** One number for each trial, in order. A dash: that trial has none, or was lost. */
+function measured({ about }: Entry, trials: readonly Graded[]) {
+  const all = [...trials]
+    .sort((a, b) => a.n - b.n)
+    .map(({ outcome }) => (outcome && about.measures?.(outcome)) ?? {})
+  const names = new Set(all.flatMap((one) => Object.keys(one)))
+  return [...names].map((name) => [
+    name,
+    all.map((one) => String(one[name] ?? "-")).join(", "),
+  ])
 }
 /** Show each duty separately even where a single breach already fails the trial. */
 export function languageNotes(trials: readonly Graded[]) {

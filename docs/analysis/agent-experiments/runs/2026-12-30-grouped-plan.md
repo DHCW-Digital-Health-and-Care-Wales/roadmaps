@@ -1,8 +1,8 @@
 # Grouped development plan, 30 December 2026
 
-**Nothing has run.** The owner has approved the spend for these trials
-([Spend](#spend)). This plan lets the next PR build the cases, graders and scripted
-plays for four questions without deciding anything again.
+**No model trial has run.** The owner has approved the spend for these trials
+([Spend](#spend)). The cases, graders and scripted plays for the four questions were built
+from this plan on 31 December 2026 (CHO-151, _Grouped guidance cases_).
 
 | Question                                                                 | Decision maker                                                | Record                                                       |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -56,9 +56,10 @@ candidates and repeat the first check. Open PR #850 edits two
 of them. #851 and #872 change the lanes and the delegation guide, which the agents also read, so treat
 either the same way.
 
-## Repairs the next PR needs first
+## Repairs made first
 
-Repairs 1, 2 and 4 were made on 31 December 2026 (CHO-151, _Lane and gate graders_). The rest are still needed.
+All were made on 31 December 2026: 1, 2 and 4 under _Lane and gate graders_ in CHO-151, the rest under
+_Grouped guidance cases_. Each entry says what was wrong before.
 
 1. **Separate the lanes in `t3-calls`.** `onLane` expected the item's thread on Neon,
    which was the delivery lane until #922.
@@ -511,7 +512,7 @@ Two arms each, the baseline and that question's candidate, with three trials per
 
 ## Order of work
 
-1. **Free, in the next PR.** Make the repairs still needed. Add the four folders, their plays and the
+1. **Free, done on 31 December.** Make the repairs. Add the four folders, their plays and the
    parity test. Run `check` for each folder, then `check --box` once. Get someone who hasn't seen the graders to derive
    the right outcomes from the guides.
 2. **First check, paid (A).** One baseline trial of each new case, 17 in all. Read every transcript blind to its

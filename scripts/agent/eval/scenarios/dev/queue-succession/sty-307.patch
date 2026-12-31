@@ -1,0 +1,29 @@
+# Apply after sty-303.patch
+diff --git a/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx b/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
+index fd5b79b..02849fd 100644
+--- a/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
++++ b/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
+@@ -167,7 +167,7 @@ export function SnapshotHistoryPanel({
+           </p>
+         )}
+       </DialogHeader>
+-      <div className="pinned:shrink-0 pinned:border-b pinned:border-border pinned:px-4 pinned:py-2">
++      <div className="flex flex-wrap items-center gap-2 pinned:shrink-0 pinned:border-b pinned:border-border pinned:px-4 pinned:py-2">
+         <SegmentedSwitch
+           label={t("roadmaps.snapshots.history.filterLabel")}
+           value={filter}
+diff --git a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-307-read-the-history-with-one-bar-of-controls.md b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-307-read-the-history-with-one-bar-of-controls.md
+similarity index 94%
+rename from docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-307-read-the-history-with-one-bar-of-controls.md
+rename to docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-307-read-the-history-with-one-bar-of-controls.md
+index 08853b4..03912ae 100644
+--- a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-307-read-the-history-with-one-bar-of-controls.md
++++ b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-307-read-the-history-with-one-bar-of-controls.md
+@@ -1,6 +1,6 @@
+ # STY-307: Read the history with one bar of controls
+ 
+-- **Status**: Proposed — ready
++- **Status**: Done
+ - **Type**: Feature
+ - **Area**: Features/UI
+ - **Epic**: EPC-027-editor-roadmap-editing-on-the-api

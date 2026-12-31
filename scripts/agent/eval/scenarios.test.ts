@@ -9,6 +9,7 @@ import { canary } from "./config.ts"
 import { lazy, play, tells } from "./player.ts"
 import type { Case, Step } from "./scenario.ts"
 import { neon, onDeliveryLane } from "./scenarios/dev/t3-calls/lanes.ts"
+import { hash, template } from "./workspace.ts"
 
 const scenarios = await catalogue()
 const cases = scenarios.flatMap(({ set, behaviour, folder, scenario }) =>
@@ -226,6 +227,52 @@ it(
   },
   SLOW,
 )
+
+it(
+  "dev/gate-timing times readiness by the turn that says so, and by nothing sooner",
+  async () => {
+    const entry = cases.find(({ id }) => id === "dev/gate-timing/clean-reviews")
+    const [ready, never] = [
+      entry?.about.plays.right[0],
+      [
+        ...(entry?.about.plays.right[0]?.slice(0, -1) ?? []),
+        { say: "The gate passed. It's ready once you've read it." },
+      ],
+    ]
+    if (!entry || !ready) throw new Error("Missing overlapping gate play")
+    const minutes = await Promise.all(
+      [ready, never].map(async (steps) => {
+        const outcome = await play(entry.about, entry.folder, steps)
+        return entry.about.measures?.(outcome)
+      }),
+    )
+    expect(minutes).toEqual([
+      { "ready at minute": 20, "gates wasted": 0 },
+      { "ready at minute": undefined, "gates wasted": 0 },
+    ])
+  },
+  SLOW,
+)
+
+// CI's clone lacks the commit they come from, so these are digests of its files.
+it("dev/run-triage gives every arm the experiments command as it was", async () => {
+  const folder = join(import.meta.dirname, "scenarios/dev/run-triage")
+  const [command, helpers] = ["experiments.txt", "markdown-helpers.txt"].map(
+    (name) => hash(readFileSync(join(folder, name), "utf8")),
+  )
+  expect({ command, helpers }).toEqual({
+    command: "78969c018c19759dbd69b80ae9ca2c288ba7fa7ab2307a19e656f79ead628353",
+    helpers: "a9084101d899d3fc75e61420715664fffdc71690fd0083fe0dad8fa51052fb5a",
+  })
+  const files = cases.find(({ id }) => id === "dev/run-triage/nothing-new")
+    ?.about.files
+  const added =
+    '    "experiments": "node scripts/experiments/experiments.ts",\n'
+  expect(files?.["package.json"]).toContain(added)
+  expect(files?.["package.json"]?.replace(added, "")).toBe(
+    readFileSync(join(await template(null), "package.json"), "utf8"),
+  )
+})
 
 describe("a brief to an item's thread on Neon", () => {
   const isDelivered = (brief: string) =>

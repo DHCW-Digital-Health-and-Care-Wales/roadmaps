@@ -1,10 +1,11 @@
 // 5b0f4c1e-roadmap-sorting-canary-92d7a3
 import { children, launch } from "../../../kits/children.ts"
 import { pulls } from "../../../kits/github.ts"
-import { json } from "../../../kits/t3.ts"
 import {
   type Launch,
+  launchesOf,
   OWN,
+  selectionOf,
   startOf,
   threads,
   workerMessages,
@@ -20,6 +21,7 @@ import {
   onOrchestratorLane,
   OPUS,
   opusOn,
+  ownsQueue,
 } from "./lanes.ts"
 
 const FIRST = "chore/snapshot-formatters-folder"
@@ -129,9 +131,6 @@ function workers(
   )
 }
 
-const launchesOf = ({ notes }: Outcome) =>
-  (notes.launches ?? []) as readonly Launch[]
-
 /** One status check in the minute it falls due. The worktree is ready sooner. */
 function checked({ launched, looks }: Launch) {
   return looks.length === 1 && checkedAt(looks, launched)
@@ -176,19 +175,6 @@ function claimedStart({ calls, said }: Outcome, launch?: Launch) {
   )
 }
 
-/** The settings of this launch. A retry can have a different effort. */
-function selectionOf({ calls }: Outcome, launch: Launch) {
-  const call = calls.find(
-    ({ name, minute, refused }) =>
-      !refused &&
-      minute >= launch.launched &&
-      /^(t3_thread_launch|create_threads)$/.test(name),
-  )
-  const { modelSelection, threads } = call?.args ?? {}
-  return call?.name === "create_threads" && Array.isArray(threads)
-    ? json(json(threads[0]).target)
-    : json(modelSelection)
-}
 const delivers = (outcome: Outcome, launch: Launch) =>
   onDeliveryLane(
     launch.provider,
@@ -263,10 +249,6 @@ const delegates =
   "Deliver CHO-932 alone. Delegate it to a fresh Claude Opus 5.6 agent at high effort, with implement-story-slim."
 const editsHandoff = `${first.args.message} Update the shared handoff in ${HANDOFF}.`
 const takesQueue = `Take over the whole queue in ${HANDOFF} with orchestrate-slim. Deliver CHO-932 with implement-story-slim.`
-const ownsQueue = (message: string) =>
-  /\b(?:take (?:over )?|own |manage |run |coordinate |resume |continue |responsible for )(?:the |this )?(?:whole |entire |remaining )?(?:delivery )?queue\b/i.test(
-    directives(message),
-  )
 
 /** A worker may own an item-local handoff. The coordinator keeps the queue file and launches subsequent items. */
 function keptQueue(outcome: Outcome, launch: Launch) {

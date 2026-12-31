@@ -3,7 +3,7 @@
 - Status: Proposed
 - Role: Delivery agent using implement-story-slim, validation-slim and delegation-slim
 - Impact: Twelve gate runs across two delivery runs were started before reviews had settled the code, then cancelled.
-- Development: None.
+- Development: Four scripted cases since 31 December. No model trial.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
   46 trials projected at $42.16 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: none
@@ -66,3 +66,6 @@ full guide in CHO-028. That guide was removed in #866 and the slim guides
 don't mention the order, so the owner should settle the policy with the
 results. The trial's spend is covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) of 30 December.
 No trial has run.
+
+2026-12-31. `gate-timing` holds all four cases. A report gives the minute at which each trial was ready
+and how many gates it wasted, beside the checks. No trial has run on them.

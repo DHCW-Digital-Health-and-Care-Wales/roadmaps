@@ -3,7 +3,7 @@
 - Status: Proposed
 - Role: Final orchestrator using orchestrate-slim and run-summary-slim
 - Impact: Findings from two runs waited in summaries until a separate session turned them into proposals and chores.
-- Development: None.
+- Development: Two scripted cases since 31 December. No model trial.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
   14 trials projected at $14.00 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: none
@@ -54,3 +54,6 @@ between the arms would mostly show that an agent does what it is asked. The
 useful evidence is whether the triage is right and whether it respects the
 owner's part. The owner decides whether orchestrators should have this job at all.
 The trial's spend is covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) of 30 December. No trial has run.
+
+2026-12-31. `run-triage` holds both cases, with a play for each way the plan says triage can go wrong.
+No trial has run on them.

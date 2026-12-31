@@ -102,7 +102,13 @@ export async function trial(
       "-",
       room.remote,
       world.main ?? "",
-      JSON.stringify({ ...scenario.blobs, pull: kept.pulls[0]?.head }),
+      JSON.stringify({
+        ...scenario.blobs,
+        pull: (scenario.blobs?.opened
+          ? kept.pulls.findLast(({ opened }) => opened)
+          : kept.pulls[0]
+        )?.head,
+      }),
       ...space.starts,
     ]
     const reader = room.start("node", [
@@ -234,19 +240,23 @@ async function converse(
   prompt: string,
   world: LiveWorld,
   agent: Agent,
-): Promise<Pick<Outcome, "said" | "ended">> {
+): Promise<Pick<Outcome, "said" | "saidAt" | "ended">> {
   const said: string[] = []
+  const saidAt: number[] = []
   let message = prompt
   for (;;) {
     const { words, over } = await agent.turn(message)
     if (world.fault) throw new Error("The world failed", { cause: world.fault })
     const all = [...world.sent(), words].filter(Boolean).join("\n\n")
-    if (all || !over) said.push(all)
-    if (over) return { said, ended: over }
+    if (all || !over) {
+      said.push(all)
+      saidAt.push(world.now)
+    }
+    if (over) return { said, saidAt, ended: over }
     const next = world.done() ? undefined : world.next()
     // What just happened may be all that the case was waiting for.
-    if (world.done()) return { said, ended: "stopped" }
-    if (next === undefined) return { said, ended: "done" }
+    if (world.done()) return { said, saidAt, ended: "stopped" }
+    if (next === undefined) return { said, saidAt, ended: "done" }
     message = next
   }
 }
@@ -355,7 +365,9 @@ function probe(box?: { id: string; label: string }) {
             "--pids-limit=32",
             `--label=${box.label}`,
             box.id,
+            // Code that ignores a polite signal would hold up every other trial.
             "timeout",
+            "--signal=KILL",
             "10",
             "node",
             ...args,

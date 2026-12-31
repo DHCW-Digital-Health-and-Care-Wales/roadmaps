@@ -1,0 +1,28 @@
+diff --git a/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx b/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
+index 71ba9d2..fd5b79b 100644
+--- a/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
++++ b/apps/editor/src/features/roadmaps/components/snapshot-history-panel.tsx
+@@ -167,7 +167,7 @@ export function SnapshotHistoryPanel({
+           </p>
+         )}
+       </DialogHeader>
+-      <div className="pinned:shrink-0 pinned:border-b pinned:border-border pinned:px-6 pinned:py-3">
++      <div className="pinned:shrink-0 pinned:border-b pinned:border-border pinned:px-4 pinned:py-2">
+         <SegmentedSwitch
+           label={t("roadmaps.snapshots.history.filterLabel")}
+           value={filter}
+diff --git a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-303-lay-out-the-top-of-a-snapshot-by-what-each-control-does.md b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-303-lay-out-the-top-of-a-snapshot-by-what-each-control-does.md
+similarity index 95%
+rename from docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-303-lay-out-the-top-of-a-snapshot-by-what-each-control-does.md
+rename to docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-303-lay-out-the-top-of-a-snapshot-by-what-each-control-does.md
+index 480a4f2..6beeca5 100644
+--- a/docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-303-lay-out-the-top-of-a-snapshot-by-what-each-control-does.md
++++ b/docs/backlog/_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-303-lay-out-the-top-of-a-snapshot-by-what-each-control-does.md
+@@ -1,6 +1,6 @@
+ # STY-303: Lay out the top of a snapshot by what each control does
+ 
+-- **Status**: Proposed — ready
++- **Status**: Done
+ - **Type**: Feature
+ - **Area**: Features/UI
+ - **Epic**: EPC-027-editor-roadmap-editing-on-the-api

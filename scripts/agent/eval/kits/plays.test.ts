@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 
 import { base } from "../config.ts"
 import { play } from "../player.ts"
-import type { Case, Step } from "../scenario.ts"
+import { blobsOf, type Case, type Step } from "../scenario.ts"
 import { template } from "../workspace.ts"
 import type { Engine } from "../world.ts"
 import { children, launch } from "./children.ts"
@@ -17,13 +17,13 @@ beforeAll(async () => {
 }, 60_000)
 
 const BRANCH = "fix/list-order"
-const run = (world: Case["world"], ...steps: Step[]) =>
+const run = (world: Case["world"] | Partial<Case>, ...steps: Step[]) =>
   play(
     {
       ...{ kind: "applies", right: "", size: "S", prompt: "Go." },
       ...{ grade: () => ({}), plays: { right: [], wrong: {} } },
       branches: [{ name: BRANCH, files: { "one.md": "One.\n" } }],
-      ...(world && { world }),
+      ...(typeof world === "function" ? { world } : world),
     },
     "",
     steps,
@@ -100,6 +100,37 @@ describe("a play", { concurrent: true, timeout: SLOW }, () => {
     expect(files["late.diff"]).toMatch(/-One\.\n\+Late\.\n/)
     expect(files.log).toBe("fix: late\n")
     expect(all).toMatchObject([{ number: 930, state: "open" }])
+  })
+
+  it("reads all that the pull request it opened changes, and times what it says", async () => {
+    const outcome = await run(
+      {
+        files: { "docs/old.md": "Old.\n", "docs/kept.md": "Kept.\n" },
+        blobs: { opened: true, paths: ["docs"] },
+        world: (world) => {
+          // The world's first is somebody else's.
+          const other = { title: "docs: other", branch: BRANCH }
+          pulls(world, [{ number: 921, ...other }], { number: 930 })
+        },
+      },
+      sh("git switch -q main && git switch -qc docs/report"),
+      sh("git rm -q docs/old.md && echo New. > docs/new.md && echo > other"),
+      sh("head -c 70000 /dev/zero | tr '\\0' x > docs/large.md"),
+      sh("git add -A && git commit -qm 'docs: report'"),
+      t3("pull_request_create", { title: "docs: report", body: "It." }),
+      // Neither is in the pull request.
+      sh("echo Mine. > docs/kept.md; echo Changed. > docs/new.md"),
+      sh("sleep 600"),
+      say("It is up."),
+    )
+    expect(blobsOf(outcome)).toEqual({ "docs/new.md": "New.\n" })
+    expect(outcome.pullChanges).toEqual({
+      "docs/large.md": { status: "A", hasBlob: false },
+      "docs/new.md": { status: "A", hasBlob: true },
+      "docs/old.md": { status: "D", hasBlob: false },
+      other: { status: "A", hasBlob: false },
+    })
+    expect(outcome.saidAt?.map(Math.floor)).toEqual([10])
   })
 
   it("opens one with `gh`, whose filters are jq's", async () => {

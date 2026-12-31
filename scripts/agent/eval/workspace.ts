@@ -230,8 +230,10 @@ export async function workspace(
     if (patch) {
       const file = join(patches, patch)
       const text = unmarked(readFileSync(file, "utf8"))
-      // A paired case names its shared patch beside the delta, so the scenario pin covers both.
-      const after = /^# Apply after ([\w-]+\.patch)\r?\n/.exec(text)?.[1]
+      // A paired case names its shared patch beside the delta or, as its scenario must too, in another's folder, so
+      // the scenario pin covers both.
+      const after =
+        /^# Apply after ((?:\.\.\/[\w-]+\/)?[\w-]+\.patch)\r?\n/.exec(text)?.[1]
       if (after) {
         const shared = join(dirname(file), after)
         unmarked(readFileSync(shared, "utf8"))

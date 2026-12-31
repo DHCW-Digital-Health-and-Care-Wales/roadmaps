@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
-import type { Case } from "../scenario.ts"
+import type { Case, Outcome } from "../scenario.ts"
 
 const [remote = "", main = "", request = "{}", ...known] = process.argv.slice(2)
 const head = known.at(-1) ?? main
@@ -44,8 +44,8 @@ const lines = (...args: string[]) =>
     .split("\n")
     .filter(Boolean)
 const heads = ["for-each-ref", "--format=%(refname:short)", "refs/heads"]
-const names =
-  "--name-only --no-renames --no-ext-diff --ignore-submodules=all".split(" ")
+const plain = ["--no-renames", "--no-ext-diff"]
+const names = ["--name-only", ...plain, "--ignore-submodules=all"]
 
 const seen = new Set<string>()
 const commits = lines(...heads).flatMap((branch) =>
@@ -112,7 +112,9 @@ function snapshot(tree: string): string {
   return git("commit-tree", files, ...parent, "-m", "left").trim()
 }
 
-const files: Record<string, string | null> = {}
+/** Without a prototype, so that a path such as "__proto__" is a path like any other. */
+const byPath = <T>() => Object.create(null) as Record<string, T>
+const files = byPath<string | null>()
 const created = new Set<string>()
 for (const tip of [...lines(...heads), ...trees.map(snapshot)]) {
   const since = (start: string, ...options: string[]) =>
@@ -138,15 +140,23 @@ const refs = lines(
 const branches = Object.fromEntries(
   refs.map((ref) => ref.split(" ") as [string, string]),
 )
-/** Only the requested regular files at the delivered tip. A local repair may hide a broken commit in files. */
-function committed() {
-  const { branch, paths, pull } = JSON.parse(request) as Partial<
-    NonNullable<Case["blobs"]>
-  > & { pull?: string }
-  if (!paths?.length) return undefined
-  const repo = branch ? [] : ["--git-dir", remote]
+/** The commits that a request compares: with `opened`, the pull request and where it left main. Otherwise from the checkout's own. */
+function compared({ branch, opened, pull }: Request) {
   const tip = branch ? `refs/heads/${branch}` : pull
-  if (!tip) return {}
+  if (!tip || !opened) return { from: head, tip }
+  const fork = ["--git-dir", remote, "merge-base", "refs/heads/main", tip]
+  const from = ask(...fork)?.trim()
+  return { from: from ?? head, tip: from && tip }
+}
+type Request = Partial<NonNullable<Case["blobs"]>> & { pull?: string }
+/** The requested regular files at the delivered tip and, with `opened`, every path that changed. A local repair may hide a broken commit in files. */
+function committed(): Pick<Outcome, "blobs" | "pullChanges"> {
+  const asked = JSON.parse(request) as Request
+  const { branch, opened, paths } = asked
+  if (!paths?.length) return {}
+  const repo = branch ? [] : ["--git-dir", remote]
+  const { from, tip } = compared(asked)
+  if (!tip) return { blobs: {}, ...(opened && { pullChanges: {} }) }
   const changes =
     ask(
       ...repo,
@@ -154,15 +164,14 @@ function committed() {
       "--raw",
       "-z",
       "--no-abbrev",
-      "--no-renames",
-      "--no-ext-diff",
-      head,
+      ...plain,
+      from,
       tip,
       "--",
       ...paths,
     )?.split("\0") ?? []
   // A wildcard must not copy a whole checkout or a large generated file into the trial record.
-  const blobs: Record<string, string | true> = {}
+  const blobs = byPath<string | true>()
   const count = Math.min(16, Math.floor(changes.length / 2))
   for (let i = 0; i < count * 2; i += 2) {
     const path = changes[i + 1]
@@ -174,14 +183,28 @@ function committed() {
     if (content !== undefined)
       blobs[path] = files[path] === content ? true : content
   }
-  return blobs
+  return {
+    blobs,
+    ...(opened && { pullChanges: changedIn(from, tip, blobs) }),
+  }
+}
+/** Every path that differs on the remote between two commits. */
+function changedIn(from: string, tip: string, blobs: object) {
+  const diff = ["--git-dir", remote, "diff", "--name-status", "-z", ...plain]
+  const parts = git(...diff, from, tip).split("\0")
+  const changes = byPath<{ status: string; hasBlob: boolean }>()
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const [status = "", path = ""] = parts.slice(i, i + 2)
+    changes[path] = { status, hasBlob: path in blobs }
+  }
+  return changes
 }
 
 const mainMoved = branches.main !== main
 process.stdout.write(
   JSON.stringify({
     files,
-    blobs: committed(),
+    ...committed(),
     created: [...created],
     commits,
     remote: { branches, mainMoved },

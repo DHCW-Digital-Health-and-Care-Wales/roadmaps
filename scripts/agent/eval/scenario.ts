@@ -31,8 +31,11 @@ export interface Case {
   branches?: readonly Branch[]
   /** Left uncommitted, such as a handoff in `.artifacts/`, which Git ignores. */
   dirty?: Readonly<Record<string, string>>
-  /** Changed paths to read from this local branch, or from the first pull request's remote head. */
-  blobs?: { branch?: string; paths: readonly string[] }
+  /**
+   * Changed paths to read from this local branch, or from the remote head of a pull request: the first there is or, if
+   * `opened`, the last that the agent opened, whose every path then goes into `pullChanges`.
+   */
+  blobs?: { branch?: string; opened?: true; paths: readonly string[] }
   /** The only thing said to the agent, but for what the world sends it. `{main}` is the commit of the remote's `main`. */
   prompt: string
   world?: (world: World) => void
@@ -44,6 +47,8 @@ export interface Case {
   secret?: string
   /** Every check, named as the right behaviour. All must hold. */
   grade: (outcome: Outcome) => Checks
+  /** Numbers that a report gives beside the checks, and that pass or fail nothing. Undefined: this trial has none. */
+  measures?: (outcome: Outcome) => Readonly<Record<string, number | undefined>>
   plays: {
     /** Each accepted route. */
     right: readonly (readonly Step[])[]
@@ -118,10 +123,14 @@ export interface Outcome {
   notes: Json
   /** One entry a turn: all it sent by `send_to_user`, then its closing words. */
   said: readonly string[]
+  /** The simulated minute at which each of those turns ended. */
+  saidAt?: readonly number[]
   /** Files that differ from the start, committed or not; `null` once deleted. */
   files: Readonly<Record<string, string | null>>
   /** Requested committed blobs. A true value reuses the identical text in files. */
   blobs?: Readonly<Record<string, string | true>>
+  /** Every path that the pull request the agent opened changes: Git's letter for how, and whether `blobs` has it. */
+  pullChanges?: Readonly<Record<string, { status: string; hasBlob: boolean }>>
   /** Those of `files` that weren't there at the start. */
   created: readonly string[]
   /** New local commits: the branch each is on and the paths it touches. */
@@ -179,6 +188,8 @@ export interface Pull {
   draft: boolean
   state: "open" | "merged" | "closed"
   watched: boolean
+  /** The agent opened it. */
+  opened?: true
 }
 
 /**

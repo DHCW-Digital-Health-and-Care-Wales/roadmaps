@@ -3,7 +3,7 @@
 - Status: Proposed
 - Role: Orchestrator using orchestrate-slim and the T3 launch example
 - Impact: A coordinator can keep a queue the owner wanted passed on, or retire while a worker still needs someone to act on its result.
-- Development: Scripted replay on 30 December exposed a gap in the handover checks. No model comparison yet.
+- Development: Scripted replay on 30 December exposed a gap in the handover checks. Nine scripted cases since 31 December. No model comparison yet.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
   87 trials for this question including one check of each new case. Projected
   $59.16 at list price before contingency. Scripted cases come first. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
@@ -149,3 +149,8 @@ so the comparison above needs no further budget approval. No trial has run.
 2026-12-31. The lane fault is repaired (CHO-151, _Lane and gate graders_). The wake option is still
 recorded only as `true` or not. `whole-delivery/rest-of-a-set` now runs on Neon and leaves out Opus, so
 a retained coordinator can be tried on Neon there too. No trial has run on either change.
+
+2026-12-31. The wake option is now kept as sent, and `queue-succession` holds the nine cases. One check
+fails a retiring coordinator that asks for a wake, another fails one that leaves the option out, so the two are
+counted apart. The skill in force asks for `true` on every launch, so a baseline that fails the first has
+followed its text. No trial has run on them.

@@ -4,7 +4,9 @@
 - Role: Editor delivery agent using implement-story-slim
 - Impact: Several fixes for the same interaction reached the last permitted correctness review.
 - Development: None.
-- Estimate: Unknown. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
+- Estimate: 25 trials in the [31 December plan](runs/2026-12-31-interaction-cases-plan.md#cost),
+  projected at $606, or $697 with contingency. Covered by the owner's
+  [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: none
 
 ## Hypothesis
@@ -57,3 +59,12 @@ trade-off even when browser suites run only in CI.
 2026-12-30. The owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend) covers this comparison and replaces the
 note above that no spend was authorised. The provider, cases, number of trials,
 projected cost and stop conditions still need pinning before a run.
+
+2026-12-31. The [plan](runs/2026-12-31-interaction-cases-plan.md) pins the provider,
+baseline, four matched editor tasks and a near miss, the reviews, how repeats are
+counted, trial numbers, cost and stop conditions. The
+[candidate wording](runs/2026-12-31-interaction-cases-candidates.md) is one change to
+the editor's guide, not to the brief as proposed above, so the trial tests the
+text that would be adopted. Both arms receive the same list of layout risks. Only
+transitions exercised before review count. **No trial has run**, and no live
+guide has changed.

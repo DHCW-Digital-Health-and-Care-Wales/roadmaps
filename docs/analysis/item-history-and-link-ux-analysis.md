@@ -30,7 +30,7 @@ should be easy to find without crowding the title.
 | **C** One menu                | A **…** button in the corner, with both inside | The same button at the end                                                                 |
 | **D** Link by the title       | Link after the title, **History** at the foot  | Link after the title, **History** inside the opened row                                    |
 
-A, B and C are the three in `STY-316` Q1; D is new. **C reverses D1**: the link becomes a menu
+`STY-316` Q1 first offered A, B and C; the mock-ups add D. **C reverses D1**: the link becomes a menu
 choice with words, with no icon of its own on the page.
 
 These are the same in all four:
@@ -45,15 +45,17 @@ These are the same in all four:
 ## What the mock-ups showed
 
 **Room for the title is what separates them.** This is the width left for the title, and for the
-description beside it on wider screens, in an unchanged row that can be edited. D's link icon takes
+description beside it on wider screens, in an unchanged row, in English. D's link icon takes
 36 px of it: the wider figures leave that out, and on a phone it shares the title's last line.
 
-| Screen  | Today  | A      | B      | C      | D      |
-| ------- | ------ | ------ | ------ | ------ | ------ |
-| 320 px  | 154 px | 154 px | 74 px  | 114 px | 154 px |
-| 375 px  | 209 px | 209 px | 129 px | 169 px | 209 px |
-| 768 px  | 458 px | 386 px | 378 px | 418 px | 422 px |
-| 1280 px | 714 px | 586 px | 578 px | 674 px | 678 px |
+| Who and where     | Today  | A      | B      | C      | D      |
+| ----------------- | ------ | ------ | ------ | ------ | ------ |
+| Can edit, 320 px  | 154 px | 154 px | 74 px  | 114 px | 154 px |
+| Can edit, 375 px  | 209 px | 209 px | 129 px | 169 px | 209 px |
+| Can edit, 768 px  | 458 px | 386 px | 378 px | 418 px | 422 px |
+| Can edit, 1280 px | 714 px | 586 px | 578 px | 674 px | 678 px |
+| Viewer, 320 px    | 234 px | 162 px | 154 px | 194 px | 234 px |
+| Viewer, 375 px    | 289 px | 217 px | 209 px | 249 px | 289 px |
 
 - **B doesn't fit a small phone.** At 320 px, "appointments" runs under the buttons and the
   "Changed" tag breaks in two. The **Now** list is 30% taller than today. A changed card has
@@ -65,17 +67,21 @@ description beside it on wider screens, in an unchanged row that can be edited. 
   row opened even on a desktop, and isn't where saved versions have it. The link also sits inside
   the area that opens the row, so a near miss opens it.
 - **A leaves an editor's phone rows exactly as they are**, which no other does. The cost is a tap to
-  open the row first, and less of the description on a desktop than in C or D.
-  A Viewer's rows have no other buttons, so both show at every width.
-- **A needs one rule to fit a tablet.** With the word **History** showing, a moved and changed item's
-  title was cut short. So a row shows the word only where the list has room for the moved mark's
-  full label (56rem), and the icon alone below that.
+  open the row first.
+- **A costs a Viewer's phone rows some room.** With no other buttons there, both show at every width.
+  At 320 px they take 31% of the title, and the **Now** list is 36% taller than today (B 45%, C 18%,
+  D 9%). The title still has slightly more room than an editor's.
+- **A cuts a few titles short on a tablet.** Below a list width of 56rem, its rows show **History**
+  as an icon without its word, which is enough in English. In Welsh a moved and changed item shows
+  111 of its title's 195 px, where today it shows 183, C 143 and D 147. Opening the row shows it
+  whole.
 
 ## Recommendation
 
 **A, corner and row's end.** **History** stays where people already find it on a saved version,
-the two lighter buttons sit apart from those that change something, and the smallest screens lose
-nothing. If one press for the link on a phone matters more, D is the next best.
+the two lighter buttons sit apart from those that change something, and someone editing on a phone
+loses nothing. A Viewer's phone rows and Welsh tablet rows pay for that. If one press for the link
+on a phone matters more, D is the next best.
 
 ## What the system supports
 

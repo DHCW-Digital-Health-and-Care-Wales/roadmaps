@@ -114,7 +114,8 @@ roadmap's
   as icons. Two more would leave the title about half as much room.
   - (a) Both in the card's top corner, and at the row's end (recommended, and the mock-ups bear it
     out) — where saved versions have **History**, so nothing moves between the two pages.
-    On a phone's row, someone who can edit sees them once it is opened; a Viewer sees them always.
+    On a phone's row, someone who can edit sees them once it is opened; a Viewer sees them always,
+    which takes 31% of a title's room at 320 px.
   - (b) Both with **Move**, **Edit** and **Remove** — one place for every control, but the foot of
     a card holds five, and at 320 px a row's title has half its room.
   - (c) One menu on each item for both — the least crowded, but each takes one more press, and the

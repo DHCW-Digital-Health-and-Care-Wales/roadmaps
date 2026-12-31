@@ -115,11 +115,16 @@ memberships).
   400d Google-managed) and `audit-logs` (`europe-west2`) `system_event` `/Jobs.RunJob` at
   `protoPayload.response.spec.template.spec.containers[0].args[*]`; and (3) Cloud Run v2
   Execution resources (`europe-west2`, up to 1,000 retained per job across database resets)
-  at `template.containers[0].args[*]` across all four `--email`-taking commands
-  (`create-tenant`, `invite-admin`, `revoke-invitation`, `lookup-person`), and nowhere else
-  in the Execution JSON. Note also that Cloud Run v2 REST `RunJob` redacts
-  `data_access` `request.overrides` to `{}` (`STY-261` S2 probe) while still writing the
-  resolved `args` to `system_event` and the Execution resource.
+  at `template.containers[0].args[*]` (and nowhere else in the Execution JSON). **All
+  seven** platform commands accept `--email` (`STY-261` S3/S4 live-observed the four
+  commands exercised with `--email` — `create-tenant`, `invite-admin`, `revoke-invitation`
+  and `lookup-person` — and the same capture applies to `disable-person`, `enable-person`
+  and `remove-identity` whenever invoked with `--tenant-slug` + `--email` via their shared
+  `PERSON` options rather than `--person-id`). Note also that Cloud Run v2 REST `RunJob`
+  redacts `data_access` `request.overrides` to `{}` (`STY-261` S2 probe) while still
+  writing resolved `args` to `system_event` and the Execution resource, and before
+  finalising the DPIA confirm whether Cloud Run's v2 `Task` subresource
+  (`.../executions/{exec}/tasks/{task}`) also exposes resolved override `args`.
 
 ## Out of scope
 

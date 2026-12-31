@@ -38,11 +38,12 @@ Promotes to `Needs grilling` once `STY-312`, `STY-266`, `STY-265`, `STY-267`, `S
 3. **Who the first and backup Admins are**, recorded privately, never here.
 4. **Whether to prove `disable-person` and `enable-person` on a tester**, so that its first
    live use is not in an incident.
-5. **Cloud Run Execution cleanup (`run.executions.delete`) if `STY-261` confirms `--email`
-   appears on Execution resources** (`STY-261` D8): Cloud Run keeps the latest 1,000
-   executions per job indefinitely and a Cloud SQL reset does not remove them, so settle
-   whether a separate post-audit-join execution-deletion step is needed before real tester
-   emails enter `pre-prod` (never granted to routine operators).
+5. **Cloud Run Execution cleanup (`run.executions.delete`) — now required (`STY-261` S4
+   confirmed `--email` appears on Execution resources at `template.containers[0].args[*]`,
+   `D8`)**: Cloud Run keeps the latest 1,000 executions per job indefinitely and a Cloud
+   SQL reset does not remove them, so settle whether a separate post-audit-join
+   execution-deletion step is needed before real tester emails enter `pre-prod` (never
+   granted to routine operators).
 
 ## Rough shape of the work
 
@@ -129,6 +130,12 @@ agent session can reach (`STY-121` D2).
   re-apply `infra/envs/pre-prod/` `backup_configuration` (`STY-266` D5, since Cloud SQL
   in-place restore resets backup settings to defaults), verify `location = europe-west2`,
   run the currently promoted `api-migrate` image and take a fresh backup.
+
+- **D8** (agent, 2026-12-31, from `STY-261` S4 live finding): `STY-261` S4 confirmed
+  `--email` is stored on Cloud Run v2 Execution resources (`template.containers[0].args[*]`),
+  so grilling item 5 (settling post-audit-join execution cleanup via `run.executions.delete`,
+  never granted to routine operators) is now required before real tester emails enter
+  `pre-prod`.
 
 ## Out of scope
 

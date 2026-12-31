@@ -1,8 +1,7 @@
 # STY-267: `pre-prod` retention purges and locked audit export
 
-- **Status**: In progress — S1–S4 code, Terraform, tests and runbook delivered on
-  `feat/pre-prod-retention-purges-audit-export`; S5 live proof awaits `STY-261` and an
-  isolated operator session
+- **Status**: In progress — S1–S4 code, Terraform, tests and runbook delivered on `main`;
+  S5 live synthetic proof and 730-day lock await an isolated operator session
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -324,4 +323,4 @@ Audited at `c57c05868`:
 | S2 ✅ | `apps/api/tests/test_operator_outputs.py`, `scripts/container/verify-image.sh`, `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (`roadmapsPlatformOutputCleaner`), `infra/envs/pre-prod/tests/pre_prod.tftest.hcl`, `docs/operations/google-cloud-hosting.md` (unrevoked-invitation warning) |
 | S3 ✅ | `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (`audit_and_request_logs_filters_and_stage_one_defaults`, `stage_two_locks_audit_logs_at_730_days_with_project_lien`, `broad_log_readers_are_refused`), `terraform graph` on backend-free copies, `docs/operations/google-cloud-hosting.md` (state moves and removal of `roles/logging.admin` from `envs/pre-prod`) |
 | S4 ✅ | `pnpm api:test`, `pnpm infra:verify`, `pnpm repo:test`, `pnpm test:docs` |
-| S5 ⏳ | Runbook procedure documented in `docs/operations/google-cloud-hosting.md`; live synthetic proof and irreversible 730-day lock wait for `STY-261` and an isolated operator session |
+| S5 ⏳ | Runbook procedure documented in `docs/operations/google-cloud-hosting.md`; `STY-261` completed the bootstrap logging moves and post-`DEF-092` `platform_image` promotion (D13); live synthetic purge proof and irreversible 730-day lock await an isolated operator session |

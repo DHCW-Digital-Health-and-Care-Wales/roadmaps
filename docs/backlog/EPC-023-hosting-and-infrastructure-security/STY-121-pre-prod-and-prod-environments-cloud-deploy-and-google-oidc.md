@@ -200,31 +200,35 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   initial `infra/bootstrap-env/` (importing `STY-240`'s state bucket, with minimal IAM/DNS
   alerts); `STY-268` adds the shared alert module and `projectIamAdmin`/`bootstrap-apply`
   PAM entitlements so `prod` holds zero standing `projectIamAdmin` from day 1 of `STY-121`.
-- **D17** (owner, 2026-12-25; amended 2026-12-29 & 2026-12-30, `STY-258` D11, D14, D15 &
-  `STY-261` D5): amends D8 and D15 for `STY-258` and `STY-261` alone. Extends D15's
-  empty-project host-isolation exception through `STY-258` (zero tenants, zero users, zero
-  invitations; OAuth client secret created and uploaded directly by the owner out of band)
-  and one final time through `STY-261`'s `infra/bootstrap-env/` and `infra/envs/pre-prod/`
-  applies and live proof (_"one synthetic tenant, synthetic invitations never accepted,
-  zero people, zero real data"_, ending on `STY-261` close with temporary IAM removed and
-  credentials revoked on pause or close, temp dirs/plans deleted on close, zero browser
-  session on the agent host, and synthetic links revoked and wiped). Because Stage 4 and
-  Stage 5 temporarily hold `roles/secretmanager.admin`, `google-client-secret` v1 is
-  treated as exposed. Before any real data enters `pre-prod`, verify host re-qualification
-  under D2 (confirmed credential revocation, host browser sign-out, private temporary
-  directories and saved plans deleted, and staged evidence moved off the host and
-  deleted), run a fresh post-revocation `pre-prod` inventory diff, rotate
-  `google-client-secret` once from an isolated host after `STY-261`'s revocation, and
-  complete rolling non-overlapping `CHO-147` cross-scope audit-log captures (`STY-264` by
-  `2027-01-22`; `STY-258` initial capture from `2026-12-25` by `2027-01-23`; each next
-  capture starting where the last ended no later than 29 days after the oldest uncaptured
-  entry through verified post-`STY-261` revocation; hard stop returning to the owner if
-  any retention gap opens), **plus** an explicit all-principal `audit-logs` query
-  (alongside `review_operator_audit_logs.py`, which filters out unrelated principals'
-  successful Data Access calls) reconciling every `AccessSecretVersion` on
-  `google-client-secret` and `platform-operator-output` by any principal, every Cloud Run
-  job execution's service account and command, and `STY-261`'s `bootstrap-env`
-  custom-role/log-view/state-bucket entries.
+- **D17** (owner, 2026-12-25; amended 2026-12-29, 2026-12-30 & 2026-12-31, `STY-258` D11,
+  D14, D15 & `STY-261` D5, D15): amends D8 and D15 for `STY-258` and `STY-261` alone.
+  Extends D15's empty-project host-isolation exception through `STY-258` (zero tenants,
+  zero users, zero invitations; OAuth client secret created and uploaded directly by the
+  owner out of band) and one final time through `STY-261`'s `infra/bootstrap-env/` and
+  `infra/envs/pre-prod/` applies and live proof (_"one synthetic tenant, synthetic
+  invitations never accepted, zero people, zero real data"_, with temporary IAM removed on
+  pause and close, temp dirs/plans deleted on close, zero browser session on the agent
+  host, and synthetic links revoked and wiped; per `STY-261` D15, the owner narrowly
+  deferred final `gcloud`/ADC revocation on the host at close while completing immediate
+  follow-on tasks, revoking both directly afterwards — removing temporary IAM alone does
+  not requalify an authenticated account, so revocation must complete with private
+  evidence before `STY-312`'s D2 live entry gate or any subsequent live session). Because
+  Stage 4 and Stage 5 temporarily hold `roles/secretmanager.admin`, `google-client-secret`
+  v1 is treated as exposed. Before any real data enters `pre-prod`, verify host
+  re-qualification under D2 (private evidence of both `gcloud` and ADC revocation, host
+  browser sign-out, private temporary directories and saved plans deleted, and staged
+  evidence moved off the host and deleted), run a fresh post-revocation `pre-prod`
+  inventory diff, rotate `google-client-secret` once from an isolated host after
+  `STY-261`'s revocation, and complete rolling non-overlapping `CHO-147` cross-scope
+  audit-log captures (`STY-264` by `2027-01-22`; `STY-258` initial capture from
+  `2026-12-25` by `2027-01-23`; each next capture starting where the last ended no later
+  than 29 days after the oldest uncaptured entry through verified post-`STY-261`
+  revocation; hard stop returning to the owner if any retention gap opens), **plus** an
+  explicit all-principal `audit-logs` query (alongside `review_operator_audit_logs.py`,
+  which filters out unrelated principals' successful Data Access calls) reconciling every
+  `AccessSecretVersion` on `google-client-secret` and `platform-operator-output` by any
+  principal, every Cloud Run job execution's service account and command, and `STY-261`'s
+  `bootstrap-env` custom-role/log-view/state-bucket entries.
 - **D18** (owner, 2026-12-29; clarified 2026-12-30, `STY-291` D1 & `STY-310` D1): `prod`
   never uses the temporary IAP inputs unless `STY-310` explicitly amends this decision
   before `prod`'s application stack starts. Check the production stack keeps anonymous

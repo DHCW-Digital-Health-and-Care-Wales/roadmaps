@@ -860,9 +860,10 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
      import_if_missing google_project_iam_audit_config.job_starts "$PROJECT_ID run.googleapis.com"
      # Do not import google_logging_project_bucket_config.{audit,requests}: hashicorp/google
      # 8.12.0's importer stores `project = "projects/<PROJECT_ID>"`, which forces replacement
-     # against `project = var.project_id` (caught by `prevent_destroy`). Leaving them out of
-     # state lets the provider's AcquireOrCreate Create path adopt both existing buckets in
-     # place on apply with zero destroys (STY-261).
+     # against `project = var.project_id` (`audit` has `prevent_destroy = true`, while
+     # `requests` does not and would plan a destructive replace). Leaving them out of state
+     # lets the provider's AcquireOrCreate Create path adopt both existing buckets in place
+     # on apply with zero destroys (STY-261).
      import_if_missing google_logging_project_sink.audit "projects/$PROJECT_ID/sinks/audit-logs"
      import_if_missing google_logging_project_exclusion.audit \
        "projects/$PROJECT_ID/exclusions/audit-logs"
@@ -900,9 +901,10 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
    - creation of the `platform-job-stdout` custom log view on `_Default`
      (`location = "global"`) and its empty authoritative `roles/logging.viewAccessor`
      binding (`members = []`, admitted in plan review);
-   - adoption in place of `google_logging_project_bucket_config.{audit,requests}` via the
-     provider's AcquireOrCreate path (updating `audit-logs`'s `description` only, remaining
-     unlocked at 30 days, with zero destroys);
+   - adoption in place of `google_logging_project_bucket_config.{audit,requests}` (the
+     saved plan displays `+ create`, which the provider's AcquireOrCreate path adopts in
+     place at apply time, updating `audit-logs`'s `description` only, remaining unlocked
+     at 30 days, with zero destroys);
    - an in-place widened filter on `google_logging_project_sink.audit`;
    - creation of any `google_logging_log_view_iam_binding` (`audit_readers` /
      `request_readers`) whose bucket view had no existing standing binding.
@@ -2274,7 +2276,7 @@ gcloud logging read --project="$PROJECT_ID" --freshness=30d \
 
 [`infra/modules/platform-operator/`](../../infra/modules/platform-operator/) makes the seven
 jobs that create a tenant, invite its first Admin and act on a person (ADR-019), each running
-one command. `STY-261` runs them live for the first time, and
+one command. `STY-261` proved them live on `pre-prod`, and
 [_Run a platform operator job_](#run-a-platform-operator-job) says how to start one.
 
 1. **Before the apply**, check that `api-migrate` has succeeded from a `migration_image` that
@@ -2386,11 +2388,13 @@ one command. `STY-261` runs them live for the first time, and
    )
    ```
 
-   If Google refuses conditional bindings on Cloud Run Job IAM policies (`STY-261` D9),
-   rerun the same block with `mode=unconditional` and `allow_unconditional=yes` set inside
-   the subshell for a session-scoped per-job grant, revoke it immediately at clean-up with
-   `action=remove`, `mode=unconditional` and `allow_unconditional=yes` inside the subshell
-   (which fails non-zero if not found), and verify zero bindings remain via
+   Conditional bindings on Cloud Run Job IAM policies at policy version 3 were proven
+   accepted and enforced (`403` after expiry) live on `pre-prod` (`STY-261` D9). If Google
+   ever refuses conditional bindings on a job policy, rerun the same block with
+   `mode=unconditional` and `allow_unconditional=yes` set inside the subshell for a
+   session-scoped per-job grant, revoke it immediately at clean-up with `action=remove`,
+   `mode=unconditional` and `allow_unconditional=yes` inside the subshell (which fails
+   non-zero if not found), and verify zero bindings remain via
    `getIamPolicy?options.requestedPolicyVersion=3` (never fall back to project-level
    `run.jobs.run`).
 
@@ -2535,18 +2539,19 @@ resets). Admin Activity audit logs also stay in Google's own `_Required` bucket.
 is empty by default. Grant or revoke time-limited access as for
 [the request logs](#read-the-request-logs), editing `bucket=audit-logs` inside the subshell
 (explicit `--bucket=… --view=_AllLogs` queries require `roles/logging.viewAccessor` on the
-view or `roles/logging.privateLogViewer`, not `roles/logging.viewer` alone). Neither Cloud
-Run v1 nor v2 `RunJob` `data_access` carries `execution_id` or `operation.id` (`STY-261`
-D14): join a platform job's `execution_id` via `audit-logs`'s `system_event` `/Jobs.RunJob`
+view or `roles/logging.privateLogViewer`, not `roles/logging.viewer` alone). Neither Cloud Run v1 nor v2 `RunJob` `data_access` carries `execution_id` or `operation.id`
+(`STY-261` D14). Exact `execution_id` → principal attribution comes from `audit-logs`'s
+`cloudaudit.googleapis.com/system_event` `/Jobs.RunJob` entry
 (`labels."run.googleapis.com/execution_name"`, `protoPayload.response.metadata.name`, and
 `protoPayload.response.metadata.annotations."run.googleapis.com/creator"`), paired with
-`data_access` for `principalEmail`, `authorizationInfo`, caller IP, user agent and refused
-`403`s:
+corroborating `cloudaudit.googleapis.com/data_access` entries (`principalEmail`,
+`authorizationInfo`, `status`, caller IP, user agent and refused `403`s). Never rely on
+timestamp-only pairing between `data_access` and `platform_audit_log` as attribution proof:
 
 ```sh
 gcloud logging read --project="$PROJECT_ID" --freshness=1d \
   --bucket=audit-logs --location="$REGION" --view=_AllLogs \
-  --format='table(timestamp, logName, protoPayload.authenticationInfo.principalEmail, labels."run.googleapis.com/execution_name", protoPayload.response.metadata.annotations."run.googleapis.com/creator", protoPayload.resourceName)' \
+  --format='table(timestamp, logName, protoPayload.status.code, protoPayload.authorizationInfo[0].granted, protoPayload.authenticationInfo.principalEmail, labels."run.googleapis.com/execution_name", protoPayload.response.metadata.annotations."run.googleapis.com/creator", protoPayload.resourceName)' \
   'protoPayload.methodName:"Jobs.RunJob"'
 ```
 
@@ -3024,7 +3029,7 @@ its evidence.
 Seven Cloud Run Jobs act across tenants, for what no screen offers (ADR-019 _Platform
 operators_). Each does one thing, records it in the platform audit log and cannot be given
 another command. They exist in `pre-prod` once an operator
-[applies them](#apply-the-platform-operator-jobs), and `STY-261` proves them there. Run one through
+[applies them](#apply-the-platform-operator-jobs), and `STY-261` proved them live there. Run one through
 [`infra/scripts/run_platform_job.py`](../../infra/scripts/run_platform_job.py), which needs
 Python 3.11 or later and a signed-in `gcloud`:
 
@@ -3768,9 +3773,10 @@ saying that one was made, if any, waits until it has been removed.
     provenance verification and immutable digest copy of the `DEF-092` image), removing
     every temporary binding at the end of each window.
   - During `infra/bootstrap-env/` import, left `google_logging_project_bucket_config.{audit,requests}`
-    unimported after `hashicorp/google` 8.12.0's importer triggered a ForceNew diff caught by
-    `prevent_destroy`, allowing Terraform's AcquireOrCreate path to adopt both existing
-    buckets in place with zero destroys.
+    unimported after `hashicorp/google` 8.12.0's importer triggered a ForceNew diff
+    (blocked by `prevent_destroy` on `audit`; `requests` carries no `prevent_destroy`),
+    allowing Terraform's AcquireOrCreate path to adopt both existing buckets in place with
+    zero destroys.
   - Ran one narrow-window diagnostic Cloud Run job (`sty261-diag-sm-read`) pinned to the
     verified image digest as the `platform` service account with zero mounted volumes to
     prove `403 PERMISSION_DENIED` on `platform-operator-output` reads; recorded its

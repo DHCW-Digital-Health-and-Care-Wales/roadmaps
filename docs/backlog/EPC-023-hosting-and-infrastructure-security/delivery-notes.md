@@ -47,6 +47,7 @@ need beyond it.
   `403`s); alerts on `data_access` cannot group by `execution_id`.
 - **Do not `terraform import` `google_logging_project_bucket_config` on `hashicorp/google`
   8.12.0**: its importer writes `project = "projects/<PROJECT_ID>"`, forcing replacement
-  against `project = var.project_id` (`prevent_destroy` blocks it). Leaving existing buckets
-  unimported lets the provider's AcquireOrCreate `Create` path adopt them in place with zero
-  destroys (`STY-261`).
+  against `project = var.project_id` (`audit` has `prevent_destroy = true`, while `requests`
+  does not and would plan a destructive replace). Leaving existing buckets unimported shows
+  `+ create` in `terraform plan`, and the provider's AcquireOrCreate `Create` path adopts
+  them in place at apply time with zero destroys (`STY-261`).

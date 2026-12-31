@@ -271,10 +271,11 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
 
 **Antigravity** (`@neon`) has its own needs:
 
-- Sign it in with an account that has no role in any cloud project. A box can use that sign-in at Google's address for
-  the model, which may serve its other products too.
-- Its hosts show whose account it is, so they go in `~/.local/state/roadmaps/agents/local.json`, as
-  `{ "agyHosts": ["..."] }`.
+- Sign it in with an account that has no role in any cloud project. A box can use that sign-in at Google's addresses
+  for the model, which may serve its other products too. Any other account needs the owner's acceptance of that risk,
+  which they gave on 31 December 2026 for the Neon runs on their own host.
+- Some accounts, such as one under a Gemini Enterprise licence, reach the model at another host. Such hosts show
+  whose account it is, so they go in `~/.local/state/roadmaps/agents/local.json`, as `{ "agyHosts": ["..."] }`.
 - `~/.local/state/roadmaps/agents/t3/<full T3 commit>/agy.md` holds the Antigravity prompt,
   with `{prompt}` where the first message goes. Check it against the corresponding version separately.
   For nightly 6872 the confidence run used the reviewed source's
@@ -284,6 +285,9 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   and `buildRuntimeInstructions` for Antigravity, the pinned model and effort,
   on-request feedback and PR linking. Keep the request-first wrapper and its generated
   digest. Check these options against the ACP adapter again when changing versions.
+- 1.6.7 keeps its sign-in in `antigravity-oauth-token-unified` on a host with a D-Bus session, and in
+  `antigravity-oauth-token` without one. The driver expects the first on the host, which so needs its bus at
+  `/run/user/<uid>/bus`, the usual place. It mounts the file as the second.
 - Its sign-in lasts an hour. When a trial would run too close to expiry the host calls the
   pinned `agy models`. If the CLI leaves the expiry unchanged, the runner tries again in
   the last four minutes when a worker is available. The CLI decides when to refresh.

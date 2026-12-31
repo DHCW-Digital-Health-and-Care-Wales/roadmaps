@@ -241,7 +241,9 @@ export const agy: Driver = {
   program: PROGRAM,
   // A copy made while it was still this version: it updates itself.
   installed: () => join(homedir(), ".local/bin/agy"),
-  signIn: ".gemini/antigravity-cli/antigravity-oauth-token",
+  signIn: ".gemini/antigravity-cli/antigravity-oauth-token-unified",
+  // With no D-Bus session, as in a box, it reads the same content under this name alone.
+  boxSignIn: ".gemini/antigravity-cli/antigravity-oauth-token",
   ends: ({ token }: { token: { expiry: string } }) => Date.parse(token.expiry),
   // It has to sign in to list its models, and asks none of them.
   renewal: { env: ENV, args: ["models"], earlyMinutes: 4 },

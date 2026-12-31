@@ -31,8 +31,10 @@ export interface Driver {
   program: string
   /** Where this machine keeps a version of it. */
   installed: (version: string) => string
-  /** Its sign-in, below the home folder of this machine as of its box. */
+  /** Its sign-in, below the home folder of this machine. */
   signIn: string
+  /** Where it looks for that sign-in below the home folder of its box, if elsewhere. */
+  boxSignIn?: string
   /** When that sign-in, as parsed, runs out. */
   ends: (signIn: never) => number
   /** The least call that makes it renew its sign-in, and never itself. */

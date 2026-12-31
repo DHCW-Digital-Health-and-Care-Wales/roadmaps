@@ -45,13 +45,14 @@ PINNED: Final = {
     # More tasks would each run the command (D16).
     _TASK_COUNT: "1",
 }
-# Read by nothing here, or checked or replaced below: the base image's, and the rest of
-# what Cloud Run documents that it sets in a job.
+# Read by nothing here, or checked, replaced or removed below: the base image's, what Cloud
+# Run documents that it sets in a job, and the PWD its Gen 2 runtime also sets (DEF-092).
 _ALLOWED: Final = frozenset(
     {
         "PYTHON_VERSION",
         "PYTHON_SHA256",
         "HOME",
+        "PWD",
         CLOUD_RUN_JOB,
         CLOUD_RUN_EXECUTION,
         "CLOUD_RUN_TASK_INDEX",
@@ -128,6 +129,7 @@ def launch(
         if invalid:
             _refuse("settings.invalid", invalid, EXIT_REFUSED)
         environ["HOME"] = _NO_HOME
+        environ.pop("PWD", None)
     if invalid_arguments:
         _refuse("platform.invalid_arguments", invalid_arguments, EXIT_USAGE)
     try:

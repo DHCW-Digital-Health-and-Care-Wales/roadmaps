@@ -36,7 +36,7 @@ choice with words, with no icon of its own on the page.
 These are the same in all four:
 
 - The product details' **History** is at the foot of the opened details, beside **Edit**, as on a
-  saved version. A Viewer sees it alone.
+  saved version (bordered, in B). A Viewer sees it alone.
 - A copied link shows a tick for four seconds and "Link copied", which a screen reader hears too.
 - Where the browser refuses to copy, a dialog shows the address, selected, to copy by hand.
 - **History** opens the panel saved versions already use.
@@ -45,24 +45,27 @@ These are the same in all four:
 ## What the mock-ups showed
 
 **Room for the title is what separates them.** This is the width left for the title, and for the
-description beside it on wider screens, in an unchanged row that can be edited:
+description beside it on wider screens, in an unchanged row that can be edited. D's link icon takes
+36 px of it: the wider figures leave that out, and on a phone it shares the title's last line.
 
 | Screen  | Today  | A      | B      | C      | D      |
 | ------- | ------ | ------ | ------ | ------ | ------ |
 | 320 px  | 154 px | 154 px | 74 px  | 114 px | 154 px |
 | 375 px  | 209 px | 209 px | 129 px | 169 px | 209 px |
-| 768 px  | 458 px | 386 px | 378 px | 418 px | 458 px |
-| 1280 px | 714 px | 586 px | 578 px | 674 px | 714 px |
+| 768 px  | 458 px | 386 px | 378 px | 418 px | 422 px |
+| 1280 px | 714 px | 586 px | 578 px | 674 px | 678 px |
 
 - **B doesn't fit a small phone.** At 320 px, "appointments" runs under the buttons and the
   "Changed" tag breaks in two. The **Now** list is 30% taller than today. A changed card has
   six controls, on two or three lines.
 - **C is tidy, but hides both.** Each takes one more press every time, and nothing on the page
   says an item has a link or a history. It still takes a quarter of a small phone's title.
-- **D keeps the most room, but splits the pair.** The link is one press everywhere. **History**
-  needs the row opened even on a desktop, and isn't where saved versions have it. The link also
-  sits inside the area that opens the row, so a near miss opens it.
-- **A leaves an editor's phone rows exactly as they are.** The cost is a tap to open the row first.
+- **D has room, but splits the pair.** Wider rows keep about as much as in C, though on a phone the
+  icon can push a title onto another line. The link is one press everywhere. **History** needs the
+  row opened even on a desktop, and isn't where saved versions have it. The link also sits inside
+  the area that opens the row, so a near miss opens it.
+- **A leaves an editor's phone rows exactly as they are**, which no other does. The cost is a tap to
+  open the row first, and less of the description on a desktop than in C or D.
   A Viewer's rows have no other buttons, so both show at every width.
 - **A needs one rule to fit a tablet.** With the word **History** showing, a moved and changed item's
   title was cut short. So a row shows the word only where the list has room for the moved mark's
@@ -76,14 +79,14 @@ nothing. If one press for the link on a phone matters more, D is the next best.
 
 ## What the system supports
 
-| Need                                   | Today                                                                                                                                                             |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **History**, items and product details | Supported: both reads are open to every member, and the panel exists. No new read.                                                                                |
-| An item's address                      | `STY-315`, which comes first.                                                                                                                                     |
-| Saying the link is copied              | Supported: the announcement and its Welsh exist.                                                                                                                  |
-| A copy that failed                     | **New copy needed.** One existing message points to the address bar, which would be the wrong address here.                                                       |
-| An unplaced item                       | **Can't happen in API mode**: the editor accepts only the six placements the API has. The mock-up shows one because the story asked; the build needn't handle it. |
-| Private edits in the panel             | **Gap.** The panel lists saves only. Someone looking at an item marked "Changed" won't find that change there, and nothing says why.                              |
+| Need                                   | Today                                                                                                                                                                                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **History**, items and product details | Supported: both reads are open to every member, and the panel exists. No new read.                                                                                                                               |
+| An item's address                      | `STY-315`, which comes first.                                                                                                                                                                                    |
+| Saying the link is copied              | Supported: the announcement and its Welsh exist.                                                                                                                                                                 |
+| A copy that failed                     | Supported: "Couldn't copy the link. Copy this address instead:" exists in both languages. **The dialog is new**: today those words sit at the top of the page, and a card or row has no room for a long address. |
+| An unplaced item                       | **Can't happen in API mode**: the editor accepts only the six placements the API has. The mock-up shows one because the story asked; the build needn't handle it.                                                |
+| Private edits in the panel             | **Gap.** The panel lists saves only. Someone looking at an item marked "Changed" won't find that change there, and nothing says why.                                                                             |
 
 ## Not tested
 

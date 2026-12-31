@@ -31,7 +31,11 @@ as removed.
 Verified by reading: `_apply_item_edit` in `apps/api/tools/seed/roadmap_seeding.py` deletes all of an
 item's tag and organisation links, then links the new set, so each link that stays is recorded as
 removed and added. A real save (`apps/api/src/roadmaps_api/services/roadmap_save.py`) unlinks only
-what was removed. Among NHS Wales App's items, only this one shows it.
+what was removed.
+
+Only this item shows it, wherever its history opens: on a saved version, in Cards or Compact, and in
+a comparison. Of the sample edits that `rg -n -A25 'RoadmapItemEdit\(' apps/api/tools/seed/tenants`
+lists, one gives `tags` or `organisations`: `book-gp-appointments` in `dhcw.py`.
 
 ## Acceptance criteria
 

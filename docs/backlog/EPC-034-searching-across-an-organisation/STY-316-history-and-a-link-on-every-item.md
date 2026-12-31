@@ -120,9 +120,9 @@ roadmap's
   - (c) One menu on each item for both — the least crowded, but each takes one more press, and the
     link would have words again (reverses D1).
   - (d) The link straight after the title, and **History** at a card's foot or in the opened row —
-    titles keep the most room, but the two are apart and **History** isn't where saved versions
-    have it.
-- **Q2**: Should the history panel say that private edits aren't listed in it? Someone who opens
+    the link is always one press, but the two are apart and **History** isn't where saved
+    versions have it.
+- **Q4**: Should the history panel say that private edits aren't listed in it? Someone who opens
   **History** on an item marked "Changed" won't find that change there, since it lists saves (S2).
   - (a) Yes (recommended) — one line at the top of the panel, only where the reader has private edits
     to that item or to the product details. It adds a scenario and one string.

@@ -10,6 +10,7 @@
 #                      verify-gate.sh has no such stage.
 #   image-deps         the images' Trivy scan
 #   infra              the Infrastructure job
+#   plays              the scripted plays
 #
 # With --all every job runs (a push to main, a manual run). Otherwise it reads the changed
 # paths on stdin, one a line, and CHANGES_BASE names the commit they changed since, whose
@@ -32,6 +33,7 @@ full_stack=false
 site_api=false
 image_deps=false
 infra=false
+plays=false
 
 run_everything() {
   editor=true
@@ -39,6 +41,7 @@ run_everything() {
   api=true
   image_deps=true
   infra=true
+  plays=true
 }
 
 # The names of the root package.json's scripts that differ from CHANGES_BASE's, one a line.
@@ -76,6 +79,18 @@ classify_root_manifest() {
 }
 
 classify() {
+  # The plays use a pinned checkout but current scripts, graders and tools.
+  # ci-workflow.test.ts follows grader imports. A grader that reads another
+  # file by path needs that input covered here too.
+  # The top-level agent commands and their lib are only local tools.
+  # Check these before the general Markdown and app rules. A manifest can
+  # change the install even when its own app is the only one being tested.
+  case "$1" in
+    scripts/agent/lib/*) ;;
+    scripts/agent/*/* | build/markdown-helpers.ts | vitest.config.ts | tsconfig.json | \
+      apps/*/package.json | packages/*/package.json) plays=true ;;
+  esac
+
   case "$1" in
     # `dev`'s containers: `api` reaches `full-stack`, whose job runs them (DEF-048).
     infra/envs/dev/containers/*)
@@ -85,8 +100,7 @@ classify() {
     # The infrastructure and its runbook, which the identifier check also reads.
     infra/* | docs/operations/google-cloud-hosting.md) infra=true ;;
     "" | docs/* | *.md) ;;
-    # The skills, the Claude configuration, the agent scripts, and the tests and tools of
-    # the root package. Of the tests, `pnpm repo:test` runs those of every script.
+    # The root package checks these. Any plays they need were marked above.
     .agents/* | .claude/* | build/* | scripts/agent/* | scripts/*.test.ts) ;;
     scripts/ci/actionlint.sh | scripts/ci/shellcheck.sh) ;;
     .jscpd.json | .jscpd-baseline.json | .prettierignore | .prettierrc.json | \
@@ -219,3 +233,4 @@ echo "full-stack=$full_stack"
 echo "site-api=$site_api"
 echo "image-deps=$image_deps"
 echo "infra=$infra"
+echo "plays=$plays"

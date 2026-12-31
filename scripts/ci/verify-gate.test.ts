@@ -323,6 +323,31 @@ describe("verify-gate.sh", () => {
     write("package.json", JSON.stringify({ name: "t", scripts }))
   }
 
+  it("selects the full root suite for changed inputs, including a delta that reverts one", () => {
+    manifest({ "repo:test:core": "vitest run" })
+    commit("vitest.config.ts")
+    git("branch", "-f", "main")
+    commit("docs/a.md")
+    expect(gate(["--dry-run"]).stdout).toContain("  pnpm repo:test:core\n")
+    write("build/markdown-helpers.ts", "new grader input")
+    expect(gate(["--dry-run"]).stdout).toContain("  pnpm repo:test\n")
+    commit("build/markdown-helpers.ts")
+    const passed = git("rev-parse", "HEAD")
+    commit("docs/b.md")
+    const delta = () => gate(["--dry-run", "--since", passed]).stdout
+    expect(delta()).toContain("  pnpm repo:test:core\n")
+    git("rm", "build/markdown-helpers.ts")
+    expect(delta()).toContain("  pnpm repo:test\n")
+  })
+
+  it("keeps the full suite on an older manifest without the split", () => {
+    manifest({ "repo:test": "vitest run" })
+    commit("docs/a.md")
+    git("branch", "-f", "main")
+    commit("docs/b.md")
+    expect(gate(["--dry-run"]).stdout).toContain("  pnpm repo:test\n")
+  })
+
   it("runs only an app's gates for its scripts in the root package.json", () => {
     manifest({ "site:test": "a" })
     git("add", "-A")

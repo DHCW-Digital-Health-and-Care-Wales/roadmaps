@@ -31,6 +31,7 @@ const NAMES = [
   "site-api",
   "image-deps",
   "infra",
+  "plays",
 ] as const
 type Name = (typeof NAMES)[number]
 
@@ -89,11 +90,11 @@ describe("classify-changes.sh", () => {
       [".claude/settings.json", ".claude/hooks/session-start.sh"],
     ],
     [
-      "the agent scripts, their library and tests included",
+      "local agent commands, their library and tests",
       [
         "scripts/agent/preflight.sh",
         "scripts/agent/lib/scratch.sh",
-        "scripts/agent/preflight.test.ts",
+        "scripts/agent/screenshot-capture.test.ts",
       ],
     ],
     [
@@ -128,7 +129,6 @@ describe("classify-changes.sh", () => {
         "knip.jsonc",
         "lefthook.yml",
         "ruff.toml",
-        "vitest.config.ts",
       ],
     ],
     [
@@ -153,6 +153,7 @@ describe("classify-changes.sh", () => {
   it.each(
     (
       [
+        [["plays"], ["build/markdown-helpers.ts", "vitest.config.ts"]],
         [
           EDITOR,
           [
@@ -177,11 +178,7 @@ describe("classify-changes.sh", () => {
         ],
         [
           [...EDITOR, ...SITE],
-          [
-            "scripts/worktree/dev-ports.ts",
-            "tsconfig.json",
-            "scripts/lint/cached.sh",
-          ],
+          ["scripts/worktree/dev-ports.ts", "scripts/lint/cached.sh"],
         ],
         [
           [...EDITOR, ...API],
@@ -191,6 +188,7 @@ describe("classify-changes.sh", () => {
             "fixtures/short-names/vectors.json",
           ],
         ],
+        [[...EDITOR, ...SITE, "plays"], ["tsconfig.json"]],
         [[...SITE, ...API], ["apps/public-site/src/lib/types.ts"]],
         [
           APPS,
@@ -235,7 +233,7 @@ describe("classify-changes.sh", () => {
         ],
         [["full-stack", "image-deps", "infra"], ["scripts/ci/pinned-tools.sh"]],
         [["site-api"], ["scripts/ci/deploy-install-check.sh"]],
-        [[...EDITOR, "image-deps"], ["apps/editor/package.json"]],
+        [[...EDITOR, "image-deps", "plays"], ["apps/editor/package.json"]],
         [
           [...API, "image-deps"],
           [
@@ -246,7 +244,7 @@ describe("classify-changes.sh", () => {
           ],
         ],
         [[...API, "image-deps", "infra"], ["apps/api/pyproject.toml"]],
-        [[...APPS, "image-deps"], ["packages/api-types/package.json"]],
+        [[...APPS, "image-deps", "plays"], ["packages/api-types/package.json"]],
       ] satisfies [Name[], string[]][]
     ).flatMap(([marked, paths]) => paths.map((path) => ({ path, marked }))),
   )("runs only the jobs that read $path", ({ path, marked }) => {

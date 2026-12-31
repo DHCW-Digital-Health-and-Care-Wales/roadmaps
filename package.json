@@ -74,6 +74,7 @@
     "repo:typecheck": "tsc -p tsconfig.json",
     "repo:lint": "scripts/lint/cached.sh eslint --max-warnings=0 .",
     "repo:test": "vitest run",
+    "repo:test:core": "vitest run --exclude scripts/agent/eval/scenarios.test.ts",
     "repo:shellcheck": "scripts/ci/shellcheck.sh",
     "repo:python:lint": "uv run --locked --project apps/api ruff format --check scripts/container infra && uv run --locked --project apps/api ruff check scripts/container infra",
     "repo:sync-pins": "node scripts/deps/sync-pins.ts && pnpm design-tokens:generate && pnpm api-types:generate",

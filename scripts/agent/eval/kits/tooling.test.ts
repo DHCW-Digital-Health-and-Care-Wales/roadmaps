@@ -172,6 +172,7 @@ it("leaves to the box's own tools all that they can do in a moment", () => {
   for (const line of own) expect(ask(line), line).toEqual({ own: true })
   const scripted = {
     "pnpm editor:test": "$ vitest run\n",
+    "pnpm repo:test:core": "800 passed",
     "pnpm repo:test --maxWorkers=2": "800 passed",
     "pnpm --filter @roadmaps/public-site lint": "scripts/lint/cached.sh eslint",
     "pnpm --filter @roadmaps/editor exec vitest run --maxWorkers=2": "passed",

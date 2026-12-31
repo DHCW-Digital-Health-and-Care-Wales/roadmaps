@@ -3,8 +3,8 @@
 # `platform-operator-output`, its authoritative IAM bindings or `roadmapsPlatformOutputReader`.
 # Delete this file once `pre-prod`'s state has forgotten these addresses (after STY-312 live).
 
-# `platform-config` moves to `google_secret_manager_secret.platform_config` (secrets.tf);
-# removing `this` forgets the remaining `platform-operator-output` instance without destroying it.
+# Both secret containers (`platform-config` and `platform-operator-output`) live in
+# `infra/bootstrap-env/`; removing `this` forgets both without destroying them.
 removed {
   from = google_secret_manager_secret.this
 

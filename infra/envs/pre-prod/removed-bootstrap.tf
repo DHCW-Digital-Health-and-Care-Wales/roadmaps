@@ -28,8 +28,9 @@ removed {
   }
 }
 
-# `cloud-sql-server-ca` moves to `google_secret_manager_secret.cloud_sql_ca` (secrets.tf);
-# removing `this` forgets the remaining `google-client-secret` instance without destroying it.
+# Both secret containers (`cloud-sql-server-ca` and `google-client-secret`) live in
+# `infra/bootstrap-env/`; `cloud-sql-server-ca`'s reader binding moves to
+# `cloud_sql_ca_readers`, and removing `this`/`readers` forgets the rest without destroying.
 removed {
   from = google_secret_manager_secret.this
 

@@ -37,10 +37,3 @@ variable "policy_check_trigger_ids" {
     error_message = "Provide at least one policy-check trigger ID."
   }
 }
-
-variable "additional_notification_channels" {
-  description = "Optional extra Cloud Monitoring notification channel resource IDs (for example mobile push channels added in STY-268)."
-  type        = list(string)
-  default     = []
-  nullable    = false
-}

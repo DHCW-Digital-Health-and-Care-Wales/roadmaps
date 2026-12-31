@@ -3,22 +3,24 @@
 Runs as `<env>-policy-checker` in the policy-check build that `infra/bootstrap/` (`dev`)
 or `infra/bootstrap-env/` (`pre-prod`/`prod`) loads inline (STY-119 D27, D32; STY-312 S1),
 which fetches this file from the config bucket and runs it only once it matches the hash
-pinned in the build (STY-162 D1), strictly inside the project:
+pinned in the build (STY-162 D1), strictly inside the project. Ancestor folder and
+organisation grants are DHCW's organisation administrators' to check, out of band
+(STY-119 D32, STY-313).
 
 - Shared checks cover effective organisation policies (with zero waivers in `pre-prod` and
   `prod`, STY-121 D6), project and per-service-account IAM watched permissions (including
   Cloud SQL backup-exfiltration permissions and <=2h bounded-expiry declared impersonation),
-  pinned role permission sets (such as GA `roles/iap.viewer`), full minimal IAP settings
-  (forbidding `allowHttpOptions` and `gcipSettings`/external-identity overrides), user-managed
-  service account keys, and Pub/Sub topic publishers.
+  pinned role permission sets (including GA `roles/iap.viewer` and bootstrap custom roles),
+  full minimal IAP settings (forbidding `allowHttpOptions` and `gcipSettings`/external-
+  identity overrides), user-managed service account keys, and Pub/Sub topic publishers.
 - The `dev` profile checks `dev`'s loopback-sidecar Cloud Run services, Cloud Run IAP levels,
   waived-policy alignment with `dev.tfvars.json`, and `dev`'s pipeline inventory.
 - The `edge` profile (`pre-prod`/`prod`) supports `app_deployed = false` (initial bootstrap:
   refusing any Cloud Run service, Cloud Run job or backend service) and `app_deployed = true`
   (single-container Cloud Run services, per-backend `iap_backends` plus explicit non-IAP
   invocation mode, Google-managed IAP client, CDN-off on IAP backends, `deny` backend IAP-off
-  and default on URL map `edge`, Cloud Armor on all three backends, and full Cloud Build
-  trigger definition diffing including `approvalConfig.approvalRequired`).
+  and default on URL map `edge`, Cloud Armor on all three backends, and complete normalised
+  Cloud Build trigger definition diffing including `approvalConfig.approvalRequired`).
 
     ACCESS_TOKEN=<token> INFRA_BUILD_ID=<id> CHECKED_COMMIT=<sha> policy_check.py --expected expected.json
 
@@ -70,7 +72,7 @@ WATCHED = frozenset(
     }
 )
 # Exact GA permission set of predefined `roles/iap.viewer` (STY-312 S1, audited at 8083a6fed):
-# any later addition by Google fails closed.
+# single source of truth; any later addition by Google fails closed.
 EXPECTED_IAP_VIEWER_PERMISSIONS = frozenset(
     {
         "iap.projects.getSettings",
@@ -97,32 +99,24 @@ IAP_MEMBER = re.compile(r"^user:[a-z0-9._%+-]+@wales\.nhs\.uk$")
 # Who `pre-prod` temporary IAP may admit: `domain:wales.nhs.uk` or an individual lowercase
 # `wales.nhs.uk` account (STY-291).
 EDGE_IAP_MEMBER = re.compile(r"^(domain:wales\.nhs\.uk|user:[a-z0-9._%+-]+@wales\.nhs\.uk)$")
-# Exact strict upper-bound time condition accepted for bounded impersonation (STY-312 S1, S3):
-# no `||`, `&&` or extra clauses that could weaken expiry.
-EXPIRY_CONDITION = re.compile(
-    r"""^request\.time\s*<\s*timestamp\(\s*(?:"([^"]+)"|'([^']+)')\s*\)$"""
+# Exact two-sided bounded time window required for temporary impersonation (STY-312 S1, S3):
+# bounds TOTAL window duration (`end - start <= 7200s`), not merely remaining time, with no
+# `||` or extra clauses that could weaken expiry.
+IMPERSONATION_WINDOW_CONDITION = re.compile(
+    r"""^request\.time\s*>=\s*timestamp\(\s*(?:"([^"]+)"|'([^']+)')\s*\)\s*&&\s*request\.time\s*<\s*timestamp\(\s*(?:"([^"]+)"|'([^']+)')\s*\)$"""
 )
 BUILD_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 RUN_V2_JOB_NAME = re.compile(r"^projects/[^/]+/locations/([^/]+)/jobs/([^/]+)$")
 EDGE_BACKENDS = ("editor", "public-read", "deny")
 EDGE_SERVICE_BACKENDS = {"editor": "roadmaps", "public-read": "roadmaps-public"}
-# Top-level Cloud Build trigger fields that affect execution/source and must be absent
-# unless explicitly declared in `expected_triggers`.
-TRIGGER_FORBIDDEN_UNLESS_DECLARED = (
-    "filename",
-    "gitFileSource",
-    "sourceToBuild",
-    "github",
-    "repositoryEventConfig",
-    "triggerTemplate",
-    "webhookConfig",
-    "bitbucketServerTriggerConfig",
-    "developerConnectEventConfig",
-    "autodetect",
-    "includedFiles",
-    "ignoredFiles",
+# Server-assigned output-only Cloud Build trigger fields ignored during full-object diffing.
+TRIGGER_OUTPUT_ONLY_KEYS = frozenset({"id", "createTime", "resourceName", "description", "location", "name"})
+TRIGGER_ALLOWED_KEYS = TRIGGER_OUTPUT_ONLY_KEYS | frozenset(
+    {"disabled", "serviceAccount", "approvalConfig", "pubsubConfig", "filter", "substitutions", "build"}
 )
+PUBSUB_CONFIG_OUTPUT_ONLY_KEYS = frozenset({"subscription", "state"})
+PUBSUB_CONFIG_ALLOWED_KEYS = PUBSUB_CONFIG_OUTPUT_ONLY_KEYS | frozenset({"topic", "serviceAccountEmail"})
 # A list this long is not ours: one that never ends fails closed rather than hanging.
 MAX_PAGES = 50
 TRANSIENT_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
@@ -175,6 +169,17 @@ def is_service_agent(member: str, project_number: str) -> bool:
             member,
         )
     ) or member == f"serviceAccount:{project_number}@cloudservices.gserviceaccount.com"
+
+
+def is_expected_service_agent_grant(member: str, role: str, project_number: str) -> bool:
+    """Admits Google's own service agents only for Google's service-agent roles (or
+    `roles/editor` on the Google APIs service agent), never an arbitrary watched grant
+    such as project-wide `roles/run.invoker`."""
+    if not is_service_agent(member, project_number):
+        return False
+    if member == f"serviceAccount:{project_number}@cloudservices.gserviceaccount.com":
+        return role == "roles/editor" or role.endswith(".serviceAgent")
+    return role.startswith("roles/") and role.endswith(".serviceAgent")
 
 
 # ---------------------------------------------------------------------------
@@ -235,8 +240,8 @@ def check_pinned_roles(
     role_permissions: Mapping[str, Iterable[str] | None],
     pinned_roles: Mapping[str, Iterable[str]],
 ) -> list[str]:
-    """Asserts the exact permission set of each pinned role (such as GA `roles/iap.viewer`),
-    failing closed if unreadable or if Google adds or removes any permission."""
+    """Asserts the exact permission set of each pinned role (GA `roles/iap.viewer` and
+    bootstrap custom roles), failing closed if unreadable or if any permission changes."""
     violations = []
     for role, expected_perms in pinned_roles.items():
         observed = role_permissions.get(role)
@@ -257,16 +262,7 @@ def check_pinned_roles(
     return violations
 
 
-def _parse_expiry_condition(condition: Mapping[str, Any] | None) -> datetime | None:
-    if not isinstance(condition, Mapping):
-        return None
-    expr = condition.get("expression")
-    if not isinstance(expr, str):
-        return None
-    match = EXPIRY_CONDITION.fullmatch(expr.strip())
-    if not match:
-        return None
-    raw = match.group(1) or match.group(2)
+def _parse_utc_timestamp(raw: str) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
     except ValueError:
@@ -274,6 +270,24 @@ def _parse_expiry_condition(condition: Mapping[str, Any] | None) -> datetime | N
     if parsed.tzinfo is None:
         return None
     return parsed.astimezone(UTC)
+
+
+def _parse_impersonation_window(
+    condition: Mapping[str, Any] | None,
+) -> tuple[datetime, datetime] | None:
+    if not isinstance(condition, Mapping):
+        return None
+    expr = condition.get("expression")
+    if not isinstance(expr, str):
+        return None
+    match = IMPERSONATION_WINDOW_CONDITION.fullmatch(expr.strip())
+    if not match:
+        return None
+    start = _parse_utc_timestamp(match.group(1) or match.group(2))
+    end = _parse_utc_timestamp(match.group(3) or match.group(4))
+    if start is None or end is None:
+        return None
+    return start, end
 
 
 def _check_bounded_impersonation(
@@ -286,26 +300,35 @@ def _check_bounded_impersonation(
     now: datetime,
 ) -> str | None:
     """Returns None when a conditional impersonation binding satisfies its strict <=2h
-    `getAccessToken`-only rule, or a violation message otherwise."""
+    total-window `getAccessToken`-only rule, or a violation message otherwise."""
     if set(permissions) != {IMPERSONATION_PERMISSION}:
         return (
             f"{resource} bounded impersonation role {role} does not hold "
             f"{IMPERSONATION_PERMISSION} alone"
         )
-    expiry = _parse_expiry_condition(condition)
-    if expiry is None:
+    window = _parse_impersonation_window(condition)
+    if window is None:
         return (
             f"{resource} grants {role} to {member} without a valid strict "
-            "request.time < timestamp(...) expiry condition"
+            "request.time >= timestamp(...) && request.time < timestamp(...) window condition"
         )
-    remaining = (expiry - now).total_seconds()
+    start, end = window
+    max_seconds = rule["max_duration_seconds"]
+    duration = (end - start).total_seconds()
+    if duration <= 0:
+        return f"{resource} grants {role} to {member} with an empty or inverted time window"
+    if duration > max_seconds:
+        return (
+            f"{resource} grants {role} to {member} with window duration exceeding "
+            f"{max_seconds}s"
+        )
+    remaining = (end - now).total_seconds()
     if remaining <= 0:
         return f"{resource} has an expired temporary impersonation binding of {role} to {member}"
-    max_seconds = rule["max_duration_seconds"]
     if remaining > max_seconds:
         return (
             f"{resource} grants {role} to {member} with expiry exceeding "
-            f"{max_seconds}s"
+            f"{max_seconds}s from now"
         )
     return None
 
@@ -317,34 +340,43 @@ def check_policies(
     project_number: str,
     runtime: str | Iterable[str],
     *,
+    allowed_conditional: Mapping[str, Iterable[Mapping[str, str]]] | None = None,
     bounded_impersonation: Iterable[Mapping[str, Any]] = (),
     now: datetime | None = None,
 ) -> list[str]:
     """Every grant of a watched permission, and every grant of any role to a restricted
-    workload account (`dev-runtime` in `dev`; all workload SAs in `pre-prod`/`prod`), is
+    service account (`dev-runtime` in `dev`; all bootstrap SAs in `pre-prod`/`prod`), is
     one declared for its resource. Declared `bounded_impersonation` entries admit a
-    strictly time-limited `getAccessToken` binding alone."""
+    strictly time-bounded `getAccessToken` binding alone."""
     restricted = {runtime} if isinstance(runtime, str) else set(runtime)
     check_time = now if now is not None else datetime.now(UTC)
     impersonation_rules = {
         (r["resource"], r["role"], r["member"]): r for r in bounded_impersonation
     }
+    cond_allowed = allowed_conditional or {}
     violations = []
     for resource, policy in policies.items():
         if policy is None:
             violations.append(f"cannot read the IAM policy of {resource}")
             continue
         declared = {(g["role"], g["member"]) for g in allowed.get(resource, [])}
+        declared_cond = {
+            (g["role"], g["member"], g["expression"]) for g in cond_allowed.get(resource, [])
+        }
         agents_allowed = resource == "project" or resource.startswith("service_account:")
         for binding in policy.get("bindings", []):
             role = binding["role"]
             permissions = role_permissions.get(role)
             condition = binding.get("condition")
-            has_condition = isinstance(condition, Mapping) and bool(condition.get("expression"))
+            cond_expr = condition.get("expression", "") if isinstance(condition, Mapping) else ""
+            has_condition = bool(cond_expr)
             for member in binding.get("members", []):
                 if member in PUBLIC:
                     violations.append(f"{resource} grants {role} to {member}")
-                elif member in restricted and ((role, member) not in declared or has_condition):
+                elif member in restricted and not (
+                    (not has_condition and (role, member) in declared)
+                    or (has_condition and (role, member, cond_expr) in declared_cond)
+                ):
                     violations.append(
                         f"{resource} grants {role} to {member}, which bootstrap does not declare"
                     )
@@ -360,15 +392,18 @@ def check_policies(
                         )
                         if error is not None:
                             violations.append(error)
-                    elif has_condition or (role, member) not in declared:
-                        if not (
+                    elif not (
+                        (not has_condition and (role, member) in declared)
+                        or (has_condition and (role, member, cond_expr) in declared_cond)
+                        or (
                             not has_condition
                             and agents_allowed
-                            and is_service_agent(member, project_number)
-                        ):
-                            violations.append(
-                                f"{resource} grants {role} to {member}, which bootstrap does not declare"
-                            )
+                            and is_expected_service_agent_grant(member, role, project_number)
+                        )
+                    ):
+                        violations.append(
+                            f"{resource} grants {role} to {member}, which bootstrap does not declare"
+                        )
     return violations
 
 
@@ -404,17 +439,45 @@ def check_iap_settings(settings: Mapping[str, Policy | None], levels: Iterable[s
     return violations
 
 
-def check_keys(keys: Mapping[str, list[Policy] | None] | None) -> list[str]:
+def check_keys(
+    keys: Mapping[str, list[Policy] | None] | None, *, env_label: str = "dev"
+) -> list[str]:
     """No service account in the project holds a user-managed key, enabled or not: every
     identity here is keyless (EPC-023 Design 2)."""
     if keys is None:
-        return ["cannot list dev's service accounts"]
+        return [f"cannot list {env_label}'s service accounts"]
     violations = []
     for email, found in keys.items():
         if found is None:
             violations.append(f"cannot list the keys of {email}")
         elif found:
             violations.append(f"{email} has a user-managed key")
+    return violations
+
+
+def _check_exact_inventory(
+    items: list[Policy] | None,
+    expected_names: Iterable[str],
+    *,
+    location_key: str,
+    expected_location: str,
+    singular: str,
+    plural: str,
+    undeclared_suffix: str,
+) -> list[str]:
+    if items is None:
+        return [f"cannot list {plural}"]
+    violations = []
+    listed = dict.fromkeys(expected_names, 0)
+    for item in items:
+        name, location = item.get("name", ""), item.get(location_key, "")
+        if name in listed and location == expected_location:
+            listed[name] += 1
+        else:
+            violations.append(f"the {singular} {name} in {location} {undeclared_suffix}")
+    for name, count in listed.items():
+        if count != 1:
+            violations.append(f"the {plural} list {name} {count} times, not once")
     return violations
 
 
@@ -514,16 +577,17 @@ def check_inventory(
             "github", {}
         ):
             violations.append(f"the trigger {name} runs on a pull request")
-    listed = dict.fromkeys(expected["services"], 0)
-    for service in services:
-        name, location = service.get("name", ""), service.get("location", "")
-        if name in listed and location == expected["region"]:
-            listed[name] += 1
-        else:
-            violations.append(f"the Cloud Run service {name} in {location} is not dev's")
-    for name, count in listed.items():
-        if count != 1:
-            violations.append(f"the Cloud Run services list {name} {count} times, not once")
+    violations.extend(
+        _check_exact_inventory(
+            services,
+            expected["services"],
+            location_key="location",
+            expected_location=expected["region"],
+            singular="Cloud Run service",
+            plural="Cloud Run services",
+            undeclared_suffix="is not dev's",
+        )
+    )
     return violations
 
 
@@ -548,6 +612,9 @@ def _compare_trigger_steps(
     self_expected: Mapping[str, Any],
     self_expected_arg_index: int | None,
 ) -> list[str]:
+    """Strict full-object comparison of every Cloud Build step: any unexpected key
+    (such as `allowFailure`, `allowExitCodes`, `secretEnv`, `volumes`, `dir`, `waitFor`
+    or `timeout`) fails closed."""
     if not isinstance(observed_steps, list) or len(observed_steps) != len(expected_steps):
         return [f"trigger {trigger_name} build.steps count does not match bootstrap"]
     violations = []
@@ -555,31 +622,32 @@ def _compare_trigger_steps(
         if not isinstance(obs, Mapping):
             violations.append(f"trigger {trigger_name} step {idx} is malformed")
             continue
-        for field in ("id", "name", "entrypoint", "script"):
-            if obs.get(field) != exp.get(field):
-                violations.append(f"trigger {trigger_name} step {idx} {field} does not match bootstrap")
-        if list(obs.get("env") or []) != list(exp.get("env") or []):
-            violations.append(f"trigger {trigger_name} step {idx} env does not match bootstrap")
-        obs_args = list(obs.get("args") or [])
-        exp_args = list(exp.get("args") or [])
+        obs_norm = {k: v for k, v in obs.items() if v is not None and v != [] and v != {}}
+        exp_norm = {k: v for k, v in exp.items() if v is not None and v != [] and v != {}}
         if idx == 0 and self_expected_arg_index is not None:
+            obs_args = list(obs_norm.get("args", []))
+            exp_args = list(exp_norm.get("args", []))
             if len(obs_args) != len(exp_args) + 1 or self_expected_arg_index >= len(obs_args):
-                violations.append(f"trigger {trigger_name} step {idx} args length does not match bootstrap")
-            else:
-                obs_without_self = (
-                    obs_args[:self_expected_arg_index] + obs_args[self_expected_arg_index + 1 :]
+                violations.append(
+                    f"trigger {trigger_name} step {idx} args length does not match bootstrap"
                 )
-                if obs_without_self != exp_args:
-                    violations.append(
-                        f"trigger {trigger_name} step {idx} args do not match bootstrap"
-                    )
-                decoded = _decode_self_expected_arg(obs_args[self_expected_arg_index])
-                if decoded != dict(self_expected):
-                    violations.append(
-                        f"trigger {trigger_name} step {idx} embedded expected payload does not match bootstrap"
-                    )
-        elif obs_args != exp_args:
-            violations.append(f"trigger {trigger_name} step {idx} args do not match bootstrap")
+                continue
+            decoded = _decode_self_expected_arg(obs_args[self_expected_arg_index])
+            if decoded != dict(self_expected):
+                violations.append(
+                    f"trigger {trigger_name} step {idx} embedded expected payload does not match bootstrap"
+                )
+            obs_norm["args"] = (
+                obs_args[:self_expected_arg_index] + obs_args[self_expected_arg_index + 1 :]
+            )
+        extra_keys = sorted(set(obs_norm) - set(exp_norm))
+        if extra_keys:
+            violations.append(
+                f"trigger {trigger_name} step {idx} sets unexpected field(s): {', '.join(extra_keys)}"
+            )
+        for key in sorted(set(exp_norm)):
+            if obs_norm.get(key) != exp_norm[key]:
+                violations.append(f"trigger {trigger_name} step {idx} {key} does not match bootstrap")
     return violations
 
 
@@ -587,9 +655,9 @@ def check_edge_triggers(
     triggers: list[Policy] | None,
     expected: Mapping[str, Any],
 ) -> list[str]:
-    """Compares complete Cloud Build trigger definitions (including `approvalRequired`,
-    `serviceAccount`, `pubsubConfig`, `filter`, `substitutions`, `disabled`, event/source
-    fields, and `build` steps/options/tags/timeout) across every region and `global`."""
+    """Compares complete normalised Cloud Build trigger, build and step definitions
+    (including `approvalConfig.approvalRequired`), failing closed on any undeclared key
+    outside the small set of server-assigned output-only fields."""
     if triggers is None:
         return ["cannot list Cloud Build triggers"]
     expected_triggers: Mapping[str, Mapping[str, Any]] = expected.get("expected_triggers", {})
@@ -604,45 +672,61 @@ def check_edge_triggers(
             continue
         seen[name] += 1
         spec = expected_triggers[name]
+
+        extra_top = sorted(
+            k for k, v in trigger.items() if k not in TRIGGER_ALLOWED_KEYS and v not in (None, "", [], {})
+        )
+        if extra_top:
+            violations.append(
+                f"trigger {name} sets unexpected field(s): {', '.join(extra_top)}"
+            )
         if bool(trigger.get("disabled", False)):
             violations.append(f"trigger {name} is disabled")
         if trigger.get("serviceAccount") != spec["service_account"]:
             violations.append(f"trigger {name} serviceAccount does not match bootstrap")
-        observed_approval = bool(
-            (trigger.get("approvalConfig") or {}).get("approvalRequired", False)
-        )
-        expected_approval = bool(spec.get("approval_required", False))
-        if observed_approval != expected_approval:
-            violations.append(
-                f"trigger {name} approvalRequired is {observed_approval}, expected {expected_approval}"
-            )
+
+        obs_approval_cfg = trigger.get("approvalConfig") or {}
+        if not isinstance(obs_approval_cfg, Mapping) or set(obs_approval_cfg) - {"approvalRequired"}:
+            violations.append(f"trigger {name} approvalConfig sets unexpected field(s)")
+        else:
+            observed_approval = bool(obs_approval_cfg.get("approvalRequired", False))
+            expected_approval = bool(spec.get("approval_required", False))
+            if observed_approval != expected_approval:
+                violations.append(
+                    f"trigger {name} approvalRequired is {observed_approval}, expected {expected_approval}"
+                )
+
         obs_pubsub = trigger.get("pubsubConfig") or {}
-        if obs_pubsub.get("topic") != spec["pubsub_topic"]:
-            violations.append(f"trigger {name} pubsubConfig.topic does not match bootstrap")
-        if obs_pubsub.get("serviceAccountEmail") != spec.get("pubsub_service_account_email"):
-            violations.append(
-                f"trigger {name} pubsubConfig.serviceAccountEmail does not match bootstrap"
-            )
+        if not isinstance(obs_pubsub, Mapping) or (set(obs_pubsub) - PUBSUB_CONFIG_ALLOWED_KEYS):
+            violations.append(f"trigger {name} pubsubConfig sets unexpected field(s)")
+        else:
+            if obs_pubsub.get("topic") != spec["pubsub_topic"]:
+                violations.append(f"trigger {name} pubsubConfig.topic does not match bootstrap")
+            if obs_pubsub.get("serviceAccountEmail") != spec.get("pubsub_service_account_email"):
+                violations.append(
+                    f"trigger {name} pubsubConfig.serviceAccountEmail does not match bootstrap"
+                )
+
         if (trigger.get("filter") or None) != (spec.get("filter") or None):
             violations.append(f"trigger {name} filter does not match bootstrap")
         if dict(trigger.get("substitutions") or {}) != dict(spec.get("substitutions") or {}):
             violations.append(f"trigger {name} substitutions do not match bootstrap")
-        for forbidden in TRIGGER_FORBIDDEN_UNLESS_DECLARED:
-            if trigger.get(forbidden):
-                violations.append(f"trigger {name} sets unexpected field {forbidden}")
+
         obs_build = trigger.get("build")
         exp_build = spec.get("build")
         if not isinstance(obs_build, Mapping) or not isinstance(exp_build, Mapping):
             violations.append(f"trigger {name} has no inline build definition")
             continue
-        if obs_build.get("timeout") != exp_build.get("timeout"):
-            violations.append(f"trigger {name} build.timeout does not match bootstrap")
-        if list(obs_build.get("tags") or []) != list(exp_build.get("tags") or []):
-            violations.append(f"trigger {name} build.tags do not match bootstrap")
-        if dict(obs_build.get("options") or {}) != dict(exp_build.get("options") or {}):
-            violations.append(f"trigger {name} build.options do not match bootstrap")
-        if obs_build.get("serviceAccount") != exp_build.get("serviceAccount"):
-            violations.append(f"trigger {name} build.serviceAccount does not match bootstrap")
+        obs_build_norm = {k: v for k, v in obs_build.items() if v is not None and v != [] and v != {}}
+        exp_build_norm = {k: v for k, v in exp_build.items() if v is not None and v != [] and v != {}}
+        extra_build = sorted(set(obs_build_norm) - set(exp_build_norm))
+        if extra_build:
+            violations.append(
+                f"trigger {name} build sets unexpected field(s): {', '.join(extra_build)}"
+            )
+        for key in sorted(set(exp_build_norm) - {"steps"}):
+            if obs_build_norm.get(key) != exp_build_norm[key]:
+                violations.append(f"trigger {name} build.{key} does not match bootstrap")
         violations.extend(
             _compare_trigger_steps(
                 name,
@@ -667,57 +751,35 @@ def check_edge_inventory(
 ) -> list[str]:
     """Asserts exact Cloud Run services, Cloud Run jobs, and Compute backend services
     (all empty when `app_deployed = false`, exact declared sets when `app_deployed = true`)."""
-    violations: list[str] = []
-    if services is None:
-        violations.append("cannot list Cloud Run services")
-    else:
-        listed_services = dict.fromkeys(expected["services"], 0)
-        for svc in services:
-            name, location = svc.get("name", ""), svc.get("location", "")
-            if name in listed_services and location == expected["region"]:
-                listed_services[name] += 1
-            else:
-                violations.append(
-                    f"the Cloud Run service {name} in {location} is not declared by bootstrap"
-                )
-        for name, count in listed_services.items():
-            if count != 1:
-                violations.append(f"the Cloud Run services list {name} {count} times, not once")
-
-    if jobs is None:
-        violations.append("cannot list Cloud Run jobs")
-    else:
-        listed_jobs = dict.fromkeys(expected["jobs"], 0)
-        for job in jobs:
-            name, location = job.get("name", ""), job.get("location", "")
-            if name in listed_jobs and location == expected["region"]:
-                listed_jobs[name] += 1
-            else:
-                violations.append(
-                    f"the Cloud Run job {name} in {location} is not declared by bootstrap"
-                )
-        for name, count in listed_jobs.items():
-            if count != 1:
-                violations.append(f"the Cloud Run jobs list {name} {count} times, not once")
-
-    if backends is None:
-        violations.append("cannot list Compute backend services")
-    else:
-        listed_backends = dict.fromkeys(expected["backends"], 0)
-        for backend in backends:
-            name, scope = backend.get("name", ""), backend.get("scope", "")
-            if name in listed_backends and scope == "global":
-                listed_backends[name] += 1
-            else:
-                violations.append(
-                    f"the Compute backend service {name} in {scope} is not declared by bootstrap"
-                )
-        for name, count in listed_backends.items():
-            if count != 1:
-                violations.append(
-                    f"the Compute backend services list {name} {count} times, not once"
-                )
-    return violations
+    return [
+        *_check_exact_inventory(
+            services,
+            expected["services"],
+            location_key="location",
+            expected_location=expected["region"],
+            singular="Cloud Run service",
+            plural="Cloud Run services",
+            undeclared_suffix="is not declared by bootstrap",
+        ),
+        *_check_exact_inventory(
+            jobs,
+            expected["jobs"],
+            location_key="location",
+            expected_location=expected["region"],
+            singular="Cloud Run job",
+            plural="Cloud Run jobs",
+            undeclared_suffix="is not declared by bootstrap",
+        ),
+        *_check_exact_inventory(
+            backends,
+            expected["backends"],
+            location_key="scope",
+            expected_location="global",
+            singular="Compute backend service",
+            plural="Compute backend services",
+            undeclared_suffix="is not declared by bootstrap",
+        ),
+    ]
 
 
 def _has_unconditional_binding(policy: Policy | None, role: str, member: str) -> bool:
@@ -901,16 +963,12 @@ def _evaluate_dev(
         ]
     return [
         *check_org_policies(observed["org_policies"], expected["org_policies"]),
-        *check_pinned_roles(
-            observed["role_permissions"], expected.get("pinned_role_permissions", {})
-        ),
         *check_policies(
             policies,
             observed["role_permissions"],
             allowed,
             expected["project_number"],
             expected["runtime_member"],
-            bounded_impersonation=expected.get("bounded_impersonation", ()),
             now=now,
         ),
         *(
@@ -920,7 +978,7 @@ def _evaluate_dev(
         ),
         *check_iap_settings(observed["iap_settings"], iap_levels(expected)),
         *check_inventory(observed["triggers"], observed["services"], expected),
-        *check_keys(observed["service_account_keys"]),
+        *check_keys(observed["service_account_keys"], env_label="dev"),
     ]
 
 
@@ -988,9 +1046,10 @@ def _evaluate_edge(
         **dict.fromkeys(allowed),
         **{k: v for k, v in observed["policies"].items() if not k.startswith("pubsub_topic:")},
     }
+    # `EXPECTED_IAP_VIEWER_PERMISSIONS` is authoritative and cannot be overridden by payload.
     pinned = {
-        "roles/iap.viewer": sorted(EXPECTED_IAP_VIEWER_PERMISSIONS),
         **expected.get("pinned_role_permissions", {}),
+        "roles/iap.viewer": sorted(EXPECTED_IAP_VIEWER_PERMISSIONS),
     }
 
     violations = [
@@ -1002,6 +1061,7 @@ def _evaluate_edge(
             allowed,
             expected["project_number"],
             expected.get("restricted_members", []),
+            allowed_conditional=expected.get("allowed_conditional"),
             bounded_impersonation=expected.get("bounded_impersonation", ()),
             now=now,
         ),
@@ -1015,7 +1075,10 @@ def _evaluate_edge(
         *check_edge_inventory(
             observed["services"], observed.get("jobs"), observed.get("backends"), expected
         ),
-        *check_keys(observed["service_account_keys"]),
+        *check_keys(
+            observed["service_account_keys"],
+            env_label=expected.get("environment", "the project"),
+        ),
     ]
     if app_deployed:
         for backend_name, service_name in EDGE_SERVICE_BACKENDS.items():
@@ -1104,28 +1167,43 @@ def check_infra_apply(fetch: Fetch, expected: Mapping[str, Any], build_id: str, 
 # ---------------------------------------------------------------------------
 
 
-def _run_jobs(fetch: Fetch, project: str) -> list[Policy] | None:
-    """Every Cloud Run v2 job across all locations, or None when unreadable or any
-    location is unreachable."""
-    raw = _list(
-        fetch,
-        f"https://run.googleapis.com/v2/projects/{project}/locations/-/jobs?pageSize=200",
-        "jobs",
+def _run_locations(fetch: Fetch, project: str, region: str) -> list[str] | None:
+    locations = _list(
+        fetch, f"https://run.googleapis.com/v1/projects/{project}/locations?pageSize=100", "locations"
     )
-    if raw is None:
+    if locations is None:
+        return None
+    ids = [entry.get("locationId", "") for entry in locations]
+    if region not in ids or not all(ids):
+        return None
+    return ids
+
+
+def _run_jobs(fetch: Fetch, project: str, locations: list[str] | None) -> list[Policy] | None:
+    """Every Cloud Run v2 job across every Cloud Run location, or None when any location
+    list is unreadable."""
+    if locations is None:
         return None
     jobs: list[Policy] = []
-    for entry in raw:
-        match = RUN_V2_JOB_NAME.fullmatch(entry.get("name", ""))
-        if not match:
+    for location in locations:
+        raw = _list(
+            fetch,
+            f"https://run.googleapis.com/v2/projects/{project}/locations/{location}/jobs?pageSize=200",
+            "jobs",
+        )
+        if raw is None:
             return None
-        jobs.append({"location": match.group(1), "name": match.group(2)})
+        for entry in raw:
+            match = RUN_V2_JOB_NAME.fullmatch(entry.get("name", ""))
+            if not match:
+                return None
+            jobs.append({"location": match.group(1), "name": match.group(2)})
     return jobs
 
 
 def _backend_services(fetch: Fetch, project: str) -> list[Policy] | None:
     """Every Compute backend service across global and every region, or None when
-    unreadable or any scope reports an unexpected error."""
+    unreadable or any scope is malformed."""
     base = (
         f"https://compute.googleapis.com/compute/v1/projects/{project}/aggregated/backendServices"
     )
@@ -1200,9 +1278,9 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         )
     for topic in expected.get("pubsub_topic_publishers", {}):
         policies[f"pubsub_topic:{topic}"] = fetch(
-            "POST",
-            f"https://pubsub.googleapis.com/v1/projects/{project}/topics/{topic}:getIamPolicy",
-            v3,
+            "GET",
+            f"https://pubsub.googleapis.com/v1/projects/{project}/topics/{topic}:getIamPolicy?options.requestedPolicyVersion=3",
+            None,
         )
     roles = {b["role"] for p in policies.values() if p for b in p.get("bindings", [])}
     roles.update(expected.get("pinned_role_permissions", {}))
@@ -1213,31 +1291,28 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
 
     members: Any = None
     waived: Any = None
-    if profile == "dev":
+    if profile == "dev" or (expected.get("app_deployed") and expected.get("iap_backends")):
         variables = fetch(
             "GET",
             f"https://storage.googleapis.com/storage/v1/b/{expected['config_bucket']}/o/"
             f"{urllib.parse.quote(expected['config_object'], safe='')}?alt=media",
             None,
         )
-        members = variables.get("iap_members") if isinstance(variables, dict) else None
-        waived = variables.get("waived_org_policies", []) if isinstance(variables, dict) else None
-    elif expected.get("app_deployed") and expected.get("iap_backends"):
-        variables = fetch(
-            "GET",
-            f"https://storage.googleapis.com/storage/v1/b/{expected['config_bucket']}/o/"
-            f"{urllib.parse.quote(expected['config_object'], safe='')}?alt=media",
-            None,
-        )
-        members = variables.get("temporary_iap_members") if isinstance(variables, dict) else None
+        if isinstance(variables, dict):
+            if profile == "dev":
+                members = variables.get("iap_members")
+                waived = variables.get("waived_org_policies", [])
+            else:
+                members = variables.get("temporary_iap_members")
 
+    locations = _run_locations(fetch, project, region)
     services = _list(
         fetch,
         f"https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/{project}/services?limit=500",
         knative=True,
     )
     result: dict[str, Any] = {
-        "triggers": _triggers(fetch, project, region),
+        "triggers": _triggers_for_locations(fetch, project, locations),
         "services": None
         if services is None
         else [
@@ -1261,7 +1336,7 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         else {a["email"]: _user_managed_keys(fetch, project, a["email"]) for a in accounts},
     }
     if profile == "edge":
-        result["jobs"] = _run_jobs(fetch, project)
+        result["jobs"] = _run_jobs(fetch, project, locations)
         result["backends"] = _backend_services(fetch, project)
         if expected.get("app_deployed"):
             result["url_map"] = fetch(
@@ -1272,19 +1347,13 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
     return result
 
 
-def _triggers(fetch: Fetch, project: str, region: str) -> list[Policy] | None:
-    """Every Cloud Build trigger, each with its location, or None when any list is
-    unreadable. Cloud Build lists triggers one location at a time and has no list of its
-    locations, so this reads every location Cloud Run lists for the project, and global:
-    a region Cloud Build serves and Cloud Run does not would go unread (none today)."""
-    locations = _list(
-        fetch, f"https://run.googleapis.com/v1/projects/{project}/locations?pageSize=100", "locations"
-    )
-    # An answer without the project's own region is not the whole list.
-    if locations is None or region not in {entry.get("locationId") for entry in locations}:
+def _triggers_for_locations(
+    fetch: Fetch, project: str, locations: list[str] | None
+) -> list[Policy] | None:
+    if locations is None:
         return None
     triggers: list[Policy] = []
-    for location in [*(entry["locationId"] for entry in locations), "global"]:
+    for location in [*locations, "global"]:
         found = _list(
             fetch,
             f"https://cloudbuild.googleapis.com/v1/projects/{project}/locations/{location}/triggers?pageSize=200",
@@ -1294,6 +1363,14 @@ def _triggers(fetch: Fetch, project: str, region: str) -> list[Policy] | None:
             return None
         triggers += [{**trigger, "location": location} for trigger in found]
     return triggers
+
+
+def _triggers(fetch: Fetch, project: str, region: str) -> list[Policy] | None:
+    """Every Cloud Build trigger, each with its location, or None when any list is
+    unreadable. Cloud Build lists triggers one location at a time and has no list of its
+    locations, so this reads every location Cloud Run lists for the project, and global:
+    a region Cloud Build serves and Cloud Run does not would go unread (none today)."""
+    return _triggers_for_locations(fetch, project, _run_locations(fetch, project, region))
 
 
 def _list(fetch: Fetch, url: str, field: str = "items", knative: bool = False) -> list[Any] | None:

@@ -5,7 +5,7 @@
 
 locals {
   sql_ca = {
-    secret  = google_secret_manager_secret.cloud_sql_ca.secret_id
+    secret  = "cloud-sql-server-ca"
     version = google_secret_manager_secret_version.cloud_sql_ca.version
   }
 

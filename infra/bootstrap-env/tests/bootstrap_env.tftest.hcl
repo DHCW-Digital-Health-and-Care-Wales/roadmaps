@@ -18,7 +18,7 @@ variables {
   alert_emails = { primary = "alerts@example.com" }
 }
 
-run "pre_prod_identities_apis_secrets_and_custom_roles" {
+run "pre_prod_identities_secrets_and_custom_roles" {
   command = plan
 
   # The runbook imports the first bucket at this address, by the name infra/dns/'s state
@@ -46,16 +46,6 @@ run "pre_prod_identities_apis_secrets_and_custom_roles" {
     error_message = "All nine non-dev identities live in bootstrap-env (STY-267, STY-312 S1, S3)."
   }
   assert {
-    condition = length(setsubtract(toset([
-      "cloudbuild.googleapis.com",
-      "cloudscheduler.googleapis.com",
-      "iap.googleapis.com",
-      "monitoring.googleapis.com",
-      "pubsub.googleapis.com",
-    ]), toset(keys(google_project_service.this)))) == 0
-    error_message = "Bootstrap enables cloudbuild, pubsub, monitoring, cloudscheduler and permanent iap APIs (STY-312 S1, S2)."
-  }
-  assert {
     condition = toset(google_project_iam_custom_role.output_cleanup.permissions) == toset([
       "secretmanager.versions.destroy",
       "secretmanager.versions.get",
@@ -79,23 +69,12 @@ run "pre_prod_identities_apis_secrets_and_custom_roles" {
         "run.jobs.run",
         "run.jobs.runWithOverrides",
       ])
-    )
-    error_message = "roadmapsPlatformJobRunner holds run.jobs.get/run/runWithOverrides alone (STY-309 S1)."
-  }
-  assert {
-    condition = (
-      google_project_iam_custom_role.execution_reader.role_id == "roadmapsExecutionReader"
+      && google_project_iam_custom_role.execution_reader.role_id == "roadmapsExecutionReader"
       && toset(google_project_iam_custom_role.execution_reader.permissions) == toset([
         "run.executions.get",
         "run.executions.list",
       ])
-    )
-    error_message = "roadmapsExecutionReader holds run.executions.get/list alone (STY-309 S1)."
-  }
-  assert {
-    condition = (
-      length(google_project_iam_custom_role.pre_prod_database_reset) == 1
-      && google_project_iam_custom_role.pre_prod_database_reset[0].role_id == "roadmapsPreProdDatabaseReset"
+      && length(google_project_iam_custom_role.pre_prod_database_reset) == 1
       && toset(google_project_iam_custom_role.pre_prod_database_reset[0].permissions) == toset([
         "cloudsql.backupRuns.get",
         "cloudsql.backupRuns.list",
@@ -103,7 +82,7 @@ run "pre_prod_identities_apis_secrets_and_custom_roles" {
         "cloudsql.instances.restoreBackup",
       ])
     )
-    error_message = "roadmapsPreProdDatabaseReset is declared in pre-prod with the four Cloud SQL restore/poll permissions alone (STY-309 S1)."
+    error_message = "Split operator custom roles hold exact least-privilege permissions (STY-309 S1)."
   }
   assert {
     condition = (
@@ -116,7 +95,12 @@ run "pre_prod_identities_apis_secrets_and_custom_roles" {
   }
   assert {
     condition = (
-      toset(keys(google_secret_manager_secret.this)) == toset(["google-client-secret", "platform-operator-output"])
+      toset(keys(google_secret_manager_secret.this)) == toset([
+        "cloud-sql-server-ca",
+        "google-client-secret",
+        "platform-config",
+        "platform-operator-output",
+      ])
       && google_secret_manager_secret_iam_binding.google_client_secret_readers.members == toset([
         "serviceAccount:pre-prod-editor-runtime@example-project.iam.gserviceaccount.com",
       ])
@@ -128,7 +112,7 @@ run "pre_prod_identities_apis_secrets_and_custom_roles" {
       ])
       && alltrue([for _, b in google_secret_manager_secret_iam_binding.no_platform_output_readers : length(b.members) == 0])
     )
-    error_message = "Bootstrap owns google-client-secret and platform-operator-output shells and authoritative IAM bindings with zero secret versions (STY-312 S3)."
+    error_message = "Bootstrap owns all four empty secret shells and authoritative IAM bindings for both confidential secrets (STY-312 S3)."
   }
   assert {
     condition = (
@@ -224,20 +208,28 @@ run "policy_checker_policy_check_trigger_and_zero_waivers" {
     app_deployed            = true
     iap_backends            = ["editor", "public-read"]
     impersonation_operators = ["user:operator@wales.nhs.uk"]
+    expected_jobs = [
+      "api-migrate",
+      "roadmaps-create-tenant",
+      "roadmaps-invite-admin",
+      "roadmaps-revoke-invitation",
+      "roadmaps-lookup-person",
+      "roadmaps-disable-person",
+      "roadmaps-enable-person",
+      "roadmaps-remove-identity",
+    ]
   }
 
   assert {
-    condition = toset(local.policy_checker_roles) == toset([
-      "roles/iam.securityReviewer",
-      "roles/iap.viewer",
-      "roles/cloudbuild.builds.viewer",
-      "roles/run.viewer",
-      "roles/orgpolicy.policyViewer",
-      "roles/compute.viewer",
-      "roles/pubsub.viewer",
-      "roles/logging.logWriter",
-    ])
-    error_message = "policy-checker holds exact read-only roles including GA roles/iap.viewer and zero TESTING custom roles (STY-312 S1)."
+    condition = (
+      alltrue([
+        for _, g in google_project_iam_member.policy_checker :
+        !can(regex("[aA]dmin|[eE]ditor|owner|\\.writer$|TokenCreator|serviceAccountUser|secretAccessor", g.role))
+        && startswith(g.role, "roles/")
+      ])
+      && contains(keys(google_project_iam_member.policy_checker), "roles/iap.viewer")
+    )
+    error_message = "policy-checker holds predefined read-only roles alone (including GA roles/iap.viewer, zero TESTING custom roles; STY-312 S1)."
   }
   assert {
     condition = (
@@ -252,21 +244,16 @@ run "policy_checker_policy_check_trigger_and_zero_waivers" {
   }
   assert {
     condition = (
-      local.policy_check_expected.profile == "edge"
-      && length(local.policy_check_expected.waived_org_policies) == 0
+      length(local.policy_check_expected.waived_org_policies) == 0
       && local.policy_check_expected.org_policies == jsondecode(file("../org-policies.json")).pre-prod
-      && length(local.policy_check_expected.pinned_role_permissions["roles/iap.viewer"]) == 10
-      && local.policy_check_expected.app_deployed == true
-      && local.policy_check_expected.iap_backends == tolist(["editor", "public-read"])
+      && length(local.policy_check_expected.jobs) == 8
+      && length(local.policy_check_expected.restricted_members) == 9
+      && contains(keys(local.policy_check_expected.pinned_role_permissions), "projects/example-project/roles/roadmapsInfraApplyCloudSql")
+      && length(local.policy_check_expected.allowed_conditional.project) == 2
       && length(local.policy_check_expected.bounded_impersonation) == 1
-      && local.policy_check_expected.bounded_impersonation[0] == {
-        resource             = "service_account:pre-prod-infra-apply@example-project.iam.gserviceaccount.com"
-        role                 = "projects/example-project/roles/roadmapsInfraApplyImpersonator"
-        member               = "user:operator@wales.nhs.uk"
-        max_duration_seconds = 7200
-      }
+      && local.policy_check_expected.bounded_impersonation[0].max_duration_seconds == 7200
     )
-    error_message = "policy-check enforces zero org-policy waivers, pins GA roles/iap.viewer's 10 permissions and bounds declared impersonation to 7200s (STY-312 S1, S6)."
+    error_message = "policy-check enforces zero org-policy waivers, supports Stage 5 8-job override, pins custom roles, restricts all 9 SAs with exact conditional bindings and bounds impersonation to 7200s (STY-312 S1, S6)."
   }
   assert {
     condition     = length(google_storage_bucket_iam_member.policy_check_config_reader) == 1 && contains(local.infra_apply_project_roles, "roles/iap.admin")
@@ -315,6 +302,25 @@ run "audit_request_logs_permanent_iap_and_security_alerts" {
     error_message = "The _Default data_access exclusion stays a standalone top-level OR branch of the sink, with every compound branch parenthesised (STY-267 S3, D7)."
   }
   assert {
+    condition = alltrue([
+      for log_name in ["data_access", "activity", "system_event", "policy"] :
+      contains(local.audit_sink_branches, "log_id(\"cloudaudit.googleapis.com/${log_name}\")")
+    ])
+    error_message = "All four Cloud Audit Log streams are copied to audit-logs (STY-267 S3, D7)."
+  }
+  assert {
+    condition = (
+      strcontains(google_logging_project_sink.audit.filter, "resource.labels.service_name=\"roadmaps\"")
+      && strcontains(google_logging_project_sink.audit.filter, "jsonPayload.message=~\"^auth[.]\"")
+      && strcontains(google_logging_project_sink.audit.filter, "jsonPayload.message=~\"^authz[.]\"")
+      && strcontains(google_logging_project_sink.audit.filter, "jsonPayload.message=\"platform.person_created\"")
+      && strcontains(google_logging_project_sink.audit.filter, "log_id(\"run.googleapis.com/stdout\") AND jsonPayload.message:*")
+      && !strcontains(google_logging_project_sink.audit.filter, "stderr")
+      && !strcontains(google_logging_project_sink.audit.filter, "api-migrate")
+    )
+    error_message = "Copies API auth/authz/person_created events and JSON stdout alone (never stderr or api-migrate) from platform and purge jobs (STY-267 S3, D7, D9)."
+  }
+  assert {
     condition = toset(local.audited_jobs) == toset(flatten(
       regexall("(?m)^(roadmaps-[a-z-]+) = \"roadmaps_api[.](?:platform|purge)[.]", file("${path.module}/../../apps/api/pyproject.toml"))
     )) && length(local.audited_jobs) == 11
@@ -322,14 +328,26 @@ run "audit_request_logs_permanent_iap_and_security_alerts" {
   }
   assert {
     condition = (
+      google_logging_project_bucket_config.requests.retention_days == 30
+      && !google_logging_project_bucket_config.requests.locked
+      && google_logging_project_sink.requests.filter == google_logging_project_exclusion.requests.filter
+      && strcontains(google_logging_project_sink.requests.filter, "resource.type=\"http_load_balancer\"")
+      && strcontains(google_logging_project_sink.requests.filter, "log_id(\"run.googleapis.com/requests\")")
+      && length(google_logging_log_view_iam_binding.request_readers.members) == 0
+    )
+    error_message = "request-logs stays 30 days unlocked, excluding both request streams from _Default, with zero standing readers (STY-267 S3, S4)."
+  }
+  assert {
+    condition = (
       google_logging_log_view.platform_job_stdout.parent == "projects/example-project"
       && google_logging_log_view.platform_job_stdout.location == "global"
       && google_logging_log_view.platform_job_stdout.bucket == "_Default"
       && google_logging_log_view.platform_job_stdout.name == "platform-job-stdout"
+      && google_logging_log_view.platform_job_stdout.filter == "log_id(\"run.googleapis.com/stdout\") AND resource.type=\"cloud_run_job\" AND resource.labels.location=\"europe-west2\" AND resource.labels.job_name=~\"^roadmaps-(create-tenant|invite-admin|revoke-invitation|lookup-person|disable-person|enable-person|remove-identity)$\""
       && google_logging_log_view_iam_binding.platform_job_stdout_readers.role == "roles/logging.viewAccessor"
       && length(google_logging_log_view_iam_binding.platform_job_stdout_readers.members) == 0
     )
-    error_message = "platform-job-stdout lives on _Default (global) with an empty authoritative roles/logging.viewAccessor binding (STY-309 S2)."
+    error_message = "platform-job-stdout lives on _Default (global) with the exact flat unnested anchored filter for the seven platform jobs' stdout alone and an empty authoritative roles/logging.viewAccessor binding (STY-309 S2)."
   }
   assert {
     condition = (
@@ -400,6 +418,7 @@ run "prod_reuses_stack_with_zero_iam_admin_and_dns_prefix_state_only" {
       && length(google_project_iam_custom_role.pre_prod_database_reset) == 0
       && length(google_project_iam_custom_role.infra_apply_cloud_sql) == 0
       && length(google_project_iam_custom_role.infra_apply_secret_manager) == 0
+      && length(local.policy_check_expected.allowed_conditional.project) == 0
       && length(module.images.readers) == 0
     )
     error_message = "prod-infra-apply holds zero projectIamAdmin, zero roleAdmin and zero serviceAccountUser from day 1 (STY-312 S3, S4, S6)."

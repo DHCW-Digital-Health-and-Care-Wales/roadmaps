@@ -53,7 +53,7 @@ resource "google_cloud_run_v2_job" "this" {
       volumes {
         name = "platform-config"
         secret {
-          secret = google_secret_manager_secret.platform_config.secret_id
+          secret = "platform-config"
           items {
             version = google_secret_manager_secret_version.config.version
             path    = "platform.json"

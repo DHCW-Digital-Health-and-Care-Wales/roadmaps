@@ -1,12 +1,20 @@
-# Bootstrap-owned secret containers and authoritative IAM bindings for confidential
-# secrets (`google-client-secret` and `platform-operator-output`, STY-312 S3, D4).
-# Neither secret stores any version value in Terraform state: operators add OAuth client
-# secret versions out of band, and platform operator jobs add output versions at runtime.
-# Owning these containers and IAM bindings here removes any need for `<env>-infra-apply`
-# to hold `secretmanager.secrets.setIamPolicy` or `versions.access` on either secret.
+# Bootstrap-owned secret containers (never storing any secret value in Terraform state)
+# and authoritative IAM bindings for confidential secrets (`google-client-secret` and
+# `platform-operator-output`, STY-312 S3, D4).
+# Owning all four empty containers here means `<env>-infra-apply` never needs project-level
+# `secretmanager.secrets.create` (which cannot be conditioned to secret names), while
+# `pre-prod-infra-apply` holds conditional access solely on `platform-config` and
+# `cloud-sql-server-ca` to manage their non-confidential versions and reader bindings
+# — with zero `setIamPolicy` or `versions.access` on `google-client-secret` or
+# `platform-operator-output`.
 
 resource "google_secret_manager_secret" "this" {
-  for_each = toset(["google-client-secret", "platform-operator-output"])
+  for_each = toset([
+    "cloud-sql-server-ca",
+    "google-client-secret",
+    "platform-config",
+    "platform-operator-output",
+  ])
 
   project   = var.project_id
   secret_id = each.key

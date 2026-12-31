@@ -1389,7 +1389,7 @@ class EdgeProfileTest(unittest.TestCase):
     EDITOR_SA = "pre-prod-editor-runtime@p.iam.gserviceaccount.com"
     PUBLIC_SA = "pre-prod-public-runtime@p.iam.gserviceaccount.com"
     IMPERSONATOR_ROLE = "projects/p/roles/roadmapsInfraApplyImpersonator"
-    CLOUD_SQL_ROLE = "projects/p/roles/roadmapsInfraApplyCloudSql"
+    CLOUD_SQL_CUSTOM_ROLE = "projects/p/roles/roadmapsInfraApplyCloudSql"
 
     @classmethod
     def _encode_expected(cls, payload: dict[str, Any]) -> str:
@@ -1468,14 +1468,17 @@ class EdgeProfileTest(unittest.TestCase):
                 "pre-prod"
             ],
             "pinned_role_permissions": {
-                "roles/iap.viewer": sorted(EXPECTED_IAP_VIEWER_PERMISSIONS),
+                cls.CLOUD_SQL_CUSTOM_ROLE: ["cloudsql.instances.get", "cloudsql.instances.update"],
             },
             "service_accounts": [cls.APPLY_SA, cls.CHECKER_SA, cls.EDITOR_SA, cls.PUBLIC_SA],
             "restricted_members": [
+                f"serviceAccount:{cls.APPLY_SA}",
+                f"serviceAccount:{cls.CHECKER_SA}",
                 f"serviceAccount:{cls.EDITOR_SA}",
                 f"serviceAccount:{cls.PUBLIC_SA}",
             ],
             "allowed": allowed,
+            "allowed_conditional": {"project": []},
             "bounded_impersonation": [
                 {
                     "resource": f"service_account:{cls.APPLY_SA}",
@@ -1660,6 +1663,7 @@ class EdgeProfileTest(unittest.TestCase):
             "roles/cloudsql.instanceUser": ["cloudsql.instances.login"],
             "roles/pubsub.publisher": ["pubsub.topics.publish"],
             cls.IMPERSONATOR_ROLE: ["iam.serviceAccounts.getAccessToken"],
+            cls.CLOUD_SQL_CUSTOM_ROLE: ["cloudsql.instances.get", "cloudsql.instances.update"],
         }
         return {
             "org_policies": {
@@ -1766,6 +1770,26 @@ class EdgeProfileTest(unittest.TestCase):
                 self.assertTrue(any(snippet in v for v in violations), violations)
                 if perms is not None:
                     self.assertEqual(len(violations), 1, violations)
+
+        # A payload attempting to override roles/iap.viewer cannot weaken the hardcoded set.
+        override_exp = copy.deepcopy(expected)
+        override_exp["pinned_role_permissions"]["roles/iap.viewer"] = ["iap.projects.getSettings"]
+        override_obs = self.edge_observed(override_exp)
+        override_obs["role_permissions"]["roles/iap.viewer"] = ["iap.projects.getSettings"]
+        violations = evaluate(override_obs, override_exp, now=self.NOW)
+        self.assertEqual(len(violations), 1, violations)
+        self.assertIn("pinned role roles/iap.viewer permissions changed", violations[0])
+
+        # Widening a pinned bootstrap custom role (such as adding restoreBackup) fails closed.
+        widened = self.edge_observed(expected)
+        widened["role_permissions"][self.CLOUD_SQL_CUSTOM_ROLE] = [
+            "cloudsql.instances.get",
+            "cloudsql.instances.update",
+            "cloudsql.instances.restoreBackup",
+        ]
+        violations = evaluate(widened, expected, now=self.NOW)
+        self.assertEqual(len(violations), 1, violations)
+        self.assertIn("added=cloudsql.instances.restoreBackup", violations[0])
 
     def test_per_backend_iap_modes_and_refusals(self) -> None:
         # Both backends behind IAP, staged single-backend IAP, Path A (invoker_iam_disabled),
@@ -1900,7 +1924,7 @@ class EdgeProfileTest(unittest.TestCase):
     def test_watched_iam_cloudsql_exfiltration_and_bounded_impersonation(self) -> None:
         expected = self.edge_expected(app_deployed=False)
 
-        # Valid <= 2h conditional impersonation binding passes.
+        # Valid <= 2h total-window conditional impersonation binding passes.
         valid_impersonation = self.edge_observed(expected)
         valid_impersonation["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
             {
@@ -1908,33 +1932,54 @@ class EdgeProfileTest(unittest.TestCase):
                 "members": [OPERATOR],
                 "condition": {
                     "title": "apply-session",
-                    "expression": 'request.time < timestamp("2026-12-31T14:00:00Z")',
+                    "expression": (
+                        'request.time >= timestamp("2026-12-31T12:00:00Z") && '
+                        'request.time < timestamp("2026-12-31T14:00:00Z")'
+                    ),
                 },
             }
         )
         self.assertEqual(evaluate(valid_impersonation, expected, now=self.NOW), [])
 
-        # Refusals: permanent, >2h (7201s), expired, weakened condition (|| true), wrong
-        # member, role widened beyond getAccessToken, getOpenIdToken, Cloud SQL exfiltration.
+        # Refusals: permanent, 1-sided expiry without start, >2h total window inspected
+        # shortly before expiry, expired, weakened condition (|| true), wrong member,
+        # widened impersonation role, getOpenIdToken, Cloud SQL exfiltration, project-wide
+        # run.invoker on a Google service agent, and undeclared admin role on infra-apply.
         refusal_cases: dict[str, tuple[Any, str]] = {
             "permanent impersonation": (
                 lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
                     binding(self.IMPERSONATOR_ROLE, OPERATOR)
                 ),
-                "without a valid strict request.time < timestamp(...) expiry condition",
+                "without a valid strict request.time >= timestamp(...) && request.time < timestamp(...)",
             ),
-            "expiry exceeding 7200s": (
+            "one-sided expiry without start time": (
                 lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
                     {
                         "role": self.IMPERSONATOR_ROLE,
                         "members": [OPERATOR],
                         "condition": {
-                            "title": "too-long",
-                            "expression": 'request.time < timestamp("2026-12-31T14:00:01Z")',
+                            "title": "one-sided",
+                            "expression": 'request.time < timestamp("2026-12-31T13:00:00Z")',
                         },
                     }
                 ),
-                "expiry exceeding 7200s",
+                "without a valid strict",
+            ),
+            "3-hour total window inspected 1 hour before expiry": (
+                lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
+                    {
+                        "role": self.IMPERSONATOR_ROLE,
+                        "members": [OPERATOR],
+                        "condition": {
+                            "title": "overlong",
+                            "expression": (
+                                'request.time >= timestamp("2026-12-31T10:00:00Z") && '
+                                'request.time < timestamp("2026-12-31T13:00:00Z")'
+                            ),
+                        },
+                    }
+                ),
+                "window duration exceeding 7200s",
             ),
             "expired impersonation": (
                 lambda s: s["policies"][f"service_account:{self.APPLY_SA}"]["bindings"].append(
@@ -1943,7 +1988,10 @@ class EdgeProfileTest(unittest.TestCase):
                         "members": [OPERATOR],
                         "condition": {
                             "title": "expired",
-                            "expression": 'request.time < timestamp("2026-12-31T11:59:59Z")',
+                            "expression": (
+                                'request.time >= timestamp("2026-12-31T10:00:00Z") && '
+                                'request.time < timestamp("2026-12-31T11:59:59Z")'
+                            ),
                         },
                     }
                 ),
@@ -1956,7 +2004,10 @@ class EdgeProfileTest(unittest.TestCase):
                         "members": [OPERATOR],
                         "condition": {
                             "title": "bypass",
-                            "expression": 'request.time < timestamp("2026-12-31T13:00:00Z") || true',
+                            "expression": (
+                                'request.time >= timestamp("2026-12-31T12:00:00Z") && '
+                                'request.time < timestamp("2026-12-31T13:00:00Z") || true'
+                            ),
                         },
                     }
                 ),
@@ -1969,7 +2020,10 @@ class EdgeProfileTest(unittest.TestCase):
                         "members": ["user:outsider@wales.nhs.uk"],
                         "condition": {
                             "title": "rogue",
-                            "expression": 'request.time < timestamp("2026-12-31T13:00:00Z")',
+                            "expression": (
+                                'request.time >= timestamp("2026-12-31T12:00:00Z") && '
+                                'request.time < timestamp("2026-12-31T13:00:00Z")'
+                            ),
                         },
                     }
                 ),
@@ -1991,7 +2045,10 @@ class EdgeProfileTest(unittest.TestCase):
                             "members": [OPERATOR],
                             "condition": {
                                 "title": "widened",
-                                "expression": 'request.time < timestamp("2026-12-31T13:00:00Z")',
+                                "expression": (
+                                    'request.time >= timestamp("2026-12-31T12:00:00Z") && '
+                                    'request.time < timestamp("2026-12-31T13:00:00Z")'
+                                ),
                             },
                         }
                     ),
@@ -2019,6 +2076,33 @@ class EdgeProfileTest(unittest.TestCase):
                     ),
                 ),
                 "projects/p/roles/sqlExfil",
+            ),
+            "project-wide run.invoker granted to Google Pub/Sub service agent": (
+                lambda s: s["policies"]["project"]["bindings"].append(
+                    binding(
+                        "roles/run.invoker",
+                        f"serviceAccount:service-{PN}@gcp-sa-pubsub.iam.gserviceaccount.com",
+                    )
+                ),
+                "project grants roles/run.invoker",
+            ),
+            "undeclared projectIamAdmin on infra-apply": (
+                lambda s: (
+                    s["role_permissions"].update(
+                        {
+                            "roles/resourcemanager.projectIamAdmin": [
+                                "resourcemanager.projects.setIamPolicy"
+                            ]
+                        }
+                    ),
+                    s["policies"]["project"]["bindings"].append(
+                        binding(
+                            "roles/resourcemanager.projectIamAdmin",
+                            f"serviceAccount:{self.APPLY_SA}",
+                        )
+                    ),
+                ),
+                "project grants roles/resourcemanager.projectIamAdmin",
             ),
         }
         for case, (mutate, snippet) in refusal_cases.items():
@@ -2089,7 +2173,40 @@ class EdgeProfileTest(unittest.TestCase):
             (
                 "trigger switched to repo filename",
                 lambda s: s["triggers"][1].update(filename="evil.yaml"),
-                "sets unexpected field filename",
+                "sets unexpected field(s): filename",
+            ),
+            (
+                "step allowFailure enabled",
+                lambda s: s["triggers"][1]["build"]["steps"][0].update(allowFailure=True),
+                "sets unexpected field(s): allowFailure",
+            ),
+            (
+                "step allowExitCodes added",
+                lambda s: s["triggers"][1]["build"]["steps"][0].update(allowExitCodes=[1]),
+                "sets unexpected field(s): allowExitCodes",
+            ),
+            (
+                "step secretEnv, volumes, dir, waitFor or timeout added",
+                lambda s: s["triggers"][1]["build"]["steps"][0].update(
+                    secretEnv=["S"],
+                    volumes=[{"name": "v"}],
+                    dir="/tmp",
+                    waitFor=["-"],
+                    timeout="10s",
+                ),
+                "sets unexpected field(s): dir, secretEnv, timeout, volumes, waitFor",
+            ),
+            (
+                "build availableSecrets, images, source, artifacts, logsBucket or substitutions added",
+                lambda s: s["triggers"][1]["build"].update(
+                    availableSecrets={"secretManager": []},
+                    images=["img"],
+                    source={"repoSource": {}},
+                    artifacts={"objects": {}},
+                    logsBucket="gs://b",
+                    substitutions={"_X": "1"},
+                ),
+                "build sets unexpected field(s): artifacts, availableSecrets, images, logsBucket, source, substitutions",
             ),
             (
                 "extra publisher on promote-check-start",
@@ -2131,7 +2248,7 @@ class EdgeProfileTest(unittest.TestCase):
                         knative("roadmaps-public", "europe-west2"),
                     ]
                 },
-                "/locations/-/jobs?pageSize=200": {
+                "/locations/europe-west2/jobs?pageSize=200": {
                     "jobs": [{"name": "projects/p/locations/europe-west2/jobs/api-migrate"}]
                 },
                 "/aggregated/backendServices": {
@@ -2154,7 +2271,13 @@ class EdgeProfileTest(unittest.TestCase):
         self.assertEqual(gathered["backends"], [{"name": "editor", "scope": "global"}])
         self.assertEqual(gathered["iap_members"], ["domain:wales.nhs.uk", DEVELOPER])
         self.assertTrue(gathered["url_map"]["url"].endswith("/global/urlMaps/edge"))
-        self.assertIn("pubsub_topic:promote-check-start", gathered["policies"])
+        pubsub_policy = gathered["policies"]["pubsub_topic:promote-check-start"]
+        self.assertEqual((pubsub_policy["method"], pubsub_policy["body"]), ("GET", None))
+        self.assertTrue(
+            pubsub_policy["url"].endswith(
+                "/topics/promote-check-start:getIamPolicy?options.requestedPolicyVersion=3"
+            )
+        )
         self.assertIn("iap_backend:deny", gathered["iap_settings"])
         self.assertEqual(
             gathered["role_permissions"]["roles/iap.viewer"],

@@ -475,8 +475,8 @@ stands.
   `logging.*` or `secretmanager.*`) and `roadmapsExecutionReader` (`run.executions.get`,
   `run.executions.list` alone) in both `pre-prod` and `prod`, keeping these three new
   operator custom roles in the bootstrap trust boundary ahead of `STY-268` PAM entitlements
-  (`roadmapsPlatformOutputReader` remains in `infra/modules/platform-operator/secrets.tf`
-  until `STY-268` S1 moves it into `infra/bootstrap-env/`). Splitting
+  (`STY-312` moved `roadmapsPlatformOutputReader` alongside `platform-operator-output` into
+  `infra/bootstrap-env/`). Splitting
   execution reading from job starting lets execution polling fall back to project level
   without widening `run.jobs.run` to `api-migrate`, and lets `pre-prod` clean-empty
   baseline resets reuse `roadmapsExecutionReader` alongside per-job `roles/run.invoker` on

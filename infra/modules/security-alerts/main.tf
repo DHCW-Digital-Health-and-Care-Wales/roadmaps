@@ -16,10 +16,10 @@ resource "google_monitoring_notification_channel" "email" {
 }
 
 locals {
-  notification_channels = concat(
-    [for key in sort(keys(google_monitoring_notification_channel.email)) : google_monitoring_notification_channel.email[key].id],
-    var.additional_notification_channels,
-  )
+  notification_channels = [
+    for key in sort(keys(google_monitoring_notification_channel.email)) :
+    google_monitoring_notification_channel.email[key].id
+  ]
 
   policy_check_trigger_ids_regex = join("|", var.policy_check_trigger_ids)
 
@@ -33,11 +33,13 @@ locals {
         AND protoPayload.methodName="SetIamPolicy"
       EOT
     }
+    # Google's IAM audit-log method uses capital `IAM` (`google.iam.admin.v1.SetIAMPolicy`);
+    # Cloud Logging RE2 matches are case-sensitive.
     service-account-iam = {
       name   = "${var.environment}: service account IAM changed"
       filter = <<-EOT
         protoPayload.serviceName="iam.googleapis.com"
-        AND protoPayload.methodName=~"SetIamPolicy$"
+        AND protoPayload.methodName="google.iam.admin.v1.SetIAMPolicy"
       EOT
     }
     pubsub-topic-iam = {
@@ -101,15 +103,24 @@ locals {
             OR protoPayload.request.name=~"services/iap\.googleapis\.com$"))
       EOT
     }
+    # Covers automated backup failures (System Event `cloudsql.instances.automatedBackup`
+    # with non-successful `windowStatus` or non-zero status), failed on-demand backups,
+    # backup deletions (`backupRuns.delete` and `backups.delete`), and PITR/backup disable.
     cloudsql-backup-and-pitr = {
       name   = "${var.environment}: Cloud SQL backup failed, deleted or PITR disabled"
       filter = <<-EOT
+        (protoPayload.serviceName="cloudsql.googleapis.com"
+          AND protoPayload.methodName="cloudsql.instances.automatedBackup"
+          AND (protoPayload.metadata.windowStatus="STATUS_FAILED"
+            OR protoPayload.metadata.windowStatus="STATUS_UNKNOWN"
+            OR protoPayload.status.code!=0))
+        OR
         (protoPayload.serviceName="cloudsql.googleapis.com"
           AND protoPayload.methodName=~"backupRuns\.(create|insert)$"
           AND protoPayload.status.code!=0)
         OR
         (protoPayload.serviceName="cloudsql.googleapis.com"
-          AND protoPayload.methodName="cloudsql.backupRuns.delete")
+          AND protoPayload.methodName=~"^cloudsql\.(backupRuns|backups)\.delete$")
         OR
         (protoPayload.serviceName="cloudsql.googleapis.com"
           AND protoPayload.methodName="cloudsql.instances.update"
@@ -153,6 +164,6 @@ resource "google_monitoring_alert_policy" "guard" {
 
   documentation {
     mime_type = "text/markdown"
-    content   = "See _Guard alerts and `policy-check`_ in docs/operations/google-cloud-hosting.md for what this means and the operator's response."
+    content   = "See _Guard alerts and `policy-check`_ (non-dev security alerts) in docs/operations/google-cloud-hosting.md for what this means and the operator's response."
   }
 }

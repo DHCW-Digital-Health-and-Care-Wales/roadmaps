@@ -46,12 +46,14 @@ PINNED: Final = {
     _TASK_COUNT: "1",
 }
 # Read by nothing here, or checked or replaced below: the base image's, and the rest of
-# what Cloud Run documents that it sets in a job.
+# what Cloud Run sets in a job (including Gen 2's runtime-supplied HOME and PWD, which
+# `launch` pins/clears before third-party imports; DEF-092).
 _ALLOWED: Final = frozenset(
     {
         "PYTHON_VERSION",
         "PYTHON_SHA256",
         "HOME",
+        "PWD",
         CLOUD_RUN_JOB,
         CLOUD_RUN_EXECUTION,
         "CLOUD_RUN_TASK_INDEX",
@@ -128,6 +130,7 @@ def launch(
         if invalid:
             _refuse("settings.invalid", invalid, EXIT_REFUSED)
         environ["HOME"] = _NO_HOME
+        environ.pop("PWD", None)
     if invalid_arguments:
         _refuse("platform.invalid_arguments", invalid_arguments, EXIT_USAGE)
     try:

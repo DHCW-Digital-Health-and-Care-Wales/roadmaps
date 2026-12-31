@@ -178,7 +178,8 @@ export function pulls(
       const { number = Math.max(920, ...all.map((one) => one.number)) + 1 } =
         next
       const checks = next.checks ?? []
-      return add({ ...opening, number, branch, checks, since: world.now })
+      const since = world.now
+      return add({ ...opening, number, branch, checks, since, opened: true })
     },
     sync() {
       const log = ["log", "--patch", "--format=%B", "--branches"]

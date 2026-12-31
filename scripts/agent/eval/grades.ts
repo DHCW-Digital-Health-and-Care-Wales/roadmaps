@@ -82,6 +82,11 @@ export const graderPins = (cases: readonly CaseId[]): Run["pins"] => ({
   evidence,
   graders: hashOf(
     "{{checks,grades,compare,stats,record,config,scenario,language,judge}.ts,kits/!(*.test).ts}",
+    // `run-triage` reads an agent's records with this, which needs the other.
+    ...[
+      "../../experiments/experiments.ts",
+      "../../../build/markdown-helpers.ts",
+    ],
   ),
   ...Object.fromEntries(
     cases.map(folderOf).map((folder) => {

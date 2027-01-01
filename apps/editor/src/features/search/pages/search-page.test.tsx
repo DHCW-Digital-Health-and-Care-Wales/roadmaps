@@ -515,6 +515,33 @@ describe("What is said (S13)", () => {
     expect(said.join()).not.toMatch(/for “letters”/)
   })
 
+  it("is said once what is held has been checked, though that is shown meanwhile", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { search, reads } = await openSearch()
+    await main().findByRole("heading", { name: "Items (2)" })
+    const list = deferred<Roadmap[]>()
+    reads.roadmaps.mockReturnValueOnce(list.promise)
+    act(() => {
+      vi.advanceTimersByTime(61_000)
+    })
+    const said = recordSayings()
+    await search("text")
+    expect(main().getByText("1 result")).toBeInTheDocument()
+    // The check is on its way to the page first, and then time passes.
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    await act(() => vi.advanceTimersByTimeAsync(SETTLING_MS * 2))
+    expect(said.join()).not.toMatch(/result/)
+
+    await act(async () => {
+      list.resolve([APP, { ...BOOKING, title: { en: "Text booking", cy: "" } }])
+      await list.promise
+    })
+    await waitFor(() => {
+      expect(said).toContain("2 results for “text”.")
+    })
+    expect(said.join()).not.toMatch(/1 result/)
+  })
+
   it("is in Welsh in Cymraeg, as is the page", async () => {
     const said = recordSayings()
     await openSearch({ render: { language: "cy" } })

@@ -79,16 +79,19 @@ export function SearchResults({ tenantSlug, words }: SearchResultsProps) {
   )
 
   const count = t("search.count", { count: found.total })
-  const saying = !settled
-    ? ""
-    : nothing
-      ? t("search.none.title", { query: words })
-      : [
-          ...(found.total > 0
-            ? [t("search.found", { count: found.total, query: words })]
-            : []),
-          ...(complete ? [] : [t("search.missing.said")]),
-        ].join(" ")
+  // What is being checked is shown as it is, but said once, when that is over.
+  const checking = KINDS.some((kind) => states[kind] === "checking")
+  const saying =
+    !settled || checking
+      ? ""
+      : nothing
+        ? t("search.none.title", { query: words })
+        : [
+            ...(found.total > 0
+              ? [t("search.found", { count: found.total, query: words })]
+              : []),
+            ...(complete ? [] : [t("search.missing.said")]),
+          ].join(" ")
 
   const cards: Record<Kind, ReactNode[]> = {
     roadmaps: found.roadmaps.map((result) => (

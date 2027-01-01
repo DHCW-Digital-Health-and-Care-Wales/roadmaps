@@ -109,26 +109,27 @@ async function readChanged(
   let few = nextFew()
   while (few.length > 0) {
     for (const roadmap of few) tried.add(saveOf(roadmap))
-    const answers = await Promise.allSettled(
+    const read: [string, ItemsAtRevision][] = []
+    const refused: Error[] = []
+    await Promise.all(
       few.map(async ({ itemsLocation }) => {
-        const items = await listItemsOf(itemsLocation, { signal })
-        return [itemsLocation, items] as const
+        try {
+          const items = await listItemsOf(itemsLocation, { signal })
+          read.push([itemsLocation, items])
+        } catch (error) {
+          // A session that has ended is reported at once, whatever the others are doing.
+          if (isUnauthenticated(error)) throw error
+          refused.push(error as Error)
+        }
       }),
     )
     // Nothing is kept for a session, or a tenant, that has been let go of.
     signal.throwIfAborted()
-    const read = answers.flatMap((answer) =>
-      answer.status === "fulfilled" ? [answer.value] : [],
-    )
     client.setQueryData<OrganisationItems>(
       key,
       (before) => before && new Map([...before, ...read]),
     )
-    const refused = answers.flatMap((answer) =>
-      answer.status === "rejected" ? [answer.reason as Error] : [],
-    )
-    // A session that has ended is the one to report, whatever else was refused with it.
-    const ending = refused.find(isUnauthenticated) ?? refused.find(isRetryable)
+    const ending = refused.find(isRetryable)
     if (ending !== undefined) throw ending
     failures.push(...refused)
     if (nextFew().length > 0) await wait(BETWEEN_READS_MS, signal)

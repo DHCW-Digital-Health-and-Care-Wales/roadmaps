@@ -3,6 +3,7 @@ import { linkOptions, useParams } from "@tanstack/react-router"
 import type { TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { useAuth } from "@/features/auth/use-auth"
+import type { FilterAddress } from "@/features/search/filters"
 
 /**
  * The tenant whose workspace the page is in (API mode, ADR-019 Option 14): the one in the
@@ -63,12 +64,12 @@ export function tenantLinks(tenantSlug: string) {
         to: "/$tenantSlug/roadmaps/$roadmapId/items/$itemId",
         params: { tenantSlug, roadmapId, itemId },
       }),
-    /** The results of searching the tenant for `words` (STY-320). */
-    search: (words: string) =>
+    /** The results of searching the tenant for `words`, if any, with `filters` (STY-322). */
+    search: (words: string, filters: FilterAddress = {}) =>
       linkOptions({
         to: "/$tenantSlug/search",
         params: { tenantSlug },
-        search: { q: words },
+        search: { ...(words !== "" && { q: words }), ...filters },
       }),
     snapshot: (roadmapId: string, snapshotId: string) =>
       linkOptions({

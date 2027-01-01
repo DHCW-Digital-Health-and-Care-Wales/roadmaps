@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent } from "react"
 
 import type { Member } from "@/domain/members/member"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import {
   assignmentKeysFor,
   useRoadmapAssignments,
@@ -28,6 +29,7 @@ import {
   useRoadmapsWithLeads,
 } from "@/features/roadmaps/hooks/use-roadmaps-with-leads"
 
+import type { FilterLists } from "./filter-names"
 import {
   behindKey,
   itemsBehind,
@@ -36,6 +38,7 @@ import {
   searchKeysFor,
 } from "./organisation-items"
 import { useOrganisationItemsRepository } from "./organisation-items-repository-context"
+import { useFilterLists } from "./use-filter-lists"
 
 /**
  * Checks a search's reads again as someone searches or comes back to the results: each
@@ -46,8 +49,13 @@ export function checkSearchReads(
   client: QueryClient,
   tenantSlug: string,
 ): void {
+  const roadmapKeys = roadmapKeysFor(tenantSlug)
   const keys = [
-    roadmapKeysFor(tenantSlug).list(),
+    roadmapKeys.list(),
+    roadmapKeys.tags(),
+    roadmapKeys.organisations(),
+    roadmapKeys.families(),
+    roadmapKeys.categories(),
     searchKeysFor(tenantSlug).items(),
     membersKeysFor(tenantSlug).list(),
     assignmentKeysFor(tenantSlug),
@@ -88,13 +96,18 @@ export interface SearchReads {
   /** As last read, and empty until then. */
   readonly roadmaps: readonly Roadmap[]
   readonly items: OrganisationItems
+  /** The items of the listed roadmaps, in the list's order. */
+  readonly listedItems: readonly RoadmapItem[]
   readonly members: readonly Member[]
+  /** What names the filters' choices. */
+  readonly lists: FilterLists
   /** Whether each of them is all there is. */
   readonly states: {
     readonly roadmaps: ReadState
     readonly items: ReadState
     readonly people: ReadState
     readonly leads: ReadState
+    readonly filters: ReadState
   }
   readonly leadsOf: (roadmap: Roadmap) => CardLeads
   readonly ledBy: (member: Member) => AssignedRoadmaps
@@ -104,13 +117,26 @@ const NO_ROADMAPS: readonly Roadmap[] = []
 const NO_MEMBERS: readonly Member[] = []
 const NO_ITEMS: OrganisationItems = new Map()
 
+/** The state of several reads as one: that of the one furthest from being read. */
+function worstOf(states: readonly ReadState[]): ReadState {
+  return (
+    (["loading", "missing", "checking"] as const).find((state) =>
+      states.includes(state),
+    ) ?? "read"
+  )
+}
+
 /**
- * What a search for `typed` looks in: the tenant's roadmaps, every item of theirs, its
- * members and who leads what. Use it only once a search has started, as it reads the items
- * (S9). It checks the reads for each new search and on coming back to one, and reads again
+ * What a search looks in: the tenant's roadmaps, every item of theirs, its members, who
+ * leads what and the lists its filters are named by. Use it only on the results page, or
+ * once a search has started, as it reads the items (S9). It checks the reads for each new
+ * `search`, its words and filters as one text, and on coming back to one, and reads again
  * the items of the roadmaps saved since (S10, S15).
  */
-export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
+export function useSearchReads(
+  tenantSlug: string,
+  search: string,
+): SearchReads {
   const client = useQueryClient()
   const connected = useAuth().state.status === "connected"
   const repository = useOrganisationItemsRepository(tenantSlug)
@@ -135,7 +161,7 @@ export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
   })
   useEffect(() => {
     check()
-  }, [typed])
+  }, [search])
 
   const behind =
     roadmaps.data && items.data ? itemsBehind(roadmaps.data, items.data) : null
@@ -149,10 +175,16 @@ export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
   }, [connected, changed])
 
   const itemsRead = stateOf(items)
+  const listedItems = (roadmaps.data ?? NO_ROADMAPS).flatMap(
+    ({ itemsLocation }) => items.data?.get(itemsLocation)?.items ?? [],
+  )
+  const filters = useFilterLists(listedItems, items.dataUpdatedAt)
   return {
     roadmaps: roadmaps.data ?? NO_ROADMAPS,
     items: items.data ?? NO_ITEMS,
+    listedItems,
     members: members.data ?? NO_MEMBERS,
+    lists: filters.lists,
     states: {
       roadmaps: stateOf(roadmaps),
       items:
@@ -163,6 +195,7 @@ export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
           : itemsRead,
       people: stateOf(members),
       leads: stateOf(assignments),
+      filters: worstOf(filters.reads.map(stateOf)),
     },
     leadsOf: (roadmap) => leads?.of(roadmap) ?? { kind: "unread" },
     ledBy: memberRoadmaps.of,

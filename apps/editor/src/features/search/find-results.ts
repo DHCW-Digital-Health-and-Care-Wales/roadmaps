@@ -4,9 +4,12 @@ import type { ItemsAtRevision } from "@/domain/roadmap/organisation-items-reposi
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
+import { chosenKeys, type FilterKey, type Filters } from "./filters"
+import { type FilterNames, nationalOffers, offersFor } from "./filter-names"
+import { type FilterValues, itemValues, narrow, roadmapValues } from "./narrow"
 import { nearestWord } from "./nearest-word"
 import type { OrganisationItems } from "./organisation-items"
-import { search } from "./search"
+import { search, type SearchResult } from "./search"
 import {
   itemEntry,
   personEntry,
@@ -15,10 +18,15 @@ import {
 } from "./search-entry"
 import type { SearchQuery } from "./search-query"
 
-/** An item, and where its roadmap's items are kept, which finds the roadmap. */
+/** The kinds of result, in the order they are listed. */
+export const RESULT_KINDS = ["roadmaps", "items", "people"] as const
+export type ResultKind = (typeof RESULT_KINDS)[number]
+
+/** An item, where its roadmap's items are kept, which finds the roadmap, and its values. */
 interface FoundItem {
   readonly item: RoadmapItem
   readonly itemsLocation: string
+  readonly values: FilterValues
 }
 
 /**
@@ -34,7 +42,9 @@ function entriesOf(
 ): SearchEntry<FoundItem>[] {
   let entries = readied.get(held)
   if (!entries) {
-    entries = held.items.map((item) => itemEntry({ item, itemsLocation }))
+    entries = held.items.map((item) =>
+      itemEntry({ item, itemsLocation, values: itemValues(item) }),
+    )
     readied.set(held, entries)
   }
   return entries
@@ -44,44 +54,135 @@ interface SearchedThings {
   readonly roadmaps: readonly Roadmap[]
   readonly items: OrganisationItems
   readonly members: readonly Member[]
+  /** Who leads a roadmap, by person, as its card says. */
+  readonly leadIdsOf: (roadmap: Roadmap) => readonly string[]
+}
+
+/** What was asked for: the words, and the filters with what each choice is called. */
+interface Asked {
+  readonly query: SearchQuery
+  readonly language: ContentLanguage
+  readonly filters: Filters
+  readonly names: FilterNames
 }
 
 /**
- * What `query` finds of each kind, best first and then in the order of the roadmaps list,
- * with the nearest word to offer where it finds nothing at all. Only the listed roadmaps'
- * items are searched, whatever else is held.
+ * What a search finds of each kind, best first and then in the order of the roadmaps list,
+ * and the ways on from it: what each filter's choices would leave, the filters its words
+ * name, the national work a health board's filter misses, and, where it finds nothing at
+ * all, the filters to remove and the nearest word. Only the listed roadmaps' items are
+ * searched, whatever else is held.
  */
 export function findResults(
-  { roadmaps, items, members }: SearchedThings,
-  query: SearchQuery,
-  language: ContentLanguage,
+  { roadmaps, items, members, leadIdsOf }: SearchedThings,
+  { query, language, filters, names }: Asked,
 ) {
+  const chosen = chosenKeys(filters)
+  const hasWords = query.terms.length > 0 || query.without.length > 0
+  /** Everything, where there are no words to find. */
+  const matching = <T>(
+    entries: readonly SearchEntry<T>[],
+    words: SearchQuery = query,
+  ): SearchResult<T>[] =>
+    words.terms.length > 0 || words.without.length > 0
+      ? search(entries, words, language)
+      : entries.map(({ subject }) => ({ subject, matches: [] }))
+
+  const byLocation = new Map(
+    roadmaps.map((roadmap) => [
+      roadmap.itemsLocation,
+      { roadmap, values: roadmapValues(roadmap, leadIdsOf(roadmap)) },
+    ]),
+  )
   const roadmapEntries = roadmaps.map(roadmapEntry)
   const itemEntries = roadmaps.flatMap(({ itemsLocation }) => {
     const held = items.get(itemsLocation)
     return held ? entriesOf(itemsLocation, held) : []
   })
-  const byLocation = new Map(
-    roadmaps.map((roadmap) => [roadmap.itemsLocation, roadmap]),
-  )
+  const valuesOfRoadmap = ({ subject }: SearchResult<Roadmap>): FilterValues =>
+    byLocation.get(subject.itemsLocation)?.values ?? {}
+  const valuesOfItem = ({
+    subject,
+  }: SearchResult<FoundItem>): FilterValues => ({
+    ...subject.values,
+    ...byLocation.get(subject.itemsLocation)?.values,
+  })
+
+  const foundRoadmaps = matching(roadmapEntries)
+  const foundItems = matching(itemEntries)
+  const foundPeople = search(members.map(personEntry), query, language)
+  const ofRoadmaps = narrow(foundRoadmaps, valuesOfRoadmap, filters)
+  const ofItems = narrow(foundItems, valuesOfItem, filters)
+
+  // Nothing is asked for: the filters' counts are all there is to show.
+  const blank = !hasWords && chosen.length === 0
   const found = {
-    roadmaps: search(roadmapEntries, query, language),
-    items: search(itemEntries, query, language).flatMap(
-      ({ subject: { item, itemsLocation }, matches }) => {
-        const roadmap = byLocation.get(itemsLocation)
-        return roadmap ? [{ subject: { item, roadmap }, matches }] : []
-      },
-    ),
-    people: search(members.map(personEntry), query, language),
+    roadmaps: blank ? [] : ofRoadmaps.kept,
+    items: blank
+      ? []
+      : ofItems.kept.flatMap(
+          ({ subject: { item, itemsLocation }, matches }) => {
+            const roadmap = byLocation.get(itemsLocation)?.roadmap
+            return roadmap ? [{ subject: { item, roadmap }, matches }] : []
+          },
+        ),
+    // No filter is one a person can meet (STY-322 S5).
+    people: chosen.length > 0 ? [] : foundPeople,
   }
   const total = found.roadmaps.length + found.items.length + found.people.length
+
+  /** How many results there would be without one of the filters, where there are none. */
+  const resultsWithout = (key: FilterKey): number => {
+    const last = chosen.length === 1
+    if (last && !hasWords) return 0
+    return (
+      (ofRoadmaps.leftOutBy.get(key)?.length ?? 0) +
+      (ofItems.leftOutBy.get(key)?.length ?? 0) +
+      (last ? foundPeople.length : 0)
+    )
+  }
+
+  // A filter takes the place of the words that named it, so it counts without them.
+  const offers =
+    query.terms.length > 0
+      ? offersFor(
+          query,
+          names,
+          narrow(
+            matching(itemEntries, { ...query, terms: [] }),
+            valuesOfItem,
+            filters,
+          ).leaves,
+          filters,
+        )
+      : []
+  const noWordsFound =
+    hasWords &&
+    foundRoadmaps.length + foundItems.length + foundPeople.length === 0
+
   return {
     ...found,
     total,
-    nearest:
+    blank,
+    filtered: chosen.length > 0,
+    /** How many items each choice would leave, and has whatever the filters. */
+    leaves: ofItems.leaves,
+    all: ofItems.all,
+    offers,
+    national: nationalOffers(
+      names,
+      filters,
+      (ofItems.leftOutBy.get("for") ?? []).map(
+        ({ subject }) => subject.item.organisationIds,
+      ),
+    ),
+    toRemove:
       total === 0
-        ? nearestWord([...roadmapEntries, ...itemEntries], query, language)
-        : null,
+        ? chosen.map((key) => ({ key, count: resultsWithout(key) }))
+        : [],
+    nearest: noWordsFound
+      ? nearestWord([...roadmapEntries, ...itemEntries], query, language)
+      : null,
   }
 }
 

@@ -31,6 +31,8 @@ export function searchKeysFor(tenantSlug: string) {
     items: () => [...all, "items"] as const,
     /** When the items may be read again after a failure, by `Date.now()`. */
     retryAt: () => [...all, "retry-at"] as const,
+    /** How many results each search has been asked to show. */
+    shown: () => [...all, "shown"] as const,
   }
 }
 

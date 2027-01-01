@@ -8,19 +8,21 @@ import { useAuth } from "@/features/auth/use-auth"
 
 import { SearchField } from "../components/search-field"
 import { SearchResults } from "../components/search-results"
+import type { Filters } from "../filters"
 import { isSearch, useOpenSearch, useSearchedAgain } from "../search-address"
 import { checkSearchReads } from "../use-search-reads"
 
 export interface SearchPageProps {
   tenantSlug: string
-  /** The search in the page's address. */
+  /** The words in the page's address, and its filters. */
   words: string
+  filters: Filters
 }
 
 /**
- * `/$tenantSlug/search?q=…` (STY-320), in API mode: what a search of the organisation finds.
- * The words stay in the part of the address after its `#`, which no server is sent. Nothing
- * is read for an address with no search in it (S9).
+ * `/$tenantSlug/search?q=…&tag=…` (STY-320, STY-322), in API mode: what a search of the
+ * organisation finds. The words and filters stay in the part of the address after its `#`,
+ * which no server is sent. With neither, it offers the filters.
  */
 export function SearchPage(props: SearchPageProps) {
   const personId = heldApiSessionOf(useAuth().state)?.personId
@@ -33,7 +35,7 @@ export function SearchPage(props: SearchPageProps) {
   )
 }
 
-function PersonSearch({ tenantSlug, words }: SearchPageProps) {
+function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const openSearch = useOpenSearch(tenantSlug)
@@ -57,7 +59,7 @@ function PersonSearch({ tenantSlug, words }: SearchPageProps) {
         aria-label={t("search.title")}
         onSubmit={(event) => {
           event.preventDefault()
-          openSearch(typed)
+          openSearch(typed, filters)
         }}
         className="flex gap-2"
       >
@@ -68,11 +70,11 @@ function PersonSearch({ tenantSlug, words }: SearchPageProps) {
         />
         <Button type="submit">{t("search.title")}</Button>
       </form>
-      {isSearch(words) ? (
-        <SearchResults tenantSlug={tenantSlug} words={words} />
-      ) : (
-        <p className="text-pretty text-muted-foreground">{t("search.hint")}</p>
-      )}
+      <SearchResults
+        tenantSlug={tenantSlug}
+        words={isSearch(words) ? words : ""}
+        filters={filters}
+      />
     </div>
   )
 }

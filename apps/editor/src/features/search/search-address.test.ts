@@ -17,6 +17,14 @@ describe("validateSearchAddress", () => {
     expect(validateSearchAddress(search).q).toBe(q)
   })
 
+  it("keeps the filters, whatever their IDs", () => {
+    expect(validateSearchAddress({ q: "a", tag: 2025, for: "gone" })).toEqual({
+      q: "a",
+      tag: "2025",
+      for: "gone",
+    })
+  })
+
   it("cuts what is longer than a box holds, and drops what isn't the search", () => {
     expect(
       validateSearchAddress({ q: "x".repeat(5_000), token: "secret" }),

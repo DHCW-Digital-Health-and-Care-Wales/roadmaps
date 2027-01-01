@@ -17,7 +17,7 @@ interface SearchMatch extends Pick<EntryText, "field" | "language" | "text"> {
   parts: readonly FoundPart[]
 }
 
-interface SearchResult<T> {
+export interface SearchResult<T> {
   subject: T
   /**
    * The text that matched best, then any others it takes to account for every word. Empty

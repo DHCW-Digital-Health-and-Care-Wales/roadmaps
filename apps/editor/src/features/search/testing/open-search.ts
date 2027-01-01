@@ -21,7 +21,10 @@ import {
   ROLES,
 } from "@/features/members/testing/test-members"
 import { createTestAssignmentsRepository } from "@/features/assignments/testing/test-assignments"
-import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
+import {
+  createInMemoryRoadmapRepository,
+  type InMemoryRoadmapRepositoryOptions,
+} from "@/features/roadmaps/testing/in-memory-roadmap-repository"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 // An organisation to search, in API mode (test code only).
@@ -71,6 +74,8 @@ interface OpenSearchOptions {
   assignments?: Parameters<typeof createTestAssignmentsRepository>[0]
   listAllItems?: OrganisationItemsRepository["listAllItems"]
   listItemsOf?: OrganisationItemsRepository["listItemsOf"]
+  /** What the organisation's lists hold. */
+  lists?: InMemoryRoadmapRepositoryOptions
   render?: Partial<Parameters<typeof renderWithProviders>[0]>
 }
 
@@ -94,6 +99,7 @@ export async function openSearch({
   ],
   listAllItems,
   listItemsOf,
+  lists = {},
   render = {},
 }: OpenSearchOptions = {}) {
   const listed = { roadmaps, items }
@@ -121,7 +127,7 @@ export async function openSearch({
       listItemsOf ?? ((location) => Promise.resolve(itemsOf(location))),
     ),
   }
-  const repository = createInMemoryRoadmapRepository(roadmaps, items)
+  const repository = createInMemoryRoadmapRepository(roadmaps, items, lists)
   repository.listRoadmaps = reads.roadmaps
   const membersRepository = createTestMembersRepository(members)
   const assignmentsRepository = createTestAssignmentsRepository(assignments)
@@ -140,6 +146,7 @@ export async function openSearch({
   })
   return {
     ...rendered,
+    repository,
     user: userEvent.setup(),
     reads,
     /** What the reads answer from now on. */

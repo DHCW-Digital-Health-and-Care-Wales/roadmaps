@@ -320,12 +320,10 @@ describe("A read that is loading or missing (S8)", () => {
 })
 
 describe("What is read, and when (S9, S10, S15)", () => {
-  it("reads no items until something is searched for", async () => {
+  it("reads the items once, for the filters' numbers and every search", async () => {
     const { reads, search } = await openSearch({ path: "/dhcw/search" })
 
     expect(main().getByText(/^Find roadmaps and items/)).toBeInTheDocument()
-    expect(reads.all).not.toHaveBeenCalled()
-
     await search("letters")
     await main().findByRole("heading", { name: "Items (2)" })
     await search("text")

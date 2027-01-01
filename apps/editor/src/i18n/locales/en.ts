@@ -3170,7 +3170,7 @@ export const en = {
     label: "Search roadmaps, items and people",
     clear: "Clear search",
     /** On the page before anything is searched for. */
-    hint: "Find roadmaps and items by the words in them, and people by name, in English or Welsh.",
+    hint: "Find roadmaps and items by the words in them, and people by name, in English or Welsh. You can also use the filters on their own.",
     /** How many results there are, over them. */
     count_one: "{{count, number}} result",
     count_other: "{{count, number}} results",
@@ -3187,7 +3187,10 @@ export const en = {
       items: "Loading items…",
       people: "Loading people…",
       leads: "Loading assigned leads…",
+      filters: "Loading filters…",
     },
+    /** Adds more of one kind's results to its list; followed by the kind, for a screen reader. */
+    more: "Show {{count, number}} more",
     /** Before a list of what couldn't be loaded, by the names above. */
     missing: {
       title: "Couldn't load everything",
@@ -3203,6 +3206,68 @@ export const en = {
     },
     /** A field's name before its text, or before the words that matched in it. */
     field: "{{name}}:",
+    /** The results page's filters (STY-322). */
+    filters: {
+      /** The panel's heading, and the button that opens it on a phone. */
+      title: "Filters",
+      hint: "The number beside a choice is how many items match it.",
+      /** Each filter's name, heading its choices and before each one chosen. */
+      keys: {
+        in: "Horizon or section",
+        tag: "Tag",
+        /**
+         * The organisations the work is for: "Organisation" names the one that keeps the
+         * roadmaps, in the sidebar.
+         */
+        for: "Who it's for",
+        family: "Family",
+        category: "Category",
+        lead: "Assigned lead",
+        is: "On the public site",
+        missing: "Missing",
+      },
+      /** The choices of "On the public site". A roadmap can be both. */
+      states: {
+        published: "Published",
+        "not-public": "Not public yet",
+      },
+      /** Over those choices. */
+      statesNote: "This goes by an item's roadmap, not the item itself.",
+      /** A choice of "Missing": a title or other text that is in English alone. */
+      welsh: "Welsh",
+      /** A choice's number, for a screen reader. */
+      items_one: "{{count, number}} item",
+      items_other: "{{count, number}} items",
+      /** Names the list of filters chosen, for a screen reader. */
+      chosen: "Chosen filters",
+      choice: "{{filter}}: <name />",
+      /** Before a chosen filter, for a screen reader: its button removes it. */
+      remove: "Remove",
+      clearAll: "Clear all",
+      retired: "<name /> (Retired)",
+      /** In place of a choice's name: none has the ID in the address, or it isn't read yet. */
+      unknown: "unknown, so finds nothing now",
+      nameLoading: "loading its name…",
+      /** Before the filters that the words typed name. */
+      offers: "Filter by",
+      offer: "{{filter}}: <name /> ({{count, number}})",
+      /** Work for the whole country that filtering by a health board leaves out. */
+      national_one: "{{count, number}} more item is for <name />.",
+      national_other: "{{count, number}} more items are for <name />.",
+      include: "Include <name />",
+      /** The button that closes the filters on a phone. */
+      show_one: "Show {{count, number}} result",
+      show_other: "Show {{count, number}} results",
+      /** While the number isn't known. */
+      showAny: "Show results",
+      none: {
+        title: "Nothing matches these filters",
+        titleWords: "Nothing matches “{{query}}” with these filters",
+        hint: "Remove a filter to see more.",
+        /** `results` is `search.count`. */
+        remove: "Remove <filter /> ({{results}})",
+      },
+    },
   },
   errors: {
     unauthenticated: "Your session has expired. Reconnect to continue.",

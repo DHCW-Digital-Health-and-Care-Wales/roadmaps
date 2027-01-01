@@ -25,7 +25,7 @@ placeholder.
 | Organisation policy constraints that are enforced                       | Which policies are not enforced or carry an exception, and rate-limit or WAF thresholds                                   |
 | Commands written with the placeholders below                            | Email addresses: who reaches `dev`, who approves a promotion, who an alert goes to; other DHCW projects' service accounts |
 | The shape of a control (IAP, the ingress, the GitHub token's bounds)    | The robot GitHub account's name and who holds its credentials                                                             |
-| How to check that a step worked                                         | Temporary and break-glass grants, account recovery steps, and raw audit or command output                                 |
+| How to check that a step worked                                         | Temporary and break-glass grants, account and incident-specific recovery steps, and raw audit or command output           |
 
 The private values live in two places (owner, 2026-12-02, CHO-068 D1):
 
@@ -1780,7 +1780,7 @@ success and failure** before opening the next:
 | **1. Quiesce, clone & restore**                                | Pause purge schedules, clone at `$POINT_IN_TIME`, clone inspection, forensic + clone backups, restore onto `roadmaps`                                                                                                                                             | `roles/cloudscheduler.admin`, `roles/cloudsql.admin`, `roles/cloudsql.instanceUser`                                                                                                                                                                                                                                                                                                                                                                                                                  | Immediately after `restore` finishes or fails (before Window 2)                                                                                                                                                                                                                                                    |
 | **2. Bounded Terraform re-apply**                              | Re-apply `infra/envs/pre-prod/` `backup_configuration` (keeping Window 0's traffic block in `pre-prod.tfvars.json`)                                                                                                                                               | `roadmapsInfraApplyImpersonator` on `pre-prod-infra-apply`                                                                                                                                                                                                                                                                                                                                                                                                                                           | Immediately after `terraform apply` finishes or fails                                                                                                                                                                                                                                                              |
 | **3. Re-pause, verify, migrate & fresh backup**                | Re-pause purge schedules (reset by Window 2's apply), check `backup_configuration` and gap backups (`cloudsql.backupRuns.list`), run `api-migrate`, take fresh UK verification backup                                                                             | `roles/cloudscheduler.admin` (if pausing schedules), `roles/cloudsql.admin` (or `roles/cloudsql.viewer` for checks, brief `roles/cloudsql.admin` for `backups create`), `roles/run.invoker` on `api-migrate` (v2 REST policy v3) + `roadmapsExecutionReader`                                                                                                                                                                                                                                         | Immediately after fresh backup verifies (remove per-job `run.invoker` via v2 REST policy v3 with `etag`); then run the read-only zero-drift `terraform plan` in the separate read-only verification window from [Reset `pre-prod` to the clean-empty baseline](#reset-pre-prod-to-the-clean-empty-baseline) step 6 |
-| **4. Post-restore security checklist** _(real-data incidents)_ | Private-IP session revocation & `bootstrap.sql` role check on `roadmaps`, `audit-logs` `platform.*` replay, forensic restore onto clone, optional public CDN cache invalidation, `postgres` password rotation, purges + schedule resume, post-checklist UK backup | Private-VM/IAP tunnel roles from [Set up the database](#set-up-the-database), `roles/cloudsql.admin` + `roles/cloudsql.instanceUser`, `roles/logging.viewAccessor` on `audit-logs/_AllLogs`, per-job roles from [Run a platform operator job](#run-a-platform-operator-job), `roles/compute.loadBalancerAdmin` (only if invalidating Cloud CDN cache), `roles/cloudscheduler.admin`, `roles/run.invoker` on each of the four `roadmaps-purge-*` jobs (v2 REST policy v3) + `roadmapsExecutionReader` | Immediately after the post-checklist backup verifies (delete VM/disk/firewall rule and every per-job binding via v2 REST policy v3)                                                                                                                                                                                |
+| **4. Post-restore security checklist** _(real-data incidents)_ | Private-IP session revocation & `bootstrap.sql` role check on `roadmaps`, `audit-logs` `platform.*` replay, forensic restore onto clone, optional public CDN cache invalidation, `postgres` password rotation, purges + schedule resume, post-checklist UK backup | Private-VM/IAP tunnel roles from [Set up the database](#set-up-the-database), `roles/cloudsql.admin` + `roles/cloudsql.instanceUser`, `roles/logging.viewAccessor` on `audit-logs/_AllLogs`, per-job roles from [Run a platform operator job](#run-a-platform-operator-job), `roles/compute.loadBalancerAdmin` (only if invalidating Cloud CDN cache), `roles/cloudscheduler.admin`, `roles/run.invoker` on each of the four `roadmaps-purge-*` jobs (v2 REST policy v3) + `roadmapsExecutionReader` | Remove `roles/compute.loadBalancerAdmin` right after the cache check; remove remaining grants immediately after the post-checklist backup verifies (delete VM/disk/firewall rule and every per-job binding via v2 REST policy v3)                                                                                  |
 | **5. Clean-up & IAM diff**                                     | Delete temp backups, disable deletion protection on clone alone and delete clone, check project-wide backups (`--instance=-`), verify standing IAM                                                                                                                | `roles/cloudsql.admin` (then read-only inventory roles from [access comparison](#compare-access-before-and-after-dns) after removing it)                                                                                                                                                                                                                                                                                                                                                             | Immediately after clean-up and before/after IAM diff pass (run on failure too)                                                                                                                                                                                                                                     |
 
 Temporary `roles/cloudsql.admin` intentionally trips `STY-312`'s 6-hourly `policy-check`,
@@ -1824,10 +1824,9 @@ and confirmed clear once temporary roles are removed.
    Confirm `roadmaps-restore-drill` is in `europe-west2` with a private IP alone,
    `DISALLOW_DATA_API`, and `settings.backupConfiguration.location = "europe-west2"`
    (record the observed inherited location privately during `STY-266`'s live S2 drill).
-   Because Cloud SQL clones start automated backups immediately and do not guarantee
-   inheriting a custom backup location, if `roadmaps-restore-drill` does not report
-   `europe-west2`, patch it **before** step 3's inspection and check its backup list so no
-   automated backup leaves the UK while inspecting the clone:
+   Because Cloud SQL clones create new automated backups and do not guarantee inheriting
+   a custom backup location, if `roadmaps-restore-drill` does not report `europe-west2`,
+   patch it **before** step 3's inspection and check its backup list:
 
    ```sh
    gcloud sql instances patch roadmaps-restore-drill --project="$PROJECT_ID" \
@@ -1835,6 +1834,10 @@ and confirmed clear once temporary roles are removed.
    gcloud sql backups list --instance=roadmaps-restore-drill --project="$PROJECT_ID" \
      --format='table(id,type,status,location,windowStartTime,endTime)'
    ```
+
+   Require zero backups outside `europe-west2` before starting step 3. If an automated
+   backup landed outside `europe-west2` before the patch took effect, delete it
+   immediately and report the residency incident to the owner privately.
 
 3. **Verify the clone using temporary clone-only Data API (or private-IP tunnel if workload
    compromise is suspected).** Keep `roadmaps` at `DISALLOW_DATA_API` throughout recovery.
@@ -2147,16 +2150,20 @@ restore**, complete all five steps in order (Window 4), keeping `roadmaps` at
    - **Inspect the preserved forensic backup `$FORENSIC_BACKUP_ID` on
      `roadmaps-restore-drill`:** once the recovery backup has been restored onto
      `roadmaps`, restore `$FORENSIC_BACKUP_ID` onto `roadmaps-restore-drill`, immediately
-     disable automated backups and pin `europe-west2` on the clone (since in-place restore
-     resets `backup_configuration` to defaults on the clone too), and verify zero
-     out-of-region gap backups appeared on the clone before inspecting:
+     disable automated backups on the clone (`--no-backup` alone — `gcloud` refuses
+     combining `--no-backup` and `--backup-location` in one command), confirm
+     `backupConfiguration.enabled` is `false`, and verify zero out-of-region gap backups
+     appeared on the clone before inspecting (if any backup landed outside
+     `europe-west2`, delete it immediately and report the residency incident to the owner
+     privately):
 
      ```sh
      CLOUDSDK_CORE_DISABLE_PROMPTS=false gcloud sql backups restore "$FORENSIC_BACKUP_ID" \
        --restore-instance=roadmaps-restore-drill --backup-instance=roadmaps \
        --project="$PROJECT_ID"
-     gcloud sql instances patch roadmaps-restore-drill --project="$PROJECT_ID" \
-       --no-backup --backup-location="$REGION"
+     gcloud sql instances patch roadmaps-restore-drill --project="$PROJECT_ID" --no-backup
+     gcloud sql instances describe roadmaps-restore-drill --project="$PROJECT_ID" \
+       --format='value(settings.backupConfiguration.enabled)'
      gcloud sql backups list --instance=roadmaps-restore-drill --project="$PROJECT_ID" \
        --format='table(id,type,status,location,windowStartTime,endTime)'
      ```
@@ -2166,36 +2173,55 @@ restore**, complete all five steps in order (Window 4), keeping `roadmaps` at
      `DISALLOW_DATA_API` if workload-account compromise is suspected), and delete
      `roadmaps-restore-drill` in recovery step 9 only after reconciliation completes.
 
-   - **Diff the forensic backup against the restored `$POINT_IN_TIME` state:** tenant-Admin
-     operations are recorded in PostgreSQL (`change_sets`, `memberships`, `invitations`,
-     `roadmap_assignments`, `publications`) and are **not** emitted to `audit-logs`
-     (exported `auth.*`/`authz.*` logs record sign-ins, sign-outs, session extensions and
-     refusals only, so use them as supporting context rather than a change ledger). Diff
-     the restored forensic database on `roadmaps-restore-drill` against `roadmaps` to
-     identify and replay every post-`$POINT_IN_TIME` tenant-level access or publication
-     change:
+   - **Query the forensic clone for post-`$POINT_IN_TIME` tenant-Admin changes:**
+     tenant-Admin operations are recorded in PostgreSQL (`change_sets`, `memberships`,
+     `invitations`, `roadmap_assignments`, `publications`) and are **not** emitted to
+     `audit-logs` (exported `auth.*`/`authz.*` logs record events such as sign-ins,
+     sign-outs, session extensions, OIDC discovery/JWKS failures and refusals — not
+     tenant-Admin writes — so use them as supporting context rather than a change ledger).
+     Run timestamp-filtered queries on `roadmaps-restore-drill` alone for rows created or
+     updated after `$POINT_IN_TIME` in those five tables (keeping any temporary extract in
+     a `0600` directory outside any Git repository and deleting it once reconciliation
+     finishes, as for `$replay_dir` in step 2) to identify and reconcile every
+     post-`$POINT_IN_TIME` tenant-level access, publication or redaction change:
      - `member.remove` (re-remove departed tenant members);
-     - `member.change_role` (re-apply demotions and role changes);
+     - `member.change_role` (re-apply demotions and restrictive role changes; confirm any
+       promotion with a tenant Admin before replaying);
      - `invitation.revoke` (re-revoke cancelled invitations);
      - `roadmap_assignments` removals, **including Product Lead self-unassignments**
        (verify no unassigned Product Lead regained edit or publish access on a roadmap);
      - `roadmap.unpublish` (re-unpublish any roadmap pulled from the public site since
-       `$POINT_IN_TIME`) and **redacting republishes** (re-publish any post-`$POINT_IN_TIME`
-       snapshot that replaced an earlier published version to redact personal or harmful
-       content).
-   - **Invalidate the public read's Cloud CDN cache if the public host was reachable:** if
-     `public-read` served any traffic between the restore and traffic closure (or after
-     temporary IAP is retired), once every `roadmap.unpublish` and redacting republish is
-     replayed, invalidate `/*` on the public host using
+       `$POINT_IN_TIME`);
+     - **post-`$POINT_IN_TIME` republishes (fail-closed for redactions):** because a
+       snapshot created after `$POINT_IN_TIME` does not exist in restored `roadmaps`
+       (`pin_snapshot` refuses unknown snapshot IDs with `404`), and an operator cannot
+       distinguish a redacting republish from a routine republish by ID alone, treat every
+       roadmap whose forensic active publication pins a post-`$POINT_IN_TIME` snapshot as
+       fail-closed — **unpublish it immediately** on `roadmaps` and keep it unpublished
+       until its Product Lead either re-makes the redacting edit and publishes a new
+       snapshot, confirms an earlier restored snapshot is safe to pin, or positively
+       confirms the restored version;
+     - **owner redaction fixes (ADR-015):** check forensic `change_sets` (and private
+       governance records) for any post-`$POINT_IN_TIME` interim owner redaction fix
+       (`'migration'` change set rewriting stored snapshots, `change_summaries` or
+       `change_sets.note` until `content:redact` ships) and re-run each redaction fix on
+       `roadmaps`, re-checking the active publication afterwards.
+   - **Invalidate the public read's Cloud CDN cache whenever Cloud CDN is enabled:**
+     whenever Cloud CDN is enabled on `public-read` (`temporary_iap_members` is `null`),
+     after the last `roadmap.unpublish`, fail-closed unpublish or redaction and before
+     lifting step 1's traffic block, invalidate `/*` on the public host using
      [Clear the public read's cache in an emergency](#clear-the-public-reads-cache-in-an-emergency)
-     (`roles/compute.loadBalancerAdmin`, expiring within two hours) so the edge cache
-     cannot serve a resurrected snapshot for up to five minutes.
+     (`roles/compute.loadBalancerAdmin`, expiring within two hours, removed immediately
+     after the check) so the edge cache cannot serve a resurrected snapshot for up to five
+     minutes (while temporary IAP is active, Cloud CDN is off and there is no cache to
+     clear).
    - **Fail-closed when forensic evidence is unavailable or incomplete:** because
      `audit-logs` holds no ledger of tenant-Admin membership removals, demotions,
-     assignment removals, unpublishes or redacting republishes, if `$FORENSIC_BACKUP_ID` is
-     unreadable or evidence is incomplete, keep affected tenant access and publications
-     unavailable until tenant Admins positively confirm active memberships, roles, roadmap
-     assignments and published roadmaps.
+     assignment removals, unpublishes, republishes or owner redaction fixes, if
+     `$FORENSIC_BACKUP_ID` is unreadable or evidence is incomplete, keep affected tenant
+     access and publications unavailable until tenant Admins positively confirm active
+     memberships, roles, roadmap assignments and published roadmaps (and re-run any
+     recorded owner redaction fixes).
    - **Fail-closed revocation of pending invitations:** for every outstanding pending
      invitation (`invitations` rows with `revoked_at IS NULL AND redeemed_at IS NULL`) that
      cannot be positively confirmed still valid as of incident time, revoke it immediately

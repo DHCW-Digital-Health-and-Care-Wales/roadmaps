@@ -244,6 +244,70 @@ describe("Suggesting the organisation's tags in API mode (STY-253 S1)", () => {
   })
 })
 
+describe("A tag's Welsh name typed before the organisation's tags are read (STY-317 S8)", () => {
+  const WELSH = "Diogelwch cleifion"
+  const SAFETY = { id: "safety", en: "Patient safety", cy: WELSH }
+
+  it("becomes the tag that has it while the item is edited, which Done keeps", async () => {
+    const { held, listTags } = heldReads()
+    const { user } = await renderPage({ listTags })
+    const { form, field } = await openTags(user)
+    await user.type(addField(field), `${WELSH}{Enter}`)
+
+    act(() => {
+      held[0]?.resolve([SAFETY])
+    })
+
+    expect(
+      await field.findByRole("button", { name: "Rename Patient safety" }),
+    ).toBeVisible()
+    await user.click(form.getByRole("button", { name: "Done" }))
+    expect(await main().findByText(/Patient safety/)).toBeVisible()
+    expect(main().queryByText(new RegExp(WELSH))).toBeNull()
+  })
+
+  it("is kept as typed once Done is pressed first", async () => {
+    const { held, listTags } = heldReads()
+    const { user } = await renderPage({ listTags })
+    const { form, field } = await openTags(user)
+    await user.type(addField(field), WELSH)
+    await user.click(form.getByRole("button", { name: "Done" }))
+
+    act(() => {
+      held[0]?.resolve([SAFETY])
+    })
+    const reopened = await openTags(user)
+
+    expect(
+      reopened.field.getByRole("button", { name: `Rename ${WELSH}` }),
+    ).toBeVisible()
+  })
+
+  it("keeps the form open while more than one tag has it (D3)", async () => {
+    const { user } = await renderPage({
+      tags: [SAFETY, { ...SAFETY, id: "other", en: "Safety of patients" }],
+    })
+    const { form, field } = await openTags(user)
+    await user.type(addField(field), WELSH)
+    await waitFor(() => {
+      expect(offeredUnder(field, OTHERS)).toHaveLength(2)
+    })
+
+    await user.click(form.getByRole("button", { name: "Done" }))
+
+    const button = form.getByRole("button", { name: "Close tags" })
+    expect(button).toHaveFocus()
+    expect(button).toHaveAccessibleDescription(
+      `Error: More than one tag has the Welsh name “${WELSH}”. Choose the one you mean.`,
+    )
+    await user.click(
+      field.getByRole("button", { name: `Add Patient safety (${WELSH})` }),
+    )
+    await user.click(form.getByRole("button", { name: "Done" }))
+    expect(await main().findByText(/Patient safety/)).toBeVisible()
+  })
+})
+
 describe("A removed item's tags (STY-253 D6)", () => {
   it("are not the roadmap's in API mode", async () => {
     const { user } = await renderPage({ tags: tagsOf("Clinic staff") })

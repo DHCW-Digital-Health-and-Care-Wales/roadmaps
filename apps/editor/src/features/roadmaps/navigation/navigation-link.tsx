@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils"
 
 import { ShownText } from "../components/content-text"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
-import type { FoundPart } from "./narrow-roadmaps"
+import type { FoundName } from "../find-name"
+import { FoundText } from "./found-text"
 import { NavigationChangeIcons } from "./navigation-change-icons"
 
 /** How a roadmap row represents changes: Sheets' yellow dot or API mode's 2C cues. */
@@ -42,13 +43,14 @@ type NavigationMark =
    * navigation, icon-free rail with tooltip and accessible name, and spelled-out reasons
    * only in the changes filter —
    * `docs/analysis/draft-and-scratch-navigation-cues-ux-analysis.md`, `STY-219` D3). In
-   * full search, the matched text is underlined (STY-061 S1).
+   * full, the part a filter found is underlined (STY-061 S1), under the title where only
+   * its other language holds it (STY-317 S2).
    */
   | {
       colour: string | null
       initials: string
       changes: NavigationRoadmapChanges
-      found?: FoundPart | null
+      found?: FoundName
     }
   /**
    * A number in a circle in a rail; in full, Sheets mode leads with a dot
@@ -246,6 +248,7 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
       ? ROADMAP_CUE_REASON_KEYS[cueKind]
       : null
   const hasSpokenState = unpublished || cueKind !== null
+  const other = mark.found?.other
 
   return (
     <>
@@ -257,19 +260,21 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
           <span className="sr-only">{spoken}</span>
           {unpublished && <EntryDot rail />}
         </>
-      ) : reasonKey !== null ? (
-        <>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex min-w-0 items-center gap-2">
-              <span
-                lang={nameLang}
-                aria-hidden="true"
-                className="min-w-0 wrap-break-word"
-              >
-                <FoundName name={name} found={mark.found ?? null} />
-              </span>
-              {cues && <NavigationChangeIcons cues={cues} focusGroup="entry" />}
+      ) : (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              lang={nameLang}
+              aria-hidden={hasSpokenState || undefined}
+              className="min-w-0 wrap-break-word"
+            >
+              <FoundText text={name} part={mark.found?.shown} />
             </span>
+            {hasSpokenState && <span className="sr-only">{spoken}</span>}
+            {unpublished && <EntryDot rail={false} />}
+            {cues && <NavigationChangeIcons cues={cues} focusGroup="entry" />}
+          </span>
+          {reasonKey !== null && (
             <span
               aria-hidden="true"
               data-slot="navigation-change-reason"
@@ -277,37 +282,20 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
             >
               {t(reasonKey)}
             </span>
-          </span>
-          <span className="sr-only">{spoken}</span>
-        </>
-      ) : (
-        <>
-          <span
-            lang={nameLang}
-            aria-hidden={hasSpokenState || undefined}
-            className="min-w-0 wrap-break-word"
-          >
-            <FoundName name={name} found={mark.found ?? null} />
-          </span>
-          {hasSpokenState && <span className="sr-only">{spoken}</span>}
-          {unpublished && <EntryDot rail={false} />}
-          {cues && <NavigationChangeIcons cues={cues} focusGroup="entry" />}
-        </>
+          )}
+          {other && (
+            <>
+              {" "}
+              <span
+                lang={other.lang}
+                className="text-body-xs font-normal wrap-break-word"
+              >
+                <FoundText text={other.text} part={other.part} />
+              </span>
+            </>
+          )}
+        </span>
       )}
-    </>
-  )
-}
-
-/** A name with the part a search found underlined, read as the name alone. */
-function FoundName({ name, found }: { name: string; found: FoundPart | null }) {
-  if (!found) return name
-  return (
-    <>
-      {name.slice(0, found.start)}
-      <span className="underline decoration-2 underline-offset-3">
-        {name.slice(found.start, found.end)}
-      </span>
-      {name.slice(found.end)}
     </>
   )
 }

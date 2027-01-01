@@ -844,21 +844,22 @@ export const en = {
       /** Spelled-out reasons under a roadmap's name in the API-mode changes filter when both apply (2C3). */
       changeReasonsBoth:
         "$t(roadmaps.privateEdits.cue) · $t(roadmaps.draftStatus.unpublishedChanges)",
-      /** The search at the top of the navigation (STY-061). */
-      search: {
-        /** The search box's name, and the rail's spyglass that opens it (S9). */
-        label: "Search roadmaps",
-        placeholder: "Search",
-        clear: "Clear search",
+      /** The box at the top of the navigation (STY-061, STY-317 S6). */
+      filter: {
+        /** The box's name and placeholder, and the rail's button that opens it (S9). */
+        label: "Filter roadmaps",
+        clear: "Clear filter",
         /** Said once typing pauses (S6). */
-        found_zero: "No roadmaps match",
-        found_one: "{{count, number}} roadmap matches",
-        found_other: "{{count, number}} roadmaps match",
+        found_zero: "No roadmaps match the filter",
+        found_one: "{{count, number}} roadmap matches the filter",
+        found_other: "{{count, number}} roadmaps match the filter",
         /** In place of the families while nothing matches (S4). */
-        noMatch: "No roadmaps match “{{query}}”",
-        /** Said once the search is cleared (S5). */
-        showingAll: "Showing all roadmaps",
+        noMatch: "No roadmaps match the filter “{{query}}”",
+        /** Said once the box is emptied (S5). */
+        cleared: "Filter cleared. Showing all roadmaps.",
       },
+      /** Said as the count of changes no longer narrows the list (STY-063 S2). */
+      showingAll: "Showing all roadmaps",
       /** Said as the count of unpublished changes narrows the list to them (STY-063 S1). */
       showingChanged_one: "Showing only the roadmap with unpublished changes",
       showingChanged_other:
@@ -1954,6 +1955,12 @@ export const en = {
           /** The tag `typed` was renamed to `tag`, which the item has (STY-037 S6). */
           merged:
             "“{{tag}}” is already on this item, so “{{typed}}” was removed.",
+          /** API mode: a tag's Welsh name typed in place of its English (STY-317 S5, S8). */
+          welsh:
+            "“{{typed}}” is the Welsh name of “{{tag}}”, so that tag was used.",
+          /** Also keeps the form open, where one was not chosen (STY-317 D3). */
+          shared:
+            "More than one tag has the Welsh name “{{typed}}”. Choose the one you mean.",
         },
         /** Under the tags of an item that has Welsh tags, in place of the button (S20). */
         welshLocked:

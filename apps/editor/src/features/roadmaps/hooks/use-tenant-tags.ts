@@ -2,15 +2,13 @@ import { useQuery } from "@tanstack/react-query"
 
 import {
   indexTenantTags,
-  type TenantTags,
+  NO_TENANT_TAGS,
   type TenantTagsRead,
 } from "../editing/item-tags"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
 import { useEnabledWhileConnected } from "./enabled-while-connected"
 import { tagListQueryOptions } from "./roadmap-queries"
-
-const NOT_READ: TenantTags = new Map()
 
 /**
  * The tenant's tags to suggest (STY-253), fetched while connected and only while
@@ -23,7 +21,7 @@ export function useTenantTags(needed: boolean): TenantTagsRead {
     tagListQueryOptions(useRoadmapRepository(), useRoadmapKeys()),
   )
   // Never the whole result, which is a new object on every render.
-  const { data: tenant = NOT_READ, isFetching } = useQuery({
+  const { data: tenant = NO_TENANT_TAGS, isFetching } = useQuery({
     ...options,
     enabled: options.enabled && needed,
     select: indexTenantTags,

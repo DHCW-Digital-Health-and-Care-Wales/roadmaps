@@ -1,9 +1,9 @@
 # STY-317: Find a roadmap or tag by its name in either language
 
-- **Status**: Proposed — the behaviour is agreed
+- **Status**: Done — the sidebar, a member's checklist and the tag picker find a name in English or Welsh, and the sidebar's box is **Filter roadmaps**
 - **Type**: Feature + Copy
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Epic**: [EPC-034-searching-across-an-organisation](../../EPC-034-searching-across-an-organisation/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010
 - **Delivered**: _(PR link in merge history)_
@@ -96,3 +96,52 @@ editing
 
 - Searching items, or anything beyond names: `STY-320`.
 - The filters of **Version history** and **Members**, which don't find names in two languages.
+
+## Delivery
+
+Nothing changes in what the editor writes. A tag found by its Welsh name is added by its English
+name, as one picked from the offers is, through the same Save.
+
+### Departures
+
+None. Choices the scenarios leave open:
+
+- **The sidebar underlines a family's name where it matched**, in either language. Only titles were
+  underlined before, which would have left a match in the other language underlined and one on
+  screen not. The checklist underlines nothing, as before.
+- **The other language's name shows only where it alone matched.** It is a line under the name on
+  screen, and is never in the interface's language.
+- **The filter's icon replaces the magnifying glass** in the sidebar's box and narrowed button, and
+  in the checklist's box, which is the same component. The box shows its whole name, **Filter
+  roadmaps**, while it is empty.
+- **A tag's whole Welsh name is matched as its English is**, ignoring capitals and spacing but not
+  accents. Without its accents the tag is still offered.
+- **An English name in use wins even where it is only typed so far**: on the item, or on another
+  item of the roadmap with an unsaved edit.
+- **A Welsh name two tags share is never added** (D3). **Add** and **Update** leave it typed, say
+  so, and offer both tags first in the list. Choosing one finishes the rename. **Done** keeps the
+  form open with the same words. Otherwise it would create a third tag, which nobody can yet
+  rename or retire (`IDA-005`).
+- **Only tags typed since the form opened are changed once the tags load** (S8), so an item opened
+  with one kept as typed still has it. A tag being renamed waits until that ends. If the change
+  takes the control that held focus, focus goes to **Add a tag**.
+
+### Contract for dependents
+
+See the epic's
+[delivery notes](../../EPC-034-searching-across-an-organisation/delivery-notes.md).
+
+### Scenario evidence
+
+Paths are from `apps/editor/src/features/`, but for the browser's.
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `roadmaps/find-name.test.ts`, `roadmaps/navigation/narrow-roadmaps.test.ts`, `roadmaps/navigation/navigation-search.test.tsx` (both interface languages) |
+| S2 | `roadmaps/navigation/navigation-search.test.tsx` (a title, a family), `roadmaps/navigation/navigation-change-cues.test.tsx` (read after the cues), `members/pages/members-page-assignments.test.tsx` |
+| S3 | `members/pages/members-page-assignments.test.tsx` |
+| S4, S5 | `roadmaps/editing/item-tags.test.ts`, `roadmaps/editing/tags-field.test.tsx`, `roadmaps/pages/roadmap-detail-page-tenant-tags.test.tsx` (**Done** held open), `tests/e2e/api/accessibility.spec.ts` (a phone in Welsh) |
+| S6 | `roadmaps/navigation/navigation-search.test.tsx`, `tests/e2e/structure.spec.ts`, `tests/e2e/navigation-welsh.spec.ts` |
+| S7 | `roadmaps/navigation/navigation-search.test.tsx` (that mode), `roadmaps/pages/roadmap-detail-page-tags.test.tsx` (unchanged) |
+| S8 | `roadmaps/editing/tags-field.test.tsx` (open, shut, focus, a rename under way), `roadmaps/pages/roadmap-detail-page-tenant-tags.test.tsx` (**Done** before and after) |

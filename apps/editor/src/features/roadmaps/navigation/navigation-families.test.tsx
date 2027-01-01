@@ -321,7 +321,7 @@ describe("a search finds roadmaps in closed families (S6)", () => {
     await user.click(familyButton("Single Record"))
 
     await user.type(
-      within(navigation()).getByRole("searchbox", { name: "Search roadmaps" }),
+      within(navigation()).getByRole("searchbox", { name: "Filter roadmaps" }),
       "shared",
     )
 
@@ -337,7 +337,7 @@ describe("a search finds roadmaps in closed families (S6)", () => {
     ).not.toBeInTheDocument()
 
     await user.click(
-      within(navigation()).getByRole("button", { name: "Clear search" }),
+      within(navigation()).getByRole("button", { name: "Clear filter" }),
     )
 
     expect(familyButton("Single Record")).toHaveAttribute(

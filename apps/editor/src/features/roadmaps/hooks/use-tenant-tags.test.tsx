@@ -28,7 +28,7 @@ it("gives the same answer on each render until the tags are read again, so what 
     expect(result.current.settled).toBe(true)
   })
   const read = result.current
-  expect([...read.tenant.keys()]).toEqual(["carers"])
+  expect([...read.tenant.byName.keys()]).toEqual(["carers"])
 
   rerender()
 

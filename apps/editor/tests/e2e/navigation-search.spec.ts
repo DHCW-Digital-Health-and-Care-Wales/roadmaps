@@ -8,7 +8,7 @@ import { connect, expect, test } from "./fixtures/test"
 
 /**
  * STY-061: the search at the top of the shell's navigation, in a browser: its top row
- * stays in view as the list scrolls, the rail scrolls with no scrollbar, its spyglass
+ * stays in view as the list scrolls, the rail scrolls with no scrollbar, its filter button
  * still in reach, and on a phone it shares the drawer's top row with Close menu. What it
  * finds as the Product Lead types, word by word, what it tells a screen reader and what
  * is remembered are held in `navigation-search.test.tsx`.
@@ -20,7 +20,7 @@ const PHONE = { width: 375, height: 812 }
 const COPY = {
   navigation: "Roadmaps",
   connect: "Connect Google",
-  search: "Search roadmaps",
+  search: "Filter roadmaps",
   last: "Staff directory",
 } as const
 
@@ -85,7 +85,7 @@ test.describe("on a desktop", () => {
     expect(Math.abs(button.y - search.y)).toBeLessThan(1)
   })
 
-  test("folded, scrolls its rail with no scrollbar, and its spyglass opens the search (S9)", async ({
+  test("folded, scrolls its rail with no scrollbar, and its filter button opens the search (S9)", async ({
     page,
     sheets,
   }) => {
@@ -107,7 +107,7 @@ test.describe("on a desktop", () => {
       .toBeGreaterThan(0)
 
     await navigation(page)
-      .getByRole("button", { name: "Search roadmaps" })
+      .getByRole("button", { name: "Filter roadmaps" })
       .click()
 
     await expect(searchBox(page)).toBeFocused()

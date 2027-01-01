@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest"
 import {
   addTags,
   indexTenantTags,
+  matchLateTags,
   offeredTags,
   OTHER_TAGS_SHOWN,
   renameTag,
   settleTags,
+  sharesWelshName,
   type TagChoices,
   tagOffers,
   tagsInUse,
@@ -260,7 +262,7 @@ describe("a tenant's tags (STY-253)", () => {
         { tag: "Clinic staff", count: 2 },
         { tag: "Appointments", count: 1 },
       ],
-      others: ["Waiting lists", "Carers"],
+      others: [{ tag: "Waiting lists" }, { tag: "Carers" }],
       moreOthers: 0,
       noMatch: false,
     })
@@ -274,7 +276,7 @@ describe("a tenant's tags (STY-253)", () => {
 
     expect(tagOffers(choices, [], " CAR ")).toMatchObject({
       elsewhere: [{ tag: "Self-care", count: 1 }],
-      others: ["Cârers", "carbon", "Dental care"],
+      others: [{ tag: "Cârers" }, { tag: "carbon" }, { tag: "Dental care" }],
     })
   })
 
@@ -301,7 +303,9 @@ describe("a tenant's tags (STY-253)", () => {
     )
 
     expect(offers.elsewhere).toHaveLength(13)
-    expect(offers.others).toEqual(names("Shared").slice(0, OTHER_TAGS_SHOWN))
+    expect(offers.others.map(({ tag }) => tag)).toEqual(
+      names("Shared").slice(0, OTHER_TAGS_SHOWN),
+    )
     expect(offers.moreOthers).toBe(3)
   })
 
@@ -337,7 +341,9 @@ describe("a tenant's tags (STY-253)", () => {
       ),
       "Carers",
     ])
-    expect(tagOffers(choices, [], "").others).not.toContain("Carers")
+    expect(tagOffers(choices, [], "").others).not.toContainEqual({
+      tag: "Carers",
+    })
 
     expect(addTags([], "carers", choices)).toEqual({
       tags: ["Carers"],
@@ -366,5 +372,140 @@ describe("a tenant's tags (STY-253)", () => {
       notes: [{ kind: "respeltRename", typed: "patients", tag: "Patients" }],
     })
     expect(renameTag(tags, 0, "patients", choices)).toEqual({ tags, notes: [] })
+  })
+})
+
+describe("a tenant's tags by their Welsh names (STY-317)", () => {
+  const SAFETY = "Patient safety"
+  const SAFETY_CY = "Diogelwch cleifion"
+  const withWelsh = (
+    names: readonly (readonly [en: string, cy: string])[],
+    itemTags: string[][] = [],
+  ) =>
+    tenantTagChoices(tagsInUse(itemTags), {
+      tenant: indexTenantTags(names.map(([en, cy]) => ({ id: en, en, cy }))),
+      settled: true,
+    })
+  const safety = withWelsh([
+    [SAFETY, SAFETY_CY],
+    ["Carers", ""],
+  ])
+  /** Two tags of one Welsh name. */
+  const shared = withWelsh([
+    ["Safety", "Diogelwch"],
+    ["Security", "Diogelwch"],
+  ])
+
+  it("offers a tag found by its Welsh name with that name, in either group (S4)", () => {
+    const welsh = { tag: SAFETY, welsh: SAFETY_CY }
+    expect(tagOffers(safety, [], "DIOGELWCH").others).toEqual([welsh])
+    expect(
+      tagOffers(withWelsh([[SAFETY, SAFETY_CY]], [[SAFETY]]), [], "cleif")
+        .elsewhere,
+    ).toEqual([{ ...welsh, count: 1 }])
+    // Found by its English, it needs no explaining.
+    expect(tagOffers(safety, [], "safety").others).toEqual([{ tag: SAFETY }])
+  })
+
+  it("offers the tag of that English name first, then those of that Welsh name, however many others start with it (S5, D3)", () => {
+    const names = Array.from(
+      { length: OTHER_TAGS_SHOWN },
+      (_, at) => [`Data ${String(at)}`, ""] as const,
+    )
+    const choices = withWelsh([
+      ...names,
+      ["Open data", "Data"],
+      ["Statistics", "Data"],
+      ["Data", "Gwybodaeth"],
+    ])
+
+    expect(tagOffers(choices, [], "data").others.slice(0, 4)).toEqual([
+      { tag: "Data" },
+      { tag: "Open data", welsh: "Data" },
+      { tag: "Statistics", welsh: "Data" },
+      { tag: "Data 0" },
+    ])
+  })
+
+  it("adds, renames and settles to the tag whose whole Welsh name is typed, and says so (S5)", () => {
+    const typed = "diogelwch Cleifion"
+    const notes = [{ kind: "welsh", typed, tag: SAFETY }]
+
+    expect(addTags([], typed, safety)).toEqual({
+      tags: [SAFETY],
+      added: [SAFETY],
+      notes,
+    })
+    expect(renameTag(["Video"], 0, typed, safety)).toEqual({
+      tags: [SAFETY],
+      notes,
+    })
+    expect(settleTags([], { adding: typed, renaming: null }, safety)).toEqual({
+      tags: [SAFETY],
+      notes,
+    })
+  })
+
+  it("adds no second of a tag the item has, typed by its Welsh name (S5)", () => {
+    expect(addTags([SAFETY], SAFETY_CY, safety)).toEqual({
+      tags: [SAFETY],
+      added: [],
+      notes: [{ kind: "repeat", typed: SAFETY_CY, tag: SAFETY }],
+    })
+    expect(renameTag([SAFETY, "Video"], 1, SAFETY_CY, safety)).toEqual({
+      tags: [SAFETY],
+      notes: [{ kind: "merged", typed: "Video", tag: SAFETY }],
+    })
+  })
+
+  it.each([
+    ["the tenant's", [["Diogelwch", ""] as const], [], []],
+    ["another item's", [], [["Diogelwch"]], []],
+    ["the item's own", [], [], ["Diogelwch"]],
+  ])(
+    "takes %s tag of that English name over another's Welsh (S5)",
+    (_, tenant, itemTags, tags) => {
+      const choices = withWelsh([["Safety", "Diogelwch"], ...tenant], itemTags)
+
+      expect(addTags(tags, "diogelwch", choices).tags).toEqual(["Diogelwch"])
+    },
+  )
+
+  it("chooses neither of two tags that share a Welsh name (D3)", () => {
+    const note = { kind: "shared", typed: "diogelwch", tag: "diogelwch" }
+
+    expect(sharesWelshName("diogelwch", shared)).toBe(true)
+    expect(addTags(["Carers"], "diogelwch", shared)).toEqual({
+      tags: ["Carers"],
+      added: [],
+      notes: [note],
+    })
+    // Kept as typed for the form to hold open, so that nothing typed is lost.
+    expect(
+      settleTags(["Carers"], { adding: "diogelwch", renaming: null }, shared),
+    ).toEqual({ tags: ["Carers", "diogelwch"], notes: [note] })
+  })
+
+  describe("matchLateTags (S8)", () => {
+    it("takes a Welsh name typed before the tags were read as its tag, in its place", () => {
+      expect(
+        matchLateTags(["Video", SAFETY_CY, "Carers"], ["Video"], safety),
+      ).toEqual({
+        tags: ["Video", SAFETY, "Carers"],
+        notes: [{ kind: "welsh", typed: SAFETY_CY, tag: SAFETY }],
+      })
+    })
+
+    it("drops it where the item has that tag too", () => {
+      expect(matchLateTags([SAFETY_CY, SAFETY], [], safety)).toEqual({
+        tags: [SAFETY],
+        notes: [{ kind: "merged", typed: SAFETY_CY, tag: SAFETY }],
+      })
+    })
+
+    it("leaves the tags the field opened with, and a shared name, as they are", () => {
+      expect(matchLateTags([SAFETY_CY], [SAFETY_CY], safety).notes).toEqual([])
+      expect(matchLateTags(["Diogelwch"], [], shared).notes).toEqual([])
+    })
   })
 })

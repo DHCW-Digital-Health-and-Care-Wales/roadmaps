@@ -59,7 +59,7 @@ const navigation = () =>
 const count = () =>
   within(navigation()).getByRole("button", { name: CHANGED_TEXT })
 const searchBox = () =>
-  within(navigation()).getByRole("searchbox", { name: "Search roadmaps" })
+  within(navigation()).getByRole("searchbox", { name: "Filter roadmaps" })
 /** A name, with or without what a dot adds to it, or a rail's initials. */
 const named = (name: string) =>
   new RegExp(`(^|\\s)${name.replace(/[']/g, ".")}(, unpublished changes)?$`)

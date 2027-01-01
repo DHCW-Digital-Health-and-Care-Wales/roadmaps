@@ -52,7 +52,7 @@ afterEach(() => {
 
 const navigation = () => screen.getByRole("navigation", { name: "Roadmaps" })
 const searchBox = () =>
-  within(navigation()).getByRole("searchbox", { name: "Search roadmaps" })
+  within(navigation()).getByRole("searchbox", { name: "Filter roadmaps" })
 
 async function renderSearch(
   options: Parameters<typeof renderWithProviders>[0] = {},
@@ -108,6 +108,48 @@ describe("the navigation's search", () => {
     ).toEqual(["Prescri", "prescri"])
   })
 
+  it("shows a title found in the other language alone under its own, marked and underlined (STY-317 S1, S2)", async () => {
+    const user = userEvent.setup()
+    await renderSearch()
+
+    await user.type(searchBox(), "GOFAL")
+
+    const link = within(navigation()).getByRole("link", {
+      name: "Shared care plans Cynlluniau gofal a rennir",
+    })
+    const welsh = link.querySelector("[lang=cy]")
+    expect(welsh).toHaveTextContent("Cynlluniau gofal a rennir")
+    expect(welsh?.querySelector(".underline")).toHaveTextContent("gofal")
+    expect(linkNames()).toHaveLength(3)
+
+    // Its title on screen holds this, so the other goes.
+    await user.clear(searchBox())
+    await user.type(searchBox(), "care pl")
+    expect(
+      within(navigation()).getByRole("link", { name: "Shared care plans" }),
+    ).toBeInTheDocument()
+  })
+
+  it("shows a family found in the other language alone under its own, leaving the list's name as it was (STY-317 S2)", async () => {
+    const user = userEvent.setup()
+    await renderSearch()
+
+    await user.type(searchBox(), "sengl")
+
+    const nav = within(navigation())
+    expect(
+      within(nav.getByRole("list", { name: "Single Record" })).getAllByRole(
+        "link",
+      ),
+    ).toHaveLength(2)
+    const welsh = nav.getByText((_, element) =>
+      Boolean(element?.matches("p[lang=cy]")),
+    )
+    expect(welsh).toHaveTextContent("Cofnod Sengl")
+    expect(welsh.querySelector(".underline")).toHaveTextContent("Sengl")
+    expect(welsh.closest("[aria-hidden=true]")).toBeNull()
+  })
+
   it("says when no roadmap matches, and shows no family (S4)", async () => {
     const user = userEvent.setup()
     await renderSearch()
@@ -115,7 +157,9 @@ describe("the navigation's search", () => {
     await user.type(searchBox(), "xyz")
 
     const nav = within(navigation())
-    expect(nav.getByText("No roadmaps match “xyz”")).toBeInTheDocument()
+    expect(
+      nav.getByText("No roadmaps match the filter “xyz”"),
+    ).toBeInTheDocument()
     expect(nav.queryByRole("list", { name: /Citizen/ })).not.toBeInTheDocument()
     expect(linkNames()).toEqual([
       "All roadmaps",
@@ -135,7 +179,7 @@ describe("the navigation's search", () => {
     expect(searchBox()).toHaveFocus()
     expect(linkNames()).toEqual(EVERY_LINK)
     await waitFor(() => {
-      expect(said).toEqual(["Showing all roadmaps"])
+      expect(said).toEqual(["Filter cleared. Showing all roadmaps."])
     })
   })
 
@@ -145,14 +189,14 @@ describe("the navigation's search", () => {
     await user.type(searchBox(), "care")
 
     await user.click(
-      within(navigation()).getByRole("button", { name: "Clear search" }),
+      within(navigation()).getByRole("button", { name: "Clear filter" }),
     )
 
     expect(searchBox()).toHaveValue("")
     expect(searchBox()).toHaveFocus()
     expect(linkNames()).toEqual(EVERY_LINK)
     expect(
-      within(navigation()).queryByRole("button", { name: "Clear search" }),
+      within(navigation()).queryByRole("button", { name: "Clear filter" }),
     ).not.toBeInTheDocument()
   })
 
@@ -166,7 +210,7 @@ describe("the navigation's search", () => {
     // Nothing as each key is typed.
     expect(said).toEqual([])
     await waitFor(() => {
-      expect(said).toEqual(["3 roadmaps match"])
+      expect(said).toEqual(["3 roadmaps match the filter"])
     })
   })
 
@@ -208,7 +252,7 @@ describe("the navigation's search", () => {
   })
 
   describe("folded to a rail (S9, D4)", () => {
-    it("shows a spyglass above the button that opens it, and every roadmap whatever the search", async () => {
+    it("shows a filter button above the button that opens it, and every roadmap whatever the search", async () => {
       const user = userEvent.setup()
       await renderSearch()
       await user.type(searchBox(), "care")
@@ -223,13 +267,13 @@ describe("the navigation's search", () => {
         within(navigation())
           .getAllByRole("button")
           .map((button) => button.textContent),
-      ).toEqual(["Search roadmaps", "Open the navigation"])
+      ).toEqual(["Filter roadmaps", "Open the navigation"])
       expect(within(navigation()).getAllByRole("link")).toHaveLength(
         EVERY_LINK.length,
       )
     })
 
-    it("opens the navigation from its spyglass, remembered, with focus in the search", async () => {
+    it("opens the navigation from its filter button, remembered, with focus in the search", async () => {
       const user = userEvent.setup()
       localStorage.setItem("roadmaps.navigation", "folded")
       matchMediaQueries(DESKTOP_WIDTH)
@@ -237,7 +281,7 @@ describe("the navigation's search", () => {
 
       await user.click(
         await within(navigation()).findByRole("button", {
-          name: "Search roadmaps",
+          name: "Filter roadmaps",
         }),
       )
 
@@ -298,9 +342,9 @@ describe("the navigation's search", () => {
     )
 
     const box = await nav.findByRole("searchbox", {
-      name: "Chwilio mapiau trywydd",
+      name: "Hidlo mapiau trywydd",
     })
-    expect(box).toHaveAttribute("placeholder", "Chwilio")
+    expect(box).toHaveAttribute("placeholder", "Hidlo mapiau trywydd")
     await user.type(box, "gofal")
 
     expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual([
@@ -308,6 +352,17 @@ describe("the navigation's search", () => {
       "Cynlluniau gofal a rennir",
       "Teuluoedd, categorïau a sefydliadau",
     ])
+
+    // And by its English, shown with it and marked as English (STY-317 S2).
+    await user.clear(box)
+    await user.type(box, "shared")
+    expect(
+      within(
+        nav.getByRole("link", {
+          name: "Cynlluniau gofal a rennir Shared care plans",
+        }),
+      ).getByText("care plans", { exact: false }),
+    ).toHaveAttribute("lang", "en")
   })
 })
 

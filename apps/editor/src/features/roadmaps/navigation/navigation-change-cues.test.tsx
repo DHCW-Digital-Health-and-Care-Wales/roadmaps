@@ -169,6 +169,7 @@ function s4Roadmaps(canEditPrivate = true): Roadmap[] {
       draftStatus: PUBLISHED_WITH_DRAFT,
     }),
     createTestRoadmap("prescribing", "Electronic prescribing", {
+      title: { en: "Electronic prescribing", cy: "Presgripsiynu electronig" },
       family: SINGLE_RECORD,
       colour: "#005eb8",
       published: true,
@@ -351,7 +352,7 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
     expect(nav.queryByRole("link", { name: "Staff rostering" })).toBeNull()
 
     // Spaces alone do not drop the changes filter (D5, STY-063 S3).
-    const search = nav.getByRole("searchbox", { name: "Search roadmaps" })
+    const search = nav.getByRole("searchbox", { name: "Filter roadmaps" })
     await user.type(search, "   ")
     expect(countButton).toHaveAttribute("aria-pressed", "true")
 
@@ -372,6 +373,15 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
         }),
       ),
     ).toEqual(["privateEdits", "unpublishedDraft"])
+
+    // Found by its Welsh alone, that is read after what its cues say (STY-317 S2).
+    await user.clear(search)
+    await user.type(search, "presgrip")
+    expect(
+      nav.getByRole("link", {
+        name: "Electronic prescribing, Unpublished draft changes Presgripsiynu electronig",
+      }),
+    ).toBeInTheDocument()
   })
 
   it("combines private and shared cues from DIFFERENT roadmaps inside one closed family (D3)", async () => {
@@ -942,7 +952,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     await nav.findByRole("button", {
       name: "2 roadmaps with unpublished draft changes",
     })
-    const search = nav.getByRole("searchbox", { name: "Search roadmaps" })
+    const search = nav.getByRole("searchbox", { name: "Filter roadmaps" })
     search.focus()
     expect(search).toHaveFocus()
 

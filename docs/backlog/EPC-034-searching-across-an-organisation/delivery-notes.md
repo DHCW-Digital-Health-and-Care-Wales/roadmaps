@@ -19,3 +19,11 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **The shared draft's page has two routes.** Code that asks whether the reader is on it lists both
   route IDs, as `DRAFT_ROUTE_IDS` in `use-snapshot-return.ts` does; the item's has an underscore its
   address doesn't (`$roadmapId_`).
+- **`features/roadmaps/find-name.ts` is how typed text meets a name in either language**
+  (`STY-317`). `searchKey` folds what is typed, `findIn` gives the part found, and `findName` says
+  whether the name on screen holds it or only its other language does, with that name and its
+  `lang`. `FoundText` (`navigation/found-text.tsx`) underlines the part. It finds the whole text
+  typed as one run, so matching word by word (`STY-325`) builds on `findIn`.
+- **In code the sidebar's Filter roadmaps is still `NavigationSearch…`**, though its copy is under
+  `roadmaps.navigation.filter`. `FilterField` (`components/filter-field.tsx`) has the filter's icon;
+  the header's search box needs the magnifying glass.

@@ -33,7 +33,7 @@ const COPY = {
   other: "Rhestrau dyletswydd",
   single: "Cofnod Sengl",
   families: "Teuluoedd, categorïau a sefydliadau",
-  search: "Chwilio mapiau trywydd",
+  search: "Hidlo mapiau trywydd",
   last: "Cyfeiriadur staff",
 } as const
 
@@ -103,7 +103,10 @@ test("at the narrowest desktop, a Welsh family shut, the count pressed and a sea
   expect(await scrollsSideways(page)).toBe(false)
 
   // A Welsh title found in the shut family, the placeholder cut short to fit.
-  await expect(searchBox(page)).toHaveAttribute("placeholder", "Chwilio")
+  await expect(searchBox(page)).toHaveAttribute(
+    "placeholder",
+    "Hidlo mapiau trywydd",
+  )
   await searchBox(page).fill("gofal")
   await expect(count(page)).toHaveAttribute("aria-pressed", "false")
   await expect(roadmap(page, COPY.plans)).toBeVisible()

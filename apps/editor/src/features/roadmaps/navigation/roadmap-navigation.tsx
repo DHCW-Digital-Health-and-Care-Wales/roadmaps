@@ -27,13 +27,15 @@ import {
   type RoadmapChangeCues,
 } from "@/domain/roadmap/roadmap-change-cues"
 import { useAuth } from "@/features/auth/use-auth"
+import { useLanguage } from "@/i18n"
 import { cn } from "@/lib/utils"
 
+import { findName } from "../find-name"
 import { namesFamilies, type RoadmapGroup } from "../group-roadmaps"
 import { useContent } from "../hooks/use-content"
 import { useGroupName } from "../hooks/use-group-name"
 import { AS_PLAIN_WORDS } from "../plain-words"
-import { findIn } from "./narrow-roadmaps"
+import { FoundText } from "./found-text"
 import { NavigationChangeIcons } from "./navigation-change-icons"
 import {
   NavigationButton,
@@ -66,7 +68,8 @@ const FAMILY_CONTAINS_KEYS = {
  * initials (`NavigationLink`).
  *
  * In full, it lists only the roadmaps its search finds, each with the part found
- * underlined, or says none match (STY-061 S1–S4), or only those the count shows; the rail
+ * underlined, in English or Welsh (STY-317 S1, S2), or says none match (STY-061 S1–S4),
+ * or only those the count shows; the rail
  * lists every roadmap whatever the search or the count (D4), and its count's circle opens
  * the navigation narrowed (STY-063 S7). All roadmaps, the count and the families and
  * members pages always show.
@@ -164,7 +167,7 @@ export function RoadmapNavigation({
       </div>
       {searched && listed.length === 0 ? (
         <p className="px-2 text-body-xs wrap-anywhere">
-          {t("roadmaps.navigation.search.noMatch", {
+          {t("roadmaps.navigation.filter.noMatch", {
             query: search.query.trim(),
           })}
         </p>
@@ -347,7 +350,7 @@ interface RoadmapGroupLinksProps {
   changeCuesOf: (roadmap: Pick<Roadmap, "id">) => RoadmapChangeCues
   /** Spell out change reasons below each roadmap name (API changes filter only, D3). */
   showReasons: boolean
-  /** What the search compares (`searchKey`), underlined where a title holds it. */
+  /** What the filter compares (`searchKey`), underlined where a name holds it. */
   searchKey: string
   /** The family's name is a button that closes its list, rather than a heading. */
   closable: boolean
@@ -379,6 +382,10 @@ function RoadmapGroupLinks({
   const nameId = useId()
   const listId = useId()
   const name = groupName(group)
+  const language = useLanguage()
+  const familyFound = group.family
+    ? findName(group.family, searchKey, language)
+    : null
   const unpublished =
     !isApiMode && closed && group.roadmaps.some((r) => changed.has(r.id))
   const closedCues =
@@ -410,18 +417,27 @@ function RoadmapGroupLinks({
         )
       ) : (
         named && (
-          // The list's name: read with the list, not again before it.
-          <p
-            id={nameId}
-            lang={name.lang}
-            aria-hidden="true"
-            className={cn(
-              "px-2 text-body-xs font-bold wrap-anywhere",
-              rail && "sr-only",
-            )}
+          <div
+            className={cn("px-2 text-body-xs wrap-anywhere", rail && "sr-only")}
           >
-            {name.text}
-          </p>
+            {/* The list's name: read with the list, not again before it. */}
+            <p
+              id={nameId}
+              lang={name.lang}
+              aria-hidden="true"
+              className="font-bold"
+            >
+              <FoundText text={name.text} part={familyFound?.shown} />
+            </p>
+            {familyFound?.other && (
+              <p lang={familyFound.other.lang}>
+                <FoundText
+                  text={familyFound.other.text}
+                  part={familyFound.other.part}
+                />
+              </p>
+            )}
+          </div>
         )
       )}
       {!closed && (
@@ -452,7 +468,7 @@ function RoadmapGroupLinks({
                         kind: "pending",
                         unpublished: changed.has(roadmap.id),
                       },
-                  found: findIn(title, searchKey),
+                  found: findName(roadmap.title, searchKey, language),
                 }}
               />
             )

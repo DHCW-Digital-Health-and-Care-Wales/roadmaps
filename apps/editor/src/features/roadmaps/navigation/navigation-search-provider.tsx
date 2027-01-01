@@ -15,11 +15,12 @@ import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { useLanguage } from "@/i18n"
 
 import { usePendingChanges } from "../editing/pending-changes-context"
+import { searchKey } from "../find-name"
 import { groupRoadmaps } from "../group-roadmaps"
 import { useRoadmapChangeCues } from "../hooks/use-roadmap-change-cues"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useRoadmapScope } from "../roadmap-scope"
-import { narrowGroups, narrowToRoadmaps, searchKey } from "./narrow-roadmaps"
+import { narrowGroups, narrowToRoadmaps } from "./narrow-roadmaps"
 import {
   type NavigationFocusTarget,
   type NavigationSearch,
@@ -131,7 +132,7 @@ export function NavigationSearchProvider({
   const onlyChanged = pressed && canNarrow
   const found = onlyChanged
     ? narrowToRoadmaps(groups, changedIds)
-    : narrowGroups(groups ?? [], key, language)
+    : narrowGroups(groups ?? [], key)
 
   const families = useClosedFamilies(groups)
 
@@ -144,8 +145,8 @@ export function NavigationSearchProvider({
     const count = found.reduce((sum, group) => sum + group.roadmaps.length, 0)
     say(
       key === ""
-        ? t("roadmaps.navigation.search.showingAll")
-        : t("roadmaps.navigation.search.found", { count }),
+        ? t("roadmaps.navigation.filter.cleared")
+        : t("roadmaps.navigation.filter.found", { count }),
     )
   })
   useEffect(() => {
@@ -174,7 +175,7 @@ export function NavigationSearchProvider({
     clear: () => {
       setQuery("")
       setTyped(0)
-      if (!onlyChanged) say(t("roadmaps.navigation.search.showingAll"))
+      if (!onlyChanged) say(t("roadmaps.navigation.filter.cleared"))
     },
     onlyChanged,
     showChanged: () => {
@@ -188,7 +189,7 @@ export function NavigationSearchProvider({
       // Spaces typed just before leave no pending saying to repeat it.
       setTyped(0)
       setPressed(false)
-      say(t("roadmaps.navigation.search.showingAll"))
+      say(t("roadmaps.navigation.showingAll"))
     },
     closed: families.closed,
     allClosed: families.allClosed,

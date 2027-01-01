@@ -1,4 +1,4 @@
-import { SearchIcon, XIcon } from "lucide-react"
+import { ListFilterIcon, XIcon } from "lucide-react"
 import { useRef, type ComponentProps } from "react"
 
 import {
@@ -8,7 +8,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 
-export interface SearchFieldProps extends Omit<
+export interface FilterFieldProps extends Omit<
   ComponentProps<"input">,
   "type" | "value" | "onChange" | "className"
 > {
@@ -26,12 +26,12 @@ export interface SearchFieldProps extends Omit<
 }
 
 /**
- * A single-line DHCW search/filter field built on `InputGroup`: leading search icon,
+ * A single-line DHCW field that filters a list, built on `InputGroup`: leading filter icon,
  * `type="search"` input (`autoComplete="off"`, `spellCheck={false}`), conditional inline
  * clear button returning focus to the input, and Escape clearing non-empty text without
  * bubbling to close a containing drawer or panel.
  */
-export function SearchField({
+export function FilterField({
   value,
   onValueChange,
   onClear,
@@ -40,7 +40,7 @@ export function SearchField({
   ref,
   onKeyDown,
   ...props
-}: SearchFieldProps) {
+}: FilterFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const setInput = (element: HTMLInputElement | null) => {
     inputRef.current = element
@@ -66,7 +66,7 @@ export function SearchField({
   return (
     <InputGroup className={className}>
       <InputGroupAddon align="inline-start">
-        <SearchIcon aria-hidden="true" />
+        <ListFilterIcon aria-hidden="true" />
       </InputGroupAddon>
       <InputGroupInput
         autoComplete="off"

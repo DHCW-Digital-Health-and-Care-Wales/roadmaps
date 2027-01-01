@@ -5,13 +5,13 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 
 import { WrittenText } from "../components/content-text"
-import { tagOffers, type TagChoices } from "./item-tags"
+import { type OfferedTag, tagOffers, type TagChoices } from "./item-tags"
 
 export interface TagOffersProps {
   choices: TagChoices
   /** The item's tags, which are not offered. */
   tags: readonly string[]
-  /** What is typed in "Add a tag", tidied: the offers are narrowed to it. */
+  /** What is typed, tidied: the offers are narrowed to it, in English or Welsh (STY-317 S4). */
   typed: string
   /** Called with the tag chosen, and its place among all the offers shown. */
   onChoose: (tag: string, index: number) => void
@@ -50,9 +50,12 @@ export function TagOffers({
       {(elsewhere.length > 0 || (roadmapOnly && noMatch)) && (
         <OfferGroup
           heading={t("roadmaps.edit.tags.elsewhere")}
-          offers={elsewhere.map(({ tag, count }) => ({
-            tag,
-            label: t("roadmaps.edit.tags.offer", { tag, count }),
+          offers={elsewhere.map((offer) => ({
+            ...offer,
+            label: t("roadmaps.edit.tags.offer", {
+              tag: named(offer),
+              count: offer.count,
+            }),
           }))}
           onChoose={onChoose}
         >
@@ -63,9 +66,9 @@ export function TagOffers({
       {others.length > 0 && (
         <OfferGroup
           heading={t("roadmaps.edit.tags.others")}
-          offers={others.map((tag) => ({
-            tag,
-            label: t("roadmaps.edit.tags.offerOfTenant", { tag }),
+          offers={others.map((offer) => ({
+            ...offer,
+            label: t("roadmaps.edit.tags.offerOfTenant", { tag: named(offer) }),
           }))}
           onChoose={(tag, index) => {
             onChoose(tag, elsewhere.length + index)
@@ -83,10 +86,14 @@ export function TagOffers({
   )
 }
 
+/** A tag's name as its button shows it, its Welsh in brackets where it is found by that. */
+const named = ({ tag, welsh }: OfferedTag) =>
+  welsh === undefined ? tag : `${tag} (${welsh})`
+
 interface OfferGroupProps {
   heading: string
   /** Each tag, with its button's name. */
-  offers: readonly { readonly tag: string; readonly label: string }[]
+  offers: readonly (OfferedTag & { readonly label: string })[]
   onChoose: (tag: string, index: number) => void
   children: ReactNode
 }
@@ -101,7 +108,7 @@ function OfferGroup({ heading, offers, onChoose, children }: OfferGroupProps) {
       </p>
       {offers.length > 0 && (
         <ul aria-labelledby={headingId} className="flex flex-wrap gap-2">
-          {offers.map(({ tag, label }, index) => (
+          {offers.map(({ tag, welsh, label }, index) => (
             <li key={tag} className="flex max-w-full">
               <Button
                 type="button"
@@ -116,7 +123,15 @@ function OfferGroup({ heading, offers, onChoose, children }: OfferGroupProps) {
                 }}
               >
                 <PlusIcon data-icon="inline-start" aria-hidden="true" />
-                <WrittenText written="en" text={tag} />
+                <span className="min-w-0">
+                  <WrittenText written="en" text={tag} />
+                  {welsh !== undefined && (
+                    <span className="font-normal">
+                      {" ("}
+                      <WrittenText written="cy" text={welsh} />)
+                    </span>
+                  )}
+                </span>
               </Button>
             </li>
           ))}

@@ -10,7 +10,8 @@ import type { RoadmapGroup } from "../group-roadmaps"
 export type NavigationFocusTarget = "search" | "count"
 
 /**
- * The navigation's search and what it lists (STY-061), the families it keeps closed
+ * The navigation's search and what it lists (STY-061), which a reader knows as "Filter
+ * roadmaps" (STY-317 S6), the families it keeps closed
  * (STY-062), the reconciled change summary shared with the shell (STY-219), and whether
  * the change count narrows it (STY-063, STY-219), held above the routes' pages and shared
  * by the navigation beside the page and in the drawer, so it lasts while moving between
@@ -69,7 +70,7 @@ export interface NavigationSearch {
   /** Shows every roadmap again, telling a screen reader (STY-063 S2). */
   showEveryRoadmap: () => void
   /**
-   * Asks for focus in `target` as it next shows: the rail's spyglass opens the search
+   * Asks for focus in `target` as it next shows: the rail's filter button opens the search
    * (STY-061 S9) and its count opens the count (STY-063 S7, STY-219 D5).
    */
   requestFocus: (target: NavigationFocusTarget) => void

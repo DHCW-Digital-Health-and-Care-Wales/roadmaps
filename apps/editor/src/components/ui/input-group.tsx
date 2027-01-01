@@ -92,7 +92,7 @@ function InputGroupInput({
       type={type}
       data-slot="input-group-control"
       className={cn(
-        "h-full min-h-0 w-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-2 py-0 text-body text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted-foreground",
+        "h-full min-h-0 w-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-2 py-0 text-body text-ellipsis text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted-foreground",
         type === "search" &&
           "[&::-webkit-search-cancel-button]:appearance-none",
         className,

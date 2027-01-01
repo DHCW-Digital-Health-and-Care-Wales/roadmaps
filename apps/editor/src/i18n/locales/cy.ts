@@ -857,19 +857,20 @@ export const cy = {
         "<name />, $t(roadmaps.privateEdits.cue), $t(roadmaps.draftStatus.unpublishedChanges)",
       changeReasonsBoth:
         "$t(roadmaps.privateEdits.cue) · $t(roadmaps.draftStatus.unpublishedChanges)",
-      search: {
-        label: "Chwilio mapiau trywydd",
-        placeholder: "Chwilio",
-        clear: "Clirio'r chwilio",
-        found_zero: "Dim mapiau trywydd yn cyfateb",
-        found_one: "{{count, number}} map trywydd yn cyfateb",
-        found_two: "{{count, number}} fap trywydd yn cyfateb",
-        found_few: "{{count, number}} map trywydd yn cyfateb",
-        found_many: "{{count, number}} map trywydd yn cyfateb",
-        found_other: "{{count, number}} o fapiau trywydd yn cyfateb",
-        noMatch: "Does dim mapiau trywydd yn cyfateb i “{{query}}”",
-        showingAll: "Yn dangos pob map trywydd",
+      filter: {
+        label: "Hidlo mapiau trywydd",
+        clear: "Clirio'r hidlydd",
+        found_zero: "Dim mapiau trywydd yn cyfateb i'r hidlydd",
+        found_one: "{{count, number}} map trywydd yn cyfateb i'r hidlydd",
+        found_two: "{{count, number}} fap trywydd yn cyfateb i'r hidlydd",
+        found_few: "{{count, number}} map trywydd yn cyfateb i'r hidlydd",
+        found_many: "{{count, number}} map trywydd yn cyfateb i'r hidlydd",
+        found_other:
+          "{{count, number}} o fapiau trywydd yn cyfateb i'r hidlydd",
+        noMatch: "Does dim mapiau trywydd yn cyfateb i'r hidlydd “{{query}}”",
+        cleared: "Hidlydd wedi'i glirio. Yn dangos pob map trywydd.",
       },
+      showingAll: "Yn dangos pob map trywydd",
       showingChanged_zero:
         "Dim mapiau trywydd â newidiadau heb eu cyhoeddi i'w dangos",
       showingChanged_one:
@@ -1841,6 +1842,10 @@ export const cy = {
             "Gosodwyd fel “{{tag}}”, y sillafiad sydd eisoes yn cael ei ddefnyddio.",
           merged:
             "Mae “{{tag}}” eisoes ar yr eitem hon, felly tynnwyd “{{typed}}”.",
+          welsh:
+            "“{{typed}}” yw enw Cymraeg y tag “{{tag}}”, felly defnyddiwyd y tag hwnnw.",
+          shared:
+            "Mae gan fwy nag un tag yr enw Cymraeg “{{typed}}”. Dewiswch yr un rydych chi'n ei olygu.",
         },
         welshLocked:
           "Mae fersiynau Cymraeg o'r tagiau hyn, felly does dim modd eu newid yma eto.",

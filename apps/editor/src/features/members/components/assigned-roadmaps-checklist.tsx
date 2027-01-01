@@ -1,12 +1,14 @@
 import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { SearchField } from "@/components/search-field"
+import { FilterField } from "@/components/filter-field"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Empty, EmptyContent, EmptyDescription } from "@/components/ui/empty"
 import { Label } from "@/components/ui/label"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { findName, searchKey } from "@/features/roadmaps/find-name"
 import {
   groupRoadmaps,
   namesFamilies,
@@ -14,10 +16,7 @@ import {
 } from "@/features/roadmaps/group-roadmaps"
 import { useContent } from "@/features/roadmaps/hooks/use-content"
 import { useGroupName } from "@/features/roadmaps/hooks/use-group-name"
-import {
-  narrowGroups,
-  searchKey,
-} from "@/features/roadmaps/navigation/narrow-roadmaps"
+import { narrowGroups } from "@/features/roadmaps/navigation/narrow-roadmaps"
 import { useLanguage } from "@/i18n"
 
 /** From how many roadmaps the checklist filters and scrolls (STY-169 D9). */
@@ -62,7 +61,7 @@ export function AssignedRoadmapsChecklist({
   const groups = groupRoadmaps(roadmaps, language)
   const filters = roadmaps.length >= FILTER_FROM
   const key = filters ? searchKey(query) : ""
-  const shown = narrowGroups(groups, key, language)
+  const shown = narrowGroups(groups, key)
   const shownCount = shown.reduce(
     (count, group) => count + group.roadmaps.length,
     0,
@@ -72,6 +71,7 @@ export function AssignedRoadmapsChecklist({
     <RoadmapChecks
       groups={shown}
       named={named}
+      filterKey={key}
       isSelected={isSelected}
       onToggle={onToggle}
       disabled={disabled}
@@ -109,7 +109,7 @@ export function AssignedRoadmapsChecklist({
                 {t("members.manage.roadmaps.count", { count: roadmaps.length })}
               </span>
             </div>
-            <SearchField
+            <FilterField
               ref={filterRef}
               id={`${id}-filter`}
               value={query}
@@ -151,16 +151,42 @@ export function AssignedRoadmapsChecklist({
   )
 }
 
+/** `name` in its other language, where the filter finds it in that alone (STY-317 S2). */
+function OtherName({
+  name,
+  filterKey,
+}: {
+  name: LocalisedText
+  filterKey: string
+}) {
+  const { other } = findName(name, filterKey, useLanguage())
+  if (!other) return null
+  return (
+    <>
+      {" "}
+      <span
+        lang={other.lang}
+        className="block text-body-xs font-normal text-muted-foreground"
+      >
+        {other.text}
+      </span>
+    </>
+  )
+}
+
 /** Each family's roadmaps as checkboxes under its name, or one list with no families. */
 function RoadmapChecks({
   groups,
   named,
+  filterKey,
   isSelected,
   onToggle,
   disabled,
 }: {
   groups: readonly RoadmapGroup[]
   named: boolean
+  /** What the filter compares (`searchKey`); blank while it narrows nothing. */
+  filterKey: string
 } & Pick<
   AssignedRoadmapsChecklistProps,
   "isSelected" | "onToggle" | "disabled"
@@ -183,6 +209,9 @@ function RoadmapChecks({
                 className="mb-2 text-body-xs font-bold text-muted-foreground"
               >
                 {family.text}
+                {group.family && (
+                  <OtherName name={group.family} filterKey={filterKey} />
+                )}
               </legend>
             )}
             {group.roadmaps.map((roadmap) => {
@@ -202,6 +231,7 @@ function RoadmapChecks({
                   />
                   <span lang={title.lang} className="min-w-0">
                     {title.text}
+                    <OtherName name={roadmap.title} filterKey={filterKey} />
                   </span>
                 </label>
               )

@@ -48,7 +48,7 @@ export interface AppShellProps {
   navigation: (form: NavigationForm, openNavigation: () => void) => ReactNode
   /**
    * The navigation's search in `form`, at the start of its top row, composed by the root
-   * route (STY-061); `openNavigation` opens a rail, remembered as open, for its spyglass.
+   * route (STY-061); `openNavigation` opens a rail, remembered as open, for its filter button.
    */
   navigationSearch: (
     form: NavigationForm,

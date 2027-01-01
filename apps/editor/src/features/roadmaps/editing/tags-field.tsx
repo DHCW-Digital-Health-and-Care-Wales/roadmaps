@@ -13,6 +13,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useRescueFocus } from "@/components/layout/main-focus"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,9 +25,12 @@ import {
   addTags,
   asOneName,
   endsATag,
+  matchLateTags,
   NO_DRAFT,
   renameTag,
   settleTags,
+  sharedNames,
+  sharesWelshName,
   type TagChoices,
   type TagNote,
   type TagsDraft,
@@ -59,7 +63,9 @@ export interface TagsFieldProps {
  * An item's tags in its edit form (STY-037): shut, they show on one line beside "Change
  * tags", or "Add tags" for none (S19); open, each is a row with Rename and Remove, over
  * a field for a new tag and other tags in use as buttons (design B, D11).
- * Shutting keeps what is half done, as confirming the form does.
+ * Shutting keeps what is half done, as confirming the form does. A tag typed by its Welsh
+ * name before the organisation's tags are read becomes the one that has it once they are,
+ * and the field says so, open or shut (STY-317 S8).
  */
 export function TagsField({
   label,
@@ -72,68 +78,97 @@ export function TagsField({
   const { t } = useTranslation()
   // The tags being edited are the English ones.
   const written = useWritten()
+  const [opened] = useState(initial)
   const [tags, setTags] = useState(initial)
   const [draft, setDraft] = useState(NO_DRAFT)
-  // What shutting the field did not keep as typed, said until the tags next change.
-  const [shutNotes, setShutNotes] = useState<readonly TagNote[]>([])
+  // What shutting the field, or the tenant's tags read since, did not keep as typed, said
+  // until the tags next change.
+  const [fieldNotes, setFieldNotes] = useState<FieldNotes>(NO_NOTES)
+  /** What confirming the form would keep. */
+  const settle = (tags: readonly string[], draft: TagsDraft) => {
+    const settled = settleTags(tags, draft, choices)
+    const late = matchLateTags(settled.tags, opened, choices)
+    return { tags: late.tags, notes: [...settled.notes, ...late.notes] }
+  }
   const apply = (nextTags: readonly string[], nextDraft: TagsDraft) => {
     setTags(nextTags)
     setDraft(nextDraft)
-    setShutNotes([])
-    onChange(settleTags(nextTags, nextDraft, choices).tags)
+    if (nextTags !== tags) setFieldNotes(NO_NOTES)
+    onChange(settle(nextTags, nextDraft).tags)
+  }
+  // Adjusting state while rendering, as React documents for state that follows props. A
+  // name being changed holds its tag's place, so the tags wait for it.
+  const late =
+    draft.renaming === null ? matchLateTags(tags, opened, choices) : null
+  if (late && late.notes.length > 0) {
+    setTags(late.tags)
+    setFieldNotes({ notes: late.notes, late: true })
   }
   // What is half done is kept in the spelling in use (S21), which another item's tags,
   // confirmed meanwhile, or the tenant's, read since, may have changed: the form is told
   // what it now keeps.
   const keepInStep = useEffectEvent(() => {
-    if (draft !== NO_DRAFT) onChange(settleTags(tags, draft, choices).tags)
+    if (draft !== NO_DRAFT || fieldNotes.late) {
+      onChange(settle(tags, draft).tags)
+    }
   })
   useEffect(() => {
     keepInStep()
-  }, [choices])
+  }, [choices, fieldNotes])
+  const hint = notesText(fieldNotes.notes, choices.scope, t)
 
   return (
-    <OpeningField
-      ref={ref}
-      label={label}
-      subject={t("roadmaps.edit.tags.subject")}
-      error={error}
-      summary={
-        tags.length > 0 ? (
-          <TagList
-            tags={tags.map((name) => ({ ...written(name, "en"), name }))}
+    <>
+      <OpeningField
+        ref={ref}
+        label={label}
+        subject={t("roadmaps.edit.tags.subject")}
+        error={error}
+        summary={
+          tags.length > 0 ? (
+            <TagList
+              tags={tags.map((name) => ({ ...written(name, "en"), name }))}
+            />
+          ) : null
+        }
+        none={t("roadmaps.edit.tags.none")}
+        // Describes the button, which takes focus as the field shuts, so it is announced
+        // (S11): the editor's own status line goes with the editor.
+        hint={hint === "" ? undefined : hint}
+        onShut={() => {
+          // What confirming the form would keep, now shown as the field's tags.
+          const settled = settle(tags, draft)
+          setTags(settled.tags)
+          setDraft(NO_DRAFT)
+          setFieldNotes({ notes: settled.notes, late: false })
+          onChange(settled.tags)
+        }}
+      >
+        {(focusOnOpen) => (
+          <TagsEditor
+            tags={tags}
+            draft={draft}
+            choices={choices}
+            focusOnOpen={focusOnOpen}
+            onApply={apply}
           />
-        ) : null
-      }
-      none={t("roadmaps.edit.tags.none")}
-      // Describes the button, which takes focus as the field shuts, so it is announced
-      // (S11): the editor's own status line goes with the editor.
-      hint={
-        shutNotes.length > 0
-          ? notesText(shutNotes, choices.scope, t)
-          : undefined
-      }
-      onShut={() => {
-        // What confirming the form would keep, now shown as the field's tags.
-        const settled = settleTags(tags, draft, choices)
-        setTags(settled.tags)
-        setDraft(NO_DRAFT)
-        setShutNotes(settled.notes)
-        onChange(settled.tags)
-      }}
-    >
-      {(focusOnOpen) => (
-        <TagsEditor
-          tags={tags}
-          draft={draft}
-          choices={choices}
-          focusOnOpen={focusOnOpen}
-          onApply={apply}
-        />
-      )}
-    </OpeningField>
+        )}
+      </OpeningField>
+      {/* Focus is elsewhere when the tenant's tags are read, so the hint alone goes unheard. */}
+      <p role="status" className="sr-only">
+        {fieldNotes.late && hint}
+      </p>
+    </>
   )
 }
+
+/** What the field says under its label, and whether it came of the tenant's tags being read. */
+interface FieldNotes {
+  readonly notes: readonly TagNote[]
+  readonly late: boolean
+}
+
+const NO_NOTES: FieldNotes = { notes: [], late: false }
 
 /** What the editor says of a change; `added` and `putBack` reach assistive technology only. */
 type Message =
@@ -192,6 +227,10 @@ function TagsEditor({
     focusNextRef.current = null
   })
   const addField = () => document.getElementById(addId)
+  // The tenant's tags, read while the field is open, can take a row or an offer from under
+  // the focus on it (STY-317 S8).
+  const controlsRef = useRef<HTMLDivElement>(null)
+  useRescueFocus(controlsRef, () => addField())
   const focusControl = (
     list: RefObject<HTMLElement | null>,
     control: "rename" | "remove" | "offer",
@@ -221,7 +260,12 @@ function TagsEditor({
 
   const add = (text: string) => {
     const result = addTags(renamed(), text, choices)
-    onApply(result.tags, NO_DRAFT)
+    // A Welsh name more than one tag shares stays typed, with those tags offered
+    // (STY-317 D3): of several, the first, as the offers are for one.
+    onApply(result.tags, {
+      ...NO_DRAFT,
+      adding: sharedNames(result.notes)[0] ?? "",
+    })
     sayChange(result.notes, result.added)
   }
   const remove = (tag: string) => {
@@ -253,20 +297,36 @@ function TagsEditor({
       renameFieldRef.current?.select()
     }
   }
-  const finishRename = (keep: boolean) => {
+  /** Renames the tag being changed to `name`, or with `null` leaves it as it was. */
+  const finishRename = (name: string | null) => {
     if (!draft.renaming) return
-    const { index, name } = draft.renaming
-    const result = keep
-      ? renameTag(tags, index, name, choices)
-      : { tags, notes: [] }
+    const { index } = draft.renaming
+    const result =
+      name === null
+        ? { tags, notes: [] }
+        : renameTag(tags, index, name, choices)
+    if (sharedNames(result.notes).length > 0) {
+      // Neither is chosen: the name stays open, with those tags offered (STY-317 D3).
+      sayChange(result.notes)
+      return
+    }
     onApply(result.tags, { ...draft, renaming: null })
     sayChange(result.notes)
     focusControl(rowsRef, "rename", index)
   }
 
   const typed = collapseWhiteSpace(draft.adding)
+  // A new name more than one tag has in Welsh: the offers are for it until one is chosen.
+  const sharedName =
+    draft.renaming && sharesWelshName(asOneName(draft.renaming.name), choices)
+      ? collapseWhiteSpace(asOneName(draft.renaming.name))
+      : null
   /** Adds an offered tag, `index` among all those shown, in either group. */
   const choose = (tag: string, index: number) => {
+    if (sharedName !== null) {
+      finishRename(tag)
+      return
+    }
     add(tag)
     if (choices.scope === "tenant" && typed !== "") {
       // Adding it cleared the text that narrowed the offers, so others take its place:
@@ -281,7 +341,7 @@ function TagsEditor({
   const quiet = message?.kind === "added" || message?.kind === "putBack"
 
   return (
-    <>
+    <div ref={controlsRef} className="contents">
       {tags.length > 0 && (
         <ul
           ref={rowsRef}
@@ -332,7 +392,11 @@ function TagsEditor({
                       // Neither confirms the form nor closes its dialog (S15).
                       event.preventDefault()
                       event.stopPropagation()
-                      finishRename(event.key === "Enter")
+                      finishRename(
+                        event.key === "Enter"
+                          ? event.currentTarget.value
+                          : null,
+                      )
                     }}
                   />
                   <div className="flex shrink-0 gap-2">
@@ -342,7 +406,7 @@ function TagsEditor({
                       word={t("roadmaps.edit.tags.update")}
                       subject={tag}
                       onClick={() => {
-                        finishRename(true)
+                        finishRename(draft.renaming?.name ?? null)
                       }}
                     />
                     <RowButton
@@ -353,7 +417,7 @@ function TagsEditor({
                         tag,
                       })}
                       onClick={() => {
-                        finishRename(false)
+                        finishRename(null)
                       }}
                     />
                   </div>
@@ -472,10 +536,10 @@ function TagsEditor({
         ref={offersRef}
         choices={choices}
         tags={tags}
-        typed={typed}
+        typed={sharedName ?? typed}
         onChoose={choose}
       />
-    </>
+    </div>
   )
 }
 
@@ -492,6 +556,8 @@ const ROADMAP_NOTES = {
   respelt: "respelt",
   respeltRename: "respeltRename",
   merged: "merged",
+  welsh: "welsh",
+  shared: "shared",
 } as const satisfies Record<TagNote["kind"], string>
 
 /** And where it may be the tenant's, on no other item here (STY-253 D3). */

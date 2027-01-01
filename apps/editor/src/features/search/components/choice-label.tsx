@@ -1,10 +1,13 @@
 import { Fragment } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
-import { ContentText } from "@/features/roadmaps/components/content-text"
+import {
+  ContentText,
+  WrittenText,
+} from "@/features/roadmaps/components/content-text"
 
-import type { ChoiceNames } from "../choice-names"
-import type { FilterKey } from "../filters"
+import type { ChoiceName, ChoiceNames } from "../choice-names"
+import { type FilterKey, type FilterName, filterOf } from "../filters"
 
 /** What the filters are called, and why one might not be. */
 export interface Naming {
@@ -13,27 +16,46 @@ export interface Naming {
   readonly unnamed: "loading" | "missing" | "unknown"
 }
 
+/**
+ * A choice's name, in the interface's language or marked as English, with what tells it
+ * from another of that name (STY-326 S4).
+ */
+export function NamedChoice({ choice }: { choice: ChoiceName }) {
+  const name = <ContentText value={choice.name} />
+  const { apart } = choice
+  if (!apart) return name
+  return (
+    <Trans
+      i18nKey="search.filters.apart"
+      components={{
+        name,
+        apart: <WrittenText text={apart.text} written={apart.language} />,
+      }}
+    />
+  )
+}
+
 export interface ChoiceLabelProps {
   naming: Naming
-  filterKey: FilterKey
+  filter: FilterName
   id: string
 }
 
 /**
- * A choice's name, in the interface's language or marked as English, and whether it is
- * retired. One that can't be named says why, and that it finds nothing where nothing is
- * known by its ID (STY-322 S6).
+ * A choice's name, and whether it is retired, or a title's words. One that can't be named
+ * says why, and that it finds nothing where nothing is known by its ID (STY-322 S6).
  */
-export function ChoiceLabel({ naming, filterKey, id }: ChoiceLabelProps) {
+export function ChoiceLabel({ naming, filter, id }: ChoiceLabelProps) {
   const { t } = useTranslation()
-  const known = naming.names[filterKey].get(id)
+  if (filter === "title") return id
+  const known = naming.names[filter].get(id)
   if (!known) {
     if (naming.unnamed === "loading") return t("search.filters.nameLoading")
     return naming.unnamed === "missing"
       ? t("roadmaps.edit.nameUnavailable")
       : t("search.filters.unknown")
   }
-  const name = <ContentText value={known.name} />
+  const name = <NamedChoice choice={known} />
   return known.retired ? (
     <Trans i18nKey="search.filters.retired" components={{ name }} />
   ) : (
@@ -41,19 +63,27 @@ export function ChoiceLabel({ naming, filterKey, id }: ChoiceLabelProps) {
   )
 }
 
-/** A filter's name, then its choices': "Tag: Cyber security". */
+/** A filter's name, then its choices': "Tag: Cyber security", or "Tag: not Cyber security". */
 export function FilterWithChoices({
   naming,
   filterKey,
   ids,
-}: Omit<ChoiceLabelProps, "id"> & { ids: readonly string[] }) {
+}: {
+  naming: Naming
+  filterKey: FilterKey
+  ids: readonly string[]
+}) {
   const { t } = useTranslation()
+  const { name, leftOut } = filterOf(filterKey)
   return (
     <Trans
-      i18nKey="search.filters.choice"
-      values={{ filter: t(`search.filters.keys.${filterKey}`) }}
+      i18nKey={
+        leftOut ? "search.filters.choiceLeftOut" : "search.filters.choice"
+      }
+      values={{ filter: t(`search.filters.keys.${name}`) }}
       components={{
-        name: <NameList naming={naming} filterKey={filterKey} ids={ids} />,
+        name: <NameList naming={naming} filter={name} ids={ids} />,
+        strong: <strong />,
       }}
     />
   )

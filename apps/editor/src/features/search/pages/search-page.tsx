@@ -8,9 +8,19 @@ import { useAuth } from "@/features/auth/use-auth"
 
 import { SearchField } from "../components/search-field"
 import { SearchResults } from "../components/search-results"
-import { filterAddress, type Filters } from "../filters"
-import { useOpenSearch, useSearchedAgain, wordsIn } from "../search-address"
-import { checkSearchReads } from "../use-search-reads"
+import type { Filters } from "../filters"
+import {
+  addressOf,
+  hasTypedFilters,
+  useChangeFilters,
+  useOpenSearch,
+  useSearchedAgain,
+  useSettledAddress,
+  useStillHere,
+} from "../search-address"
+import { wordsIn } from "../search-query"
+import { useReadSearch } from "../use-choice-names"
+import { checkSearchReads, useSearchReads } from "../use-search-reads"
 
 export interface SearchPageProps {
   tenantSlug: string
@@ -37,35 +47,53 @@ export function SearchPage(props: SearchPageProps) {
   )
 }
 
-/** A search as one text, to tell it from another. */
-const addressOf = (words: string, filters: Filters) =>
-  JSON.stringify([words, filterAddress(filters)])
-
 function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const openSearch = useOpenSearch(tenantSlug)
   const [typed, setTyped] = useState(words)
+  const [searches, setSearches] = useState(1)
+  const reads = useSearchReads(tenantSlug, searches)
+  const { names, read } = useReadSearch(reads)
+  const changeFilters = useChangeFilters(tenantSlug, read)
+  useSettledAddress(tenantSlug, words, filters, read)
+  const isStillHere = useStillHere(tenantSlug, words, filters)
+  const asked = read(typed, filters)
+
+  const address = addressOf(words, filters)
   // The address as focus leaves the box, which is no search.
   const [left, setLeft] = useState<string | null>(null)
-  const [searches, setSearches] = useState(1)
-  // Going back, or a link to another search, shows that one's words, which may be the last
-  // one's too, with other filters.
-  const address = addressOf(words, filters)
-  const [shown, setShown] = useState(address)
-  if (shown !== address) {
-    setShown(address)
-    setTyped(words)
-    setLeft(null)
-    if (address !== left) setSearches(searches + 1)
+  const [shown, setShown] = useState({ address, words, filters })
+  if (shown.address !== address) {
+    setShown({ address, words, filters })
+    const before = read(shown.words, shown.filters)
+    if (
+      hasTypedFilters(shown.words, before) &&
+      addressOf(before.text, before.filters) === address
+    ) {
+      // The same search, its typed filters now under their own keys.
+      if (wordsIn(typed) === wordsIn(shown.words)) setTyped(words)
+      if (left === shown.address) setLeft(address)
+    } else {
+      // Going back, or a link to another search, shows that one's words, which may be the
+      // last one's too, with other filters.
+      setTyped(words)
+      if (address !== left) {
+        setLeft(null)
+        setSearches(searches + 1)
+      }
+    }
   }
   const check = () => {
     checkSearchReads(client, tenantSlug)
   }
   useSearchedAgain(() => {
     setTyped(words)
+    setLeft(null)
     check()
   })
+  // What to open: typed filters go under their own keys once their names are read.
+  const sent = asked.settled ? asked : { text: wordsIn(typed), filters }
 
   return (
     <div className="flex flex-col gap-6">
@@ -75,16 +103,22 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
         aria-label={t("search.title")}
         onSubmit={(event) => {
           event.preventDefault()
-          openSearch(typed, filters)
+          openSearch(sent.text, sent.filters)
         }}
         onBlur={({ currentTarget, relatedTarget }) => {
           // On the way to a result, perhaps: going back is to return to what was typed.
           if (currentTarget.contains(relatedTarget)) return
-          if (wordsIn(typed) === wordsIn(words)) return
+          if (wordsIn(typed) === wordsIn(words) || !isStillHere()) return
           // What is being pressed must stay under the pointer, which a scroll or a check of
           // the reads could take it from.
-          setLeft(addressOf(wordsIn(typed), filters))
-          openSearch(typed, filters, { resetScroll: false })
+          const next = addressOf(sent.text, sent.filters)
+          if (next === address) {
+            // A filter typed that was chosen already.
+            setTyped(words)
+            return
+          }
+          setLeft(next)
+          openSearch(sent.text, sent.filters, { resetScroll: false })
         }}
         className="flex gap-2"
       >
@@ -101,9 +135,11 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
       </form>
       <SearchResults
         tenantSlug={tenantSlug}
-        words={wordsIn(typed)}
-        searches={searches}
-        filters={filters}
+        reads={reads}
+        names={names}
+        asked={asked}
+        searched={wordsIn(typed) === wordsIn(words) && address !== left}
+        onChange={changeFilters}
       />
     </div>
   )

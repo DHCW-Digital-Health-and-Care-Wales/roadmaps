@@ -3225,6 +3225,9 @@ export const en = {
         lead: "Assigned lead",
         is: "Public site",
         missing: "Missing",
+        /** Typed only, as `roadmap:` and `title:`; the second holds words. */
+        roadmap: "Roadmap",
+        title: "Title",
       },
       /** The choices of "Public site". A roadmap can be both. */
       states: {
@@ -3245,6 +3248,10 @@ export const en = {
       /** Names the list of filters chosen, for a screen reader. */
       chosen: "Chosen filters",
       choice: "{{filter}}: <name />",
+      /** One that leaves out what matches it. */
+      choiceLeftOut: "{{filter}}: <strong>not</strong> <name />",
+      /** A choice's name, and what tells it from another of the same name. */
+      apart: "<name /> (<apart />)",
       /** Before a chosen filter, for a screen reader: its button removes it. */
       remove: "Remove",
       clearAll: "Clear all",
@@ -3252,6 +3259,11 @@ export const en = {
       /** In place of a choice's name: none has the ID in the address, or it isn't read yet. */
       unknown: "unknown (finds nothing now)",
       nameLoading: "loading its name…",
+      /** A filter typed, as `tag:cyber`, with a value that is nothing's name; the second with `-`. */
+      noneCalled:
+        "There's no “{{value}}” in the filter “{{filter}}”, so we searched for it as words.",
+      noneCalledLeftOut:
+        "There's no “{{value}}” in the filter “{{filter}}”, so we left out results with those words.",
       /** Before the filters that the words typed name. */
       offers: "Filter by",
       offer: "{{filter}}: <name /> ({{count, number}})",

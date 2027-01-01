@@ -4,7 +4,6 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
-import { ContentText } from "@/features/roadmaps/components/content-text"
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 import { cn } from "@/lib/utils"
 
@@ -15,11 +14,11 @@ import {
   type Filters,
   toggled,
 } from "../filters"
-import { FilterWithChoices, type Naming } from "./choice-label"
+import { FilterWithChoices, NamedChoice, type Naming } from "./choice-label"
 import { ShowAllButton } from "./show-all-button"
 
 /** The words and filters an offer changes, and where it leads. */
-interface OfferedFrom {
+export interface OfferedFrom {
   tenantSlug: string
   words: string
   filters: Filters
@@ -64,7 +63,7 @@ export function NamedFilters({
                 <Trans
                   i18nKey="search.filters.offer"
                   values={{ filter: t(`search.filters.keys.${key}`), count }}
-                  components={{ name: <ContentText value={name.name} /> }}
+                  components={{ name: <NamedChoice choice={name} /> }}
                 />
               </SearchLink>
             </li>
@@ -95,7 +94,7 @@ export function NationalWork({
     <InsetText tone="info">
       <ul className="flex flex-col gap-2">
         {offers.map(({ key, id, name, count }) => {
-          const shown = <ContentText value={name.name} />
+          const shown = <NamedChoice choice={name} />
           return (
             <li key={id}>
               <Trans

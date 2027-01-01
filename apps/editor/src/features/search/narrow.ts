@@ -1,18 +1,27 @@
+import type { ContentLanguage } from "@/domain/roadmap/localised-text"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { roadmapChangeCues } from "@/domain/roadmap/roadmap-change-cues"
 
 import {
   chosenKeys,
-  FILTER_KEYS,
   type FilterKey,
+  type FilterName,
+  filterOf,
   type Filters,
   type MissingPart,
+  PANEL_KEYS,
+  type PanelKey,
   type PublicStateChoice,
 } from "./filters"
+import { search } from "./search"
+import type { SearchEntry } from "./search-entry"
+import { parseSearch } from "./search-query"
 
 /** What something has under each filter. One it has nothing under never matches it. */
-export type FilterValues = Filters
+export type FilterValues = Readonly<
+  Partial<Record<FilterName, readonly string[]>>
+>
 
 /** What an item lacks: Welsh where any text it has is in English alone (STY-322 S5). */
 function missingFrom({
@@ -66,11 +75,38 @@ export function roadmapValues(
     category: roadmap.categoryId === null ? [] : [roadmap.categoryId],
     lead: leadIds,
     is: states,
+    roadmap: [roadmap.itemsLocation],
   }
 }
 
-/** How many things have each value of each filter. */
-export type Counts = Readonly<Record<FilterKey, ReadonlyMap<string, number>>>
+/** Which of the titles filtered by, if any, each of `entries` has the words of in its own. */
+export function titleValues<T>(
+  entries: readonly SearchEntry<T>[],
+  filters: Filters,
+  language: ContentLanguage,
+): ReadonlyMap<T, readonly string[]> {
+  const values = new Map<T, string[]>()
+  const titles = new Set([
+    ...(filters.title ?? []),
+    ...(filters["-title"] ?? []),
+  ])
+  if (titles.size === 0) return values
+  const byTitle = entries.map(({ subject, texts }) => ({
+    subject,
+    texts: texts.filter(({ field }) => field === "title"),
+  }))
+  for (const title of titles) {
+    for (const { subject } of search(byTitle, parseSearch(title), language)) {
+      const own = values.get(subject)
+      if (own) own.push(title)
+      else values.set(subject, [title])
+    }
+  }
+  return values
+}
+
+/** How many things have each choice of the panel's. */
+export type Counts = Readonly<Record<PanelKey, ReadonlyMap<string, number>>>
 
 /** What filters leave of some things, and what other choices would. */
 export interface Narrowed<T> {
@@ -83,7 +119,7 @@ export interface Narrowed<T> {
   readonly leftOutBy: ReadonlyMap<FilterKey, readonly T[]>
 }
 
-function noCounts(): Record<FilterKey, Map<string, number>> {
+function noCounts(): Record<PanelKey, Map<string, number>> {
   return {
     in: new Map(),
     tag: new Map(),
@@ -99,7 +135,7 @@ function noCounts(): Record<FilterKey, Map<string, number>> {
 function countValues(
   counts: ReturnType<typeof noCounts>,
   values: FilterValues,
-  keys: readonly FilterKey[],
+  keys: readonly PanelKey[] = PANEL_KEYS,
 ): void {
   for (const key of keys) {
     for (const id of values[key] ?? []) {
@@ -111,7 +147,7 @@ function countValues(
 /** How many of either have each choice. */
 export function bothCounts(some: Counts, others: Counts): Counts {
   const both = noCounts()
-  for (const key of FILTER_KEYS) {
+  for (const key of PANEL_KEYS) {
     for (const [id, count] of [...some[key], ...others[key]]) {
       both[key].set(id, (both[key].get(id) ?? 0) + count)
     }
@@ -129,9 +165,11 @@ export function narrow<T>(
   valuesOf: (thing: T) => FilterValues,
   filters: Filters,
 ): Narrowed<T> {
-  const chosen = chosenKeys(filters).map(
-    (key) => [key, new Set(filters[key])] as const,
-  )
+  const chosen = chosenKeys(filters).map((key) => ({
+    key,
+    ids: new Set(filters[key]),
+    ...filterOf(key),
+  }))
   const kept: T[] = []
   const leftOutBy = new Map<FilterKey, T[]>()
   const leaves = noCounts()
@@ -139,19 +177,25 @@ export function narrow<T>(
   for (const thing of things) {
     const values = valuesOf(thing)
     const failed = chosen.filter(
-      ([key, ids]) => !values[key]?.some((id) => ids.has(id)),
+      ({ name, ids, leftOut }) =>
+        (values[name]?.some((id) => ids.has(id)) ?? false) === leftOut,
     )
-    countValues(all, values, FILTER_KEYS)
+    countValues(all, values)
     const [first] = failed
     if (!first) {
       kept.push(thing)
-      countValues(leaves, values, FILTER_KEYS)
+      countValues(leaves, values)
     } else if (failed.length === 1) {
-      const [key] = first
+      const { key } = first
       const leftOut = leftOutBy.get(key)
       if (leftOut) leftOut.push(thing)
       else leftOutBy.set(key, [thing])
-      countValues(leaves, values, [key])
+      // Another choice under it would find this one, if it is a choice to make there.
+      countValues(
+        leaves,
+        values,
+        PANEL_KEYS.filter((each) => each === key),
+      )
     }
   }
   return { kept, leaves, all, leftOutBy }

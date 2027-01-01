@@ -62,7 +62,7 @@ export function useFilterLists(
     families: families.data,
     categories: categories.data,
   }
-  return { lists, reads: [tags, organisations, families, categories] }
+  return { lists, reads: { tags, organisations, families, categories } }
 }
 
 /** Whether `list`, once read, has no entry for one of the IDs in `used`. */

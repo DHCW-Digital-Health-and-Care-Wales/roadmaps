@@ -12,6 +12,7 @@ import {
   itemValues,
   narrow,
   roadmapValues,
+  titleValues,
 } from "./narrow"
 import { nearestWord } from "./nearest-word"
 import type { OrganisationItems } from "./organisation-items"
@@ -70,6 +71,8 @@ interface Asked {
   readonly language: ContentLanguage
   readonly filters: Filters
   readonly names: ChoiceNames
+  /** Whether a filter can't be told yet, so that nothing can be said to be found. */
+  readonly waiting?: boolean
 }
 
 /**
@@ -81,7 +84,7 @@ interface Asked {
  */
 export function findResults(
   { roadmaps, items, members, leadIdsOf }: SearchedThings,
-  { query, language, filters, names }: Asked,
+  { query, language, filters, names, waiting = false }: Asked,
 ) {
   const chosen = chosenKeys(filters)
   const hasWords = query.terms.length > 0 || query.without.length > 0
@@ -105,13 +108,20 @@ export function findResults(
     const held = items.get(itemsLocation)
     return held ? entriesOf(itemsLocation, held) : []
   })
-  const valuesOfRoadmap = ({ subject }: SearchResult<Roadmap>): FilterValues =>
-    byLocation.get(subject.itemsLocation)?.values ?? {}
+  const roadmapTitles = titleValues(roadmapEntries, filters, language)
+  const itemTitles = titleValues(itemEntries, filters, language)
+  const valuesOfRoadmap = ({
+    subject,
+  }: SearchResult<Roadmap>): FilterValues => ({
+    ...byLocation.get(subject.itemsLocation)?.values,
+    title: roadmapTitles.get(subject) ?? [],
+  })
   const valuesOfItem = ({
     subject,
   }: SearchResult<FoundItem>): FilterValues => ({
     ...subject.values,
     ...byLocation.get(subject.itemsLocation)?.values,
+    title: itemTitles.get(subject) ?? [],
   })
 
   const foundRoadmaps = matching(roadmapEntries)
@@ -122,9 +132,10 @@ export function findResults(
 
   // Nothing is asked for: the filters' counts are all there is to show.
   const blank = !hasWords && chosen.length === 0
+  const none = blank || waiting
   const found = {
-    roadmaps: blank ? [] : ofRoadmaps.kept,
-    items: blank
+    roadmaps: none ? [] : ofRoadmaps.kept,
+    items: none
       ? []
       : ofItems.kept.flatMap(
           ({ subject: { item, itemsLocation }, matches }) => {
@@ -133,7 +144,7 @@ export function findResults(
           },
         ),
     // No filter is one a person can meet (STY-322 S5).
-    people: chosen.length > 0 ? [] : foundPeople,
+    people: none || chosen.length > 0 ? [] : foundPeople,
   }
   const total = found.roadmaps.length + found.items.length + found.people.length
 
@@ -149,18 +160,21 @@ export function findResults(
   }
 
   // A filter takes the place of the words that named it, so it counts without them.
-  const offers = offersFor(
-    query,
-    names,
-    filters,
-    () =>
-      narrow(
-        matching(itemEntries, { ...query, terms: [] }),
-        valuesOfItem,
+  const offers = waiting
+    ? []
+    : offersFor(
+        query,
+        names,
         filters,
-      ).leaves,
-  )
+        () =>
+          narrow(
+            matching(itemEntries, { ...query, terms: [] }),
+            valuesOfItem,
+            filters,
+          ).leaves,
+      )
   const noWordsFound =
+    !waiting &&
     hasWords &&
     foundRoadmaps.length + foundItems.length + foundPeople.length === 0
 
@@ -168,6 +182,7 @@ export function findResults(
     ...found,
     total,
     blank,
+    waiting,
     filtered: chosen.length > 0,
     /** How many items each choice would leave. */
     leaves: ofItems.leaves,

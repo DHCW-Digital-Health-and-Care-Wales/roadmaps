@@ -52,6 +52,9 @@ export interface SearchQuery {
   typedWords: readonly TypedWord[]
 }
 
+/** The longest search an address or a box holds: as long as the longest title. */
+export const MAX_SEARCH_LENGTH = 300
+
 /** A word of fewer letters is found only where a word starts: "art" is not in "chart". */
 const FOUND_INSIDE_FROM = 4
 
@@ -121,10 +124,12 @@ interface Typed {
  */
 const TYPED = /[([{]*(-?)(?:[\p{P}\p{Sm}]*?"([^"]*)("?)|(\S+))/gu
 
+/** A phone's keyboard types curly quotes. Nothing else moves. */
+export const withStraightQuotes = (typed: string): string =>
+  typed.replace(/[\u201c\u201d]/gu, '"')
+
 function readTyped(typed: string): Typed[] {
-  // A phone's keyboard types curly quotes.
-  const straight = typed.replace(/[\u201c\u201d]/gu, '"')
-  return [...straight.matchAll(TYPED)].map((match) => {
+  return [...withStraightQuotes(typed).matchAll(TYPED)].map((match) => {
     const [whole, minus, phrase, closing, word = ""] = match
     const leftOut = minus !== ""
     if (phrase === undefined) {
@@ -182,6 +187,16 @@ export function parseSearch(typed: string): SearchQuery {
     typedWords: wanted.flatMap(typedWordsOf),
   }
 }
+
+/** Whether `typed` looks for anything, or leaves anything out. */
+export function isSearch(typed: string): boolean {
+  const { terms, without } = parseSearch(typed)
+  return terms.length > 0 || without.length > 0
+}
+
+/** The words to search for in what was typed: none, where it looks for nothing. */
+export const wordsIn = (typed: string): string =>
+  isSearch(typed) ? typed.trim() : ""
 
 /** Where `folded` next holds a spelling from `from`, or -1. */
 export function nextAt(

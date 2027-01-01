@@ -110,6 +110,10 @@ export interface SearchReads {
     readonly leads: ReadState
     readonly filters: ReadState
   }
+  /** The same of each list that `filters` is the worst of. */
+  readonly listStates: Readonly<
+    Record<"tags" | "organisations" | "families" | "categories", ReadState>
+  >
   /** Whether each that finds results is being read, for the first time or again. */
   readonly underWay: Readonly<Record<ResultKind | "leads", boolean>>
   /** Whether each has ever answered, so that what it lacks is known not to be there. */
@@ -183,6 +187,12 @@ export function useSearchReads(
     ({ itemsLocation }) => items.data?.get(itemsLocation)?.items ?? [],
   )
   const filters = useFilterLists(listedItems, items.dataUpdatedAt)
+  const listStates = {
+    tags: stateOf(filters.reads.tags),
+    organisations: stateOf(filters.reads.organisations),
+    families: stateOf(filters.reads.families),
+    categories: stateOf(filters.reads.categories),
+  }
   return {
     roadmaps: roadmaps.data ?? NO_ROADMAPS,
     items: items.data ?? NO_ITEMS,
@@ -199,8 +209,9 @@ export function useSearchReads(
           : itemsRead,
       people: stateOf(members),
       leads: stateOf(assignments),
-      filters: worstOf(filters.reads.map(stateOf)),
+      filters: worstOf(Object.values(listStates)),
     },
+    listStates,
     underWay: {
       roadmaps: roadmaps.isFetching,
       items: items.isFetching,

@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
 
-import type { FilterKey } from "../filters"
+import type { PanelKey } from "../filters"
 import { ChoiceLabel, type ChoiceLabelProps } from "./choice-label"
 
 /**
@@ -26,7 +26,7 @@ export function FilterGroup({
   onOpenChange,
   children,
 }: {
-  filterKey: FilterKey
+  filterKey: PanelKey
   open: boolean
   onOpenChange: (open: boolean) => void
   children: ReactNode

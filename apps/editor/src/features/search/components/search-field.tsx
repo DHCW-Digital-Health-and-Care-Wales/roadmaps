@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { FilterField } from "@/components/filter-field"
 
-import { MAX_SEARCH_LENGTH } from "../search-address"
+import { MAX_SEARCH_LENGTH } from "../search-query"
 
 export interface SearchFieldProps {
   value: string

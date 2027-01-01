@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { ROADMAP_PLACEMENTS } from "@/domain/roadmap/roadmap-placement"
+import { useLanguage } from "@/i18n"
 
 import {
   categoryNames,
@@ -9,9 +10,17 @@ import {
   leadNames,
   nameOf,
   organisationNames,
+  roadmapNames,
   tagNames,
+  toldApart,
 } from "./choice-names"
-import { MISSING_PARTS, PUBLIC_STATES } from "./filters"
+import {
+  type ChoiceKey,
+  type Filters,
+  MISSING_PARTS,
+  PUBLIC_STATES,
+} from "./filters"
+import { readSearch, type ReadSearch } from "./typed-filters"
 import type { SearchReads } from "./use-search-reads"
 
 const MISSING_PART_KEYS = {
@@ -23,7 +32,7 @@ const MISSING_PART_KEYS = {
 } as const
 
 /** What each choice of each filter is called, as far as a search's reads say. */
-export function useChoiceNames({
+function useChoiceNames({
   roadmaps,
   listedItems,
   members,
@@ -31,11 +40,8 @@ export function useChoiceNames({
   leadsOf,
 }: SearchReads): ChoiceNames {
   const { i18n } = useTranslation()
+  const language = useLanguage()
   const [en, cy] = [i18n.getFixedT("en"), i18n.getFixedT("cy")]
-  const leads = roadmaps.flatMap((roadmap) => {
-    const read = leadsOf(roadmap)
-    return read.kind === "read" ? read.leads : []
-  })
   return {
     in: new Map(
       ROADMAP_PLACEMENTS.map((placement) => {
@@ -43,11 +49,22 @@ export function useChoiceNames({
         return [placement, nameOf({ en: en(key), cy: cy(key) })]
       }),
     ),
-    tag: tagNames(listedItems, lists),
-    for: organisationNames(lists.organisations),
-    family: familyNames(roadmaps, lists.families),
-    category: categoryNames(roadmaps, lists.categories),
-    lead: leadNames([...members, ...leads]),
+    tag: toldApart(tagNames(listedItems, lists), language),
+    for: toldApart(organisationNames(lists.organisations), language),
+    family: toldApart(familyNames(roadmaps, lists.families), language),
+    category: toldApart(categoryNames(roadmaps, lists.categories), language),
+    lead: toldApart(
+      leadNames(
+        members,
+        (roadmap) => {
+          const read = leadsOf(roadmap)
+          return read.kind === "read" ? read.leads : []
+        },
+        roadmaps,
+      ),
+      language,
+    ),
+    roadmap: toldApart(roadmapNames(roadmaps), language),
     is: new Map(
       PUBLIC_STATES.map((state) => {
         const key = `search.filters.states.${state}` as const
@@ -60,5 +77,37 @@ export function useChoiceNames({
         return [part, nameOf({ en: en(key), cy: cy(key) })]
       }),
     ),
+  }
+}
+
+/** The reads that name each filter's choices. */
+const NAMED_BY = {
+  in: [],
+  is: [],
+  missing: [],
+  tag: ["roadmaps", "items", "tags"],
+  for: ["organisations"],
+  family: ["roadmaps", "families"],
+  category: ["roadmaps", "categories"],
+  lead: ["roadmaps", "people", "leads"],
+  roadmap: ["roadmaps"],
+} as const satisfies Record<ChoiceKey, readonly string[]>
+
+/**
+ * What the filters' choices are called, and how to read a search by them: what was typed or
+ * an address's `q`, beside the filters chosen already (STY-326).
+ */
+export function useReadSearch(reads: SearchReads): {
+  names: ChoiceNames
+  read: (typed: string, chosen: Filters) => ReadSearch
+} {
+  const names = useChoiceNames(reads)
+  const states = { ...reads.states, ...reads.listStates }
+  return {
+    names,
+    read: (typed, chosen) =>
+      readSearch(typed, chosen, names, (key) =>
+        NAMED_BY[key].every((read) => states[read] === "read"),
+      ),
   }
 }

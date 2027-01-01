@@ -1,0 +1,116 @@
+import { type ChoiceNames, idsCalled } from "./choice-names"
+import {
+  type ChoiceKey,
+  FILTER_NAMES,
+  type FilterKey,
+  type FilterName,
+  type Filters,
+  including,
+} from "./filters"
+import { isSearch, withStraightQuotes, wordsIn } from "./search-query"
+
+// Filters typed among a search's words (STY-326), such as `tag:"cyber security" -in:now`.
+// Every place that reads what was typed or an address's `q` goes through `readSearch`, so
+// that they agree.
+
+/** A filter as typed, and the value nothing has. */
+export interface UnknownFilter {
+  readonly name: FilterName
+  readonly leftOut: boolean
+  readonly value: string
+}
+
+/** What was typed, with its filters taken out of its words. */
+export interface ReadSearch {
+  /** What to look for: a filter that nothing is called is searched for as words (S5). */
+  readonly words: string
+  /** What is left in the box: the words, and as typed any filter that names nothing. */
+  readonly text: string
+  /** Those chosen already and those typed. */
+  readonly filters: Filters
+  /** The typed filters whose value nothing is called, now that all there is is read. */
+  readonly unknown: readonly UnknownFilter[]
+  /** Whether one may yet name something, so what this finds isn't known. */
+  readonly waiting: boolean
+  /** Whether every typed filter's names are read, so an address can hold what they chose. */
+  readonly settled: boolean
+}
+
+/**
+ * A word with a colon in it and its value, in quotes that may be open still; or else a
+ * phrase or a word, as `parseSearch` has them, so that no filter is read within a phrase.
+ */
+const TYPED = /(-?)([a-z]+):(?:"([^"]*)"?|(\S+))|[\p{P}\p{Sm}]*?"[^"]*"?|\S+/giu
+
+const tidied = (text: string) => wordsIn(text.replace(/\s+/gu, " "))
+
+interface TypedFilter extends UnknownFilter {
+  readonly key: FilterKey
+  /** The same without the filter's name. */
+  readonly asWords: string
+}
+
+function filterIn(match: RegExpExecArray): TypedFilter | null {
+  const [, minus = "", typedName = "", phrase, word = ""] = match
+  const name = FILTER_NAMES.find((each) => each === typedName.toLowerCase())
+  const value = (phrase ?? word).replace(/\s+/gu, " ").trim()
+  // One with no value yet is only a word, as is a title with no words.
+  if (!name || (name === "title" ? !isSearch(value) : value === "")) return null
+  return {
+    key: minus === "" ? name : `-${name}`,
+    name,
+    leftOut: minus !== "",
+    value,
+    // A value's own "-" would leave out what was asked for.
+    asWords:
+      minus + (phrase === undefined ? value.replace(/^-+/u, "") : `"${value}"`),
+  }
+}
+
+/**
+ * Reads what was typed beside the filters already `chosen`. A value is a name in either
+ * language, and one that several things share chooses them all (S4). `isRead` is whether
+ * all the names of a filter's choices are in `names`.
+ */
+export function readSearch(
+  typed: string,
+  chosen: Filters,
+  names: ChoiceNames,
+  isRead: (key: ChoiceKey) => boolean,
+): ReadSearch {
+  let [words, text, from] = ["", "", 0]
+  let filters = chosen
+  const unknown: UnknownFilter[] = []
+  let waiting = false
+  let settled = true
+  for (const match of withStraightQuotes(typed).matchAll(TYPED)) {
+    const filter = filterIn(match)
+    if (!filter) continue
+    const { key, name, leftOut, value, asWords } = filter
+    const before = typed.slice(from, match.index)
+    from = match.index + match[0].length
+    words += before
+    text += before
+    const read = name === "title" || isRead(name)
+    const ids = name === "title" ? [value] : idsCalled(names, name, value)
+    settled &&= read
+    for (const id of ids) filters = including(filters, key, id)
+    if (ids.length > 0) continue
+    words += asWords
+    text += typed.slice(match.index, from)
+    if (read) unknown.push({ name, leftOut, value })
+    else waiting = true
+  }
+  if (from === 0) {
+    const own = wordsIn(typed)
+    return { words: own, text: own, filters, unknown, waiting, settled }
+  }
+  return {
+    words: tidied(words + typed.slice(from)),
+    text: tidied(text + typed.slice(from)),
+    filters,
+    unknown,
+    waiting,
+    settled,
+  }
+}

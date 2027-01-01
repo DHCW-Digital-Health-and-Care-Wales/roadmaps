@@ -89,7 +89,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { menuOpen: true })
     })
 
-    test("a search's results, one that finds nothing, and its filters, on a phone too (STY-320, STY-322)", async ({
+    test("a search's results, one that finds nothing, and its filters, on a phone too (STY-320, STY-322, STY-326)", async ({
       page,
       api,
     }) => {
@@ -118,6 +118,17 @@ for (const theme of THEMES) {
       await page.goto(`./#/dhcw/search?for=${CARDIFF_AND_VALE}`)
       await expect(
         main.getByRole("link", { name: "Include All Wales" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.goto(
+        "./#/dhcw/search?q=title:app%20-in:now%20tag:unheard%20-tag:unheard",
+      )
+      await expect(
+        main.getByText(/^There's no “unheard”/).first(),
+      ).toBeVisible()
+      await expect(
+        main.getByRole("button", { name: /: not Now$/ }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 

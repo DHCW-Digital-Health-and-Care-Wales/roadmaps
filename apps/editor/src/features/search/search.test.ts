@@ -136,6 +136,8 @@ describe("every word must match (S2)", () => {
     ["policies", "A policy"],
     ["policy", "Two policies"],
     ["processes", "A process"],
+    ["viruses", "A virus"],
+    ["patient's", "One patient"],
   ])("finds the singular or plural: %s in %s", (typed, title) => {
     expect(found([item(title)], typed)).toEqual([title])
   })
@@ -143,14 +145,20 @@ describe("every word must match (S2)", () => {
   it.each([
     ["art", "Bed chart"],
     ["news", "Newborn checks"],
+    ["news", "New portal"],
+    ["maes", "Mae hyn"],
+    ["teams", "Teamwork"],
     ["SMS", "Small changes"],
-  ])("doesn't find a short word inside another: %s in %s", (typed, title) => {
-    expect(found([item(title)], typed)).toEqual([])
-  })
+  ])(
+    "doesn't find what is only part of another word: %s in %s",
+    (typed, title) => {
+      expect(found([item(title)], typed)).toEqual([])
+    },
+  )
 
   it("finds a longer word inside another, and ignores punctuation round it", () => {
     const items = [item("Healthcare records")]
-    expect(found(items, "(care), & record?")).toEqual(["Healthcare records"])
+    expect(found(items, "(care), & + record?")).toEqual(["Healthcare records"])
   })
 })
 
@@ -160,6 +168,7 @@ describe("phrases and words to leave out (S3)", () => {
   it("finds only the phrase, as whole words", () => {
     expect(found(items, '"care plan"')).toEqual(["Care plan viewer"])
     expect(found(items, "“Care  Plan”")).toEqual(["Care plan viewer"])
+    expect(found(items, '("care plan")')).toEqual(["Care plan viewer"])
     expect(found(items, '"plan"')).toEqual(["Plan care", "Care plan viewer"])
     // Its quote not closed, its last word may still be being typed.
     expect(found(items, '"care pl')).toEqual(["Care plan viewer"])
@@ -171,6 +180,11 @@ describe("phrases and words to leave out (S3)", () => {
       "Care plan viewer",
       "Planning",
     ])
+  })
+
+  it("leaves out what is found in any field, tags included", () => {
+    const tagged = item("Letters", { tags: [tag("Patient safety")] })
+    expect(found([tagged, item("Letters")], "letters -safety")).toHaveLength(1)
   })
 
   it("leaves a hyphen inside a word alone", () => {
@@ -207,6 +221,27 @@ describe("best first (S4)", () => {
     ])
   })
 
+  it("reads a title as it reads the search, without the punctuation round a word", () => {
+    const items = [item("New letters (beta)"), item("Letters (beta)")]
+    for (const typed of ["letters beta", "Letters (beta)", "letters, beta -"]) {
+      expect(found(items, typed)).toEqual([
+        "Letters (beta)",
+        "New letters (beta)",
+      ])
+    }
+  })
+
+  it("puts a person's whole name first", () => {
+    const people = ["Ann Jones", "Ann"].map((displayName) =>
+      personEntry({ displayName }),
+    )
+    const names = search(people, parseSearch("ann"), "en")
+    expect(names.map(({ subject }) => subject.displayName)).toEqual([
+      "Ann",
+      "Ann Jones",
+    ])
+  })
+
   it("ranks by the weakest word, so one that needs its tag comes last", () => {
     const items = [
       item("Letters", { tags: [tag("Patient safety")] }),
@@ -239,7 +274,7 @@ describe("why it was found (S5)", () => {
   it("gives the best field, its language and every part that matched", () => {
     const entry = item("Letters", {
       title: { en: "Letters", cy: "Llythyrau" },
-      description: english("A letter, then more letters"),
+      description: english("A letter, then more letters and letters"),
     })
     expect(why(entry, "letters")).toEqual([["title", "en", "[Letters]"]])
     expect(why(entry, "llythyr", "en")).toEqual([
@@ -247,11 +282,29 @@ describe("why it was found (S5)", () => {
     ])
     expect(why(entry, "letters more")).toEqual([
       ["title", "en", "[Letters]"],
-      ["description", "en", "A [letter], then [more] [letters]"],
+      ["description", "en", "A [letter], then [more] [letters] and [letters]"],
     ])
   })
 
+  it("gives the one text that holds the most words, over several as good", () => {
+    const entry = item("Title", {
+      description: english("By post"),
+      expectedOutcome: english("Letters by post"),
+    })
+    expect(why(entry, "post letters")).toEqual([
+      ["expectedOutcome", "en", "[Letters] by [post]"],
+    ])
+  })
+
+  it("gives the title on screen where it holds as much as one that ranks higher", () => {
+    const entry = item("Hospital data", {
+      title: { en: "Hospital data", cy: "Data ysbyty" },
+    })
+    expect(why(entry, "data")).toEqual([["title", "en", "Hospital [data]"]])
+  })
+
   it("marks the text as written, past accents, spaces and words that overlap", () => {
+    expect(why(item("Ref 00000"), "0000")?.[0]?.[2]).toBe("Ref [00000]")
     const entry = item("🩺 Ffo\u0302n  iechyd’r plant")
     expect(why(entry, '"ffon iechyd\'r" iechyd')).toEqual([
       ["title", "en", "🩺 [Ffo\u0302n  iechyd’r] plant"],

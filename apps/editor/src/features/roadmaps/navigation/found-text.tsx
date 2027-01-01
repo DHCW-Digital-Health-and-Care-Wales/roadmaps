@@ -1,4 +1,4 @@
-import type { FoundPart } from "../find-name"
+import type { FoundPart } from "../searchable-text"
 
 /** A name with the part a filter found underlined, read as the name alone. */
 export function FoundText({

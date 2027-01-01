@@ -1,20 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { findIn, findName, searchKey } from "./find-name"
-
-describe("searchKey", () => {
-  it("folds case and accents, and runs spaces together", () => {
-    expect(searchKey("  FFÔN   Iechyd ")).toBe("ffon iechyd")
-  })
-
-  it("reads a curly apostrophe as a straight one", () => {
-    expect(searchKey("i’r claf")).toBe("i'r claf")
-  })
-
-  it("is blank for blank text", () => {
-    expect(searchKey(" \t ")).toBe("")
-  })
-})
+import { findIn, findName } from "./find-name"
+import { searchKey } from "./searchable-text"
 
 describe("findIn", () => {
   it("finds the part of the text the search holds, as the text spells it", () => {

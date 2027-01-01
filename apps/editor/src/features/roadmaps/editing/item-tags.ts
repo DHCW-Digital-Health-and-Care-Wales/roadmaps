@@ -10,7 +10,7 @@ import { TAG_SEPARATOR } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { collapseWhiteSpace } from "@/lib/text"
 
-import { searchKey } from "../find-name"
+import { searchKey } from "../searchable-text"
 
 /** A tag the roadmap's other items carry, and how many of them carry it. */
 export interface TagInUse {

@@ -19,33 +19,47 @@ describe("nearestWord (S6)", () => {
   const nearest = (typed: string, language: "en" | "cy" = "en") =>
     nearestWord(entries, parseSearch(typed), language)
 
-  it("gives the nearest word, its language and the typed word it stands in for", () => {
+  it("gives the nearest word, its language and the search with it put right", () => {
     expect(nearest("prescribng")).toEqual({
-      typed: "prescribng",
       word: "prescribing",
       language: "en",
+      search: "prescribing",
     })
-    expect(nearest('"Presgripsiynua')).toEqual({
-      typed: "Presgripsiynua",
+    expect(nearest("“Presgripsiynua”")).toEqual({
       word: "presgripsiynau",
       language: "cy",
+      search: "“presgripsiynau”",
     })
     expect(nearest("chodd")?.word).toBe("chôd")
   })
 
   it("passes over words that are found or left out", () => {
-    expect(nearest("gp -plaan prescribng")?.typed).toBe("prescribng")
+    expect(nearest("gp -prescribng plan, prescribng?")?.search).toBe(
+      "gp -prescribng plan, prescribing?",
+    )
     expect(nearest("prescribing plan")).toBeNull()
   })
 
-  it("gives the language on screen among equals", () => {
+  it("gives the word on screen among equals", () => {
     expect(nearest("plax", "en")?.word).toBe("plan")
     expect(nearest("plax", "cy")?.word).toBe("plam")
   })
 
-  it("gives none for a word too far from any, or a short one two letters away", () => {
-    expect(nearest("cardiology")).toBeNull()
-    expect(nearest("plxx")).toBeNull()
+  it("never gives back a word the search can't find, such as one after a number", () => {
+    const texts = ["10min calls", "Men’s health"].map((title) =>
+      itemEntry({ item: createTestRoadmapItem(title) }),
+    )
+    expect(nearestWord(texts, parseSearch("min"), "en")?.word).toBe("men")
+  })
+
+  it("gives a word two letters away, but not for a word of three letters", () => {
+    expect(nearest("paln")?.word).toBe("plan")
+    expect(nearest("pln")?.word).toBe("plan")
+    expect(nearest("pxx")).toBeNull()
+  })
+
+  it("gives none for a word further from any", () => {
+    expect(nearest("prescrixxxg")).toBeNull()
     expect(nearest("")).toBeNull()
   })
 })

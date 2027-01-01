@@ -1,23 +1,28 @@
 import type { ContentLanguage } from "@/domain/roadmap/localised-text"
-import { partFrom, searchKey } from "@/features/roadmaps/find-name"
+import { searchKey } from "@/features/roadmaps/searchable-text"
 
-import { isOnScreen } from "./search"
-import type { EntryText, SearchEntry } from "./search-entry"
-import { holds, type SearchQuery, wordTerm } from "./search-query"
+import { type EntryText, isOnScreen, type SearchEntry } from "./search-entry"
+import {
+  holds,
+  parseSearch,
+  partsIn,
+  type SearchQuery,
+  wordTerm,
+} from "./search-query"
 
 interface NearestWord {
-  /** The word it stands in for, as typed. */
-  typed: string
   /** As the roadmaps spell it, in lower case. */
   word: string
   /** The language of the text it is from, as `EntryText` has it. */
   language: ContentLanguage | null
+  /** What was typed, with `word` in place of the one it is near. */
+  search: string
 }
 
-/** How many letters may differ: two of a short word's would make it another word. */
+/** How many letters may differ: two of a three-letter word's would leave nothing like it. */
 function reachOf(key: string): number {
   if (key.length < 3) return 0
-  return key.length < 5 ? 1 : 2
+  return key.length === 3 ? 1 : 2
 }
 
 /** How many letters must be added, dropped or changed to make `a` into `b`. */
@@ -39,72 +44,43 @@ function lettersApart(a: string, b: string): number {
   return row[b.length] ?? 0
 }
 
-/**
- * `key` cut into one more piece than the letters that may differ, so that a word that near
- * holds at least one piece unchanged. Looking for those is several times quicker than
- * reading every word.
- */
-function piecesOf(key: string, reach: number): string[] {
-  const cut = (piece: number) => Math.floor((piece * key.length) / (reach + 1))
-  return Array.from({ length: reach + 1 }, (_, piece) =>
-    key.slice(cut(piece), cut(piece + 1)),
-  )
-}
-
-const LETTER = /\p{L}/u
-
-/** Where each word of `folded` that holds any of `pieces` starts and ends. */
-function* wordsHolding(folded: string, pieces: readonly string[]) {
-  for (const piece of pieces) {
-    let at = folded.indexOf(piece)
-    while (at >= 0) {
-      let start = at
-      let end = at + piece.length
-      while (LETTER.test(folded[start - 1] ?? "")) start -= 1
-      while (LETTER.test(folded[end] ?? "")) end += 1
-      yield { start, end }
-      at = folded.indexOf(piece, end)
+/** Each word of `entries`, folded, and the first text to hold it, on screen if any is. */
+function wordsOf(
+  entries: readonly SearchEntry<unknown>[],
+  language: ContentLanguage,
+): Map<string, EntryText> {
+  const words = new Map<string, EntryText>()
+  for (const text of entries.flatMap((entry) => entry.texts)) {
+    const onScreen = isOnScreen(text, language)
+    for (const word of text.words) {
+      const known = words.get(word)
+      if (!known || (onScreen && !isOnScreen(known, language))) {
+        words.set(word, text)
+      }
     }
   }
+  return words
 }
 
-/** The word in `texts` nearest to `typed`; of equals, the first on screen. */
-function nearestIn(
-  texts: readonly EntryText[],
-  typed: string,
+/** The word of `words` nearest to `key`; of equals, the first on screen. */
+function nearestTo(
+  key: string,
+  words: ReadonlyMap<string, EntryText>,
   language: ContentLanguage,
-): NearestWord | null {
-  const key = searchKey(typed)
+): { word: string; text: EntryText } | null {
   const reach = reachOf(key)
-  if (reach === 0) return null
-  const pieces = piecesOf(key, reach)
-  const known = new Map<string, number>()
-  const lettersTo = (word: string) => {
-    const letters = known.get(word) ?? lettersApart(key, word)
-    known.set(word, letters)
-    return letters
-  }
-  let nearest: { text: EntryText; start: number; end: number } | undefined
+  let nearest: { word: string; text: EntryText } | null = null
   // Counted in half letters, so that being off screen only parts equals.
   let least = reach * 2 + 2
-  for (const text of texts) {
-    const offScreen = isOnScreen(text, language) ? 0 : 1
-    for (const { start, end } of wordsHolding(text.folded, pieces)) {
-      if (Math.abs(end - start - key.length) > reach) continue
-      const apart = lettersTo(text.folded.slice(start, end)) * 2 + offScreen
-      if (apart >= least) continue
-      least = apart
-      nearest = { text, start, end }
-    }
+  for (const [word, text] of words) {
+    if (Math.abs(word.length - key.length) > reach) continue
+    const apart =
+      lettersApart(key, word) * 2 + (isOnScreen(text, language) ? 0 : 1)
+    if (apart >= least) continue
+    least = apart
+    nearest = { word, text }
   }
-  if (!nearest) return null
-  const { text } = nearest
-  const { start, end } = partFrom(text, nearest.start, nearest.end)
-  return {
-    typed,
-    word: text.text.slice(start, end).toLowerCase(),
-    language: text.language,
-  }
+  return nearest
 }
 
 /**
@@ -113,15 +89,25 @@ function nearestIn(
  */
 export function nearestWord(
   entries: readonly SearchEntry<unknown>[],
-  { typedWords }: SearchQuery,
+  { typed, typedWords }: SearchQuery,
   language: ContentLanguage,
 ): NearestWord | null {
-  const texts = entries.flatMap((entry) => entry.texts)
-  for (const typed of typedWords) {
-    const term = wordTerm(typed)
-    if (!term || texts.some((text) => holds(text, term))) continue
-    const nearest = nearestIn(texts, typed, language)
-    if (nearest) return nearest
+  const words = wordsOf(entries, language)
+  const held = [...words.keys()].map((folded) => ({ folded }))
+  for (const { word: wrong, at } of typedWords) {
+    const term = wordTerm(wrong)
+    if (!term || held.some((word) => holds(word, term))) continue
+    const nearest = nearestTo(searchKey(wrong), words, language)
+    if (!nearest) continue
+    const { text } = nearest
+    const part = partsIn(text, parseSearch(`"${nearest.word}"`).terms)[0]
+    const word = text.text.slice(part?.start, part?.end).toLowerCase()
+    const rest = typed.slice(at + wrong.length)
+    return {
+      word,
+      language: text.language,
+      search: typed.slice(0, at) + word + rest,
+    }
   }
   return null
 }

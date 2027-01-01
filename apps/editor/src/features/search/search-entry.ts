@@ -5,7 +5,10 @@ import type {
 } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
-import { type FoldedText, foldedText } from "@/features/roadmaps/find-name"
+import {
+  type SearchableText,
+  searchableText,
+} from "@/features/roadmaps/searchable-text"
 
 // What a search looks in (STY-325 S1). Nothing else of a roadmap, item or member is read.
 
@@ -24,12 +27,30 @@ type SearchedField =
   | "name"
 
 /** One text of a field: a field has one for each language, and for each tag or detail. */
-export interface EntryText extends FoldedText {
+export interface EntryText extends SearchableText {
   field: SearchedField
   /** `null` for a text in no language, such as a person's name. */
   language: ContentLanguage | null
   /** The interface's language it is on screen in: English shows in both with no Welsh. */
   shownIn: ContentLanguage | "both"
+  /** Each word of `folded`, to find the nearest to one misspelt. */
+  words: readonly string[]
+}
+
+function entryText(
+  text: string,
+  place: Pick<EntryText, "field" | "language" | "shownIn">,
+): EntryText {
+  const searchable = searchableText(text)
+  const words = searchable.folded.match(/[\p{L}\p{N}]+/gu) ?? []
+  return { ...searchable, ...place, words }
+}
+
+export function isOnScreen(
+  { shownIn }: EntryText,
+  language: ContentLanguage,
+): boolean {
+  return shownIn === "both" || shownIn === language
 }
 
 /** Something to search, its texts folded once however many searches follow. */
@@ -40,7 +61,7 @@ export interface SearchEntry<T> {
 
 function plain(field: SearchedField, text: string | null): EntryText[] {
   if (text === null) return []
-  return [{ ...foldedText(text), field, language: null, shownIn: "both" }]
+  return [entryText(text, { field, language: null, shownIn: "both" })]
 }
 
 /** A field's texts in each language, in order. */
@@ -50,18 +71,10 @@ function localised(
 ): EntryText[] {
   const shownIn: EntryText["shownIn"] = cy.length > 0 ? "en" : "both"
   return [
-    ...en.map((text) => ({
-      ...foldedText(text),
-      field,
-      language: "en" as const,
-      shownIn,
-    })),
-    ...cy.map((text) => ({
-      ...foldedText(text),
-      field,
-      language: "cy" as const,
-      shownIn: "cy" as const,
-    })),
+    ...en.map((text) => entryText(text, { field, language: "en", shownIn })),
+    ...cy.map((text) =>
+      entryText(text, { field, language: "cy", shownIn: "cy" }),
+    ),
   ]
 }
 

@@ -15,7 +15,7 @@ import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { useLanguage } from "@/i18n"
 
 import { usePendingChanges } from "../editing/pending-changes-context"
-import { searchKey } from "../find-name"
+import { searchKey } from "../searchable-text"
 import { groupRoadmaps } from "../group-roadmaps"
 import { useRoadmapChangeCues } from "../hooks/use-roadmap-change-cues"
 import { useRoadmaps } from "../hooks/use-roadmaps"

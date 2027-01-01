@@ -1,12 +1,13 @@
 import type { ContentLanguage } from "@/domain/roadmap/localised-text"
-import type { FoundPart } from "@/features/roadmaps/find-name"
+import type { FoundPart } from "@/features/roadmaps/searchable-text"
 
-import type { EntryText, SearchEntry } from "./search-entry"
+import { type EntryText, isOnScreen, type SearchEntry } from "./search-entry"
 import {
   holds,
   partsIn,
   type SearchQuery,
   type SearchTerm,
+  withoutPunctuation,
 } from "./search-query"
 
 /** Why a result was found: a text that holds some of the search, and where. */
@@ -24,13 +25,6 @@ interface SearchResult<T> {
   matches: readonly SearchMatch[]
 }
 
-export function isOnScreen(
-  { shownIn }: EntryText,
-  language: ContentLanguage,
-): boolean {
-  return shownIn === "both" || shownIn === language
-}
-
 /** How well a text that holds some of the search matches it (S4): the lowest is best. */
 function rankOf(
   text: EntryText,
@@ -40,8 +34,9 @@ function rankOf(
   let rank = 3
   if (text.field === "tags") rank = 4
   else if (text.field === "title" || text.field === "name") {
-    if (text.folded === whole) rank = 0
-    else rank = text.folded.startsWith(whole) ? 1 : 2
+    const title = withoutPunctuation(text.folded)
+    if (title === whole) rank = 0
+    else rank = title.startsWith(whole) ? 1 : 2
   }
   return rank * 2 + (isOnScreen(text, language) ? 0 : 1)
 }
@@ -54,9 +49,28 @@ interface Holder {
 }
 
 /**
- * The fewest texts, best first, that between them hold every term; `null` where a term is
- * in none. Each is the best there is for the terms left, so the last one's rank is that of
- * the entry's weakest word: an item that needs its tag to be found ranks by the tag.
+ * The same field's text on screen, where that holds as much as a title off screen that
+ * ranks higher: "Hospital data" for "data", though its Welsh starts with the word.
+ */
+function shownInstead(
+  { text, terms }: Holder,
+  holders: readonly Holder[],
+  language: ContentLanguage,
+): EntryText {
+  if (isOnScreen(text, language)) return text
+  const shown = holders.find(
+    (holder) =>
+      holder.text.field === text.field &&
+      isOnScreen(holder.text, language) &&
+      terms.every((term) => holder.terms.includes(term)),
+  )
+  return shown?.text ?? text
+}
+
+/**
+ * The best texts, best first, that between them hold every term; `null` where a term is in
+ * none. Each is the best there is for the terms left, so the last one's rank is that of the
+ * entry's weakest word: an item that needs its tag to be found ranks by the tag.
  */
 function bestTexts(
   { texts }: SearchEntry<unknown>,
@@ -84,7 +98,7 @@ function bestTexts(
       .reduce((a, b) =>
         b.rank < a.rank || (b.rank === a.rank && heldBy(b) > heldBy(a)) ? b : a,
       )
-    chosen.push(best)
+    chosen.push({ ...best, text: shownInstead(best, holders, language) })
     left = left.filter((term) => !best.terms.includes(term))
   }
   return chosen

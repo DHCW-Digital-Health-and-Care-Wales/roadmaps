@@ -94,18 +94,24 @@ The search is in `apps/editor/src/features/search/`. No screen uses it yet.
 
 ### Departures
 
-None. Choices the scenarios leave open:
+- **S6 offers a word of three typed letters only one a letter away, and a shorter one none.** Two
+  letters' difference would leave nothing of a short word.
+
+Choices the scenarios leave open:
 
 - **A word of one to three letters is found only where a word starts**, as in the mock-up, so "art"
   doesn't find "chart". A longer one is found anywhere, so "care" finds "healthcare". The sidebar's
   box still finds letters anywhere in a name.
-- **The singular or plural of a word is found as a whole word**: "-s", "-es" and "-ies" in English,
-  so "policy" finds "policies" and "news" doesn't find "newborn". Welsh plurals aren't handled.
+- **The singular or plural of a word is found as a whole word**: "-s", "-es", "-ies" and "'s" in
+  English, so "policy" finds "policies" and "teams" doesn't find "teamwork". A short list holds words
+  that aren't plurals but without the "s" are another word, so "news" doesn't find "new", nor the
+  Welsh "maes" find "mae". Welsh plurals aren't handled.
 - **A quoted phrase is whole words**, so `"care plan"` doesn't find "care planning". While its quote
   isn't closed, its last word may be part of one.
 - **`-word` leaves out just what the word would find.** On its own it finds everything else.
-- **Punctuation round a word is ignored**, and curly quotes and apostrophes, which phones type, count
-  as straight ones, in every box that finds a name.
+- **Punctuation and signs such as "+" round a word are ignored**, in a title being ranked too.
+- **Curly quotes and apostrophes, which phones type, count as straight ones.** For an apostrophe
+  that holds in every box that finds a name.
 - **A result ranks by its weakest word** (S4). An item with "letters" in its title and "patient" only
   in a tag ranks with those found through a tag.
 - **Equals in the same language keep the order they were given in.**
@@ -113,9 +119,10 @@ None. Choices the scenarios leave open:
   the words may be in different fields. Each detail and tag is a text of its own.
 - **English shown because there is no Welsh counts as on screen**, and a person's name, a short name
   and a public product lead have no language.
-- **The nearest word is two letters away at most, and one for a word of three or four letters** (S6):
-  two would make a short word another one. It comes with its language, to be marked, and the typed
-  word it stands in for. That is the first that nothing holds and that has a near one.
+- **Where a title off screen ranks higher but the one on screen holds the same words**, the result
+  takes its place from the first and shows the second.
+- **The nearest word comes with its language**, to be marked, and the search with it put right (S6).
+  It stands in for the first typed word that nothing holds and that has a near one.
 
 ### How long a search takes (S7)
 
@@ -127,15 +134,15 @@ three kinds, with the nearest word where it finds nothing, over 30 runs.
 <!-- prettier-ignore -->
 | Search | Median | Slowest |
 | --- | --- | --- |
-| Two words ("patient letters", 446 results) | 11 ms | 12 ms |
-| One letter ("a", 3,124 results) | 20 ms | 23 ms |
-| Four single letters, each in nearly every item | 81 ms | 82 ms |
-| A misspelt word ("prescribng") | 28 ms | 31 ms |
-| The slowest misspelling tried (five letters) | 52 ms | 53 ms |
+| Two words ("patient letters", 446 results) | 11 ms | 19 ms |
+| One letter ("a", 3,124 results) | 24 ms | 32 ms |
+| Four single letters, each in nearly every item | 88 ms | 90 ms |
+| A misspelt word ("prescribng") | 24 ms | 25 ms |
+| Five words that nothing holds or is near | 25 ms | 26 ms |
 
-The first search after loading took 24 ms. Before it, the text is folded once, which took about
-120 ms for all 3,000 items, or about 1 ms for one roadmap. With 4.7 MB of text, the four single
-letters took 98 ms (110 ms at the slowest), and every other search stayed under 70 ms.
+The first search after loading took 18 ms. Before it, the texts are made ready once, which took about
+200 ms for all 3,000 items, or 2 ms for a roadmap. With 4.7 MB of text, the four single letters took
+105 ms, over the target, and every other search stayed under 45 ms.
 
 ### Contract for dependents
 
@@ -149,6 +156,6 @@ Paths are from `apps/editor/src/features/`.
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 to S5 | `search/search.test.ts`, with the folding and its way back to the text in `roadmaps/find-name.test.ts` |
+| S1 to S5 | `search/search.test.ts`, with the folding in `roadmaps/searchable-text.test.ts` and `roadmaps/find-name.test.ts` |
 | S6 | `search/nearest-word.test.ts` |
 | S7 | Measured, as above. No test holds it, since a time limit would fail on a busy machine. |

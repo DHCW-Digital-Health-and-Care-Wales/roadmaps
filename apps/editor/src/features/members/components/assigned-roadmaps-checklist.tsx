@@ -8,7 +8,8 @@ import { Empty, EmptyContent, EmptyDescription } from "@/components/ui/empty"
 import { Label } from "@/components/ui/label"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { findName, searchKey } from "@/features/roadmaps/find-name"
+import { findName } from "@/features/roadmaps/find-name"
+import { searchKey } from "@/features/roadmaps/searchable-text"
 import {
   groupRoadmaps,
   namesFamilies,

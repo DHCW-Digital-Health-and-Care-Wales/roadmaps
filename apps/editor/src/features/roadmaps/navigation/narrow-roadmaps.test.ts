@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 
-import { searchKey } from "../find-name"
 import { groupRoadmaps } from "../group-roadmaps"
+import { searchKey } from "../searchable-text"
 import { narrowGroups, narrowToRoadmaps } from "./narrow-roadmaps"
 
 const single = { en: "Single Record", cy: "Cofnod Sengl" }

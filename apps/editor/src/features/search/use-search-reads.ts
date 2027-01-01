@@ -1,0 +1,170 @@
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query"
+import { useEffect, useEffectEvent } from "react"
+
+import type { Member } from "@/domain/members/member"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import {
+  assignmentKeysFor,
+  useRoadmapAssignments,
+} from "@/features/assignments/assignment-queries"
+import { useAuth } from "@/features/auth/use-auth"
+import { refusedRead, useSessionCheck } from "@/features/auth/use-session-check"
+import type { AssignedRoadmaps } from "@/features/members/assigned-roadmaps"
+import { membersKeysFor } from "@/features/members/members-queries"
+import { useMemberDirectory } from "@/features/members/use-member-directory"
+import { useMemberRoadmaps } from "@/features/members/use-member-roadmaps"
+import {
+  JOIN_READ,
+  roadmapKeysFor,
+} from "@/features/roadmaps/hooks/roadmap-queries"
+import { useRoadmaps } from "@/features/roadmaps/hooks/use-roadmaps"
+import {
+  type CardLeads,
+  useRoadmapsWithLeads,
+} from "@/features/roadmaps/hooks/use-roadmaps-with-leads"
+
+import {
+  behindKey,
+  itemsBehind,
+  type OrganisationItems,
+  organisationItemsQueryOptions,
+  searchKeysFor,
+} from "./organisation-items"
+import { useOrganisationItemsRepository } from "./organisation-items-repository-context"
+
+/**
+ * Checks a search's reads again as someone searches or comes back to the results: each
+ * older than a minute, which for the items is never, and each that failed (STY-320 S8,
+ * S10). One under way is left to answer.
+ */
+export function checkSearchReads(
+  client: QueryClient,
+  tenantSlug: string,
+): void {
+  const keys = [
+    roadmapKeysFor(tenantSlug).list(),
+    searchKeysFor(tenantSlug).items(),
+    membersKeysFor(tenantSlug).list(),
+    assignmentKeysFor(tenantSlug),
+  ]
+  for (const queryKey of keys) {
+    void client.refetchQueries(
+      {
+        queryKey,
+        exact: true,
+        type: "active",
+        predicate: (query) => query.isStale() || query.state.status === "error",
+      },
+      JOIN_READ,
+    )
+  }
+}
+
+/**
+ * Whether what a search needs of one kind is in, in but being checked, on its way, or not
+ * to be had for now.
+ */
+type ReadState = "read" | "checking" | "loading" | "missing"
+
+function stateOf({
+  data,
+  isError,
+  fetchStatus,
+}: Pick<UseQueryResult, "data" | "isError" | "fetchStatus">): ReadState {
+  // One that failed with something held stays so until it is read again.
+  if (isError || fetchStatus === "paused") return "missing"
+  if (fetchStatus === "fetching") {
+    return data === undefined ? "loading" : "checking"
+  }
+  return data === undefined ? "missing" : "read"
+}
+
+export interface SearchReads {
+  /** As last read, and empty until then. */
+  readonly roadmaps: readonly Roadmap[]
+  readonly items: OrganisationItems
+  readonly members: readonly Member[]
+  /** Whether each of them is all there is. */
+  readonly states: {
+    readonly roadmaps: ReadState
+    readonly items: ReadState
+    readonly people: ReadState
+    readonly leads: ReadState
+  }
+  readonly leadsOf: (roadmap: Roadmap) => CardLeads
+  readonly ledBy: (member: Member) => AssignedRoadmaps
+}
+
+const NO_ROADMAPS: readonly Roadmap[] = []
+const NO_MEMBERS: readonly Member[] = []
+const NO_ITEMS: OrganisationItems = new Map()
+
+/**
+ * What a search for `typed` looks in: the tenant's roadmaps, every item of theirs, its
+ * members and who leads what. Use it only once a search has started, as it reads the items
+ * (S9). It checks the reads for each new search and on coming back to one, and reads again
+ * the items of the roadmaps saved since (S10, S15).
+ */
+export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
+  const client = useQueryClient()
+  const connected = useAuth().state.status === "connected"
+  const repository = useOrganisationItemsRepository(tenantSlug)
+  // Someone back in this tab after a while has come back to the results too.
+  const roadmaps = useRoadmaps({ refetchOnWindowFocus: true })
+  const { leads } = useRoadmapsWithLeads()
+  const { members } = useMemberDirectory(tenantSlug)
+  const memberRoadmaps = useMemberRoadmaps(tenantSlug)
+  const { query: assignments } = useRoadmapAssignments(tenantSlug)
+  const items = useQuery({
+    ...organisationItemsQueryOptions(repository, tenantSlug),
+    enabled: connected && repository !== null,
+  })
+  useSessionCheck(
+    connected && refusedRead(items.error),
+    items.dataUpdatedAt,
+    items.errorUpdatedAt,
+  )
+
+  const check = useEffectEvent(() => {
+    checkSearchReads(client, tenantSlug)
+  })
+  useEffect(() => {
+    check()
+  }, [typed])
+
+  const behind =
+    roadmaps.data && items.data ? itemsBehind(roadmaps.data, items.data) : null
+  const changed = behind ? behindKey(behind) : ""
+  // A failure may have been over a roadmap the list no longer has.
+  const catchUp = useEffectEvent(() => {
+    if (changed !== "" || items.isError) void items.refetch(JOIN_READ)
+  })
+  useEffect(() => {
+    if (connected) catchUp()
+  }, [connected, changed])
+
+  const itemsRead = stateOf(items)
+  return {
+    roadmaps: roadmaps.data ?? NO_ROADMAPS,
+    items: items.data ?? NO_ITEMS,
+    members: members.data ?? NO_MEMBERS,
+    states: {
+      roadmaps: stateOf(roadmaps),
+      items:
+        itemsRead !== "missing" && behind && behind.due.length > 0
+          ? connected
+            ? "loading"
+            : "missing"
+          : itemsRead,
+      people: stateOf(members),
+      leads: stateOf(assignments),
+    },
+    leadsOf: (roadmap) => leads?.of(roadmap) ?? { kind: "unread" },
+    ledBy: memberRoadmaps.of,
+  }
+}

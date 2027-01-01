@@ -268,7 +268,10 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
               aria-hidden={hasSpokenState || undefined}
               className="min-w-0 wrap-break-word"
             >
-              <FoundText text={name} part={mark.found?.shown} />
+              <FoundText
+                text={name}
+                parts={mark.found?.shown && [mark.found.shown]}
+              />
             </span>
             {hasSpokenState && <span className="sr-only">{spoken}</span>}
             {unpublished && <EntryDot rail={false} />}
@@ -290,7 +293,7 @@ function EntryLabel({ rail, name, nameLang, mark, spoken }: EntryLabelProps) {
                 lang={other.lang}
                 className="text-body-xs font-normal wrap-break-word"
               >
-                <FoundText text={other.text} part={other.part} />
+                <FoundText text={other.text} parts={[other.part]} />
               </span>
             </>
           )}

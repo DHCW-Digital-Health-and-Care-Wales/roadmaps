@@ -7,6 +7,7 @@ import { I18nextProvider } from "react-i18next"
 import { AppInfoProvider, type AppInfo } from "@/components/layout/app-info"
 import { ThemeProvider } from "@/components/theme/theme-provider"
 import type { AuthClient } from "@/domain/auth/auth-client"
+import type { OrganisationItemsRepositoryFor } from "@/domain/roadmap/organisation-items-repository"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import type { RoadmapSnapshotsRepositoryFor } from "@/domain/roadmap/roadmap-snapshots-repository"
 import type { TenantListsAdminRepositoryFor } from "@/domain/roadmap/tenant-lists-admin-repository"
@@ -31,6 +32,7 @@ import {
 } from "@/features/roadmaps/roadmap-repository-context"
 import { SnapshotsRepositoryProvider } from "@/features/roadmaps/snapshots-repository-context"
 import { WriteHoldProvider } from "@/features/roadmaps/write-hold/write-hold-provider"
+import { OrganisationItemsRepositoryProvider } from "@/features/search/organisation-items-repository-context"
 
 /** What the providers need: built by `composeApp()`, or by tests with fakes. */
 export interface AppServices {
@@ -49,6 +51,8 @@ export interface AppServices {
   readonly membersRepositoryFor: MembersRepositoryFor
   /** A tenant's roadmap assignments repository; none in Sheets mode or outside a tenant (STY-168 D5). */
   readonly assignmentsRepositoryFor: AssignmentsRepositoryFor
+  /** A tenant's repository of all its items; none in Sheets mode or outside a tenant (STY-320). */
+  readonly organisationItemsRepositoryFor: OrganisationItemsRepositoryFor
   /** The pending edits, the write hold and what else the tab holds for its session. */
   readonly heldState: HeldState
   readonly appInfo: AppInfo
@@ -67,10 +71,10 @@ export interface AppProvidersProps {
  * or `PasswordField`), then i18n (so everything below, the session warning included, is
  * translated), theme, query cache, auth, the dialog that asks to reconnect before an
  * action that needs a session, the roadmap data source, the members' and the
- * assignments', the Product Lead's pending edits (which outlive a session, and decide
- * what Disconnect asks), the hold after a write the app couldn't read back, then the
- * app's own details (version, feedback address). The reconnect dialog, the hold and the
- * session warning are dialogs over whichever page is open.
+ * assignments', every item for a search, the Product Lead's pending edits (which outlive a
+ * session, and decide what Disconnect asks), the hold after a write the app couldn't read
+ * back, then the app's own details (version, feedback address). The reconnect dialog, the
+ * hold and the session warning are dialogs over whichever page is open.
  */
 export function AppProviders({ services, children }: AppProvidersProps) {
   return (
@@ -95,18 +99,24 @@ export function AppProviders({ services, children }: AppProvidersProps) {
                         <AssignmentsRepositoryProvider
                           repositoryFor={services.assignmentsRepositoryFor}
                         >
-                          <HeldStateContext value={services.heldState}>
-                            <PendingChangesProvider>
-                              <WriteHoldProvider
-                                store={services.heldState.writeHold}
-                              >
-                                <AppInfoProvider info={services.appInfo}>
-                                  {children}
-                                </AppInfoProvider>
-                                <SessionWarning />
-                              </WriteHoldProvider>
-                            </PendingChangesProvider>
-                          </HeldStateContext>
+                          <OrganisationItemsRepositoryProvider
+                            repositoryFor={
+                              services.organisationItemsRepositoryFor
+                            }
+                          >
+                            <HeldStateContext value={services.heldState}>
+                              <PendingChangesProvider>
+                                <WriteHoldProvider
+                                  store={services.heldState.writeHold}
+                                >
+                                  <AppInfoProvider info={services.appInfo}>
+                                    {children}
+                                  </AppInfoProvider>
+                                  <SessionWarning />
+                                </WriteHoldProvider>
+                              </PendingChangesProvider>
+                            </HeldStateContext>
+                          </OrganisationItemsRepositoryProvider>
                         </AssignmentsRepositoryProvider>
                       </MembersRepositoryProvider>
                     </ListsAdminRepositoryProvider>

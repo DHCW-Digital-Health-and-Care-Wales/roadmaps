@@ -1,4 +1,4 @@
-import { ListFilterIcon, XIcon } from "lucide-react"
+import { ListFilterIcon, SearchIcon, XIcon } from "lucide-react"
 import { useRef, type ComponentProps } from "react"
 
 import {
@@ -21,27 +21,31 @@ export interface FilterFieldProps extends Omit<
   onClear?: () => void
   /** Screen-reader name for the inline clear button. */
   clearLabel: string
+  /** What typing does: filters a list, or is searched for once sent. */
+  purpose?: "filter" | "search"
   /** Layout classes for the outer `InputGroup` (for example `flex-1`). */
   className?: string
 }
 
 /**
- * A single-line DHCW field that filters a list, built on `InputGroup`: leading filter icon,
- * `type="search"` input (`autoComplete="off"`, `spellCheck={false}`), conditional inline
- * clear button returning focus to the input, and Escape clearing non-empty text without
- * bubbling to close a containing drawer or panel.
+ * A single-line DHCW field that filters a list, or holds a search, built on `InputGroup`:
+ * leading filter icon or magnifying glass, `type="search"` input (`autoComplete="off"`,
+ * `spellCheck={false}`), conditional inline clear button returning focus to the input, and
+ * Escape clearing non-empty text without bubbling to close a containing drawer or panel.
  */
 export function FilterField({
   value,
   onValueChange,
   onClear,
   clearLabel,
+  purpose = "filter",
   className,
   ref,
   onKeyDown,
   ...props
 }: FilterFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const Icon = purpose === "search" ? SearchIcon : ListFilterIcon
   const setInput = (element: HTMLInputElement | null) => {
     inputRef.current = element
     if (typeof ref === "function") {
@@ -66,7 +70,7 @@ export function FilterField({
   return (
     <InputGroup className={className}>
       <InputGroupAddon align="inline-start">
-        <ListFilterIcon aria-hidden="true" />
+        <Icon aria-hidden="true" />
       </InputGroupAddon>
       <InputGroupInput
         autoComplete="off"

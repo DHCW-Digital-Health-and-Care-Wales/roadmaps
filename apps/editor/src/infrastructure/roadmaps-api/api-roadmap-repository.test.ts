@@ -88,6 +88,8 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
           },
           hasUnpublishedChanges: false,
         },
+        shortName: "NHS Wales App",
+        savedRevision: 2,
       } satisfies Roadmap,
     ])
   })
@@ -212,6 +214,8 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
           publication: null,
           hasUnpublishedChanges: false,
         },
+        shortName: "NHS Wales App",
+        savedRevision: 2,
       }),
     ])
   })

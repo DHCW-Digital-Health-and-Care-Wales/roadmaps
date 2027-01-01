@@ -41,6 +41,8 @@ export type NavigationForm = "full" | "rail"
 export interface AppShellProps {
   /** Header controls, composed by the root route. */
   headerActions: ReactNode
+  /** The organisation's search in the header, where it has one (STY-320). */
+  headerSearch?: ReactNode
   /**
    * The navigation's destinations in `form`, composed by the root route; `openNavigation`
    * opens a rail, remembered as open, for its count's circle (STY-063 S7).
@@ -115,6 +117,7 @@ function useNavigationWidth(
  */
 export function AppShell({
   headerActions,
+  headerSearch,
   navigation,
   navigationFilter,
   navigationHead,
@@ -173,6 +176,7 @@ export function AppShell({
           <div className="flex min-w-0 flex-1 flex-col pb-(--pinned-bottom)">
             <AppHeader
               start={<NavigationMenuButton variant="header" />}
+              search={headerSearch}
               actions={headerActions}
             />
             <PhaseBanner

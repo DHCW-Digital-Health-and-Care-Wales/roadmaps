@@ -9,6 +9,7 @@ import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import { searchKeysFor } from "@/features/search/organisation-items"
 import { errorEnvelope } from "@/infrastructure/roadmaps-api/testing/error-envelope"
 import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-response"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
@@ -76,6 +77,8 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(services.snapshotsRepositoryFor(null)).toBeNull()
     expect(services.listsAdminRepositoryFor("dhcw")).toBeNull()
     expect(services.listsAdminRepositoryFor(null)).toBeNull()
+    expect(services.organisationItemsRepositoryFor("dhcw")).toBeNull()
+    expect(services.organisationItemsRepositoryFor(null)).toBeNull()
     expect(services.heldState.scratchSync.controllerFor("dhcw", "a")).toBeNull()
   })
 })
@@ -200,6 +203,34 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
         ({ displayName }) => displayName,
       ),
     ).toEqual(["cwm-aur"])
+  })
+
+  it("reads each tenant's items for a search from that tenant's one repository, and none outside a tenant (STY-320)", async () => {
+    server.use(
+      http.get("/api/v1/tenants/:tenantSlug/items", ({ params }) =>
+        HttpResponse.json({
+          roadmaps: [
+            {
+              id: "c0ffee00-0000-4000-8000-000000000021",
+              revision: params.tenantSlug === "dhcw" ? 1 : 2,
+              items: [],
+            },
+          ],
+        }),
+      ),
+    )
+    const { organisationItemsRepositoryFor } = await composeSignedIn()
+    const dhcw = organisationItemsRepositoryFor("dhcw")
+    const cwmAur = organisationItemsRepositoryFor("cwm-aur")
+    const revisionsOf = async (repository: typeof dhcw) =>
+      [...((await repository?.listAllItems())?.values() ?? [])].map(
+        ({ revision }) => revision,
+      )
+
+    expect(organisationItemsRepositoryFor(null)).toBeNull()
+    expect(organisationItemsRepositoryFor("dhcw")).toBe(dhcw)
+    await expect(revisionsOf(dhcw)).resolves.toEqual([1])
+    await expect(revisionsOf(cwmAur)).resolves.toEqual([2])
   })
 
   it("reads each tenant's snapshots from that tenant's one repository, and none outside a tenant (STY-229 D1)", async () => {
@@ -446,6 +477,27 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
       reason: "person-mismatch",
       changesDiscarded: true,
     })
+  })
+
+  it("lets go of a search of an organisation the person has lost, whatever page is open (STY-320 S11)", async () => {
+    const { authClient, queryClient } = await composeSignedIn()
+    const keys = searchKeysFor("dhcw")
+    queryClient.setQueryData(keys.items(), new Map())
+    server.use(
+      http.get("/api/v1/me", () =>
+        HttpResponse.json(
+          createTestMeResponse(Date.now(), { memberships: [] }),
+        ),
+      ),
+    )
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] })
+
+    window.dispatchEvent(new FocusEvent("focus"))
+
+    await vi.waitFor(() => {
+      expect(apiSessionOf(authClient.getSnapshot())?.memberships).toEqual([])
+    })
+    expect(queryClient.getQueryData(keys.items())).toBeUndefined()
   })
 
   it("lets go of the session's data and the tab's work once a sign-out is confirmed, saying nothing more (STY-109 D10)", async () => {

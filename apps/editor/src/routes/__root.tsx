@@ -26,6 +26,7 @@ import { OrganisationBand } from "@/features/roadmaps/navigation/organisation-ba
 import { RoadmapNavigation } from "@/features/roadmaps/navigation/roadmap-navigation"
 import { useWorkspaceTenant } from "@/features/roadmaps/navigation/workspace-links"
 import { RoadmapScopeContext } from "@/features/roadmaps/roadmap-scope"
+import { HeaderSearch } from "@/features/search/components/header-search"
 
 export const Route = createRootRouteWithContext<AppRouteContext>()({
   component: RootLayout,
@@ -84,6 +85,7 @@ function WorkspaceShell() {
     <RoadmapListViewProvider>
       <AppShell
         headerActions={<HeaderActions />}
+        headerSearch={<HeaderSearch />}
         navigation={(form, openNavigation) => (
           <RoadmapNavigation form={form} onOpenNavigation={openNavigation} />
         )}

@@ -58,5 +58,7 @@ export function toRoadmap(roadmap: RoadmapResponse): Roadmap {
     canPublish: roadmap.canPublish,
     hasScratch: roadmap.hasScratch,
     draftStatus,
+    shortName: roadmap.shortName,
+    savedRevision: roadmap.latestSnapshot.revision,
   }
 }

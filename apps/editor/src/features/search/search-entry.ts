@@ -86,11 +86,15 @@ function pair(field: SearchedField, text: LocalisedText | null): EntryText[] {
   })
 }
 
-/** A roadmap as the search reads it, with the short name that `Roadmap` doesn't hold. */
 type SearchedRoadmap = Pick<
   Roadmap,
-  "title" | "family" | "vision" | "serviceDescription" | "productLead"
-> & { shortName: string }
+  | "title"
+  | "shortName"
+  | "family"
+  | "vision"
+  | "serviceDescription"
+  | "productLead"
+>
 
 export function roadmapEntry<T extends SearchedRoadmap>(
   roadmap: T,
@@ -99,7 +103,7 @@ export function roadmapEntry<T extends SearchedRoadmap>(
     subject: roadmap,
     texts: [
       ...pair("title", roadmap.title),
-      ...plain("shortName", roadmap.shortName),
+      ...plain("shortName", roadmap.shortName ?? null),
       ...pair("family", roadmap.family),
       ...pair("vision", roadmap.vision),
       ...pair("serviceDescription", roadmap.serviceDescription),

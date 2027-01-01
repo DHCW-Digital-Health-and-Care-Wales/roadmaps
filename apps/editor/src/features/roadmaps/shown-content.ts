@@ -26,15 +26,18 @@ export function showContent(
 
 /**
  * Text shown in one language, `written`, whatever the interface's, as an element in a
- * `language` interface shows it: a family's English or Welsh name, or the English being
- * edited or reviewed.
+ * `language` interface shows it: a family's English or Welsh name, the English being edited
+ * or reviewed, or what a search found; `null` for a name, which is in no language.
  */
 export function showWritten(
   text: string,
-  written: ContentLanguage,
+  written: ContentLanguage | null,
   language: ContentLanguage,
 ): ShownContent {
-  return { text, lang: written === language ? undefined : written }
+  return {
+    text,
+    lang: written === language ? undefined : (written ?? undefined),
+  }
 }
 
 /** Between the parts of a value shown as one text, as an item's tags. */

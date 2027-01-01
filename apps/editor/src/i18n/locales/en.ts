@@ -855,6 +855,8 @@ export const en = {
         found_other: "{{count, number}} roadmaps match the filter",
         /** In place of the families while nothing matches (S4). */
         noMatch: "No roadmaps match the filter “{{query}}”",
+        /** Beneath it in API mode: a link to search the organisation instead (STY-320 S12). */
+        searchAll: "Search everything for “{{query}}”",
         /** Said once the box is emptied (S5). */
         cleared: "Filter cleared. Showing all roadmaps.",
       },
@@ -3159,6 +3161,48 @@ export const en = {
       description:
         "Connect Google to publish or save them. Closing or reloading this tab loses them.",
     },
+  },
+  /** API mode's search of an organisation, in the header and on its results page (STY-320). */
+  search: {
+    /** The page's heading, the button that searches, and the one that opens the box. */
+    title: "Search",
+    /** Each box's name and placeholder. */
+    label: "Search roadmaps, items and people",
+    clear: "Clear search",
+    /** On the page before anything is searched for. */
+    hint: "Find roadmaps and items by the words in them, and people by name, in English or Welsh.",
+    /** How many results there are, over them. */
+    count_one: "{{count, number}} result",
+    count_other: "{{count, number}} results",
+    /** The same for a screen reader, once the search settles. */
+    found_one: "{{count, number}} result for “{{query}}”.",
+    found_other: "{{count, number}} results for “{{query}}”.",
+    /** Each kind of result, heading its own, and naming what couldn't be loaded. */
+    roadmaps: "Roadmaps",
+    items: "Items",
+    people: "People",
+    counted: "{{name}} ({{total, number}})",
+    loading: {
+      roadmaps: "Loading roadmaps…",
+      items: "Loading items…",
+      people: "Loading people…",
+      leads: "Loading assigned leads…",
+    },
+    /** Before a list of what couldn't be loaded, by the names above. */
+    missing: {
+      title: "Couldn't load everything",
+      description:
+        "Some results may be missing or out of date. Search again to load:",
+      said: "Some results may be missing.",
+    },
+    none: {
+      title: "Nothing matches “{{query}}”",
+      searched:
+        "We looked in the names and details of roadmaps, the titles, text and tags of their items, and people's names.",
+      nearest: "Did you mean <offer>{{word}}</offer>?",
+    },
+    /** A field's name before its text, or before the words that matched in it. */
+    field: "{{name}}:",
   },
   errors: {
     unauthenticated: "Your session has expired. Reconnect to continue.",

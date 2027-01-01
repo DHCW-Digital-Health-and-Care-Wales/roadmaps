@@ -868,6 +868,7 @@ export const cy = {
         found_other:
           "{{count, number}} o fapiau trywydd yn cyfateb i'r hidlydd",
         noMatch: "Does dim mapiau trywydd yn cyfateb i'r hidlydd “{{query}}”",
+        searchAll: "Chwilio ym mhobman am “{{query}}”",
         cleared: "Hidlydd wedi'i glirio. Yn dangos pob map trywydd.",
       },
       showingAll: "Yn dangos pob map trywydd",
@@ -3052,6 +3053,47 @@ export const cy = {
       description:
         "Cysylltwch â Google i'w cyhoeddi neu eu cadw. Bydd cau neu ail-lwytho'r tab hwn yn eu colli.",
     },
+  },
+  search: {
+    title: "Chwilio",
+    label: "Chwilio mapiau trywydd, eitemau a phobl",
+    clear: "Clirio'r chwiliad",
+    hint: "Dewch o hyd i fapiau trywydd ac eitemau yn ôl y geiriau ynddyn nhw, a phobl yn ôl enw, yn Gymraeg neu'n Saesneg.",
+    count_zero: "Dim canlyniadau",
+    count_one: "{{count, number}} canlyniad",
+    count_two: "{{count, number}} ganlyniad",
+    count_few: "{{count, number}} chanlyniad",
+    count_many: "{{count, number}} chanlyniad",
+    count_other: "{{count, number}} o ganlyniadau",
+    found_zero: "Dim canlyniadau ar gyfer “{{query}}”.",
+    found_one: "{{count, number}} canlyniad ar gyfer “{{query}}”.",
+    found_two: "{{count, number}} ganlyniad ar gyfer “{{query}}”.",
+    found_few: "{{count, number}} chanlyniad ar gyfer “{{query}}”.",
+    found_many: "{{count, number}} chanlyniad ar gyfer “{{query}}”.",
+    found_other: "{{count, number}} o ganlyniadau ar gyfer “{{query}}”.",
+    roadmaps: "Mapiau trywydd",
+    items: "Eitemau",
+    people: "Pobl",
+    counted: "{{name}} ({{total, number}})",
+    loading: {
+      roadmaps: "Wrthi'n llwytho mapiau trywydd…",
+      items: "Wrthi'n llwytho eitemau…",
+      people: "Wrthi'n llwytho pobl…",
+      leads: "Wrthi'n llwytho arweinwyr penodedig…",
+    },
+    missing: {
+      title: "Doedd dim modd llwytho popeth",
+      description:
+        "Efallai bod rhai canlyniadau ar goll neu heb eu diweddaru. Chwiliwch eto i lwytho:",
+      said: "Efallai bod rhai canlyniadau ar goll.",
+    },
+    none: {
+      title: "Does dim yn cyfateb i “{{query}}”",
+      searched:
+        "Fe wnaethon ni chwilio yn enwau a manylion mapiau trywydd, yn nheitlau, testun a thagiau eu heitemau, ac yn enwau pobl.",
+      nearest: "Ai <offer>{{word}}</offer> oeddech chi'n ei feddwl?",
+    },
+    field: "{{name}}:",
   },
   errors: {
     unauthenticated: "Mae eich sesiwn wedi dod i ben. Ailgysylltwch i barhau.",

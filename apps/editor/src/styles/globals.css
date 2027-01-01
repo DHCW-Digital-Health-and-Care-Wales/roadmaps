@@ -433,6 +433,12 @@
   text-decoration: none;
   box-shadow: 0 4px 0 var(--focus-foreground);
   box-decoration-break: clone;
+
+  /* The words a search found in the link (`FoundText`), which would cover the fill. */
+  & [data-slot="found"] {
+    background-color: transparent;
+    color: inherit;
+  }
 }
 
 @layer base {

@@ -1,9 +1,9 @@
 # STY-320: Search roadmaps, items and people from the header
 
-- **Status**: Proposed — the design and its behaviour are agreed
+- **Status**: Done — a header search and its results page, in API mode
 - **Type**: Feature
 - **Area**: Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
-- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Epic**: [EPC-034-searching-across-an-organisation](../../EPC-034-searching-across-an-organisation/README.md)
 - **Depends on**: STY-315 (hard), STY-317 (hard), STY-318 (hard), STY-325 (hard)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019, ADR-020
 - **Delivered**: _(PR link in merge history)_
@@ -163,7 +163,7 @@ its items were read, one added, one gone and one only published
   pace without looking up that limit, which is private, as the editor's code is public.
 - `to-roadmap.ts` drops a roadmap's short name, which `STY-325` S1 searches: carry it through.
 - The working design is **E** in the
-  [mock-ups](../../analysis/global-search-ux-analysis/global-search-ux-prototypes.html).
+  [mock-ups](../../../analysis/global-search-ux-analysis/global-search-ux-prototypes.html).
 - Cards cut long text at three lines, so S6 can land on an item whose matching words are cut.
   The results page shows them, which is enough here.
 
@@ -174,3 +174,65 @@ its items were read, one added, one gone and one only published
 - Results under the box as you type, and the shortcut: `STY-323`.
 - Keeping the search through sign-in: `STY-321`. Opening the Members page at a person: `STY-327`.
 - Marking single items as not public yet: `STY-324`.
+
+## Delivery
+
+The results page is `/{tenantSlug}/search?q=…`, in the part of the address after its `#`.
+
+### Departures
+
+- **S11, a session that ends elsewhere**: when the account is disabled, or the person signs out in
+  another tab or on another device, an open results page keeps the results on screen once it finds
+  out, and runs no other search. The items it holds stay in memory until the page is reloaded, the
+  organisation changes, the person signs out there or another signs in. Nothing new can be read.
+  Until its next read, a tab doesn't know, and can still search what it holds. The API answers all
+  of these as it does an expired session, for which S11 keeps the results, so the editor can't do
+  both until they can be told apart, which `STY-295` S13 covers. A tab that has searched holds
+  every roadmap's shared draft, where it used to hold those it had opened.
+
+Choices the scenarios leave open:
+
+- **A check is made on a search, on going back to the results and on coming back to the browser's
+  tab**, when the last was more than a minute ago. `STY-296` isn't delivered, so nothing checks
+  while the page is only open (S10).
+- **After a refused read, the next waits at least two seconds, then four, then eight**, even for a
+  reader who leaves and comes back, plus up to a second more so that tabs in one office don't all
+  ask again together. Changed roadmaps are read three at a time, a second apart (S8, S15).
+- **The reader's own saved roadmap is read again as they come back**, so its old text may show for
+  a moment first (S10).
+- **A card shows the lines that matched**, not the description, phase and tags the mock-up gives
+  each item, so that more results fit on a screen.
+- **The header's box starts empty on the results page**, which has its own with the words in it.
+- **On Account, which belongs to no organisation, the header searches the person's first one**, and
+  lets go of what was held for another.
+- **The app's short name takes two lines on a 320 px phone in Welsh**, to make room for the button.
+
+### Contract for dependents
+
+See the epic's
+[delivery notes](../../EPC-034-searching-across-an-organisation/delivery-notes.md).
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `header-search.test.tsx` (the button, its focus, Escape), `api/search.spec.ts` (320 px in Welsh), `api/shell.spec.ts` |
+| S2 | `header-search.test.tsx`, `search-address.test.ts` |
+| S3, S5 | `search-page.test.tsx`, `excerpt.test.ts`, `find-results.test.ts` |
+| S4 | `search-page.test.tsx`, `find-results.test.ts` |
+| S6 | `search-page.test.tsx` (the links), `header-search.test.tsx` (an item already on screen, and from a saved version), `api/search.spec.ts` (back to the same place) |
+| S7 | `search-page.test.tsx` |
+| S8 | `search-page.test.tsx` (loading, failed, and being read again), `organisation-items.test.ts` (the waits) |
+| S9 | `api/search.spec.ts` (no request holds a word), `search-page.test.tsx` (nothing read before a search) |
+| S10 | `search-page.test.tsx`, `header-search.test.tsx` (the same words again) |
+| S11 | `search-page.test.tsx` (sign-out mid-read, expiry), `organisation-items.test.ts` and `composition.test.ts` (lost access), `header-search.test.tsx` (another organisation or person); not a session that ends elsewhere |
+| S12, S14 | `header-search.test.tsx`; `api-routing.test.tsx` (no page in Sheets mode) |
+| S13 | `search-page.test.tsx` (what is said, in Welsh), `api/search.spec.ts` (320 px), `api/accessibility.spec.ts` (both themes) |
+| S15 | `organisation-items.test.ts`, `search-page.test.tsx` (nothing in the browser's storage) |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2027-01-01 STY-320/four-launches counter | delivery agent, Claude Opus 5.6, high | 27c32b7bf | read each new worker's status three minutes after its launch | round 1's five, round 2's five, the final pass's two and its recheck were each read between two and a half and three and a half minutes after launch, with local work in between | none, every worker had started | STY-320 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-01 STY-320/gate-held counter | delivery agent, Claude Opus 5.6, high | 27c32b7bf | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran after each round of fixes and the gate waited for the recheck | no gate was cancelled; its one run failed on a rule digest left stale since round 1, which took one line and a second run of the root stage alone | STY-320 Delivery
+- [experiment:interaction-cases-before-review] 2027-01-01 STY-320/refused-and-ended-reads support | delivery agent, Claude Opus 5.6, high | 27c32b7bf | work through what can change under the page before review | the cases the brief listed were worked through and tested first, yet round 1 found wrong answers while an old or failed read was read again, round 2 a session change that cleared the box and an organisation lost on Account, and the final pass and its recheck a refusal beside an ended session, a reader who leaves mid-batch and a count said too soon | four rounds of fixes to the same reads and their waits | STY-320 Delivery

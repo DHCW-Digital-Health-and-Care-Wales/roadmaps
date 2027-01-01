@@ -155,7 +155,8 @@ Choices the scenarios leave open:
 - **The results follow each letter typed in the page's own box** (S10), which under `STY-320`
   waited for Enter. The words go in the address, as one step in the browser's history, on Enter,
   on a choice, or as focus leaves the box, so that going back from a result returns to them. What
-  is held is checked again then too, and not at each letter.
+  is held is checked as someone starts on other words, at Enter and at a choice. It isn't at each
+  letter, nor as focus leaves the box, when a check could take away what is being pressed.
 - **The header's box starts a search afresh; the page's own box keeps the filters.** Emptying
   the page's box leaves the filters alone to find things.
 - **Each choice is a step in the browser's history**, so going back undoes it.
@@ -211,6 +212,6 @@ See the epic's
 ### Observations
 
 <!-- prettier-ignore -->
-- [experiment:interaction-cases-before-review] 2027-01-01 STY-322/quick-presses-and-old-reads support | delivery agent, Claude Opus 5.6, high | 3f655fc3e | work through what can change under the page, and how controls may be pressed, before review | round 1 found a second tick made before the first is drawn, and an offer after a failed read; round 2 found a second press on a remove button, and three states of a read that is old or empty | two rounds of fixes to one component | STY-322 Delivery
-- [experiment:timely-startup-checks] 2027-01-01 STY-322/three-launches counter | delivery agent, Claude Opus 5.6, high | 3f655fc3e | read each new worker's status three minutes after its launch | round 1's five, round 2's four and the final pass's one were each read within three minutes | none, every worker had started | STY-322 Delivery
-- [experiment:gate-timing-after-reviews] 2027-01-01 STY-322/gate-held counter | delivery agent, Claude Opus 5.6, high | 3f655fc3e | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran after each round of fixes and the gate waited for the final pass | no gate was cancelled | STY-322 Delivery
+- [experiment:interaction-cases-before-review] 2027-01-01 STY-322/quick-presses-and-old-reads support | delivery agent, Claude Opus 5.6, high | 3f655fc3e | work through what can change under the page, and how controls may be pressed, before review | round 1 found a second tick made before the first is drawn, and an offer after a failed read; round 2 found a second press on a remove button, and three states of a read that is old or empty; the final pass found a press that takes focus from the box, and a read tried again after a failure | three rounds of fixes to one component | STY-322 Delivery
+- [experiment:timely-startup-checks] 2027-01-01 STY-322/four-launches counter | delivery agent, Claude Opus 5.6, high | 3f655fc3e | read each new worker's status three minutes after its launch | round 1's five, round 2's four, the final pass's one and its recheck's were each read at about three minutes | none, every worker had started | STY-322 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-01 STY-322/gate-held counter | delivery agent, Claude Opus 5.6, high | 3f655fc3e | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran after each round of fixes and the gate waited for the final recheck | no gate was cancelled | STY-322 Delivery

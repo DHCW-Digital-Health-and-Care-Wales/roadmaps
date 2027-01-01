@@ -331,7 +331,7 @@ describe("What is read, and when (S9, S10, S15)", () => {
     expect(reads.all).toHaveBeenCalledOnce()
   })
 
-  it("checks what it holds at a search, not at each letter typed", async () => {
+  it("checks what it holds as other words are started, not at each letter", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     const { reads, user } = await openSearch()
     await main().findByRole("heading", { name: "Items (2)" })
@@ -339,11 +339,14 @@ describe("What is read, and when (S9, S10, S15)", () => {
 
     await user.type(box(), " hospital")
     await main().findByRole("heading", { name: "Items (1)" })
-    expect(reads.roadmaps).toHaveBeenCalledOnce()
+    expect(reads.roadmaps).toHaveBeenCalledTimes(2)
 
+    vi.setSystemTime(Date.now() + 61_000)
+    await user.type(box(), " appointment")
+    expect(reads.roadmaps).toHaveBeenCalledTimes(2)
     await user.type(box(), "{Enter}")
     await waitFor(() => {
-      expect(reads.roadmaps).toHaveBeenCalledTimes(2)
+      expect(reads.roadmaps).toHaveBeenCalledTimes(3)
     })
   })
 

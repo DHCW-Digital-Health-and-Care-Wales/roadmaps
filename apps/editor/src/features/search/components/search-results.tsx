@@ -52,6 +52,9 @@ const READ_KEYS = {
 /** The reads that find nothing themselves. */
 const SUPPORTING_READS = ["leads", "filters"] as const
 
+/** The reads the panel's numbers are of, which have no results to say so for while blank. */
+const COUNTED_READS = ["roadmaps", "items"] as const
+
 /** What is being asked for. */
 interface AskedSearch {
   tenantSlug: string
@@ -112,7 +115,7 @@ function NarrowedResults({
   const navigate = useNavigate()
   const { query, found, names } = useFoundResults(reads, words, filters)
   const byLead = chosenKeys(filters).includes("lead")
-  const progress = useProgress(reads.states, found, byLead)
+  const progress = useProgress(reads, found, byLead)
   const { isLoading, settled } = progress
   const naming: Naming = { names, unnamed: unnamedIn(reads.states) }
   const from = { tenantSlug, words, filters }
@@ -143,9 +146,7 @@ function NarrowedResults({
         all={found.all}
         // Of none, only where that is all there is.
         total={
-          settled && !found.blank && (found.total > 0 || progress.complete)
-            ? found.total
-            : null
+          settled && (found.total > 0 || progress.complete) ? found.total : null
         }
         onToggle={toggle}
       />
@@ -177,7 +178,7 @@ function NarrowedResults({
           offers={found.offers}
         />
         <NationalWork {...from} offers={found.national} />
-        {SUPPORTING_READS.map(
+        {[...(found.blank ? COUNTED_READS : []), ...SUPPORTING_READS].map(
           (read) =>
             isLoading(read) && (
               <p
@@ -242,7 +243,7 @@ const missingIn = (states: SearchReads["states"]) =>
  * that too where the results are filtered `byLead`.
  */
 function useProgress(
-  states: SearchReads["states"],
+  { states, underWay }: SearchReads,
   { total, blank }: FoundResults,
   byLead: boolean,
 ) {
@@ -261,8 +262,9 @@ function useProgress(
     isLoading,
     settled,
     complete,
-    // What is being checked is shown as it is, but said once, when that is over.
-    checking: deciding.some((kind) => states[kind] === "checking"),
+    // What is being checked, or tried again after a failure, is shown as it is, but said
+    // once, when that is over.
+    checking: deciding.some((kind) => underWay[kind]),
     nothing: total === 0 && settled && complete && !blank,
   }
 }
@@ -275,7 +277,12 @@ function useSaying(
 ): string {
   const { t } = useTranslation()
   const noneTitle = useNoneTitle(words, filtered)
-  if (!settled || checking || blank) return ""
+  // Nothing is said of a page opened blank, but it is of one that the last filter or word
+  // has just gone from.
+  const [hadSearch, setHadSearch] = useState(!blank)
+  if (!blank && !hadSearch) setHadSearch(true)
+  if (!settled || checking) return ""
+  if (blank) return hadSearch ? t("search.filters.found", { count: 0 }) : ""
   if (nothing) return noneTitle
   const found =
     words === ""

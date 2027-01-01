@@ -8,7 +8,7 @@ import { useAuth } from "@/features/auth/use-auth"
 
 import { SearchField } from "../components/search-field"
 import { SearchResults } from "../components/search-results"
-import type { Filters } from "../filters"
+import { filterAddress, type Filters } from "../filters"
 import { useOpenSearch, useSearchedAgain, wordsIn } from "../search-address"
 import { checkSearchReads } from "../use-search-reads"
 
@@ -42,15 +42,25 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
   const client = useQueryClient()
   const openSearch = useOpenSearch(tenantSlug)
   const [typed, setTyped] = useState(words)
-  // Going back, or a link to another search, shows that one's words.
-  const [shown, setShown] = useState(words)
-  if (shown !== words) {
-    setShown(words)
+  // The words last left in the box, which are in the address but weren't searched for.
+  const [left, setLeft] = useState<string | null>(null)
+  const [searched, setSearched] = useState(words)
+  // Going back, or a link to another search, shows that one's words, which may be the last
+  // one's too, with other filters.
+  const address = JSON.stringify([words, filterAddress(filters)])
+  const [shown, setShown] = useState(address)
+  if (shown !== address) {
+    setShown(address)
     setTyped(words)
+    setLeft(null)
+    if (words !== left) setSearched(words)
+  }
+  const check = () => {
+    checkSearchReads(client, tenantSlug)
   }
   useSearchedAgain(() => {
     setTyped(words)
-    checkSearchReads(client, tenantSlug)
+    check()
   })
 
   return (
@@ -67,14 +77,20 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
           // On the way to a result, perhaps: going back is to return to what was typed.
           if (currentTarget.contains(relatedTarget)) return
           if (wordsIn(typed) === wordsIn(words)) return
-          // What is being pressed must stay under the pointer.
+          // What is being pressed must stay under the pointer, which a scroll or a check of
+          // the reads could take it from.
+          setLeft(wordsIn(typed))
           openSearch(typed, filters, { resetScroll: false })
         }}
         className="flex gap-2"
       >
         <SearchField
           value={typed}
-          onValueChange={setTyped}
+          onValueChange={(next) => {
+            // As someone starts on other words, and not at each letter.
+            if (wordsIn(typed) === wordsIn(words)) check()
+            setTyped(next)
+          }}
           className="flex-1"
         />
         <Button type="submit">{t("search.title")}</Button>
@@ -82,7 +98,7 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
       <SearchResults
         tenantSlug={tenantSlug}
         words={wordsIn(typed)}
-        searched={words}
+        searched={searched}
         filters={filters}
       />
     </div>

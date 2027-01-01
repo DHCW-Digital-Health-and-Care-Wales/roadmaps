@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
+import type { ItemsAtRevision } from "@/domain/roadmap/organisation-items-repository"
 import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
 import { assignmentsOf } from "@/features/assignments/testing/test-assignments"
@@ -143,6 +144,37 @@ describe("The panel (S1, S9)", () => {
     expect(address().search).toEqual({ q: "sc", tag: "cyber" })
   })
 
+  it("drops words left half typed on going back to another choice of filters", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
+    const { user, router } = await open("?q=letters")
+    await main().findByRole("heading", { name: "Items (2)" })
+    await user.click(choice("Tag", /^Cyber/))
+    await user.type(main().getByRole("searchbox"), " x")
+
+    act(() => {
+      router.history.back()
+    })
+
+    await main().findByRole("heading", { name: "Items (2)" })
+    expect(main().getByRole("searchbox")).toHaveValue("letters")
+  })
+
+  it("names the items as loading before anything is searched for, as its numbers need them", async () => {
+    const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
+    await open("", { listAllItems: () => answer.promise })
+    await main().findByText("Loading items…")
+
+    await act(async () => {
+      answer.resolve(new Map([["app", { revision: 1, items: items.app }]]))
+      await answer.promise
+    })
+
+    await waitFor(() => {
+      expect(main().queryByText("Loading items…")).not.toBeInTheDocument()
+    })
+    expect(results()).toEqual([])
+  })
+
   it("says each choice would leave none where the organisation has no items", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     await open("", { roadmaps: [], items: {} })
@@ -277,7 +309,7 @@ describe("What is held being checked", () => {
     await waitFor(() => {
       expect(opened.queryClient.isFetching()).toBe(0)
     })
-    vi.setSystemTime(Date.now() + 61_000)
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
     return opened
   }
 
@@ -300,39 +332,53 @@ describe("What is held being checked", () => {
     })
   })
 
-  it("says the number for a lead only once who leads what is in (S9)", async () => {
-    const sian = { personId: "sian", displayName: "Siân Letters" }
-    const ofBooking = assignmentsOf(BOOKING, [sian])
-    const answer = deferred<RoadmapAssignments>()
-    const { user } = await openLater("?lead=sian", {
-      items: {
-        ...items,
-        booking: [item("Clinic letters", 4), item("Ward letters", 5)],
-      },
-      assignments: [ofBooking, answer.promise],
-    })
-    const said = recordSayings()
-
-    await user.type(main().getByRole("searchbox"), "letters{Enter}")
-    await main().findByRole("heading", { name: "Items (2)" })
-    await act(() => vi.advanceTimersByTimeAsync(SETTLING_MS * 2))
-    expect(said.join()).not.toMatch(/result/)
-
-    await act(async () => {
-      answer.resolve({
-        ...ofBooking,
-        assignments: [
-          ...ofBooking.assignments,
-          ...assignmentsOf(APP, [sian]).assignments,
-        ],
+  it.each([
+    { check: "a check", failures: [] },
+    {
+      check: "another try after one failed",
+      failures: [new AppError("forbidden")],
+    },
+  ])(
+    "says the number for a lead only after $check (S9)",
+    async ({ failures }) => {
+      const sian = { personId: "sian", displayName: "Siân Letters" }
+      const ofBooking = assignmentsOf(BOOKING, [sian])
+      const answer = deferred<RoadmapAssignments>()
+      const { user } = await openLater("?lead=sian", {
+        items: {
+          ...items,
+          booking: [item("Clinic letters", 4), item("Ward letters", 5)],
+        },
+        assignments: [ofBooking, ...failures, answer.promise],
       })
-      await answer.promise
-    })
-    await waitFor(() => {
-      expect(said.join()).toMatch(/results for “letters”/)
-    })
-    expect(said.filter((each) => each.includes("result"))).toHaveLength(1)
-  })
+      const box = main().getByRole("searchbox")
+      if (failures.length > 0) {
+        await user.type(box, "{Enter}")
+        await main().findByText("Couldn't load everything")
+      }
+      const said = recordSayings()
+
+      await user.type(box, "letters{Enter}")
+      await main().findByRole("heading", { name: "Items (2)" })
+      await act(() => vi.advanceTimersByTimeAsync(SETTLING_MS * 2))
+      expect(said.join()).not.toMatch(/result/)
+
+      await act(async () => {
+        answer.resolve({
+          ...ofBooking,
+          assignments: [
+            ...ofBooking.assignments,
+            ...assignmentsOf(APP, [sian]).assignments,
+          ],
+        })
+        await answer.promise
+      })
+      await waitFor(() => {
+        expect(said.join()).toMatch(/results for “letters”/)
+      })
+      expect(said.filter((each) => each.includes("result"))).toHaveLength(1)
+    },
+  )
 })
 
 describe("What is offered (S3, S4, S8)", () => {
@@ -346,6 +392,52 @@ describe("What is offered (S3, S4, S8)", () => {
     await main().findByRole("heading", { name: "Items (2)" })
     expect(address().search).toEqual({ tag: "cyber" })
     expect(main().getByRole("searchbox")).toHaveValue("")
+  })
+
+  it("puts it in place of words that were only typed, and not searched for", async () => {
+    const { user, address } = await open("")
+    await main().findByRole("button", { name: "Filters" })
+    const box = main().getByRole("searchbox")
+    await user.type(box, "cardiff")
+
+    await user.click(await main().findByRole("link", { name: /^Who it's for/ }))
+
+    await main().findByRole("heading", { name: "Items (1)" })
+    expect(address().search).toEqual({ for: "cavuhb" })
+    expect(box).toHaveValue("")
+  })
+
+  it("puts the nearest word in place of what was typed, though it was searched for last", async () => {
+    const { user, address } = await open("?q=letters")
+    await main().findByRole("heading", { name: "Items (2)" })
+    const box = main().getByRole("searchbox")
+    await user.clear(box)
+    await user.type(box, "lettesr")
+
+    await user.click(await main().findByRole("link", { name: "letters" }))
+
+    await main().findByRole("heading", { name: "Items (2)" })
+    expect(address().search).toEqual({ q: "letters" })
+    expect(box).toHaveValue("letters")
+  })
+
+  it("keeps an offer in place under a press that takes focus from the box, however old the reads", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { user, address, reads } = await open("?tag=cyber")
+    await main().findByRole("heading", { name: "Items (2)" })
+    await user.type(main().getByRole("searchbox"), "send")
+    const offer = await main().findByRole("link", { name: /^Remove Tag/ })
+    reads.roadmaps.mockReturnValue(new Promise(() => undefined))
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+
+    await user.pointer({ target: offer, keys: "[MouseLeft>]" })
+    await act(() => vi.advanceTimersByTimeAsync(50))
+    expect(offer).toBeInTheDocument()
+    await user.pointer({ target: offer, keys: "[/MouseLeft]" })
+
+    await waitFor(() => {
+      expect(address().search).toEqual({ q: "send" })
+    })
   })
 
   it("names the national work a health board's filter misses, to include", async () => {
@@ -410,6 +502,37 @@ describe("On a phone (S9)", () => {
     })
     expect(results()).toEqual(["Items (1)", "Scan letters"])
   })
+
+  it.each([
+    {
+      language: "en" as const,
+      filters: "Filters",
+      show: "Show 0 results",
+      saying: "0 results.",
+    },
+    {
+      language: "cy" as const,
+      filters: "Hidlyddion",
+      show: "Dangos 0 canlyniad",
+      saying: "Dim canlyniadau.",
+    },
+  ])(
+    "says there are none once the last filter is taken back, in $language",
+    async ({ language, filters, show, saying }) => {
+      const { user } = await open("?tag=cyber", { render: { language } })
+      await user.click(await main().findByRole("button", { name: filters }))
+      const said = recordSayings()
+
+      await user.click(
+        await screen.findByRole("checkbox", { name: /^(Cyber|Seiber)/ }),
+      )
+
+      expect(screen.getByRole("button", { name: show })).toBeInTheDocument()
+      await waitFor(() => {
+        expect(said).toContain(saying)
+      })
+    },
+  )
 
   it("says how many were found, and that some may be missing, without words", async () => {
     const said = recordSayings()

@@ -30,6 +30,7 @@ import {
 } from "@/features/roadmaps/hooks/use-roadmaps-with-leads"
 
 import type { FilterLists } from "./choice-names"
+import type { ResultKind } from "./find-results"
 import {
   behindKey,
   itemsBehind,
@@ -109,6 +110,8 @@ export interface SearchReads {
     readonly leads: ReadState
     readonly filters: ReadState
   }
+  /** Whether each that finds results is being read, for the first time or again. */
+  readonly underWay: Readonly<Record<ResultKind | "leads", boolean>>
   /** Whether each has ever answered, so that what it lacks is known not to be there. */
   readonly answered: { readonly items: boolean; readonly leads: boolean }
   readonly leadsOf: (roadmap: Roadmap) => CardLeads
@@ -198,6 +201,12 @@ export function useSearchReads(
       people: stateOf(members),
       leads: stateOf(assignments),
       filters: worstOf(filters.reads.map(stateOf)),
+    },
+    underWay: {
+      roadmaps: roadmaps.isFetching,
+      items: items.isFetching,
+      people: members.isFetching,
+      leads: assignments.isFetching,
     },
     answered: {
       items: roadmaps.data !== undefined && items.data !== undefined,

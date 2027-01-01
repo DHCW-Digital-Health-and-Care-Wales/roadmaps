@@ -12,7 +12,7 @@ interface Spelling {
   key: string
   startsWord: boolean
   endsWord: boolean
-  /** Whether it is English alone, so not to be looked for in a Welsh text. */
+  /** Whether it is English, so not to be looked for in a Welsh text or a name. */
   english?: boolean
 }
 
@@ -80,7 +80,7 @@ export function withoutPunctuation(folded: string): string {
 /**
  * A word, without the punctuation round it, or none where that is all there is. Its
  * singular or plural counts only as a whole word, so "teams" doesn't find "teamwork", and
- * in English, since a Welsh word without its "s" is another: "PAS" doesn't find "pa".
+ * in English: without their "s", "PAS" is the Welsh "pa" and "Evans" another name.
  */
 function wordTerm(typed: string): SearchTerm | null {
   const key = withoutPunctuation(searchKey(typed))
@@ -105,48 +105,70 @@ function phraseTerm(typed: string, closed: boolean): SearchTerm | null {
   return key === "" ? null : [wholeWords(key, closed)]
 }
 
+/** A word or phrase as typed, without its quotes or "-", and where it starts. */
+interface Typed {
+  text: string
+  at: number
+  quote: "none" | "open" | "closed"
+  leftOut: boolean
+}
+
 /**
  * A quoted phrase, its last quote perhaps missing and punctuation before it ignored, or a
  * word; either after a "-", which may itself be in brackets.
  */
-const TYPED_TERM = /[([{]*(-?)(?:[\p{P}\p{Sm}]*?"([^"]*)("?)|(\S+))/gu
+const TYPED = /[([{]*(-?)(?:[\p{P}\p{Sm}]*?"([^"]*)("?)|(\S+))/gu
+
+function readTyped(typed: string): Typed[] {
+  // A phone's keyboard types curly quotes.
+  const straight = typed.replace(/[\u201c\u201d]/gu, '"')
+  return [...straight.matchAll(TYPED)].map((match) => {
+    const [whole, minus, phrase, closing, word = ""] = match
+    const leftOut = minus !== ""
+    if (phrase === undefined) {
+      const at = match.index + whole.length - word.length
+      return { text: word, at, quote: "none", leftOut }
+    }
+    const at = match.index + whole.indexOf('"') + 1
+    const quote = closing === "" ? "open" : "closed"
+    return { text: phrase, at, quote, leftOut }
+  })
+}
+
+function termOf(text: string, quote: Typed["quote"]): SearchTerm | null {
+  return quote === "none"
+    ? wordTerm(text)
+    : phraseTerm(text, quote === "closed")
+}
+
+/** Each word of a word or phrase, as a term alone. */
+function typedWordsOf({ text, at, quote }: Typed): TypedWord[] {
+  return [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((match) => {
+    const word = match[0]
+    // Only the last word of an open phrase may still be being typed.
+    const isLast = match.index + word.length === text.length
+    const term = termOf(word, quote === "open" && !isLast ? "closed" : quote)
+    return { word, at: at + match.index, term: term ?? [] }
+  })
+}
 
 /** Reads a search as typed: words, `"an exact phrase"` and `-word`. Nothing is an error. */
 export function parseSearch(typed: string): SearchQuery {
-  const terms: SearchTerm[] = []
-  const without: SearchTerm[] = []
-  const typedWords: TypedWord[] = []
-  const wanted: string[] = []
-  let endsWord = false
-  // A phone's keyboard types curly quotes.
-  const straight = typed.replace(/[\u201c\u201d]/gu, '"')
-  for (const match of straight.matchAll(TYPED_TERM)) {
-    const [whole, minus, phrase, closing, bare = ""] = match
-    const closed = phrase !== undefined && closing !== ""
-    const termOf = (text: string) =>
-      phrase === undefined ? wordTerm(text) : phraseTerm(text, closed)
-    const term = termOf(phrase ?? bare)
-    if (term) (minus ? without : terms).push(term)
-    if (minus) continue
-    wanted.push(phrase ?? bare)
-    if (term) endsWord = closed
-    for (const { 0: word, index } of whole.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
-      typedWords.push({
-        word,
-        at: match.index + index,
-        term: termOf(word) ?? [],
-      })
-    }
-  }
+  const all = readTyped(typed).flatMap((each) => {
+    const term = termOf(each.text, each.quote)
+    return term ? [{ ...each, term }] : []
+  })
+  const wanted = all.filter(({ leftOut }) => !leftOut)
+  const whole = searchKey(wanted.map(({ text }) => text).join(" "))
   return {
-    terms,
-    without,
+    terms: wanted.map(({ term }) => term),
+    without: all.filter(({ leftOut }) => leftOut).map(({ term }) => term),
     whole: wholeWords(
-      withoutPunctuation(searchKey(wanted.join(" "))),
-      endsWord,
+      withoutPunctuation(whole),
+      wanted.at(-1)?.quote === "closed",
     ),
     typed,
-    typedWords,
+    typedWords: wanted.flatMap(typedWordsOf),
   }
 }
 
@@ -171,7 +193,7 @@ export function nextAt(
 type ReadText = Pick<EntryText, "folded" | "language">
 
 function mayHold({ language }: ReadText, { english }: Spelling): boolean {
-  return !(english && language === "cy")
+  return !english || language === "en"
 }
 
 export function holds(text: ReadText, term: SearchTerm): boolean {

@@ -104,7 +104,8 @@ Choices the scenarios leave open:
   box still finds letters anywhere in a name.
 - **The singular or plural of a word is found as a whole word**: "-s", "-es", "-ies" and "'s", so
   "policy" finds "policies" and "teams" doesn't find "teamwork". It is looked for in English text
-  alone, since many a Welsh word without its "s" is another: "PAS" would find "pa". A few English and
+  alone, since a name or a Welsh word without its "s" is often another: "Evans" would find "Evan",
+  and "PAS" the Welsh "pa". A few English and
   Welsh words, such as "news" and "nos", are kept from finding English ones ("new", "no") in the
   same way. Welsh plurals aren't handled.
 - **A quoted phrase is whole words**, so `"care plan"` doesn't find "care planning". While its quote

@@ -45,18 +45,28 @@ function lettersApart(a: string, b: string): number {
   return row[b.length] ?? 0
 }
 
-/** Each word of `entries`, folded, and the first text to hold it, on screen if any is. */
+/** A word of the entries: the first text to hold it, on screen if any is. */
+interface KnownWord {
+  text: EntryText
+  /** Whether an English text holds it, that one or another. */
+  english: boolean
+}
+
+/** Each word of `entries`, folded. */
 function wordsOf(
   entries: readonly SearchEntry<unknown>[],
   language: ContentLanguage,
-): Map<string, EntryText> {
-  const words = new Map<string, EntryText>()
+): Map<string, KnownWord> {
+  const words = new Map<string, KnownWord>()
   for (const text of entries.flatMap((entry) => entry.texts)) {
     const onScreen = isOnScreen(text, language)
+    const english = text.language === "en"
     for (const word of text.words) {
       const known = words.get(word)
-      if (!known || (onScreen && !isOnScreen(known, language))) {
-        words.set(word, text)
+      if (!known) words.set(word, { text, english })
+      else {
+        known.english ||= english
+        if (onScreen && !isOnScreen(known.text, language)) known.text = text
       }
     }
   }
@@ -66,14 +76,14 @@ function wordsOf(
 /** The word of `words` nearest to `key`; of equals, the first on screen. */
 function nearestTo(
   key: string,
-  words: ReadonlyMap<string, EntryText>,
+  words: ReadonlyMap<string, KnownWord>,
   language: ContentLanguage,
 ): { word: string; text: EntryText } | null {
   const reach = reachOf(key)
   let nearest: { word: string; text: EntryText } | null = null
   // Counted in half letters, so that being off screen only parts equals.
   let least = reach * 2 + 2
-  for (const [word, text] of words) {
+  for (const [word, { text }] of words) {
     if (Math.abs(word.length - key.length) > reach) continue
     const apart =
       lettersApart(key, word) * 2 + (isOnScreen(text, language) ? 0 : 1)
@@ -94,9 +104,9 @@ export function nearestWord(
   language: ContentLanguage,
 ): NearestWord | null {
   const words = wordsOf(entries, language)
-  const known = [...words].map(([folded, { language: lang }]) => ({
+  const known = [...words].map(([folded, { english }]) => ({
     folded,
-    language: lang,
+    language: english ? ("en" as const) : null,
   }))
   for (const { word: wrong, at, term } of typedWords) {
     if (known.some((word) => holds(word, term))) continue

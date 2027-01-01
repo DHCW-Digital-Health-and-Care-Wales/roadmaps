@@ -45,7 +45,21 @@ describe("nearestWord (S6)", () => {
     expect(nearest("plax", "cy")?.word).toBe("plam")
   })
 
+  it("passes over an English plural whose word is in both languages", () => {
+    const texts = [
+      itemEntry({
+        item: {
+          ...createTestRoadmapItem("Booking system"),
+          title: { en: "Booking system", cy: "System archebu" },
+        },
+      }),
+    ]
+    const query = parseSearch("systems bookng")
+    expect(nearestWord(texts, query, "cy")?.search).toBe("systems booking")
+  })
+
   it("gives the whole word for part of one in a phrase, which finds whole words", () => {
+    expect(nearest('"prescribin plan')?.search).toBe('"prescribing plan')
     expect(nearest('"prescribin"')?.word).toBe("prescribing")
   })
 

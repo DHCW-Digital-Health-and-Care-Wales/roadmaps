@@ -164,6 +164,12 @@ describe("every word must match (S2)", () => {
     expect(found(items, "access -PAS")).toEqual(["Access log"])
   })
 
+  it("takes no English plural for a name: Evans in Evan", () => {
+    const evan = personEntry({ displayName: "Evan Jones" })
+    expect(why(evan, "evans")).toBeUndefined()
+    expect(why(evan, "evan")).toBeDefined()
+  })
+
   it("finds a longer word inside another, and ignores punctuation round it", () => {
     const items = [item("Healthcare records")]
     expect(found(items, "(care), & + record?")).toEqual(["Healthcare records"])

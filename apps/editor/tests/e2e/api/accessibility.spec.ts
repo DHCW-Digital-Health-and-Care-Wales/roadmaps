@@ -89,7 +89,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { menuOpen: true })
     })
 
-    test("a search's results, and one that finds nothing (STY-320)", async ({
+    test("a search's results, one that finds nothing, and its filters, on a phone too (STY-320, STY-322)", async ({
       page,
       api,
     }) => {
@@ -106,21 +106,14 @@ for (const theme of THEMES) {
         main.getByRole("heading", { name: "Nothing matches “nowhere”" }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
-    })
 
-    test("a search's filters beside what they offer, and on a phone (STY-322)", async ({
-      page,
-      api,
-    }) => {
-      api.signIn()
       await page.goto(
         `./#/dhcw/search?q=cyber&for=${CARDIFF_AND_VALE}&tag=gone`,
       )
-      const main = page.getByRole("main")
       await expect(
-        main.getByRole("heading", { name: /^Nothing matches/ }),
+        main.getByRole("heading", { name: /with these filters$/ }),
       ).toBeVisible()
-      await expectAccessible(page, theme)
+      await expectNoAxeViolations(page, theme)
 
       await page.goto(`./#/dhcw/search?for=${CARDIFF_AND_VALE}`)
       await expect(

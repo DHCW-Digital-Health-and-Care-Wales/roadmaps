@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useId, useRef } from "react"
+import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -11,7 +12,7 @@ import {
 } from "../find-results"
 import type { SearchQuery } from "../search-query"
 import type { SearchReads } from "../use-search-reads"
-import { RESULTS_AT_ONCE, useShownResults } from "../use-shown-results"
+import { searchKeysFor } from "../organisation-items"
 import {
   ItemResultCard,
   PersonResultCard,
@@ -28,6 +29,35 @@ export interface ResultListsProps {
   isLoading: (kind: ResultKind) => boolean
 }
 
+/** How many results of a kind are listed at once: the page is as quick for 3,000 as for 50. */
+const RESULTS_AT_ONCE = 50
+
+/**
+ * How many results of each kind to list for a search. It is held beside the items, for as
+ * long as they are, so that going back to a search shows as many as before and keeps the
+ * reader's place (STY-320 S6).
+ */
+function useShownResults(tenantSlug: string, asked: string) {
+  const client = useQueryClient()
+  const key = searchKeysFor(tenantSlug).shown()
+  const [held, setHeld] = useState(
+    () =>
+      client.getQueryData<ReadonlyMap<string, number>>(key) ??
+      new Map<string, number>(),
+  )
+  const keyOf = (kind: ResultKind) => `${kind} ${asked}`
+  const shown = (kind: ResultKind) => held.get(keyOf(kind)) ?? RESULTS_AT_ONCE
+  return {
+    shown,
+    showMore: (kind: ResultKind) => {
+      const next = new Map(held).set(keyOf(kind), shown(kind) + RESULTS_AT_ONCE)
+      setHeld(next)
+      client.setQueryDefaults(key, { gcTime: Infinity })
+      client.setQueryData(key, next)
+    },
+  }
+}
+
 /** What a search found, each kind under its heading, best first. */
 export function ResultLists({
   tenantSlug,
@@ -41,7 +71,7 @@ export function ResultLists({
   const { shown, showMore } = useShownResults(tenantSlug, asked)
   const cards: Record<ResultKind, ReactNode[]> = {
     roadmaps: found.roadmaps
-      .slice(0, shown.roadmaps)
+      .slice(0, shown("roadmaps"))
       .map((result) => (
         <RoadmapResultCard
           key={result.subject.itemsLocation}
@@ -52,7 +82,7 @@ export function ResultLists({
         />
       )),
     items: found.items
-      .slice(0, shown.items)
+      .slice(0, shown("items"))
       .map((result) => (
         <ItemResultCard
           key={JSON.stringify([
@@ -65,7 +95,7 @@ export function ResultLists({
         />
       )),
     people: found.people
-      .slice(0, shown.people)
+      .slice(0, shown("people"))
       .map((result) => (
         <PersonResultCard
           key={result.subject.personId}
@@ -140,8 +170,8 @@ function ResultSection({
             onShowMore()
           }}
         >
-          {t("search.more", { count: Math.min(left, RESULTS_AT_ONCE) })}{" "}
-          <span className="sr-only">{name}</span>
+          {t("search.more", { count: Math.min(left, RESULTS_AT_ONCE) })}
+          <span className="sr-only">{`: ${name}`}</span>
         </Button>
       )}
       {loading !== null && (

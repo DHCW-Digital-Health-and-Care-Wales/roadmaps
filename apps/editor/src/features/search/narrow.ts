@@ -108,6 +108,17 @@ function countValues(
   }
 }
 
+/** How many of either have each choice. */
+export function bothCounts(some: Counts, others: Counts): Counts {
+  const both = noCounts()
+  for (const key of FILTER_KEYS) {
+    for (const [id, count] of [...some[key], ...others[key]]) {
+      both[key].set(id, (both[key].get(id) ?? 0) + count)
+    }
+  }
+  return both
+}
+
 /**
  * Filters `things` and counts every choice in one pass, as a pass for each would be far too
  * slow (STY-322 S10): one that no filter leaves out counts under every key, and one that a

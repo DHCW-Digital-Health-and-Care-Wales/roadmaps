@@ -11,11 +11,11 @@ import { createTestMember } from "@/features/members/testing/test-members"
 import {
   categoryNames,
   familyNames,
-  type FilterNames,
+  type ChoiceNames,
   nameOf,
   organisationNames,
   tagNames,
-} from "./filter-names"
+} from "./choice-names"
 import type { Filters } from "./filters"
 import { findResults } from "./find-results"
 import { parseSearch } from "./search-query"
@@ -40,7 +40,7 @@ function find(
     organisations = TEST_ORGANISATIONS,
   }: { filters?: Filters; organisations?: typeof TEST_ORGANISATIONS } = {},
 ) {
-  const names: FilterNames = {
+  const names: ChoiceNames = {
     in: new Map([["now", nameOf({ en: "Now", cy: "Nawr" })]]),
     tag: tagNames(
       [...items.values()].flatMap((held) => held.items),
@@ -196,6 +196,14 @@ describe("What the filters leave (STY-322)", () => {
     expect(
       find("", both, items, { filters: { in: ["now"] } }).roadmaps,
     ).toEqual([])
+  })
+
+  it("list a choice that only a roadmap has, with the items it would leave (S1, S5)", () => {
+    const { roadmaps, all, leaves } = find("first", both, items)
+    expect(roadmaps).toHaveLength(1)
+    expect([...all.family]).toEqual([["apps", 1]])
+    expect([...all.lead]).toEqual([[SIAN.personId, 1]])
+    expect(leaves.family.get("apps")).toBeUndefined()
   })
 
   it("put a roadmap published with draft changes under both, and its items with it (S5)", () => {

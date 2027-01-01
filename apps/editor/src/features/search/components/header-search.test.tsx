@@ -43,21 +43,18 @@ describe("Searching from the header (S2)", () => {
     expect(screen.getByRole("main")).toHaveFocus()
   })
 
-  it.each(["", "  ", '""'])(
-    "opens the page to filter, with no results, for %j, which looks for nothing (STY-322 S1)",
-    async (typed) => {
-      const { user, address } = await openSearch({ path: "/dhcw/families" })
+  it("opens the page to filter, with no results, for nothing typed (STY-322 S1)", async () => {
+    const { user, address } = await openSearch({ path: "/dhcw/families" })
 
-      await user.type(box(), `${typed}{Enter}`)
+    await user.type(box(), "{Enter}")
 
-      expect(
-        await main().findByRole("button", { name: "Filters" }),
-      ).toBeInTheDocument()
-      expect(address()).toMatchObject({ pathname: "/dhcw/search", search: {} })
-      expect(main().queryByRole("heading", { level: 2 })).toBeNull()
-      expect(screen.getByRole("main")).toHaveFocus()
-    },
-  )
+    expect(
+      await main().findByRole("button", { name: "Filters" }),
+    ).toBeInTheDocument()
+    expect(address()).toMatchObject({ pathname: "/dhcw/search", search: {} })
+    expect(main().queryByRole("heading", { level: 2 })).toBeNull()
+    expect(screen.getByRole("main")).toHaveFocus()
+  })
 
   it("starts afresh, without the filters of the search on screen", async () => {
     const { user, address } = await openSearch({

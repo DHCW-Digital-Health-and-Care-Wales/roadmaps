@@ -1,203 +1,184 @@
-import { ChevronDownIcon } from "lucide-react"
-import { type ReactNode, useId } from "react"
+import { ListFilterIcon } from "lucide-react"
+import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { textLinkClasses } from "@/components/layout/text-link-classes"
-import { Checkbox } from "@/components/ui/checkbox"
+import { SidePanel } from "@/components/layout/side-panel"
+import { Button } from "@/components/ui/button"
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
+  DialogBody,
+  DialogClose,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { useLanguage } from "@/i18n"
-import { cn } from "@/lib/utils"
+import { DESKTOP_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
-import { choicesOf } from "../filter-names"
-import { FILTER_KEYS, type FilterKey, type Filters, isChosen } from "../filters"
+import { choicesOf } from "../choice-names"
+import {
+  FILTER_KEYS,
+  type FilterKey,
+  type Filters,
+  isChosen,
+  toggled,
+} from "../filters"
 import type { Counts } from "../narrow"
-import type { FilterPanelState } from "../use-filter-panel"
-import { FilterName, type Naming } from "./filter-name"
+import type { Naming } from "./choice-label"
+import { Choice, FilterGroup } from "./filter-group"
+import { ShowAllButton } from "./show-all-button"
+
+/** The filters open to begin with; any other opens where something in it is chosen. */
+const OPEN_AT_FIRST: readonly FilterKey[] = ["in", "tag", "for"]
 
 export interface FilterPanelProps {
-  panel: FilterPanelState
   naming: Naming
   filters: Filters
   /** How many items each choice would leave; `null` until the items are read. */
   leaves: Counts | null
-  /** How many items have each choice, whatever the filters. */
+  /** How many items and roadmaps have each choice, whatever the filters. */
   all: Counts
+  /** How many results there are; `null` while that isn't known, or none is asked for. */
+  total: number | null
   onToggle: (key: FilterKey, id: string) => void
 }
 
-/** Every filter and its choices, each with how many items it would leave (STY-322 S1). */
+/**
+ * Every filter and its choices, each with how many items it would leave (STY-322 S1): beside
+ * the results where there is room, and on a phone or a tablet in a screen of its own, opened
+ * by a button (S9). The results change behind that, and its foot, always in view, says how
+ * many there are; the page's own live region says so aloud.
+ */
 export function FilterPanel({
-  panel,
   naming,
   filters,
   leaves,
   all,
+  total,
   onToggle,
 }: FilterPanelProps) {
   const { t } = useTranslation()
   const language = useLanguage()
-  return (
+  const beside = useMediaQuery(DESKTOP_WIDTH)
+  const [onScreen, setOnScreen] = useState(false)
+  const [opened, setOpened] = useState<Partial<Record<FilterKey, boolean>>>({})
+  const [inFull, setInFull] = useState<Partial<Record<FilterKey, boolean>>>({})
+  // The choices made or taken back here, which stay listed and in place.
+  const [ticked, setTicked] = useState<Filters>({})
+  const headingId = useId()
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+
+  const tick = (key: FilterKey, id: string) => {
+    // Open still, though nothing in it may be chosen now.
+    setOpened((before) => ({ ...before, [key]: true }))
+    setTicked((before) =>
+      isChosen(before, key, id) ? before : toggled(before, key, id),
+    )
+    onToggle(key, id)
+  }
+  const groups = (
     <div className="flex flex-col gap-3 text-body-xs">
       <p className="text-pretty text-muted-foreground">
         {t("search.filters.hint")}
       </p>
       <div className="divide-y border-y">
         {FILTER_KEYS.map((key) => {
+          const chosen = filters[key] ?? []
           const { first, every } = choicesOf(
             key,
             naming.names[key],
             all[key],
-            [...(filters[key] ?? []), ...(panel.ticked[key] ?? [])],
+            [...chosen, ...(ticked[key] ?? [])],
             language,
           )
-          const inFull = panel.isListedInFull(key)
+          if (every.length === 0) return null
           return (
-            every.length > 0 && (
-              <FilterGroup
-                key={key}
-                filterKey={key}
-                open={panel.isOpen(key, filters)}
-                onOpenChange={(open) => {
-                  panel.setOpen(key, open)
-                }}
-              >
-                {(inFull ? every : first).map((id) => (
-                  <Choice
-                    key={id}
-                    naming={naming}
-                    filterKey={key}
-                    id={id}
-                    checked={isChosen(filters, key, id)}
-                    count={leaves && (leaves[key].get(id) ?? 0)}
-                    onToggle={() => {
-                      panel.noteTicked(key, id)
-                      onToggle(key, id)
-                    }}
-                  />
-                ))}
-                {every.length > first.length && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      panel.toggleListedInFull(key)
-                    }}
-                    className={cn(textLinkClasses, "min-h-8 self-start")}
-                  >
-                    {inFull
-                      ? t("roadmaps.linkList.showFewer")
-                      : t("roadmaps.linkList.showAll", {
-                          total: every.length,
-                        })}{" "}
-                    <span className="sr-only">
-                      {t(`search.filters.keys.${key}`)}
-                    </span>
-                  </button>
-                )}
-              </FilterGroup>
-            )
+            <FilterGroup
+              key={key}
+              filterKey={key}
+              open={
+                opened[key] ??
+                (OPEN_AT_FIRST.includes(key) || chosen.length > 0)
+              }
+              onOpenChange={(open) => {
+                setOpened({ ...opened, [key]: open })
+              }}
+            >
+              {(inFull[key] ? every : first).map((id) => (
+                <Choice
+                  key={id}
+                  naming={naming}
+                  filterKey={key}
+                  id={id}
+                  checked={isChosen(filters, key, id)}
+                  count={leaves && (leaves[key].get(id) ?? 0)}
+                  onToggle={() => {
+                    tick(key, id)
+                  }}
+                />
+              ))}
+              {every.length > first.length && (
+                <ShowAllButton
+                  inFull={inFull[key] ?? false}
+                  total={every.length}
+                  of={t(`search.filters.keys.${key}`)}
+                  onToggle={() => {
+                    setInFull({ ...inFull, [key]: !inFull[key] })
+                  }}
+                />
+              )}
+            </FilterGroup>
           )
         })}
       </div>
     </div>
   )
-}
 
-/** One filter: its name, which opens and closes it, over its choices. */
-function FilterGroup({
-  filterKey,
-  open,
-  onOpenChange,
-  children,
-}: {
-  filterKey: FilterKey
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  children: ReactNode
-}) {
-  const { t } = useTranslation()
-  const id = useId()
-  const note = filterKey === "is" ? t("search.filters.statesNote") : null
+  if (beside) {
+    return (
+      <section aria-labelledby={headingId}>
+        <h2 id={headingId} className="mb-2 text-heading-m">
+          {t("search.filters.title")}
+        </h2>
+        {groups}
+      </section>
+    )
+  }
   return (
-    <Collapsible open={open} onOpenChange={onOpenChange}>
-      <h3 id={`${id}-name`}>
-        <CollapsibleTrigger
-          render={
-            <button
-              type="button"
-              className="flex min-h-10 w-full scroll-mb-24 items-center gap-2 py-2 text-left font-bold outline-none focus-visible:focus-fill"
-            />
-          }
-        >
-          <span className="min-w-0 flex-1">
-            {t(`search.filters.keys.${filterKey}`)}
-          </span>
-          <ChevronDownIcon
-            aria-hidden="true"
-            className={cn(
-              "size-4 shrink-0 transition-transform",
-              open && "rotate-180",
-            )}
-          />
-        </CollapsibleTrigger>
-      </h3>
-      <CollapsibleContent>
-        <div
-          role="group"
-          aria-labelledby={`${id}-name`}
-          aria-describedby={note === null ? undefined : `${id}-note`}
-          className="flex flex-col pb-3"
-        >
-          {note !== null && (
-            <p id={`${id}-note`} className="pb-1 text-muted-foreground">
-              {note}
-            </p>
-          )}
-          {children}
+    <>
+      <Button
+        ref={buttonRef}
+        variant="secondary"
+        aria-haspopup="dialog"
+        className="justify-self-start"
+        onClick={() => {
+          setOnScreen(true)
+        }}
+      >
+        <ListFilterIcon data-icon="inline-start" aria-hidden="true" />
+        {t("search.filters.title")}
+      </Button>
+      <SidePanel
+        open={onScreen}
+        onClose={() => {
+          setOnScreen(false)
+        }}
+        initialFocus={titleRef}
+        finalFocus={buttonRef}
+      >
+        <DialogHeader>
+          <DialogTitle ref={titleRef} tabIndex={-1}>
+            {t("search.filters.title")}
+          </DialogTitle>
+        </DialogHeader>
+        <DialogBody>{groups}</DialogBody>
+        <div className="sticky -bottom-6 -mx-6 -mb-6 border-t bg-popover px-6 py-4 pinned:static pinned:m-0 pinned:shrink-0">
+          <DialogClose variant="default">
+            {total === null
+              ? t("search.filters.showAny")
+              : t("search.filters.show", { count: total })}
+          </DialogClose>
         </div>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
-function Choice({
-  naming,
-  filterKey,
-  id,
-  checked,
-  count,
-  onToggle,
-}: {
-  naming: Naming
-  filterKey: FilterKey
-  id: string
-  checked: boolean
-  count: number | null
-  onToggle: () => void
-}) {
-  const { t, i18n } = useTranslation()
-  return (
-    <label className="flex cursor-pointer items-start gap-2 py-1">
-      <Checkbox
-        size="sm"
-        checked={checked}
-        onCheckedChange={onToggle}
-        className="scroll-mb-24"
-      />
-      <span className="min-w-0 flex-1 pt-0.5 wrap-anywhere">
-        <FilterName naming={naming} filterKey={filterKey} id={id} />
-      </span>{" "}
-      {count !== null && (
-        <span className="pt-0.5 text-muted-foreground tabular-nums">
-          <span aria-hidden="true">{count.toLocaleString(i18n.language)}</span>
-          <span className="sr-only">
-            {t("search.filters.items", { count })}
-          </span>
-        </span>
-      )}
-    </label>
+      </SidePanel>
+    </>
   )
 }

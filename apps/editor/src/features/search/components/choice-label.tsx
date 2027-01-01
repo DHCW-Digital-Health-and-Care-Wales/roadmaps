@@ -3,17 +3,17 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { ContentText } from "@/features/roadmaps/components/content-text"
 
-import type { FilterNames } from "../filter-names"
+import type { ChoiceNames } from "../choice-names"
 import type { FilterKey } from "../filters"
 
 /** What the filters are called, and why one might not be. */
 export interface Naming {
-  readonly names: FilterNames
+  readonly names: ChoiceNames
   /** Whether what has no name is still being read, couldn't be, or is nothing known. */
   readonly unnamed: "loading" | "missing" | "unknown"
 }
 
-export interface FilterNameProps {
+export interface ChoiceLabelProps {
   naming: Naming
   filterKey: FilterKey
   id: string
@@ -24,7 +24,7 @@ export interface FilterNameProps {
  * retired. One that can't be named says why, and that it finds nothing where nothing is
  * known by its ID (STY-322 S6).
  */
-export function FilterName({ naming, filterKey, id }: FilterNameProps) {
+export function ChoiceLabel({ naming, filterKey, id }: ChoiceLabelProps) {
   const { t } = useTranslation()
   const known = naming.names[filterKey].get(id)
   if (!known) {
@@ -42,11 +42,11 @@ export function FilterName({ naming, filterKey, id }: FilterNameProps) {
 }
 
 /** A filter's name, then its choices': "Tag: Cyber security". */
-export function FilterChoice({
+export function FilterWithChoices({
   naming,
   filterKey,
   ids,
-}: Omit<FilterNameProps, "id"> & { ids: readonly string[] }) {
+}: Omit<ChoiceLabelProps, "id"> & { ids: readonly string[] }) {
   const { t } = useTranslation()
   return (
     <Trans
@@ -63,11 +63,11 @@ export function FilterChoice({
 function NameList({
   ids,
   ...rest
-}: Omit<FilterNameProps, "id"> & { ids: readonly string[] }) {
+}: Omit<ChoiceLabelProps, "id"> & { ids: readonly string[] }) {
   return ids.map((id, index) => (
     <Fragment key={id}>
       {index > 0 && ", "}
-      <FilterName {...rest} id={id} />
+      <ChoiceLabel {...rest} id={id} />
     </Fragment>
   ))
 }

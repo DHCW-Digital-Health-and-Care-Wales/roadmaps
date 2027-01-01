@@ -1098,7 +1098,7 @@ export const en = {
         showAll: "Show all roadmaps",
       },
     },
-    /** A list of roadmap links past its first three (STY-170 D14). */
+    /** A list past its first few: roadmap links (STY-170 D14), a filter's choices. */
     linkList: {
       showAll: "Show all {{total, number}}",
       showFewer: "Show fewer",
@@ -3210,7 +3210,7 @@ export const en = {
     filters: {
       /** The panel's heading, and the button that opens it on a phone. */
       title: "Filters",
-      hint: "The number beside a choice is how many items match it.",
+      hint: "The number beside a choice is how many items match it and the rest of your search.",
       /** Each filter's name, heading its choices and before each one chosen. */
       keys: {
         in: "Horizon or section",
@@ -3223,21 +3223,25 @@ export const en = {
         family: "Family",
         category: "Category",
         lead: "Assigned lead",
-        is: "On the public site",
+        is: "Public site",
         missing: "Missing",
       },
-      /** The choices of "On the public site". A roadmap can be both. */
+      /** The choices of "Public site". A roadmap can be both. */
       states: {
         published: "Published",
         "not-public": "Not public yet",
       },
       /** Over those choices. */
-      statesNote: "This goes by an item's roadmap, not the item itself.",
+      statesNote:
+        "This goes by an item's roadmap, not the item itself. A published roadmap with unpublished changes is in both.",
       /** A choice of "Missing": a title or other text that is in English alone. */
       welsh: "Welsh",
       /** A choice's number, for a screen reader. */
       items_one: "{{count, number}} item",
       items_other: "{{count, number}} items",
+      /** For a screen reader, once the results of filters with no words are in. */
+      found_one: "{{count, number}} result.",
+      found_other: "{{count, number}} results.",
       /** Names the list of filters chosen, for a screen reader. */
       chosen: "Chosen filters",
       choice: "{{filter}}: <name />",
@@ -3246,7 +3250,7 @@ export const en = {
       clearAll: "Clear all",
       retired: "<name /> (Retired)",
       /** In place of a choice's name: none has the ID in the address, or it isn't read yet. */
-      unknown: "unknown, so finds nothing now",
+      unknown: "unknown (finds nothing now)",
       nameLoading: "loading its name…",
       /** Before the filters that the words typed name. */
       offers: "Filter by",
@@ -3263,7 +3267,7 @@ export const en = {
       none: {
         title: "Nothing matches these filters",
         titleWords: "Nothing matches “{{query}}” with these filters",
-        hint: "Remove a filter to see more.",
+        hint: "Try removing a filter.",
         /** `results` is `search.count`. */
         remove: "Remove <filter /> ({{results}})",
       },

@@ -12,7 +12,7 @@ import { useOrganisations } from "@/features/roadmaps/hooks/use-organisations"
 import { useRoadmapRepository } from "@/features/roadmaps/roadmap-repository-context"
 import { useRoadmapKeys } from "@/features/roadmaps/roadmap-scope"
 
-import type { FilterLists } from "./filter-names"
+import type { FilterLists } from "./choice-names"
 
 /**
  * The organisation's lists of tags, organisations, families and categories, which name the
@@ -39,13 +39,11 @@ export function useFilterLists(
 
   const unlistedTag = lacks(
     tags.data,
-    items.flatMap((item) => item.tags),
+    items.flatMap(({ tags: own }) => own.map(({ id }) => id)),
   )
   const unlistedOrganisation = lacks(
     organisations.data,
-    items.flatMap(({ organisationIds }) =>
-      organisationIds.map((id) => ({ id })),
-    ),
+    items.flatMap(({ organisationIds }) => organisationIds),
   )
   const tagsOld = tags.dataUpdatedAt < itemsReadAt
   const organisationsOld = organisations.dataUpdatedAt < itemsReadAt
@@ -67,12 +65,12 @@ export function useFilterLists(
   return { lists, reads: [tags, organisations, families, categories] }
 }
 
-/** Whether `list`, once read, has no entry for one of `used`. */
+/** Whether `list`, once read, has no entry for one of the IDs in `used`. */
 function lacks(
   list: readonly { readonly id: string | null }[] | null | undefined,
-  used: readonly { readonly id: string | null }[],
+  used: readonly (string | null)[],
 ): boolean {
   if (!list) return false
   const listed = new Set(list.map(({ id }) => id))
-  return used.some(({ id }) => id !== null && !listed.has(id))
+  return used.some((id) => id !== null && !listed.has(id))
 }

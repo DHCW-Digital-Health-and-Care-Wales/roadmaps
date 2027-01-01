@@ -29,7 +29,7 @@ import {
   useRoadmapsWithLeads,
 } from "@/features/roadmaps/hooks/use-roadmaps-with-leads"
 
-import type { FilterLists } from "./filter-names"
+import type { FilterLists } from "./choice-names"
 import {
   behindKey,
   itemsBehind,

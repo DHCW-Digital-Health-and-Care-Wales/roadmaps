@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { filterAddress, type Filters, filtersIn, toggled } from "./filters"
+import {
+  filterAddress,
+  type Filters,
+  filtersIn,
+  MAX_CHOICES,
+  toggled,
+} from "./filters"
 
 describe("filtersIn (S6)", () => {
   it.each<[string, Record<string, unknown>, Filters]>([
@@ -21,6 +27,11 @@ describe("filtersIn (S6)", () => {
     ],
   ])("reads %s", (_name, address, filters) => {
     expect(filtersIn(address)).toEqual(filters)
+  })
+
+  it("reads only so many under a key", () => {
+    const tag = Array.from({ length: 10_000 }, (_, at) => String(at)).join(",")
+    expect(filtersIn({ tag }).tag).toHaveLength(MAX_CHOICES)
   })
 
   it("reads back what it writes, which leaves out a filter with nothing chosen", () => {

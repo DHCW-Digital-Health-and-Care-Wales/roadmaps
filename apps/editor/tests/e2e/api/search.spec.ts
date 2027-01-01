@@ -4,9 +4,10 @@ import { useLanguage } from "../fixtures/look"
 import { CARDIFF_AND_VALE } from "./fixtures/fake-api/seed"
 import { expect, test } from "./fixtures/test"
 
-// Searching an organisation (STY-320), and its filters (STY-322). What jsdom cannot see: which of the header's box
-// and its button a width shows, a phone's width, where going back leaves the page, and
-// what the browser really sends. What is found and said is held by the page tests.
+// Searching an organisation (STY-320), and its filters (STY-322). What jsdom cannot see:
+// which of the header's box and its button a width shows, a phone's width, where going back
+// leaves the page, and what the browser really sends. What is found and said is held by the
+// page tests.
 
 const SEARCH = "Search roadmaps, items and people"
 
@@ -154,6 +155,7 @@ test("has its filters on a screen of their own on a 320px phone in Cymraeg, with
     expect(control.bottom).toBeLessThanOrEqual(foot.y)
     await page.keyboard.press("Tab")
   }
+  await expect(show).toBeFocused()
   await choices.first().press("Space")
   await show.click()
   await expect(screen).toBeHidden()

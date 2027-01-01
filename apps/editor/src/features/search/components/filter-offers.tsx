@@ -8,14 +8,15 @@ import { ContentText } from "@/features/roadmaps/components/content-text"
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 import { cn } from "@/lib/utils"
 
-import { FIRST_CHOICES, type FilterOffer } from "../filter-names"
+import { FIRST_CHOICES, type FilterOffer } from "../choice-names"
 import {
   filterAddress,
   type FilterKey,
   type Filters,
   toggled,
 } from "../filters"
-import { FilterChoice, type Naming } from "./filter-name"
+import { FilterWithChoices, type Naming } from "./choice-label"
+import { ShowAllButton } from "./show-all-button"
 
 /** The words and filters an offer changes, and where it leads. */
 interface OfferedFrom {
@@ -71,18 +72,14 @@ export function NamedFilters({
         )}
       </ul>
       {offers.length > FIRST_CHOICES && (
-        <button
-          type="button"
-          onClick={() => {
+        <ShowAllButton
+          inFull={inFull}
+          total={offers.length}
+          of={t("search.filters.title")}
+          onToggle={() => {
             setInFull(!inFull)
           }}
-          className={cn(textLinkClasses, "min-h-8")}
-        >
-          {inFull
-            ? t("roadmaps.linkList.showFewer")
-            : t("roadmaps.linkList.showAll", { total: offers.length })}{" "}
-          <span className="sr-only">{t("search.filters.title")}</span>
-        </button>
+        />
       )}
     </div>
   )
@@ -144,7 +141,7 @@ export function FiltersToRemove({
               values={{ results: t("search.count", { count }) }}
               components={{
                 filter: (
-                  <FilterChoice
+                  <FilterWithChoices
                     naming={naming}
                     filterKey={key}
                     ids={from.filters[key] ?? []}

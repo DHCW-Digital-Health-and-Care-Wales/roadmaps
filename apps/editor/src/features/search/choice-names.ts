@@ -17,7 +17,7 @@ import type { Counts } from "./narrow"
 import { holds, type SearchQuery } from "./search-query"
 
 /** What the page calls a choice. */
-export interface FilterName {
+export interface ChoiceName {
   /** One in no language, as a person's, is the same in both. */
   readonly name: LocalisedText
   /** Kept by what already has it, and no longer offered elsewhere. */
@@ -29,14 +29,14 @@ export interface FilterName {
 }
 
 /** Each filter's choices that can be named, by ID. */
-export type FilterNames = Readonly<
-  Record<FilterKey, ReadonlyMap<string, FilterName>>
+export type ChoiceNames = Readonly<
+  Record<FilterKey, ReadonlyMap<string, ChoiceName>>
 >
 
 export function nameOf(
   name: LocalisedText,
-  rest: Partial<Omit<FilterName, "name">> = {},
-): FilterName {
+  rest: Partial<Omit<ChoiceName, "name">> = {},
+): ChoiceName {
   return { name, retired: false, national: false, others: [], ...rest }
 }
 
@@ -55,8 +55,8 @@ export interface FilterLists {
 export function tagNames(
   items: Iterable<RoadmapItem>,
   { tags, tagsAreCurrent }: Pick<FilterLists, "tags" | "tagsAreCurrent">,
-): Map<string, FilterName> {
-  const names = new Map<string, FilterName>()
+): Map<string, ChoiceName> {
+  const names = new Map<string, ChoiceName>()
   const retired = Array.isArray(tags) && tagsAreCurrent
   for (const { tags: own } of items) {
     for (const { id, en, cy } of own) {
@@ -73,7 +73,7 @@ export function tagNames(
 
 export function organisationNames(
   organisations: FilterLists["organisations"],
-): Map<string, FilterName> {
+): Map<string, ChoiceName> {
   return new Map(
     (organisations ?? []).map(
       ({ id, shortName, name, abbreviation, national, retiredAt }) => [
@@ -92,8 +92,8 @@ export function organisationNames(
 export function familyNames(
   roadmaps: readonly Roadmap[],
   families: FilterLists["families"],
-): Map<string, FilterName> {
-  const names = new Map<string, FilterName>()
+): Map<string, ChoiceName> {
+  const names = new Map<string, ChoiceName>()
   for (const { familyId, family } of roadmaps) {
     if (familyId !== null && family) names.set(familyId, nameOf(family))
   }
@@ -105,8 +105,8 @@ export function familyNames(
 export function categoryNames(
   roadmaps: readonly Roadmap[],
   categories: FilterLists["categories"],
-): Map<string, FilterName> {
-  const names = new Map<string, FilterName>()
+): Map<string, ChoiceName> {
+  const names = new Map<string, ChoiceName>()
   for (const { categoryId, category } of roadmaps) {
     if (categoryId !== null && category) names.set(categoryId, nameOf(category))
   }
@@ -116,7 +116,7 @@ export function categoryNames(
   return names
 }
 
-export function leadNames(people: Iterable<Lead>): Map<string, FilterName> {
+export function leadNames(people: Iterable<Lead>): Map<string, ChoiceName> {
   return new Map(
     [...people].map(({ personId, displayName }) => [
       personId,
@@ -133,14 +133,14 @@ export const FIRST_CHOICES = 6
 
 /**
  * The choices the panel lists under a filter, in order, and how many there are in all. A
- * short list keeps those with the most items before any filter, which no choice made moves,
+ * short list keeps those that the most results have before any filter, which no choice made moves,
  * and every one in `kept`: those chosen, and those just unticked, so that none goes from
  * under someone's focus (STY-322 S9). National organisations come first (ADR-014), and the
  * rest by name.
  */
 export function choicesOf(
   key: FilterKey,
-  names: FilterNames[FilterKey],
+  names: ChoiceNames[FilterKey],
   all: Counts[FilterKey],
   kept: readonly string[],
   language: ContentLanguage,
@@ -180,7 +180,7 @@ const OFFERED_KEYS = ["for", "tag", "in", "family", "category"] as const
 export interface FilterOffer {
   readonly key: FilterKey
   readonly id: string
-  readonly name: FilterName
+  readonly name: ChoiceName
   readonly count: number
 }
 
@@ -201,7 +201,7 @@ function textsOf({ en, cy }: LocalisedText) {
  */
 export function offersFor(
   { terms }: SearchQuery,
-  names: FilterNames,
+  names: ChoiceNames,
   filters: Filters,
   leaves: () => Counts,
 ): FilterOffer[] {
@@ -234,7 +234,7 @@ export function offersFor(
  * whatever they are called.
  */
 export function nationalOffers(
-  names: FilterNames,
+  names: ChoiceNames,
   filters: Filters,
   leftOut: readonly (readonly string[])[],
 ): FilterOffer[] {

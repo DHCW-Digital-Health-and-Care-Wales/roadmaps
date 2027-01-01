@@ -5,8 +5,14 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
 import { chosenKeys, type FilterKey, type Filters } from "./filters"
-import { type FilterNames, nationalOffers, offersFor } from "./filter-names"
-import { type FilterValues, itemValues, narrow, roadmapValues } from "./narrow"
+import { type ChoiceNames, nationalOffers, offersFor } from "./choice-names"
+import {
+  bothCounts,
+  type FilterValues,
+  itemValues,
+  narrow,
+  roadmapValues,
+} from "./narrow"
 import { nearestWord } from "./nearest-word"
 import type { OrganisationItems } from "./organisation-items"
 import { search, type SearchResult } from "./search"
@@ -63,7 +69,7 @@ interface Asked {
   readonly query: SearchQuery
   readonly language: ContentLanguage
   readonly filters: Filters
-  readonly names: FilterNames
+  readonly names: ChoiceNames
 }
 
 /**
@@ -163,9 +169,10 @@ export function findResults(
     total,
     blank,
     filtered: chosen.length > 0,
-    /** How many items each choice would leave, and has whatever the filters. */
+    /** How many items each choice would leave. */
     leaves: ofItems.leaves,
-    all: ofItems.all,
+    /** How many items and roadmaps have each choice, whatever the filters. */
+    all: bothCounts(ofItems.all, ofRoadmaps.all),
     offers,
     national: nationalOffers(
       names,

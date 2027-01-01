@@ -5,7 +5,7 @@ import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { cn } from "@/lib/utils"
 
 import { chosenKeys, type FilterKey, type Filters } from "../filters"
-import { FilterChoice, type Naming } from "./filter-name"
+import { FilterWithChoices, type Naming } from "./choice-label"
 
 export interface ChosenFiltersProps {
   naming: Naming
@@ -46,7 +46,7 @@ export function ChosenFilters({
             >
               <span className="sr-only">{t("search.filters.remove")}</span>{" "}
               <span className="min-w-0 wrap-anywhere">
-                <FilterChoice naming={naming} filterKey={key} ids={[id]} />
+                <FilterWithChoices naming={naming} filterKey={key} ids={[id]} />
               </span>
               <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
             </button>

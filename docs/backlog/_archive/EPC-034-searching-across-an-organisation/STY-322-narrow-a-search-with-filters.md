@@ -1,9 +1,9 @@
 # STY-322: Narrow a search with filters
 
-- **Status**: Proposed — the filters and how they combine are agreed
+- **Status**: Done — a filter panel, chosen filters and offered ones on the results page, in API mode
 - **Type**: Feature
 - **Area**: Domain + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Epic**: [EPC-034-searching-across-an-organisation](../../EPC-034-searching-across-an-organisation/README.md)
 - **Depends on**: STY-320 (hard)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-015
 - **Delivered**: _(PR link in merge history)_
@@ -129,3 +129,80 @@ laptop, and the delivery records the time.
 - Typed filters: `STY-326`.
 - An advanced form, and finding items with both of two tags (epic, _Out of scope_).
 - Whether a single item is public: `STY-324`.
+
+## Delivery
+
+An address holds each filter under a key of its own, with its IDs joined by commas:
+`/{tenantSlug}/search?q=letters&in=now,next&for=<id>`. The keys are those `STY-326` lets people
+type: `in`, `tag`, `for`, `family`, `category`, `lead`, `is` and `missing`.
+
+### Departures
+
+- **S3's example says "Organisation: Cardiff and Vale (18)"; the page says "Who it's for: Cardiff
+  and Vale (18)"**, or "Ar gyfer pwy" in Welsh, since "Organisation" names the tenant in the
+  sidebar (_Starting point_).
+- **S8 offers to remove each filter with every choice made in it**, not each choice: with two tags
+  chosen that leave nothing, removing either alone would still leave nothing.
+
+- **S10's results as a letter is typed come with `STY-323`.** The page's own box still searches on
+  Enter, as `STY-320` left it, with filters chosen or not. _Time taken_ measures each letter as a
+  search of its own, which is what `STY-323` will run.
+
+Choices the scenarios leave open:
+
+- **The panel's numbers are of items**, since most filters are ones only an item can meet, and
+  the page says so over them. A family or a lead that only a roadmap has is listed too, with 0. The phone's button and S8's offers count every result.
+- **The words that name a filter must all be in its name** (S3): "cardiff letters" offers
+  nothing. Words left out with `-` stay beside the filter chosen. One that would leave no items
+  isn't offered.
+- **The header's box starts a search afresh; the page's own box keeps the filters.** Emptying
+  the page's box leaves the filters alone to find things.
+- **Each choice is a step in the browser's history**, so going back undoes it.
+- **A filter shows its six most used choices first**, by name and with national organisations
+  first (ADR-014), then offers them all. Those chosen, or just unticked, stay in the short list, so
+  none goes from under someone's focus.
+- **Results are listed 50 of a kind at a time**, which S10 needs, and going back shows as many as
+  before.
+- **Opening the results page reads the organisation's items**, for the panel's numbers. `STY-320`
+  S9 read nothing until something was searched for.
+- **An address's first 200 choices under each key are read**, so that a made-up one can't hang the
+  page (S6).
+- **While a choice's name is being read, or couldn't be, it says so**, and the page doesn't call
+  it unknown (S6).
+
+### Time taken (S10)
+
+With 3,000 items in 100 roadmaps and 200 members, in headless Chromium on an eight-core Linux
+server, from the press to the paint after the last change to the page:
+
+<!-- prettier-ignore -->
+| What | Times taken | Median | Slowest |
+| --- | --- | --- | --- |
+| Ticking or unticking a filter, over a word that 2,100 items match | 24 | 70 ms | 102 ms |
+| Each letter as a search of its own, with two filters chosen | 22 | 54 ms | 76 ms |
+
+### Contract for dependents
+
+See the epic's
+[delivery notes](../../EPC-034-searching-across-an-organisation/delivery-notes.md).
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `find-results.test.ts` (what is left and counted), `search-page-filters.test.tsx`, `header-search.test.tsx` (an empty box), `api/search.spec.ts` |
+| S2 | `search-page-filters.test.tsx` |
+| S3 | `find-results.test.ts`, `search-page-filters.test.tsx` |
+| S4 | `find-results.test.ts` (renamed, and another marked), `search-page-filters.test.tsx` |
+| S5 | `find-results.test.ts` |
+| S6 | `filters.test.ts` and `search-address.test.ts` (any address), `search-page-filters.test.tsx` (unknown, loading and missing names) |
+| S7 | `choice-names.test.ts`, `search-page-filters.test.tsx` |
+| S8 | `find-results.test.ts`, `search-page-filters.test.tsx` |
+| S9 | `search-page-filters.test.tsx` (focus, what is said, Welsh), `api/search.spec.ts` (320 px in Welsh), `api/accessibility.spec.ts` (both themes) |
+| S10 | _Time taken_, `search-page-filters.test.tsx` (a page of results at a time) |
+| S11 | `api/search.spec.ts` (no request holds a filter), `organisation-items.test.ts` (what is held goes with the organisation). `STY-321` isn't delivered |
+
+### Observations
+
+OBSERVATIONS

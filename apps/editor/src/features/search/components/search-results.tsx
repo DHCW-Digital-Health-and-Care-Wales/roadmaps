@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router"
 import { TriangleAlertIcon } from "lucide-react"
-import { useEffect, useId, useState } from "react"
+import { useEffect, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { textLinkClasses } from "@/components/layout/text-link-classes"
@@ -17,24 +17,22 @@ import { ExpiredSessionAlert } from "@/features/roadmaps/components/roadmaps-err
 import { useWritten } from "@/features/roadmaps/hooks/use-content"
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 import { useLanguage } from "@/i18n"
-import { DESKTOP_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import {
   filterAddress,
   type FilterKey,
   type Filters,
+  filtersIn,
   toggled,
 } from "../filters"
 import { findResults, type FoundResults, RESULT_KINDS } from "../find-results"
 import { parseSearch } from "../search-query"
-import { useFilterNames } from "../use-filter-names"
-import { useFilterPanel } from "../use-filter-panel"
+import { useChoiceNames } from "../use-choice-names"
 import { type SearchReads, useSearchReads } from "../use-search-reads"
 import { ChosenFilters } from "./chosen-filters"
-import type { Naming } from "./filter-name"
+import type { Naming } from "./choice-label"
 import { FiltersToRemove, NamedFilters, NationalWork } from "./filter-offers"
-import { FilterPanel, type FilterPanelProps } from "./filter-panel"
-import { FilterScreen } from "./filter-screen"
+import { FilterPanel } from "./filter-panel"
 import { ResultLists } from "./result-lists"
 
 /** How long a search stays as it is before a screen reader is told what it found. */
@@ -102,56 +100,47 @@ function NarrowedResults({
 }: SearchResultsProps & { asked: string; reads: SearchReads }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const beside = useMediaQuery(DESKTOP_WIDTH)
-  const panel = useFilterPanel()
-  const headingId = useId()
   const { query, found, names } = useFoundResults(reads, words, filters)
   const progress = useProgress(reads.states, found)
   const { isLoading, settled } = progress
   const naming: Naming = { names, unnamed: unnamedIn(reads.states) }
   const from = { tenantSlug, words, filters }
-  const open = (next: Filters) => {
+  const open = (change: (chosen: Filters) => Filters) => {
+    const { search } = tenantLinks(tenantSlug)
     void navigate({
-      ...tenantLinks(tenantSlug).search(words, filterAddress(next)),
+      ...search(words),
+      // From the address as it now is: a second press may come before the first is drawn.
+      search: (now) =>
+        search(words, filterAddress(change(filtersIn(now)))).search,
       // The reader is part-way down the panel, or above the results.
       resetScroll: false,
     })
   }
   const toggle = (key: FilterKey, id: string) => {
-    open(toggled(filters, key, id))
+    open((chosen) => toggled(chosen, key, id))
   }
-  const panelProps: FilterPanelProps = {
-    panel,
-    naming,
-    filters,
-    leaves: reads.listedItems.length > 0 ? found.leaves : null,
-    all: found.all,
-    onToggle: toggle,
-  }
-
   return (
-    <div className="grid gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      {beside && (
-        <section aria-labelledby={headingId}>
-          <h2 id={headingId} className="mb-2 text-heading-m">
-            {t("search.filters.title")}
-          </h2>
-          <FilterPanel {...panelProps} />
-        </section>
-      )}
+    <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
+      <FilterPanel
+        naming={naming}
+        filters={filters}
+        leaves={reads.items.size > 0 ? found.leaves : null}
+        all={found.all}
+        // Of none, only where that is all there is.
+        total={
+          settled && !found.blank && (found.total > 0 || progress.complete)
+            ? found.total
+            : null
+        }
+        onToggle={toggle}
+      />
       <div className="flex min-w-0 flex-col gap-6">
-        {!beside && (
-          <FilterScreen
-            {...panelProps}
-            total={settled && !found.blank ? found.total : null}
-          />
-        )}
         <ChosenFilters
           naming={naming}
           filters={filters}
           onRemove={toggle}
           onClear={() => {
-            open({})
+            open(() => ({}))
           }}
         />
         {found.blank && (
@@ -203,7 +192,7 @@ function NarrowedResults({
 /** What `words` and `filters` find in what is read, and what the filters are called. */
 function useFoundResults(reads: SearchReads, words: string, filters: Filters) {
   const language = useLanguage()
-  const names = useFilterNames(reads)
+  const names = useChoiceNames(reads)
   const query = parseSearch(words)
   const leadIdsOf = (roadmap: Roadmap) => {
     const leads = reads.leadsOf(roadmap)
@@ -267,7 +256,7 @@ function useSaying(
   if (nothing) return noneTitle
   const found =
     words === ""
-      ? t("search.count", { count })
+      ? t("search.filters.found", { count })
       : t("search.found", { count, query: words })
   return [
     ...(count > 0 ? [found] : []),

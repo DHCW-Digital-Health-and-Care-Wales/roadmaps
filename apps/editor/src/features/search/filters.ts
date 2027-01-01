@@ -65,6 +65,9 @@ export function filterAddress(filters: Filters): FilterAddress {
   )
 }
 
+/** More than anyone would tick, and few enough that a made-up address can't hang the page. */
+export const MAX_CHOICES = 200
+
 /** The text of a value in an address, which the router may have read as something else. */
 function textOf(value: unknown): string {
   if (Array.isArray(value)) return value.map(textOf).join(",")
@@ -74,7 +77,7 @@ function textOf(value: unknown): string {
 /**
  * The filters in an address, which anyone may have written. The router reads a bare
  * `tag=2025` as a number and a key written twice as a list. Nothing is left out for being
- * unknown, so that the page can say so (STY-322 S6).
+ * unknown, so that the page can say so (STY-322 S6), up to `MAX_CHOICES` under each key.
  */
 export function filtersIn(address: Record<string, unknown>): Filters {
   const filters: Partial<Record<FilterKey, readonly string[]>> = {}
@@ -85,7 +88,7 @@ export function filtersIn(address: Record<string, unknown>): Filters {
       .split(",")
       .map((id) => id.trim())
       .filter((id) => id !== "")
-    if (ids.length > 0) filters[key] = [...new Set(ids)]
+    if (ids.length > 0) filters[key] = [...new Set(ids)].slice(0, MAX_CHOICES)
   }
   return filters
 }

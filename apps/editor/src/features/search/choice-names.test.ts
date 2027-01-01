@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest"
 
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 
-import { choicesOf, type FilterName, nameOf, tagNames } from "./filter-names"
+import { choicesOf, type ChoiceName, nameOf, tagNames } from "./choice-names"
 
-const called = (en: string, rest: Partial<FilterName> = {}) =>
+const called = (en: string, rest: Partial<ChoiceName> = {}) =>
   nameOf({ en, cy: "" }, rest)
 
 describe("tagNames (S7)", () => {

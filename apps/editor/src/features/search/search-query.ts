@@ -167,7 +167,12 @@ export function parseSearch(typed: string): SearchQuery {
     terms: wanted.map(({ term }) => term),
     without: leftOut.map(({ term }) => term),
     typedWithout: leftOut
-      .map(({ text, quote }) => (quote === "none" ? `-${text}` : `-"${text}"`))
+      .map(({ text, quote }) =>
+        quote === "none"
+          ? `-${text}`
+          : // An open one may end part-way through a word, and is the last.
+            `-"${text}${quote === "closed" ? '"' : ""}`,
+      )
       .join(" "),
     whole: wholeWords(
       withoutPunctuation(whole),

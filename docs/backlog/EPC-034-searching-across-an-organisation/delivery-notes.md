@@ -79,16 +79,16 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   itself, so it is no list of what to keep: `STY-321` names the keys to carry through sign-in, and
   keeps them in the browser, as `returnTo` is sent to the API and a search's words never are (S9).
   The page's own box writes `q` on Enter, on a choice or as focus leaves it, and its results follow
-  each letter before that, so `SearchResults` takes the `words` typed and those last `searched`.
-  Only the `#` keeps them from a server, so an address without one would break S9. The router writes
-  text so that it reads the same text back, but takes an address someone wrote by hand as JSON where
-  it can: `?q=1.10` is the number 1.1, and `?q="two words"` loses its quotes.
-- **`useSearchReads(tenantSlug, search)` (`use-search-reads.ts`) is all a search looks in**: the
+  each letter before that. Leaving it is no search, so `SearchResults` takes `searches`, which
+  doesn't count it. Only the `#` keeps them from a server, so an address without one would break S9.
+  The router writes text so that it reads the same text back, but takes an address someone wrote by
+  hand as JSON where it can: `?q=1.10` is the number 1.1, and `?q="two words"` loses its quotes.
+- **`useSearchReads(tenantSlug, searches)` (`use-search-reads.ts`) is all a search looks in**: the
   roadmaps, the items, the members, who leads what, the lists that name the filters, and for each
-  whether it is read, being checked again, loading or missing. `search` is the last search
-  made, as one text, and the reads are checked as it changes: pass it no words still being typed. "Nothing matches" waits for all five. Mounting
-  it reads the organisation's items, so call it only on the results page or once a search has
-  started (S9): in `STY-323`, at the first letter typed and not as the box takes focus.
+  whether it is read, being checked again, loading or missing. `searches` counts the searches made,
+  and the reads are checked as it goes up: a letter typed is none. "Nothing matches" waits for all
+  five. Mounting it reads the organisation's items, so call it only on the results page or once a
+  search has started (S9): in `STY-323`, at the first letter typed and not as the box takes focus.
 - **The items are in the query cache**, under `searchKeysFor(tenantSlug).items()`
   (`organisation-items.ts`): a map of `{ revision, items }` by `Roadmap.itemsLocation`. Keep
   whatever else a search holds under `searchKeysFor(tenantSlug)`, and a sign-out, another person,

@@ -37,23 +37,27 @@ export function SearchPage(props: SearchPageProps) {
   )
 }
 
+/** A search as one text, to tell it from another. */
+const addressOf = (words: string, filters: Filters) =>
+  JSON.stringify([words, filterAddress(filters)])
+
 function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const openSearch = useOpenSearch(tenantSlug)
   const [typed, setTyped] = useState(words)
-  // The words last left in the box, which are in the address but weren't searched for.
+  // The address as focus leaves the box, which is no search.
   const [left, setLeft] = useState<string | null>(null)
-  const [searched, setSearched] = useState(words)
+  const [searches, setSearches] = useState(1)
   // Going back, or a link to another search, shows that one's words, which may be the last
   // one's too, with other filters.
-  const address = JSON.stringify([words, filterAddress(filters)])
+  const address = addressOf(words, filters)
   const [shown, setShown] = useState(address)
   if (shown !== address) {
     setShown(address)
     setTyped(words)
     setLeft(null)
-    if (words !== left) setSearched(words)
+    if (address !== left) setSearches(searches + 1)
   }
   const check = () => {
     checkSearchReads(client, tenantSlug)
@@ -79,7 +83,7 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
           if (wordsIn(typed) === wordsIn(words)) return
           // What is being pressed must stay under the pointer, which a scroll or a check of
           // the reads could take it from.
-          setLeft(wordsIn(typed))
+          setLeft(addressOf(wordsIn(typed), filters))
           openSearch(typed, filters, { resetScroll: false })
         }}
         className="flex gap-2"
@@ -98,7 +102,7 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
       <SearchResults
         tenantSlug={tenantSlug}
         words={wordsIn(typed)}
-        searched={searched}
+        searches={searches}
         filters={filters}
       />
     </div>

@@ -134,13 +134,12 @@ function worstOf(states: readonly ReadState[]): ReadState {
 /**
  * What a search looks in: the tenant's roadmaps, every item of theirs, its members, who
  * leads what and the lists its filters are named by. Use it only on the results page, or
- * once a search has started, as it reads the items (S9). It checks the reads for each new
- * `search`, its words and filters as one text, and on coming back to one, and reads again
- * the items of the roadmaps saved since (S10, S15).
+ * once a search has started, as it reads the items (S9). It checks the reads at each
+ * search made, as `searches` counts them, and on coming back to one, and reads again the items of the roadmaps saved since (S10, S15).
  */
 export function useSearchReads(
   tenantSlug: string,
-  search: string,
+  searches: number,
 ): SearchReads {
   const client = useQueryClient()
   const connected = useAuth().state.status === "connected"
@@ -166,7 +165,7 @@ export function useSearchReads(
   })
   useEffect(() => {
     check()
-  }, [search])
+  }, [searches])
 
   const behind =
     roadmaps.data && items.data ? itemsBehind(roadmaps.data, items.data) : null

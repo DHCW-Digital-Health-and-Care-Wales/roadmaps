@@ -64,8 +64,8 @@ interface AskedSearch {
 }
 
 export interface SearchResultsProps extends AskedSearch {
-  /** The words last searched for, which those being typed may have moved on from. */
-  searched: string
+  /** How many searches have been made, which typing and leaving the box are not. */
+  searches: number
 }
 
 /**
@@ -75,13 +75,12 @@ export interface SearchResultsProps extends AskedSearch {
  * search made, not each letter typed. Once the session has ended, it
  * keeps the search on screen and runs no other (S11).
  */
-export function SearchResults({ searched, ...props }: SearchResultsProps) {
+export function SearchResults({ searches, ...props }: SearchResultsProps) {
   const { tenantSlug, words, filters } = props
   const { t } = useTranslation()
   const connected = useAuth().state.status === "connected"
-  const address = filterAddress(filters)
-  const asked = JSON.stringify([words, address])
-  const reads = useSearchReads(tenantSlug, JSON.stringify([searched, address]))
+  const asked = JSON.stringify([words, filterAddress(filters)])
+  const reads = useSearchReads(tenantSlug, searches)
   // The tab may be a disabled account's, or one signed out of elsewhere: the API answers
   // those as it does an expired session, so what is held is no longer there to search.
   const [run, setRun] = useState<string | null>(null)

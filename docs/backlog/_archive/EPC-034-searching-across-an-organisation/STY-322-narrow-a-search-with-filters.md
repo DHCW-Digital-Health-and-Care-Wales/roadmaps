@@ -175,17 +175,16 @@ Choices the scenarios leave open:
 ### Time taken (S10)
 
 With 3,000 items in 100 roadmaps and 200 members, in headless Chromium on an eight-core Linux
-server shared with other work, from the press to the paint after the last change to the page. The
-slowest of each was its first:
+server shared with other work, from the press to the paint after the last change to the page:
 
 <!-- prettier-ignore -->
 | What | Times taken | Median | Slowest |
 | --- | --- | --- | --- |
-| Ticking or unticking a filter, over a word that 2,100 items match | 24 | 52 ms | 127 ms |
-| Typing a letter in the page's box, with two filters chosen | 22 | 33 ms | 104 ms |
+| Ticking or unticking a filter, over a word that 2,100 items match | 24 | 68 ms | 116 ms |
+| Typing a letter in the page's box, with two filters chosen | 22 | 52 ms | 79 ms |
 
-A run a minute earlier, with the server fully loaded, gave medians of 95 ms and 54 ms, and a
-slowest of 204 ms and 110 ms.
+A run with the server fully loaded gave medians of 95 ms and 54 ms, and a slowest of 204 ms and
+110 ms.
 
 ### Contract for dependents
 

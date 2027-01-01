@@ -350,6 +350,34 @@ describe("What is read, and when (S9, S10, S15)", () => {
     })
   })
 
+  it("takes it in on going back from words that were only left in the box", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { user, router, reads, setListed, address } = await openSearch()
+    await main().findByRole("heading", { name: "Items (2)" })
+    await user.type(box(), " hospital")
+    await user.click(main().getByRole("heading", { level: 1 }))
+    await waitFor(() => {
+      expect(address().search).toEqual({ q: "letters hospital" })
+    })
+    setListed({
+      roadmaps: [{ ...APP, savedRevision: 2 }, BOOKING],
+      items: { app: [LETTERS] },
+    })
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    expect(reads.roadmaps).toHaveBeenCalledOnce()
+
+    act(() => {
+      router.history.back()
+    })
+
+    await waitFor(() => {
+      expect(results()).toContain("Roadmaps (1)")
+    })
+    await main().findByRole("heading", { name: "Items (1)" })
+    expect(results()).not.toContain("Text reminders")
+    expect(reads.roadmaps).toHaveBeenCalledTimes(2)
+  })
+
   it("takes in a colleague's save at a search more than a minute later, and not before", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     const { reads, search, setListed } = await openSearch()

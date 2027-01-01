@@ -11,6 +11,7 @@ import {
   NO_CHANGES,
   type RoadmapChanges,
 } from "@/domain/roadmap/roadmap-changes"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
@@ -614,6 +615,68 @@ it("finds a roadmap added since the list was last read, moments ago (S1)", async
 
   expect(
     await main().findByRole("heading", { level: 1, name: "Product B" }),
+  ).toBeInTheDocument()
+})
+
+it("looks again each time such an address is opened, past a read begun before it", async () => {
+  const { router, repository, user } = await openItem()
+  await atItem("Bravo")
+  const listRoadmaps = repository.listRoadmaps.bind(repository)
+  await openAddress({ router }, BRAVO.id, "productb")
+  await main().findByRole("heading", { name: "Roadmap not found" })
+  await openAddress({ router }, ALPHA.id)
+  await atItem("Alpha")
+
+  const earlier = deferred<Roadmap[]>()
+  repository.listRoadmaps = () => earlier.promise
+  await refreshRoadmap(user)
+  const before = await listRoadmaps()
+  repository.coLead((roadmaps) => {
+    roadmaps.push(createTestRoadmap("productb", "Product B"))
+  })
+  repository.listRoadmaps = listRoadmaps
+  await openAddress({ router }, BRAVO.id, "productb")
+  await act(async () => {
+    earlier.resolve(before)
+    await earlier.promise
+  })
+
+  expect(
+    await main().findByRole("heading", { level: 1, name: "Product B" }),
+  ).toBeInTheDocument()
+})
+
+it("drops a Refresh's answer for a reader who has gone to another roadmap", async () => {
+  const { router, repository, user } = await openItem()
+  await atItem("Bravo")
+  repository.coLead((roadmaps) => {
+    roadmaps.push(createTestRoadmap("productb", "Product B"))
+  })
+  const openRoadmap = (roadmapId: string) =>
+    act(() =>
+      router.navigate({
+        to: "/$tenantSlug/roadmaps/$roadmapId",
+        params: { tenantSlug: "dhcw", roadmapId },
+      }),
+    )
+  await openRoadmap("producta")
+  await refreshRoadmap(user)
+  const roadmaps = await repository.listRoadmaps()
+  const held = deferred<Roadmap[]>()
+  repository.listRoadmaps = () => held.promise
+  await refreshRoadmap(user)
+
+  await openRoadmap("productb")
+  await main().findByRole("heading", { level: 1, name: "Product B" })
+  // Checking Product A's private edits against Product B would throw, unhandled, which
+  // fails the run.
+  await act(async () => {
+    held.resolve(roadmaps)
+    await held.promise
+  })
+
+  expect(
+    main().getByRole("heading", { level: 1, name: "Product B" }),
   ).toBeInTheDocument()
 })
 

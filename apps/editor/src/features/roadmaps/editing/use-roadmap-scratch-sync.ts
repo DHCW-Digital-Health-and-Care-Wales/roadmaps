@@ -43,8 +43,6 @@ export interface RoadmapScratchSync {
 interface RefetchResult<T> {
   readonly isError: boolean
   readonly data?: T | undefined
-  /** When the data was read, in milliseconds since the epoch. */
-  readonly dataUpdatedAt: number
 }
 
 export interface UseRoadmapScratchSyncOptions {
@@ -68,8 +66,6 @@ async function readFreshRoadmap(
 ): Promise<{
   readonly roadmap: Roadmap
   readonly items: readonly RoadmapItem[]
-  /** When the older of the two was read. */
-  readonly readAt: number
 } | null> {
   const [listResult, itemsResult] = await Promise.all([
     refetchList(JOIN_READ),
@@ -79,11 +75,7 @@ async function readFreshRoadmap(
   const freshRoadmap = listResult.data
   const freshItems = itemsResult.data
   if (!freshRoadmap || !freshItems) return null
-  return {
-    roadmap: freshRoadmap,
-    items: freshItems,
-    readAt: Math.min(listResult.dataUpdatedAt, itemsResult.dataUpdatedAt),
-  }
+  return { roadmap: freshRoadmap, items: freshItems }
 }
 
 function syncWithController(
@@ -286,15 +278,15 @@ export function useRoadmapScratchSync({
 
   const refresh = async () => {
     setFreshReadFailed(false)
-    const startedAt = Date.now()
     const fresh = await readFreshRoadmap(refetchList, refetchItems)
+    // As the page closes, a cancelled read resolves with the cache it restored, and the
+    // list's with the roadmap opened next. Checked against those older items, a private
+    // edit to a newer one would be deleted.
+    if (!mountedRef.current) return
     if (controller === null || fresh === null) {
       if (needsFreshRead) setFreshReadFailed(true)
       return
     }
-    // A read cancelled as the page closes resolves with the cache it restored. Checked
-    // against those older items, a private edit to a newer one would be deleted.
-    if (fresh.readAt < startedAt) return
     startedRef.current = true
     if (needsFreshRead) setNeedsFreshRead(false)
 

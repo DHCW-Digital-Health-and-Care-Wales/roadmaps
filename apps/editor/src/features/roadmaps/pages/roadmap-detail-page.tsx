@@ -77,9 +77,15 @@ export interface RoadmapDetailPageProps {
  * failure and unknown ids, for the list and for the items.
  */
 export function RoadmapDetailPage(props: RoadmapDetailPageProps) {
+  const tenantSlug = use(RoadmapScopeContext)
+  const { roadmapId, itemId } = props
   return (
     <section>
-      <RoadmapDetail {...props} />
+      <RoadmapDetail
+        // Each visit to an item's address looks for its roadmap again (STY-315).
+        key={itemId && `${tenantSlug ?? ""}/${roadmapId}/${itemId}`}
+        {...props}
+      />
     </section>
   )
 }
@@ -104,9 +110,9 @@ function RoadmapDetail({ roadmapId, itemId }: RoadmapDetailPageProps) {
     void refetch()
   }
   const unconfirmed = useUnconfirmedAbsence({
-    address: itemId && `${tenantSlug ?? ""}/${roadmapId}/${itemId}`,
-    absent: connected && roadmap === null && !removed,
-    readList: () => refetch(JOIN_READ),
+    absent: itemId !== undefined && connected && roadmap === null && !removed,
+    // Its own read: one already under way may have begun before the roadmap was added.
+    readList: () => refetch(),
   })
 
   if (roadmap && !removed) {

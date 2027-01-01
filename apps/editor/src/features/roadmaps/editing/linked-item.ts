@@ -146,34 +146,32 @@ export function useLinkedItem({
 }
 
 export interface UnconfirmedAbsenceOptions {
-  /** The item's address; none at the roadmap's own. */
-  address: string | undefined
-  /** The list of roadmaps, as last read, lacks the one the address names. */
+  /** The list of roadmaps, as last read, lacks the one an item's address names. */
   absent: boolean
   readList: () => Promise<unknown>
 }
 
 /**
  * Whether an item's address is still to be checked against a list of roadmaps read since it
- * was opened, as the one held may be older than the roadmap it names (STY-315).
+ * was opened, as the one held may be older than the roadmap it names (STY-315). For a page
+ * drawn afresh for each address.
  */
 export function useUnconfirmedAbsence({
-  address,
   absent,
   readList,
 }: UnconfirmedAbsenceOptions): boolean {
-  const [confirmed, setConfirmed] = useState<string>()
-  const unconfirmed = absent && address !== undefined && confirmed !== address
+  const [confirmed, setConfirmed] = useState(false)
+  const unconfirmed = absent && !confirmed
   const read = useEffectEvent(readList)
   useEffect(() => {
     if (!unconfirmed) return
     let current = true
     void read().then(() => {
-      if (current) setConfirmed(address)
+      if (current) setConfirmed(true)
     })
     return () => {
       current = false
     }
-  }, [unconfirmed, address])
+  }, [unconfirmed])
   return unconfirmed
 }

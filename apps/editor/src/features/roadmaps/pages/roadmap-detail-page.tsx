@@ -4,6 +4,7 @@ import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Skeleton } from "@/components/ui/skeleton"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
@@ -26,6 +27,7 @@ import { StatusPanel } from "../components/status-panel"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { EditableProductDetails } from "../editing/editable-product-details"
 import { EditingHoldContext } from "../editing/editing-hold-context"
+import { useLinkedItem } from "../editing/linked-item"
 import { useMovedMark } from "../editing/moved-mark"
 import { groupPageItems, usePageItems } from "../editing/page-items"
 import {
@@ -43,6 +45,7 @@ import { useItemDialog } from "../editing/use-item-dialog"
 import { usePublishedState } from "../editing/use-published-state"
 import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
+import { useReturning } from "../editing/use-snapshot-return"
 import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
 import { hasGroupedItems } from "../group-roadmap-items"
 import {
@@ -69,22 +72,24 @@ import { useRoadmapPublicationControls } from "./roadmap-detail/use-roadmap-publ
 
 export interface RoadmapDetailPageProps {
   roadmapId: string
+  /** The item the address names, which the page goes to (API mode, STY-315). */
+  itemId?: string | undefined
 }
 
 /**
- * `/roadmaps/$roadmapId`: the roadmap, found in the cached or freshly loaded list, with
+ * `/roadmaps/$roadmapId`, or one of its items' addresses under it: the roadmap, found in the cached or freshly loaded list, with
  * its items. Handles not connected, loading, failure and unknown ids, for the list and
  * for the items.
  */
-export function RoadmapDetailPage({ roadmapId }: RoadmapDetailPageProps) {
+export function RoadmapDetailPage(props: RoadmapDetailPageProps) {
   return (
     <section>
-      <RoadmapDetail roadmapId={roadmapId} />
+      <RoadmapDetail {...props} />
     </section>
   )
 }
 
-function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
+function RoadmapDetail({ roadmapId, itemId }: RoadmapDetailPageProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const { mode, state } = useAuth()
@@ -108,9 +113,11 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
     return (
       <RoadmapView
         // The view's state (dialog, outcome notice) is one roadmap's: another starts
-        // afresh, as does one with the same id in another tenant (STY-142 S2).
-        key={`${tenantSlug ?? ""}/${roadmap.id}`}
+        // afresh, as does one with the same id in another tenant (STY-142 S2), or another
+        // item's address, which the page goes to (STY-315). Private edits are held above it.
+        key={`${tenantSlug ?? ""}/${roadmap.id}/${itemId ?? ""}`}
         roadmap={roadmap}
+        itemId={itemId}
         listUpdatedAt={listUpdatedAt}
         listProblem={problem}
         listFetching={isFetching}
@@ -183,6 +190,7 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
 
 interface RoadmapViewProps {
   roadmap: Roadmap
+  itemId: string | undefined
   listUpdatedAt: number
   /** Why the list the roadmap came from may be out of date, if it may. */
   listProblem: AppError | null
@@ -203,15 +211,18 @@ interface RoadmapViewProps {
  * switch at the end of the first section's heading row, or by the header's once stuck, while
  * the items show under their headings, and a view chosen keeps the placement the page
  * was in at the top of the screen (STY-067 S3, S11). It holds the moved mark too, which
- * any move sets, the dialog's included (STY-071).
+ * any move sets, the dialog's included (STY-071), and, at an item's address, goes to the
+ * item and marks it, or says that the roadmap doesn't have it (STY-315).
  */
 function RoadmapView({
   roadmap,
+  itemId,
   listUpdatedAt,
   listProblem,
   listFetching,
   refetchList,
 }: RoadmapViewProps) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const keys = useRoadmapKeys()
   const { state: authState } = useAuth()
@@ -293,6 +304,7 @@ function RoadmapView({
   const saveButtonRef = useRef<HTMLButtonElement>(null)
   const publicationControls = useRoadmapPublicationControls({
     roadmap,
+    itemId,
     tenantSlug,
     draftMode,
     contentReady,
@@ -308,6 +320,17 @@ function RoadmapView({
     readAt: items.dataUpdatedAt,
     pageItems,
     groups,
+  })
+  const linkedItem = useLinkedItem({
+    itemId,
+    pageItems,
+    settled:
+      contentReady &&
+      !items.isFetching &&
+      scratchSync.editingHold.reason !== "loading",
+    readFailed: items.isError,
+    returning: useReturning(tenantSlug, roadmap.id, itemId),
+    moved: movedMark.mark !== null,
   })
   const itemDialog = useItemDialog({
     roadmap,
@@ -344,6 +367,17 @@ function RoadmapView({
               onRetry={retryList}
               retrying={listFetching}
             />
+          )}
+          {linkedItem.missing && (
+            <DismissibleNotice
+              role="status"
+              variant="info"
+              Icon={MapPinOffIcon}
+              onDismiss={linkedItem.dismissMissing}
+              className="max-w-2xl"
+            >
+              <p>{t("roadmaps.items.linked.missing")}</p>
+            </DismissibleNotice>
           )}
           {left && (
             <LeftRoadmapNotice
@@ -462,6 +496,7 @@ function RoadmapView({
           canEdit={roadmap.canEdit}
           itemDialog={itemDialog}
           movedMark={movedMark}
+          itemLink={linkedItem.link}
           action={action}
           onItemRemoved={focusAddItem}
           // While the items show under their headings, as the header's choice once stuck;

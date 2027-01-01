@@ -1712,6 +1712,15 @@ export const en = {
       /** In place of `errors.invalid-data`, which is about the roadmap list. */
       invalidData:
         "This roadmap's items aren't in the expected format in the spreadsheet. Ask the spreadsheet owner to check them.",
+      /** The item the page's address names (STY-315). */
+      linked: {
+        /** Marks it, in place of the moved mark's label. */
+        label: "From your link",
+        /** Its name as it takes focus, for assistive technology. */
+        name: "{{item}}, from your link",
+        /** In place of going to it, once the roadmap's items are read without it. */
+        missing: "This item isn't on this roadmap",
+      },
       /** A roadmap with none, in a panel that holds "Add an item" (STY-046 S8). */
       empty: {
         title: "No items yet",

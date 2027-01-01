@@ -29,6 +29,8 @@ import {
 } from "./edit-controls"
 import { useEditingHold } from "./editing-hold-context"
 import { travel } from "./item-travel"
+import type { ItemLink } from "./linked-item"
+import { LinkedLabel } from "./linked-label"
 import { MoveMenu } from "./move-menu"
 import { MovedLabel } from "./moved-label"
 import type { MarkMoved, MovedMark } from "./moved-mark"
@@ -66,6 +68,8 @@ export interface EditableItemProps {
   onAnnounce: (message: string) => void
   /** The moved mark, when the item carries it (STY-071). */
   mark?: MovedMark | undefined
+  /** Its link, when it is the item the page's address names, and marked so (STY-315). */
+  link?: ItemLink | undefined
   /**
    * The view transition name its card or row travels by after a move from its Move
    * menu (`travelNames`, STY-072); none for an item that shows at once where it lands.
@@ -208,7 +212,8 @@ function useEditableItemFocus({
  * brings back its edits too, and its Move and Edit held (STY-049 S2, S3, D6). The item
  * moved last carries the moved mark (STY-071), and the page scrolls to it, once, as
  * focus comes to it after the move (S4); after a move from its Move menu it travels
- * there first, raised above the items it passes (STY-072). Nothing is written until the
+ * there first, raised above the items it passes (STY-072). The item the page's address
+ * names carries the same mark with its own label (`link`, STY-315). Nothing is written until the
  * roadmap is published. To a member who may not change the roadmap it is drawn with
  * none of these controls, what is pending still tagged (`canEdit`, STY-139 S2).
  */
@@ -223,6 +228,7 @@ export function EditableItem({
   order,
   onAnnounce,
   mark,
+  link,
   travelName,
   onMovedByMenu,
   focusRequest,
@@ -319,7 +325,15 @@ export function EditableItem({
   }
 
   const label = (shortens: boolean) =>
-    mark && <MovedLabel move={mark.move} shortens={shortens} />
+    mark ? (
+      <MovedLabel move={mark.move} shortens={shortens} />
+    ) : (
+      link && <LinkedLabel />
+    )
+  const target = link && {
+    ref: link.itemRef,
+    label: t("roadmaps.items.linked.name", { item: title }),
+  }
   const moveMenu = (iconOnly: boolean) => (
     <MoveMenu
       subject={title}
@@ -351,7 +365,12 @@ export function EditableItem({
         item={shown}
         organisations={organisations}
         struck={removal !== undefined}
-        reveal={focusRequest === "remove" || focusRequest === "undo-removal"}
+        reveal={
+          link?.arriving === true ||
+          focusRequest === "remove" ||
+          focusRequest === "undo-removal"
+        }
+        target={target}
         tag={pending && <PendingTag pending={pending} subject={title} />}
         mark={label(true)}
         travelName={travelName}
@@ -397,7 +416,8 @@ export function EditableItem({
       item={shown}
       organisations={organisations}
       struck={removal !== undefined}
-      marked={mark !== undefined}
+      marked={mark !== undefined || link !== undefined}
+      target={target}
       travelName={travelName}
       onFocus={reveal}
       actions={
@@ -418,7 +438,7 @@ export function EditableItem({
         ) : (
           // Read only, as a row is: what is pending stays tagged, with no control. Tested
           // here, not only in `PendingMarks`, so a card with nothing to tag gets no actions.
-          Boolean(mark ?? pending) && (
+          Boolean(mark ?? link ?? pending) && (
             <PendingMarks
               pending={pending}
               mark={label(false)}

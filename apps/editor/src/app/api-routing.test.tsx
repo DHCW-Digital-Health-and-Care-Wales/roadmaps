@@ -60,6 +60,10 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     ["/dhcw", "/$tenantSlug/"],
     ["/dhcw/families", "/$tenantSlug/families"],
     [
+      "/dhcw/roadmaps/producta/items/019b0000-0000-7000-8000-000000002001",
+      "/$tenantSlug/roadmaps/$roadmapId_/items/$itemId",
+    ],
+    [
       "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001",
       "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId",
     ],
@@ -101,6 +105,7 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     "/auth/signed-in",
     "/account",
     "/dhcw/",
+    "/dhcw/roadmaps/producta/items/019b0000-0000-7000-8000-000000002001",
   ])("has no page at %s in Sheets mode (D12)", async (path) => {
     await renderWithProviders({ path })
 
@@ -720,6 +725,10 @@ describe("API mode's invitation page (STY-112 D5, D15, D16)", () => {
   })
 
   it.each([
+    [
+      "an item's link (STY-315 S2)",
+      "/dhcw/roadmaps/producta/items/019b0000-0000-7000-8000-000000002001",
+    ],
     [
       "a snapshot link (STY-188 D5, STY-229 S8)",
       "/dhcw/roadmaps/producta/snapshots/019b0000-0000-7000-8000-000000001001",

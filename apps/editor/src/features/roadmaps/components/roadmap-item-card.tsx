@@ -8,6 +8,7 @@ import { CardTopRow } from "./card-top-row"
 import { ContentText } from "./content-text"
 import { HorizonFlag } from "./horizon-flag"
 import { ItemFields } from "./item-fields"
+import { ITEM_TARGET_CLASSES, type ItemTarget } from "./item-target"
 import { STRUCK_TEXT_CLASSES } from "./struck-text"
 
 export interface RoadmapItemCardProps {
@@ -24,7 +25,8 @@ export interface RoadmapItemCardProps {
    */
   struck?: boolean
   /**
-   * Whether it is the item last moved (STY-071): the mark's edge round the card. Its label
+   * Whether it is the item last moved (STY-071), or the one the page's address names
+   * (STY-315): the mark's edge round the card. Its label
    * is with the pending tag at the foot (`actions`, STY-075 S1).
    */
   marked?: boolean
@@ -33,6 +35,8 @@ export interface RoadmapItemCardProps {
    * `travelNames`); with the moved `marked`, it travels raised above the others.
    */
   travelName?: string | undefined
+  /** On the item the page's address names, for the page to focus it (STY-315). */
+  target?: ItemTarget | undefined
   /** Focus has come to one of its controls. */
   onFocus?: FocusEventHandler<HTMLLIElement> | undefined
 }
@@ -52,6 +56,7 @@ export function RoadmapItemCard({
   struck = false,
   marked = false,
   travelName,
+  target,
   onFocus,
 }: RoadmapItemCardProps) {
   const fields = (
@@ -70,7 +75,11 @@ export function RoadmapItemCard({
         marked
           ? "relative z-1 shadow-moved-mark [view-transition-class:moved-item]"
           : "shadow-card-bar",
+        target && ITEM_TARGET_CLASSES,
       )}
+      ref={target?.ref}
+      tabIndex={target && -1}
+      aria-label={target?.label}
       style={{ viewTransitionName: travelName }}
       onFocus={onFocus}
     >

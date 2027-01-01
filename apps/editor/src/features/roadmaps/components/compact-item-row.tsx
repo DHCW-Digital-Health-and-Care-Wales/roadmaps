@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { ContentText } from "./content-text"
 import { HorizonFlag } from "./horizon-flag"
 import { ItemFields } from "./item-fields"
+import { ITEM_TARGET_CLASSES, type ItemTarget } from "./item-target"
 import { STRUCK_TEXT_CLASSES } from "./struck-text"
 
 /**
@@ -56,7 +57,8 @@ export interface CompactItemRowProps {
    */
   reveal?: boolean
   /**
-   * The moved mark's label, on the item last moved (STY-071): beside the pending tag,
+   * The moved mark's label, on the item last moved (STY-071), or the label of the item the
+   * page's address names (STY-315): beside the pending tag,
    * before it, on one line, with the mark's edge round the row.
    */
   mark?: ReactNode
@@ -65,6 +67,8 @@ export interface CompactItemRowProps {
    * `travelNames`); with the moved `mark`, it travels raised above the others.
    */
   travelName?: string | undefined
+  /** On the item the page's address names, for the page to focus it (STY-315). */
+  target?: ItemTarget | undefined
   /** Focus has come to one of its controls. */
   onFocus?: FocusEventHandler<HTMLLIElement> | undefined
 }
@@ -102,6 +106,7 @@ export function CompactItemRow({
   reveal = false,
   mark,
   travelName,
+  target,
   onFocus,
 }: CompactItemRowProps) {
   const { t } = useTranslation()
@@ -126,7 +131,11 @@ export function CompactItemRow({
             "border-t bg-card first:border-t-0",
             mark &&
               "relative z-1 shadow-moved-mark-row [view-transition-class:moved-item]",
+            target && ITEM_TARGET_CLASSES,
           )}
+          ref={target?.ref}
+          tabIndex={target && -1}
+          aria-label={target?.label}
           style={{ viewTransitionName: travelName }}
           onFocus={onFocus}
         />

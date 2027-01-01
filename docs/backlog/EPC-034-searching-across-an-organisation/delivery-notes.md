@@ -23,7 +23,33 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   (`STY-317`). `searchKey` folds what is typed, `findIn` gives the part found, and `findName` says
   whether the name on screen holds it or only its other language does, with that name and its
   `lang`. `FoundText` (`navigation/found-text.tsx`) underlines the part. It finds the whole text
-  typed as one run, so matching word by word (`STY-325`) builds on `findIn`.
+  typed as one run.
+- **`features/search/` works out what a search finds** (`STY-325`), with no React in it. Nothing else
+  should match or rank. `roadmapEntry`, `itemEntry` and `personEntry` (`search-entry.ts`) each fold
+  one thing's texts, `parseSearch(typed)` (`search-query.ts`) reads what was typed, and
+  `search(entries, query, language)` (`search.ts`) gives one kind's results, best first, as
+  `{ subject, matches }`. `subject` is the object its entry was made from, so give `itemEntry`
+  `{ item, roadmap }` or whatever a result must show. Export a type when something needs it.
+- **Keep the entries and build them a roadmap at a time.** Folding 3,000 items takes about a tenth of
+  a second, and a search far less. When a roadmap is read again (`STY-320` S15), replace its own
+  entries alone. Entries hold the organisation's text, so let them go with its items (S11).
+- **Equals keep the order of `entries`**, so pass them in the roadmaps list's order.
+- **`matches` says why**: each has its `field`, `language` (`null` for a name, which takes no
+  `lang`), the whole `text` it is in and `parts`, every `{ start, end }` to mark, in order and apart.
+  The first matched best, and the rest account for the words it lacks, so a result whose title holds
+  only one of two words has the other's text second. `matches` is empty for a search of `-word`
+  alone. `FoundText` takes one part; a result needs it to take several. To mark a text that isn't in
+  `matches`, such as a title on screen, use `partsIn(foldedText(text), query.terms)`.
+- **`nearestWord(entries, query, language)` (`nearest-word.ts`) is for when no kind found anything**
+  (`STY-320` S7). Pass the roadmaps' and items' entries together. It gives `{ typed, word, language }`:
+  offer `word`, and put it in place of `typed` in the box.
+- **A blank search finds nothing**, so filters with no words (`STY-322` S1) list the entries'
+  subjects themselves. With words, filter the entries by `subject` before searching, or the results
+  after. `title:` (`STY-326`) can search entries cut down to their `title` texts.
+- **`parseSearch` knows no `key:value`**: it reads `tag:x` as one word, and `tag:"two words"` as two.
+  `STY-326` takes its filters out of what was typed first, and passes on the rest.
+- **Results while typing (`STY-323`) need nothing of their own**: a short word finds the words it
+  starts, and a phrase whose quote is open may end part-way through one.
 - **The sidebar's box is a filter in code too** (`NavigationFilter…`, with its copy under
   `roadmaps.navigation.filter`), so search names are free for the header's. `FilterField`
   (`components/filter-field.tsx`) has the filter's icon; the header's search box needs the

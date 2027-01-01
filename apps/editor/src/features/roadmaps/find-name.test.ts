@@ -7,6 +7,10 @@ describe("searchKey", () => {
     expect(searchKey("  FFÔN   Iechyd ")).toBe("ffon iechyd")
   })
 
+  it("reads a curly apostrophe as a straight one", () => {
+    expect(searchKey("i’r claf")).toBe("i'r claf")
+  })
+
   it("is blank for blank text", () => {
     expect(searchKey(" \t ")).toBe("")
   })

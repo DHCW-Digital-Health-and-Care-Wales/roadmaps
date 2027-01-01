@@ -1,0 +1,123 @@
+import type { ContentLanguage } from "@/domain/roadmap/localised-text"
+import type { FoundPart } from "@/features/roadmaps/find-name"
+
+import type { EntryText, SearchEntry } from "./search-entry"
+import {
+  holds,
+  partsIn,
+  type SearchQuery,
+  type SearchTerm,
+} from "./search-query"
+
+/** Why a result was found: a text that holds some of the search, and where. */
+interface SearchMatch extends Pick<EntryText, "field" | "language" | "text"> {
+  /** Each part of `text` to mark, in order and apart. */
+  parts: readonly FoundPart[]
+}
+
+interface SearchResult<T> {
+  subject: T
+  /**
+   * The text that matched best, then any others it takes to account for every word. Empty
+   * for a search that only leaves words out.
+   */
+  matches: readonly SearchMatch[]
+}
+
+export function isOnScreen(
+  { shownIn }: EntryText,
+  language: ContentLanguage,
+): boolean {
+  return shownIn === "both" || shownIn === language
+}
+
+/** How well a text that holds some of the search matches it (S4): the lowest is best. */
+function rankOf(
+  text: EntryText,
+  { whole }: SearchQuery,
+  language: ContentLanguage,
+): number {
+  let rank = 3
+  if (text.field === "tags") rank = 4
+  else if (text.field === "title" || text.field === "name") {
+    if (text.folded === whole) rank = 0
+    else rank = text.folded.startsWith(whole) ? 1 : 2
+  }
+  return rank * 2 + (isOnScreen(text, language) ? 0 : 1)
+}
+
+/** A text that holds some of the search, and which of its terms. */
+interface Holder {
+  text: EntryText
+  rank: number
+  terms: readonly SearchTerm[]
+}
+
+/**
+ * The fewest texts, best first, that between them hold every term; `null` where a term is
+ * in none. Each is the best there is for the terms left, so the last one's rank is that of
+ * the entry's weakest word: an item that needs its tag to be found ranks by the tag.
+ */
+function bestTexts(
+  { texts }: SearchEntry<unknown>,
+  query: SearchQuery,
+  language: ContentLanguage,
+): Holder[] | null {
+  const { terms } = query
+  if (!terms.every((term) => texts.some((text) => holds(text, term)))) {
+    return null
+  }
+  const holders = texts.flatMap((text) => {
+    const held = terms.filter((term) => holds(text, term))
+    return held.length > 0
+      ? [{ text, rank: rankOf(text, query, language), terms: held }]
+      : []
+  })
+  const chosen: Holder[] = []
+  let left = terms
+  while (left.length > 0) {
+    const wanted = left
+    const heldBy = (holder: Holder) =>
+      wanted.filter((term) => holder.terms.includes(term)).length
+    const best = holders
+      .filter((holder) => heldBy(holder) > 0)
+      .reduce((a, b) =>
+        b.rank < a.rank || (b.rank === a.rank && heldBy(b) > heldBy(a)) ? b : a,
+      )
+    chosen.push(best)
+    left = left.filter((term) => !best.terms.includes(term))
+  }
+  return chosen
+}
+
+/**
+ * The entries of one kind that a search finds, best first (STY-325): each holds every term
+ * in some text, in either language, and nothing left out. Equals keep the order given, so
+ * pass them in the order they are listed. A blank search finds nothing.
+ */
+export function search<T>(
+  entries: readonly SearchEntry<T>[],
+  query: SearchQuery,
+  language: ContentLanguage,
+): SearchResult<T>[] {
+  const { terms, without } = query
+  if (terms.length === 0 && without.length === 0) return []
+  return entries
+    .flatMap((entry) => {
+      const leftOut = without.some((term) =>
+        entry.texts.some((text) => holds(text, term)),
+      )
+      const best = leftOut ? null : bestTexts(entry, query, language)
+      return best ? [{ entry, best, rank: best.at(-1)?.rank ?? 0 }] : []
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ entry, best }) => ({
+      subject: entry.subject,
+      matches: best.map(({ text }) => ({
+        field: text.field,
+        language: text.language,
+        text: text.text,
+        parts: partsIn(text, terms),
+      })),
+    }))
+}

@@ -6,13 +6,15 @@ import {
 
 // How a box that finds a name compares it with what is typed (STY-061, STY-317): in
 // English and Welsh alike, without case or accents. The sidebar, a member's roadmap
-// checklist and the tag picker share these rules.
+// checklist and the tag picker share these rules, and a search of the whole organisation
+// (`features/search`) builds on them.
 
-/** Text as the search compares it: lower case, with no accents. */
+/** Text as the search compares it: lower case, no accents, straight apostrophes. */
 function fold(text: string): string {
   return text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
+    .replace(/[\u2018\u2019]/gu, "'")
     .toLowerCase()
     .replace(/\s/gu, " ")
 }
@@ -31,15 +33,27 @@ export interface FoundPart {
   end: number
 }
 
-/**
- * Where `key` (a `searchKey`) first falls in `text`, compared without case or accents, so
- * "ffon" finds "Ffôn"; `null` where it does not, or for a blank key.
- */
-export function findIn(text: string, key: string): FoundPart | null {
-  if (key === "") return null
+/** A text as the search compares it, and the way back to the text it came from. */
+export interface FoldedText {
+  text: string
+  folded: string
+  /**
+   * Where in `text` each code unit of `folded` comes from, and where that character ends;
+   * `null` where both are written alike, each code unit in its own place.
+   */
+  places: { starts: readonly number[]; ends: readonly number[] } | null
+}
+
+/** `text` folded once, for any number of searches of it. */
+export function foldedText(text: string): FoldedText {
+  const whole = fold(text)
+  // Only an accent written apart or a second space makes a text shorter, so without one
+  // an equal length means that nothing moved.
+  if (whole.length === text.length && !/\p{M}|\s\s/u.test(text)) {
+    return { text, folded: whole, places: null }
+  }
   let folded = ""
-  // Where in `text` each code unit of `folded` comes from, and where that character
-  // ends: by code unit, as `indexOf` counts, so an emoji before a match shifts nothing.
+  // By code unit, as `indexOf` counts, so an emoji before a match shifts nothing.
   const starts: number[] = []
   const ends: number[] = []
   let index = 0
@@ -56,12 +70,31 @@ export function findIn(text: string, key: string): FoundPart | null {
     ends.push(...Array<number>(parts.length).fill(end))
     index = end
   }
-  const at = folded.indexOf(key)
-  if (at < 0) return null
-  // Indices into `folded` within its length, found above.
-  const start = starts[at] ?? 0
-  const end = ends[at + key.length - 1] ?? text.length
-  return { start, end }
+  return { text, folded, places: { starts, ends } }
+}
+
+/** The part of a text that `folded.slice(start, end)`, never blank, comes from. */
+export function partFrom(
+  { text, places }: FoldedText,
+  start: number,
+  end: number,
+): FoundPart {
+  if (places === null) return { start, end }
+  return {
+    start: places.starts[start] ?? 0,
+    end: places.ends[end - 1] ?? text.length,
+  }
+}
+
+/**
+ * Where `key` (a `searchKey`) first falls in `text`, compared without case or accents, so
+ * "ffon" finds "Ffôn"; `null` where it does not, or for a blank key.
+ */
+export function findIn(text: string, key: string): FoundPart | null {
+  if (key === "") return null
+  const within = foldedText(text)
+  const at = within.folded.indexOf(key)
+  return at < 0 ? null : partFrom(within, at, at + key.length)
 }
 
 /** Where a name holds what was typed, by the language it is found in. */

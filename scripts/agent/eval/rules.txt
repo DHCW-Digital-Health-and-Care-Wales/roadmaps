@@ -745,7 +745,7 @@
 52 Commit when testing transaction boundaries
 55 Verify row security across transactions
 
-@apps/editor/AGENTS.md a71dd9f38a95
+@apps/editor/AGENTS.md 2464540d8cd6
 17 Use the configured data source behind shared ports
 33 Keep the domain framework-free
 34 Place adapters in infrastructure

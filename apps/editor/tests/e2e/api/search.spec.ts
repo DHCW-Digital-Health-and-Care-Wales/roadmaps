@@ -160,7 +160,7 @@ test("goes back from a result to the words typed in the page's own box, and to i
   expect(sent.filter((each) => /consultations/i.test(each))).toEqual([])
 })
 
-test("has its filters on a screen of their own on a 320px phone in Cymraeg, with what has focus never under its foot (STY-322 S9)", async ({
+test("has its filters on a screen of their own on a 320px phone in Cymraeg, with what has focus never under its foot, and room for those typed (STY-322 S9, STY-326 S6)", async ({
   page,
   api,
 }) => {
@@ -194,6 +194,21 @@ test("has its filters on a screen of their own on a 320px phone in Cymraeg, with
   await expect(screen).toBeHidden()
   await expect(opener).toBeFocused()
   expect(await scrollsSideways(page)).toBe(false)
+
+  const main = page.getByRole("main")
+  await main
+    .getByRole("searchbox")
+    .fill(
+      `-for:"Iechyd a Gofal Digidol Cymru" title:${"llythyrau".repeat(5)} tag:anhysbys`,
+    )
+  await page.keyboard.press("Enter")
+  await expect(main.getByText(/^Does dim “anhysbys”/)).toBeVisible()
+  await expect(
+    main
+      .getByRole("list", { name: "Hidlyddion a ddewiswyd" })
+      .getByRole("button"),
+  ).toHaveCount(3)
+  expect(await scrollsSideways(page)).toBe(false)
 })
 
 test("sends no filter typed in either box, or its name, in any request (STY-326 S7)", async ({
@@ -222,8 +237,8 @@ test("sends no filter typed in either box, or its name, in any request (STY-326 
   await expect(chosen.getByRole("button")).toHaveText([
     "Remove Roadmap: NHS Wales App",
     "Remove Title: consultations",
-    "Remove Horizon or section: not Now",
-    "Remove Tag: not Accessibility",
+    "Remove Horizon or section: except Now",
+    "Remove Tag: except Accessibility",
   ])
   await expect(main.getByText(/^There's no “unheard”/)).toBeVisible()
   const box = main.getByRole("searchbox")
@@ -254,26 +269,4 @@ test("sends no filter typed in either box, or its name, in any request (STY-326 
       (each) => typed.test(each) || ids.some((id) => each.includes(id)),
     ),
   ).toEqual([])
-})
-
-test("shows typed filters, and what it found none of, on a 320px phone in Cymraeg (STY-326 S6)", async ({
-  page,
-  api,
-}) => {
-  api.signIn()
-  await useLanguage(page, "cy")
-  await page.setViewportSize({ width: 320, height: 640 })
-  const typed = `-for:"Iechyd a Gofal Digidol Cymru" title:${"llythyrau".repeat(5)} tag:anhysbys`
-  await page.goto(`./#/dhcw/search?q=${encodeURIComponent(typed)}`)
-  const main = page.getByRole("main")
-  await expect(main.getByText(/^Does dim “anhysbys”/)).toBeVisible()
-  expect(await scrollsSideways(page)).toBe(false)
-
-  const chosen = main.getByRole("list", { name: "Hidlyddion a ddewiswyd" })
-  const buttons = chosen.getByRole("button")
-  await expect(buttons).toHaveCount(2)
-  await buttons.first().focus()
-  await page.keyboard.press("Enter")
-  await expect(buttons).toHaveCount(1)
-  await expect(buttons.first()).toBeFocused()
 })

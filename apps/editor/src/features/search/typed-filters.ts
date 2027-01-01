@@ -20,6 +20,9 @@ export interface UnknownFilter {
   readonly value: string
 }
 
+/** Whether a filter's names are all read, only as they were at the last read, or never read. */
+export type NamesRead = "all" | "before" | "never"
+
 /** What was typed, with its filters taken out of its words. */
 export interface ReadSearch {
   /** What to look for: a filter that nothing is called is searched for as words (S5). */
@@ -28,9 +31,9 @@ export interface ReadSearch {
   readonly text: string
   /** Those chosen already and those typed. */
   readonly filters: Filters
-  /** The typed filters whose value nothing is called, now that all there is is read. */
+  /** The typed filters whose value nothing is called, as far as is known for certain. */
   readonly unknown: readonly UnknownFilter[]
-  /** Whether one may yet name something, so what this finds isn't known. */
+  /** Whether one may yet name something in what was never read, so what this finds isn't known. */
   readonly waiting: boolean
   /** Whether every typed filter's names are read, so an address can hold what they chose. */
   readonly settled: boolean
@@ -40,10 +43,12 @@ export interface ReadSearch {
  * A word with a colon in it and its value, in quotes that may be open still; or else a
  * phrase or a word, as `parseSearch` has them, so that no filter is read within a phrase.
  */
-const TYPED = /(-?)([a-z]+):(?:"([^"]*)"?|(\S+))|[\p{P}\p{Sm}]*?"[^"]*"?|\S+/giu
+const TYPED =
+  /(-?)([a-z]+):(?:"([^"]*)("?)|(\S+))|[\p{P}\p{Sm}]*?"[^"]*"?|\S+/giu
 
 const tidied = (text: string) => wordsIn(text.replace(/\s+/gu, " "))
 
+/** A filter as typed, read: `name` and `leftOut` are its key's (`filterOf`). */
 interface TypedFilter extends UnknownFilter {
   readonly key: FilterKey
   /** The same without the filter's name. */
@@ -51,7 +56,7 @@ interface TypedFilter extends UnknownFilter {
 }
 
 function filterIn(match: RegExpExecArray): TypedFilter | null {
-  const [, minus = "", typedName = "", phrase, word = ""] = match
+  const [, minus = "", typedName = "", phrase, closing = "", word = ""] = match
   const name = FILTER_NAMES.find((each) => each === typedName.toLowerCase())
   const value = (phrase ?? word).replace(/\s+/gu, " ").trim()
   // One with no value yet is only a word, as is a title with no words.
@@ -63,20 +68,24 @@ function filterIn(match: RegExpExecArray): TypedFilter | null {
     value,
     // A value's own "-" would leave out what was asked for.
     asWords:
-      minus + (phrase === undefined ? value.replace(/^-+/u, "") : `"${value}"`),
+      minus +
+      (phrase === undefined
+        ? value.replace(/^-+/u, "")
+        : `"${value}${closing}`),
   }
 }
 
 /**
  * Reads what was typed beside the filters already `chosen`. A value is a name in either
- * language, and one that several things share chooses them all (S4). `isRead` is whether
- * all the names of a filter's choices are in `names`.
+ * language, and one that several things share chooses them all (S4). `howRead` is how much
+ * of a filter's choices `names` has. While those held are checked again, a value none has is
+ * searched for as words, as before, but isn't said to be unknown.
  */
 export function readSearch(
   typed: string,
   chosen: Filters,
   names: ChoiceNames,
-  isRead: (key: ChoiceKey) => boolean,
+  howRead: (key: ChoiceKey) => NamesRead,
 ): ReadSearch {
   let [words, text, from] = ["", "", 0]
   let filters = chosen
@@ -91,15 +100,15 @@ export function readSearch(
     from = match.index + match[0].length
     words += before
     text += before
-    const read = name === "title" || isRead(name)
+    const read = name === "title" ? "all" : howRead(name)
     const ids = name === "title" ? [value] : idsCalled(names, name, value)
-    settled &&= read
+    settled &&= read === "all"
     for (const id of ids) filters = including(filters, key, id)
     if (ids.length > 0) continue
     words += asWords
     text += typed.slice(match.index, from)
-    if (read) unknown.push({ name, leftOut, value })
-    else waiting = true
+    if (read === "all") unknown.push({ name, leftOut, value })
+    else waiting ||= read === "never"
   }
   if (from === 0) {
     const own = wordsIn(typed)

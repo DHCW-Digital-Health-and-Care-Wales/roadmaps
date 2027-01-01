@@ -56,7 +56,8 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
   const reads = useSearchReads(tenantSlug, searches)
   const { names, read } = useReadSearch(reads)
   const changeFilters = useChangeFilters(tenantSlug, read)
-  useSettledAddress(tenantSlug, words, filters, read)
+  const edited = wordsIn(typed) !== wordsIn(words)
+  useSettledAddress(tenantSlug, words, filters, read, edited)
   const isStillHere = useStillHere(tenantSlug, words, filters)
   const asked = read(typed, filters)
 
@@ -108,13 +109,14 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
         onBlur={({ currentTarget, relatedTarget }) => {
           // On the way to a result, perhaps: going back is to return to what was typed.
           if (currentTarget.contains(relatedTarget)) return
-          if (wordsIn(typed) === wordsIn(words) || !isStillHere()) return
+          if (!edited || !isStillHere()) return
           // What is being pressed must stay under the pointer, which a scroll or a check of
           // the reads could take it from.
           const next = addressOf(sent.text, sent.filters)
           if (next === address) {
             // A filter typed that was chosen already.
             setTyped(words)
+            setLeft(address)
             return
           }
           setLeft(next)
@@ -126,7 +128,7 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
           value={typed}
           onValueChange={(next) => {
             // As someone starts on other words, and not at each letter.
-            if (wordsIn(typed) === wordsIn(words)) check()
+            if (!edited) check()
             setTyped(next)
           }}
           className="flex-1"
@@ -138,7 +140,7 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
         reads={reads}
         names={names}
         asked={asked}
-        searched={wordsIn(typed) === wordsIn(words) && address !== left}
+        searched={!edited && address !== left}
         onChange={changeFilters}
       />
     </div>

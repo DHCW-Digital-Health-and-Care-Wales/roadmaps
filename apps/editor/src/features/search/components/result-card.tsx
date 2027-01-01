@@ -24,7 +24,7 @@ import { useLanguage } from "@/i18n"
 
 import { excerptOf } from "../excerpt"
 import type { ItemResult, PersonResult, RoadmapResult } from "../find-results"
-import { partsIn, type SearchQuery } from "../search-query"
+import { joined, partsIn, type SearchQuery } from "../search-query"
 
 /** The most leads a result names, as a roadmap's card does; the rest are counted. */
 const NAMED_LEADS = { max: 2 }
@@ -78,21 +78,32 @@ function ResultCard({
   )
 }
 
-/** A text in the interface's language, with what the search found in it marked. */
+/**
+ * A text in the interface's language, with what the search found in it marked; of a title,
+ * what a title filtered by did too, by its `matches`.
+ */
 function FoundContent({
   value,
   query,
+  matches = [],
 }: {
   value: LocalisedText
   query: SearchQuery
+  matches?: Matches
 }) {
   const { text, language } = resolve(value, useLanguage())
   const { lang } = useWritten()(text, language)
+  const filteredBy = matches.filter(
+    (match) => match.field === "title" && match.language === language,
+  )
   return (
     <span lang={lang}>
       <FoundText
         text={text}
-        parts={partsIn({ ...searchableText(text), language }, query.terms)}
+        parts={joined([
+          ...partsIn({ ...searchableText(text), language }, query.terms),
+          ...filteredBy.flatMap(({ parts }) => parts),
+        ])}
         mark="highlight"
       />
     </span>
@@ -183,7 +194,9 @@ export function RoadmapResultCard({
     <ResultCard
       mark={<RoadmapSwatch colour={roadmap.colour} />}
       link={tenantLinks(tenantSlug).roadmap(roadmap.id)}
-      title={<FoundContent value={roadmap.title} query={query} />}
+      title={
+        <FoundContent value={roadmap.title} query={query} matches={matches} />
+      }
     >
       {/* One that matched is under it with its field's name instead. */}
       {roadmap.family && !matches.some(({ field }) => field === "family") && (
@@ -232,7 +245,9 @@ export function ItemResultCard({
           ? links.roadmap(roadmap.id)
           : links.item(roadmap.id, item.id)
       }
-      title={<FoundContent value={item.title} query={query} />}
+      title={
+        <FoundContent value={item.title} query={query} matches={matches} />
+      }
     >
       <p className="text-muted-foreground">
         <ContentText value={roadmap.title} />

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { ROADMAP_PLACEMENTS } from "@/domain/roadmap/roadmap-placement"
+import { useAuth } from "@/features/auth/use-auth"
 import { useLanguage } from "@/i18n"
 
 import {
@@ -20,7 +21,7 @@ import {
   MISSING_PARTS,
   PUBLIC_STATES,
 } from "./filters"
-import { readSearch, type ReadSearch } from "./typed-filters"
+import { type NamesRead, readSearch, type ReadSearch } from "./typed-filters"
 import type { SearchReads } from "./use-search-reads"
 
 const MISSING_PART_KEYS = {
@@ -95,19 +96,28 @@ const NAMED_BY = {
 
 /**
  * What the filters' choices are called, and how to read a search by them: what was typed or
- * an address's `q`, beside the filters chosen already (STY-326).
+ * an address's `q`, beside the filters chosen already (STY-326). Without a live session,
+ * none is settled, so that no address says what the names held chose (STY-320 S11).
  */
 export function useReadSearch(reads: SearchReads): {
   names: ChoiceNames
   read: (typed: string, chosen: Filters) => ReadSearch
 } {
   const names = useChoiceNames(reads)
+  const connected = useAuth().state.status === "connected"
   const states = { ...reads.states, ...reads.listStates }
+  const howRead = (key: ChoiceKey): NamesRead => {
+    const needed = NAMED_BY[key]
+    if (!needed.every((read) => reads.answered[read])) return "never"
+    return needed.every((read) => reads.isChecked && states[read] === "read")
+      ? "all"
+      : "before"
+  }
   return {
     names,
-    read: (typed, chosen) =>
-      readSearch(typed, chosen, names, (key) =>
-        NAMED_BY[key].every((read) => states[read] === "read"),
-      ),
+    read: (typed, chosen) => {
+      const asked = readSearch(typed, chosen, names, howRead)
+      return { ...asked, settled: asked.settled && connected }
+    },
   }
 }

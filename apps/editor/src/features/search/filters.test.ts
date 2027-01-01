@@ -34,13 +34,18 @@ describe("filtersIn (S6)", () => {
     expect(filtersIn({ tag }).tag).toHaveLength(MAX_CHOICES)
   })
 
-  it("reads only so many titles, each no longer than a box holds (STY-326)", () => {
-    const title = Array.from({ length: 300 }, (_, at) => String(at).repeat(400))
+  it("reads as many titles as a box holds, over both keys (STY-326)", () => {
+    const title = Array.from({ length: 300 }, (_, at) =>
+      String(at % 9).repeat(at),
+    )
     const read = filtersIn({ title, "-title": title.join(",") })
-    for (const titles of [read.title, read["-title"]]) {
-      expect(titles?.length).toBeLessThanOrEqual(40)
-      expect(titles?.every((each) => each.length <= 300)).toBe(true)
-    }
+    const typed = [...(read.title ?? []), ...(read["-title"] ?? [])]
+    expect(typed.map((each) => `title:${each}`).join("")).toHaveLength(300)
+    const own = "a".repeat(200)
+    expect(filtersIn({ title: own, "-title": [own, "b"] })).toEqual({
+      title: [own],
+      "-title": ["a".repeat(300 - 200 - 2 * "title:".length)],
+    })
   })
 
   it.each<[string, Filters]>([

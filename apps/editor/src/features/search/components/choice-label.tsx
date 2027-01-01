@@ -63,7 +63,7 @@ export function ChoiceLabel({ naming, filter, id }: ChoiceLabelProps) {
   )
 }
 
-/** A filter's name, then its choices': "Tag: Cyber security", or "Tag: not Cyber security". */
+/** A filter's name, then its choices': "Tag: Cyber security", or "Tag: except Cyber security". */
 export function FilterWithChoices({
   naming,
   filterKey,

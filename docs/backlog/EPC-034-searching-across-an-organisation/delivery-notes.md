@@ -47,18 +47,19 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   offer `word`, and `search` is what was typed with it put right.
 - **`search` finds nothing for a blank search**, so `findResults` takes every entry where filters
   have no words with them (`STY-322`). `title:` searches entries cut down to their `title` texts
-  (`titleValues`, `narrow.ts`).
+  (`titlesFound`, `narrow.ts`), and what it found is in the result's `matches` with the words'.
 - **Read what was typed, or an address's `q`, through `readSearch` (`typed-filters.ts`), never
-  `parseSearch` alone** (`STY-326`). It takes typed filters out first and gives `words` to search
-  for, `text` to leave in the box and the address, `filters` with those typed added to those
-  chosen, `unknown` for values nothing is called, `waiting` where one may yet name something, and
-  `settled` once every name it needs is read. `useReadSearch(reads)` (`use-choice-names.ts`) gives
+  `parseSearch` alone** (`STY-326`). `useReadSearch(reads)` (`use-choice-names.ts`) gives
   `read(typed, filters)` by the names held, and `useFoundResults(reads, names, asked)`
-  (`use-found-results.ts`) what that finds. The list under the box (`STY-323`) needs the two alone.
+  (`use-found-results.ts`) what that finds, with its `progress`. The list under the box
+  (`STY-323`) needs the two alone: it gives a total only once `progress.settled`, and says
+  nothing matches only where `progress.nothing`.
 - **The header's box has no names, so it sends `q` as typed**, and the results page's
   `useSettledAddress` puts its filters under their own keys, replacing the address. Once `STY-323`
-  has the reads under the box, it may still send `q` so. A link to a filtered search takes `text`
-  and `filters`, never `words`, which drops the name of a filter that named nothing.
+  has the reads under the box, it may still send `q` so: send filters by ID only where the
+  search read is `settled`, or an entry not yet read is lost (`STY-326` S4). A link to a filtered search takes `text`
+  and `filters`, never `words`, which drops the name of a filter that named nothing. An offered filter and the
+  nearest word are the exceptions, as they take the place of the words.
 - **Results while typing (`STY-323`) need nothing of their own**: a short word finds the words it
   starts, and a phrase whose quote is open may end part-way through one.
 - **The sidebar's box is a filter in code too** (`NavigationFilter…`, with its copy under
@@ -85,8 +86,10 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   through, with the filters to keep if any. It always opens the page, without `q` where the text
   looks for nothing. `validateSearchAddress` reads the address, which anyone may have written, and
   gives the page `q` and the filters' keys. The router still leaves any other key in the address
-  itself, so it is no list of what to keep: `STY-321` names the keys to carry through sign-in, and
-  keeps them in the browser, as `returnTo` is sent to the API and a search's words never are (S9).
+  itself, so it is no list of what to keep: `STY-321` names the keys to carry through sign-in, all that
+  `validateSearchAddress` gives, `-` ones included, with `q` as it is, as it may hold typed
+  filters. It keeps them in the browser, as `returnTo` is sent to the API and a search's words,
+  a title's among them, never are (S9).
   The page's own box writes `q` on Enter, on a choice or as focus leaves it, and its results follow
   each letter before that. Leaving it is no search, so `searches` (`search-page.tsx`) doesn't count
   it. Focus leaves it, too, as the page goes for another: `useStillHere` says whether it has. Only
@@ -126,19 +129,15 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `PersonResultCard` (`components/result-card.tsx`), which `STY-327` points at the person.
 - **`openSearch` (`features/search/testing/open-search.ts`) renders the editor over an organisation to
   search**, with reads a test can count and change, and `FakeApi` answers the items read.
-- **Filters are `Filters` (`features/search/filters.ts`)**: under each of `FILTER_KEYS`, the IDs
-  chosen. The keys are `FILTER_NAMES`, which are the eight of the panel (`PANEL_KEYS`), `roadmap`
-  and `title`, and each again with `-` in front for what it leaves out, such as `-tag`
-  (`STY-326`); `filterOf(key)` tells them apart. Two under one key find either, or are both left
-  out, and different keys must all match. `filtersIn(address)` reads them from an address and
-  `filterAddress(filters)` writes them, as `{ tag: "id1,id2" }`, with a `\` before a comma or a
-  `\` in a title. Nothing is dropped for being unknown, only past `MAX_CHOICES`, or 40 titles.
+- **Filters are `Filters` (`features/search/filters.ts`)**: under each key, the IDs
+  chosen. The keys are the eight of the panel, `roadmap` and `title`, and each again with `-` in
+  front for what it leaves out, such as `-tag` (`STY-326`). Two under one key find either, or are
+  both left out, and different keys must all match. `filtersIn(address)` reads them from an
+  address and `filterAddress(filters)` writes them, as `{ tag: "id1,id2" }`. Nothing is dropped
+  for being unknown, only past `MAX_CHOICES` or more titles than a box holds.
   `in`, `is` and `missing` take the fixed words in the code, such as `now`, `not-public` and
   `expected-outcome`; `title` takes the words typed; `roadmap` takes `Roadmap.itemsLocation`, which
   is the API's ID and outlasts its slug; and the others take the API's IDs.
-- **`STY-321` carries `q` and all twenty `FILTER_KEYS` through sign-in**, `-` ones included, as
-  `validateSearchAddress` gives them. `q` may hold typed filters as typed, which the page reads
-  once the names are in, so keep it as it is. A title's words are as private as `q`'s.
 - **`itemValues` and `roadmapValues` (`narrow.ts`) say what a thing has under each key**, and
   `narrow` filters and counts in one pass: what is `kept`, what each choice `leaves` with the other
   filters, `all` whatever the filters, and what each filter alone leaves out (`leftOutBy`). A new

@@ -229,6 +229,17 @@ export function holds(text: ReadText, term: SearchTerm): boolean {
   )
 }
 
+/** `parts` in order, overlapping ones as one. */
+export function joined(parts: readonly FoundPart[]): FoundPart[] {
+  const merged: FoundPart[] = []
+  for (const part of parts.toSorted((a, b) => a.start - b.start)) {
+    const last = merged.at(-1)
+    if (last && part.start < last.end) last.end = Math.max(last.end, part.end)
+    else merged.push({ ...part })
+  }
+  return merged
+}
+
 /** Every part of `text` that any of `terms` finds, in order, overlapping ones as one. */
 export function partsIn(
   text: SearchableText & ReadText,
@@ -243,11 +254,5 @@ export function partsIn(
       start = nextAt(text.folded, spelling, start + 1)
     }
   }
-  const merged: FoundPart[] = []
-  for (const part of found.sort((a, b) => a.start - b.start)) {
-    const last = merged.at(-1)
-    if (last && part.start < last.end) last.end = Math.max(last.end, part.end)
-    else merged.push(part)
-  }
-  return merged.map(({ start, end }) => partFrom(text, start, end))
+  return joined(found).map(({ start, end }) => partFrom(text, start, end))
 }

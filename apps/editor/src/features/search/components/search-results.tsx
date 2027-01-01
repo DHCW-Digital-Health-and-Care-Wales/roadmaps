@@ -3,6 +3,7 @@ import { TriangleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { InsetText } from "@/components/layout/inset-text"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import {
   Alert,
@@ -18,11 +19,15 @@ import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 
 import type { ChoiceNames } from "../choice-names"
 import { filterAddress, type Filters, toggled, without } from "../filters"
-import { type FoundResults, RESULT_KINDS } from "../find-results"
+import type { FoundResults } from "../find-results"
 import { addressOf } from "../search-address"
-import type { ReadSearch } from "../typed-filters"
-import { useFoundResults } from "../use-found-results"
-import { useUnknownFilters } from "../use-unknown-filters"
+import type { ReadSearch, UnknownFilter } from "../typed-filters"
+import {
+  missingIn,
+  type SearchProgress,
+  SUPPORTING_READS,
+  useFoundResults,
+} from "../use-found-results"
 import type { SearchReads } from "../use-search-reads"
 import { ChosenFilters } from "./chosen-filters"
 import type { Naming } from "./choice-label"
@@ -34,7 +39,6 @@ import {
 } from "./filter-offers"
 import { FilterPanel } from "./filter-panel"
 import { ResultLists } from "./result-lists"
-import { UnknownFilters } from "./unknown-filters"
 
 /** How long a search stays as it is before a screen reader is told what it found. */
 export const SETTLING_MS = 600
@@ -47,9 +51,6 @@ const READ_KEYS = {
   leads: "roadmaps.assignedLeads.group",
   filters: "search.filters.title",
 } as const
-
-/** The reads that find nothing themselves. */
-const SUPPORTING_READS = ["leads", "filters"] as const
 
 /** The reads the panel's numbers are of, which have no results to say so for while blank. */
 const COUNTED_READS = ["roadmaps", "items"] as const
@@ -111,9 +112,7 @@ function NarrowedResults({
 }: SearchResultsProps & { askedAs: string }) {
   const { t } = useTranslation()
   const { words, text, filters, unknown } = asked
-  const { query, found } = useFoundResults(reads, names, asked)
-  const byLead = (["lead", "-lead"] as const).some((key) => filters[key])
-  const progress = useProgress(reads, found, byLead)
+  const { query, found, progress } = useFoundResults(reads, names, asked)
   const { isLoading, settled } = progress
   const naming: Naming = { names, unnamed: unnamedIn(reads.states) }
   const from = { tenantSlug, words: text, filters }
@@ -124,13 +123,7 @@ function NarrowedResults({
       <FilterPanel
         naming={naming}
         filters={filters}
-        leaves={
-          !found.waiting &&
-          reads.answered.items &&
-          (reads.answered.leads || !byLead)
-            ? found.leaves
-            : null
-        }
+        leaves={progress.counted ? found.leaves : null}
         all={found.all}
         // Of none, only where that is all there is.
         total={
@@ -151,7 +144,13 @@ function NarrowedResults({
             onChange(() => ({}))
           }}
         />
-        <UnknownFilters lines={noneCalled} />
+        {noneCalled.length > 0 && (
+          <InsetText tone="info" className="flex flex-col gap-2 wrap-anywhere">
+            {noneCalled.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </InsetText>
+        )}
         {found.blank && (
           <p className="text-pretty text-muted-foreground">
             {t("search.hint")}
@@ -206,6 +205,20 @@ function NarrowedResults({
   )
 }
 
+/** That a typed filter's value is nothing's name, one line for each (STY-326 S5). */
+function useUnknownFilters(unknown: readonly UnknownFilter[]): string[] {
+  const { t } = useTranslation()
+  const lines = unknown.map(({ name, leftOut, value }) =>
+    t(
+      leftOut
+        ? "search.filters.noneCalledLeftOut"
+        : "search.filters.noneCalled",
+      { filter: t(`search.filters.keys.${name}`), value },
+    ),
+  )
+  return [...new Set(lines)]
+}
+
 /** Why a choice has no name, by the reads that name them. */
 function unnamedIn(states: SearchReads["states"]): Naming["unnamed"] {
   const all = Object.values(states)
@@ -214,45 +227,9 @@ function unnamedIn(states: SearchReads["states"]): Naming["unnamed"] {
   return all.includes("missing") ? "missing" : "unknown"
 }
 
-const missingIn = (states: SearchReads["states"]) =>
-  [...RESULT_KINDS, ...SUPPORTING_READS].filter(
-    (kind) => states[kind] === "missing",
-  )
-
-/**
- * How far the reads have got, for what is found in what is in so far. Who leads what decides
- * that too where the results are filtered `byLead`.
- */
-function useProgress(
-  { states, underWay }: SearchReads,
-  { total, blank }: FoundResults,
-  byLead: boolean,
-) {
-  const deciding = [...RESULT_KINDS, ...(byLead ? (["leads"] as const) : [])]
-  const connected = useAuth().state.status === "connected"
-  // What is being checked may hold the only result there is.
-  const isLoading = (kind: keyof typeof states) =>
-    states[kind] === "loading" || (states[kind] === "checking" && total === 0)
-  // Who leads what and the filters' names find nothing, but may offer the only way on, so
-  // "Nothing matches" waits for them too.
-  const settled =
-    !deciding.some(isLoading) &&
-    !(total === 0 && SUPPORTING_READS.some(isLoading))
-  const complete = connected && missingIn(states).length === 0
-  return {
-    isLoading,
-    settled,
-    complete,
-    // What is being checked, or tried again after a failure, is shown as it is, but said
-    // once, when that is over.
-    checking: deciding.some((kind) => underWay[kind]),
-    nothing: total === 0 && settled && complete && !blank,
-  }
-}
-
 /** What to tell a screen reader of a search, once it settles. */
 function useSaying(
-  { settled, checking, nothing, complete }: ReturnType<typeof useProgress>,
+  { settled, checking, nothing, complete }: SearchProgress,
   { total: count, blank, filtered }: FoundResults,
   words: string,
   noneCalled: readonly string[],
@@ -263,6 +240,7 @@ function useSaying(
   // has just gone from.
   const [hadSearch, setHadSearch] = useState(!blank)
   if (!blank && !hadSearch) setHadSearch(true)
+  // What is being checked is shown as it is, but said once, when that is over.
   if (!settled || checking) return ""
   if (blank) return hadSearch ? t("search.filters.found", { count: 0 }) : ""
   if (nothing) return [...noneCalled, noneTitle].join(" ")

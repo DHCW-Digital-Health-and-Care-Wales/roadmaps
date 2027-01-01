@@ -3132,7 +3132,7 @@ export const cy = {
       found_other: "{{count, number}} o ganlyniadau.",
       chosen: "Hidlyddion a ddewiswyd",
       choice: "{{filter}}: <name />",
-      choiceLeftOut: "{{filter}}: <strong>nid</strong> <name />",
+      choiceLeftOut: "{{filter}}: <strong>ac eithrio</strong> <name />",
       apart: "<name /> (<apart />)",
       remove: "Tynnu",
       clearAll: "Clirio'r cyfan",

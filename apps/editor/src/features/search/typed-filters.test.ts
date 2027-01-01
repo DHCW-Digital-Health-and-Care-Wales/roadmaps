@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { type ChoiceNames, nameOf } from "./choice-names"
 import type { ChoiceKey, Filters } from "./filters"
-import { readSearch } from "./typed-filters"
+import { type NamesRead, readSearch } from "./typed-filters"
 
 const called = (en: string, cy = "") => nameOf({ en, cy })
 const names: ChoiceNames = {
@@ -35,8 +35,8 @@ const names: ChoiceNames = {
 const read = (
   typed: string,
   chosen: Filters = {},
-  isRead: (key: ChoiceKey) => boolean = () => true,
-) => readSearch(typed, chosen, names, isRead)
+  howRead: (key: ChoiceKey) => NamesRead = () => "all",
+) => readSearch(typed, chosen, names, howRead)
 
 describe("readSearch", () => {
   it.each<[string, string, Filters, string]>([
@@ -130,6 +130,8 @@ describe("readSearch", () => {
     ["letters tag:cyber", "letters cyber", "tag", false, "cyber"],
     ['-tag:"old news" in:now', '-"old news"', "tag", true, "old news"],
     ["tag:-old", "old", "tag", false, "-old"],
+    ['tag:"scan lett', '"scan lett', "tag", false, "scan lett"],
+    ["tag:\u0301", "", "tag", false, "\u0301"],
   ])(
     "searches for the value of %s as words, and keeps it as typed (S5)",
     (typed, words, name, leftOut, value) => {
@@ -142,7 +144,7 @@ describe("readSearch", () => {
   )
 
   it("says nothing of a value whose names aren't read, and doesn't settle one of several", () => {
-    const unread = (key: ChoiceKey) => key !== "tag"
+    const unread = (key: ChoiceKey) => (key === "tag" ? "never" : "all")
     expect(read("tag:new letters", {}, unread)).toMatchObject({
       text: "tag:new letters",
       unknown: [],
@@ -156,5 +158,11 @@ describe("readSearch", () => {
       settled: false,
     })
     expect(read("in:now title:a", {}, unread).settled).toBe(true)
+    expect(read("tag:new letters", {}, () => "before")).toMatchObject({
+      words: "new letters",
+      unknown: [],
+      waiting: false,
+      settled: false,
+    })
   })
 })

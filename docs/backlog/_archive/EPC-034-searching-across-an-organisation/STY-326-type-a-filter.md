@@ -95,14 +95,20 @@ None from the scenarios. Choices they leave open:
 
 - **A value is the whole name**, in either language, without regard to case or accents.
   An organisation's full name or abbreviation, a roadmap's short name, and the words the address
-  uses, such as `not-public`, do too. Part of a name finds nothing: the page still offers the
-  filter for it, as `STY-322` S3 has it.
+  uses, such as `not-public`, do too. Part of a name finds nothing. For an
+  organisation, a tag, a horizon, a family or a category the page still offers the filter, as
+  `STY-322` S3 has it; for the others it only says there is no such value.
 - **Where nothing has the value, the value alone is searched for**, not the filter's name with it:
   `tag:carers` finds "carers". Nothing holds the text "tag:carers". The box and the address keep
   it as typed, so that the page says so again when the address is opened, and finds the tag once
   there is one.
 - **The page says so only once it is searched for**: not at each letter of a name, nor as focus
-  leaves the box, when a new line could move what is being pressed.
+  leaves the box, when a new line could move what is being pressed. While the names are checked
+  again, the results for the value as words stay and only that line goes.
+- **A filter the page offers, and the nearest word, take the place of the words**, an unknown
+  filter's name among them: `cyber -tag:unheard` leads to `-unheard`, which finds the same.
+- **What is left out is shown with "except"**, `ac eithrio` in Welsh, which reads well before any
+  choice: "Public site: except Not public yet".
 - **`title:"patient letters"` finds both words anywhere in a title**, not the phrase: the quotes
   are there for the space. Two titles find either, as two tags do.
 - **Any filter leaves people out** (`STY-322` S5), one that only leaves things out included. A
@@ -111,10 +117,15 @@ None from the scenarios. Choices they leave open:
   the other language; a roadmap's short name, family or address; an organisation's full name or
   abbreviation; the roadmaps a person leads; or else a number. The panel and the offered filters
   show it too.
-- **Until the names are read, a typed filter stays in the box and the address, and nothing is said
-  to be found or not** if it may yet name something. It is put under its own key, in the same step
-  of the browser's history, once all that could have the name is read (D3).
-- **An address holds up to 40 titles under a key**, each as long as a box holds.
+- **Until the names have first been read, a typed filter stays in the box and the address, and
+  nothing is said to be found or not** if it may yet name something. It is put under its own key,
+  in the same step of the browser's history, once all that could have the name is read and a list
+  over a minute old is checked (D3). Meanwhile, the panel's choices go in the address beside it.
+  It isn't put there while the page's box is being changed, nor once the session has ended.
+- **Searching for the same typed filter twice from the header's box is two steps back**, as that
+  box has no names to tell that the second is the same. Words alone are still one.
+- **An address holds as many titles as a box has room to type**, both keys together, as each is a
+  search of its own. More would let a made-up address hold the page up for seconds.
 
 ### Also fixed
 
@@ -132,8 +143,8 @@ See the epic's
 | Scenario | Held by |
 | --- | --- |
 | S1 | `typed-filters.test.ts` (what is read as a filter), `search-page-typed-filters.test.tsx` (the panel, address and box, from each box) |
-| S2, S3 | `typed-filters.test.ts`, `find-results.test.ts` (what each leaves), `filters.test.ts` (the address), `search-page-typed-filters.test.tsx` |
-| S4 | `choice-names.test.ts` (what tells them apart), `search-page-typed-filters.test.tsx` (removing one, and the address again) |
+| S2, S3 | `typed-filters.test.ts`, `find-results.test.ts` (what each leaves), `filters.test.ts` (the address), `search-page-typed-filters.test.tsx` (the chosen filters, a title's words marked, and a lead left out) |
+| S4 | `choice-names.test.ts` (what tells them apart), `search-page-typed-filters.test.tsx` (removing one, the address again, and a name still being read or checked) |
 | S5 | `typed-filters.test.ts`, `search-page-typed-filters.test.tsx` (what is said, and not while a list is loading, old or missing) |
 | S6 | `typed-filters.test.ts`, `search-page-typed-filters.test.tsx` (both languages), `api/search.spec.ts` (320 px in Welsh), `api/accessibility.spec.ts` (both themes) |
 | S7 | `api/search.spec.ts` (no request holds one). Neither `STY-321` nor `STY-323` is delivered |

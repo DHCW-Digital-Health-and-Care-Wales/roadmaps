@@ -24,7 +24,7 @@ export type FilterName = (typeof FILTER_NAMES)[number]
 /** A filter's key in `Filters` and in an address: with "-" it leaves out what it matches. */
 export type FilterKey = FilterName | `-${FilterName}`
 
-export const FILTER_KEYS: readonly FilterKey[] = [
+const FILTER_KEYS: readonly FilterKey[] = [
   ...FILTER_NAMES,
   ...FILTER_NAMES.map((name) => `-${name}` as const),
 ]
@@ -98,12 +98,23 @@ export function including(
   return isChosen(filters, key, id) ? filters : toggled(filters, key, id)
 }
 
+/** Whether both have the same choices, in whatever order they were made. */
+export function isSameChoice(some: Filters, others: Filters): boolean {
+  return FILTER_KEYS.every((key) => {
+    const [own, other] = [some[key] ?? [], others[key] ?? []]
+    return own.length === other.length && own.every((id) => other.includes(id))
+  })
+}
+
 /** `filters` without the choice, which may be gone already. */
 export function without(filters: Filters, key: FilterKey, id: string): Filters {
   return isChosen(filters, key, id) ? toggled(filters, key, id) : filters
 }
 
-/** A title's words may hold a comma, which would part them: it and a "\" are written after a "\". */
+/**
+ * Filters as an address holds them. Commas part a key's choices, so one within a choice, as a
+ * title's words may have, is written after a "\", and so is a "\".
+ */
 export function filterAddress(filters: Filters): FilterAddress {
   return Object.fromEntries(
     chosenKeys(filters).map((key) => [
@@ -116,8 +127,21 @@ export function filterAddress(filters: Filters): FilterAddress {
 /** More than anyone would tick, and few enough that a made-up address can't hang the page. */
 export const MAX_CHOICES = 200
 
-/** As many as a box has room to type, each of which is a search of its own. */
-const MAX_TITLES = 40
+/** What a title takes of a box beside its words. */
+const TITLE_KEY = "title:"
+
+/**
+ * As many titles, over both keys, as a box has room to type: each is a search of its own, so
+ * together they take no longer than the words of one (STY-326).
+ */
+function titlesWithin(room: number, titles: readonly string[]): string[] {
+  let left = room
+  return titles.flatMap((title) => {
+    const cut = title.slice(0, Math.max(0, left - TITLE_KEY.length)).trim()
+    left -= TITLE_KEY.length + cut.length
+    return cut === "" ? [] : [cut]
+  })
+}
 
 /** The text of a value in an address, which the router may have read as something else. */
 function textOf(value: unknown): string {
@@ -129,10 +153,11 @@ function textOf(value: unknown): string {
  * The filters in an address, which anyone may have written. The router reads a bare
  * `tag=2025` as a number and a key written twice as a list. Nothing is left out for being
  * unknown, so that the page can say so (STY-322 S6), up to `MAX_CHOICES` under each key.
- * A title's words are cut to what a box holds.
+ * Titles are cut to what a box holds.
  */
 export function filtersIn(address: Record<string, unknown>): Filters {
   const filters: Partial<Record<FilterKey, readonly string[]>> = {}
+  let room = MAX_SEARCH_LENGTH
   for (const key of FILTER_KEYS) {
     const value = address[key]
     if (value === undefined) continue
@@ -140,8 +165,12 @@ export function filtersIn(address: Record<string, unknown>): Filters {
       .map((id) => id.replace(/\\([\\,])/gu, "$1").slice(0, MAX_SEARCH_LENGTH))
       .map((id) => id.trim())
       .filter((id) => id !== "")
-    const most = filterOf(key).name === "title" ? MAX_TITLES : MAX_CHOICES
-    if (ids.length > 0) filters[key] = [...new Set(ids)].slice(0, most)
+    let chosen = [...new Set(ids)].slice(0, MAX_CHOICES)
+    if (filterOf(key).name === "title") {
+      chosen = titlesWithin(room, chosen)
+      for (const title of chosen) room -= TITLE_KEY.length + title.length
+    }
+    if (chosen.length > 0) filters[key] = chosen
   }
   return filters
 }

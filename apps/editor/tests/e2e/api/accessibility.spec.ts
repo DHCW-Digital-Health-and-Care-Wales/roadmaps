@@ -128,7 +128,7 @@ for (const theme of THEMES) {
         main.getByText(/^There's no “unheard”/).first(),
       ).toBeVisible()
       await expect(
-        main.getByRole("button", { name: /: not Now$/ }),
+        main.getByRole("button", { name: /: except Now$/ }),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 

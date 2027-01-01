@@ -9,6 +9,7 @@ import {
   type FilterAddress,
   type Filters,
   filtersIn,
+  isSameChoice,
 } from "./filters"
 import { MAX_SEARCH_LENGTH, wordsIn } from "./search-query"
 import type { ReadSearch } from "./typed-filters"
@@ -87,7 +88,15 @@ export function useChangeFilters(
       search: (now) => {
         const { words, filters } = searchIn(now)
         const asked = read(words, filters)
-        return search(asked.text, filterAddress(change(asked.filters))).search
+        const changed = change(asked.filters)
+        // What is typed may yet choose more, so it stays until its names are read, unless
+        // what it chose is being taken away.
+        const own = change(filters)
+        const stays =
+          !asked.settled && isSameChoice(read(words, own).filters, changed)
+        return stays
+          ? search(words, filterAddress(own)).search
+          : search(asked.text, filterAddress(changed)).search
       },
       // The reader is part-way down the panel, or above the results.
       resetScroll: false,
@@ -123,18 +132,20 @@ export function useStillHere(
 /**
  * Puts the filters typed in an address's words under their own keys once their names are
  * read (STY-326 S1), in the same step of the browser's history: the header's box has no
- * names to read them by.
+ * names to read them by. Not once the page's own box is `edited`: what was typed there may
+ * be gone from it.
  */
 export function useSettledAddress(
   tenantSlug: string,
   words: string,
   filters: Filters,
   read: Read,
+  edited: boolean,
 ): void {
   const navigate = useNavigate()
   const isStillHere = useStillHere(tenantSlug, words, filters)
   const asked = read(words, filters)
-  const due = asked.settled && hasTypedFilters(words, asked)
+  const due = !edited && asked.settled && hasTypedFilters(words, asked)
   const settle = useEffectEvent(() => {
     if (!isStillHere()) return
     void navigate({

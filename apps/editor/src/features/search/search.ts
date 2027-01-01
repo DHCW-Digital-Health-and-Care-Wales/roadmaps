@@ -12,7 +12,10 @@ import {
 } from "./search-query"
 
 /** Why a result was found: a text that holds some of the search, and where. */
-interface SearchMatch extends Pick<EntryText, "field" | "language" | "text"> {
+export interface SearchMatch extends Pick<
+  EntryText,
+  "field" | "language" | "text"
+> {
   /** Each part of `text` to mark, in order and apart. */
   parts: readonly FoundPart[]
 }

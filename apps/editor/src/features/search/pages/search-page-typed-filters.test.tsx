@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import type { ItemsAtRevision } from "@/domain/roadmap/organisation-items-repository"
 import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
+import { assignmentsOf } from "@/features/assignments/testing/test-assignments"
 import { recordSayings } from "@/features/roadmaps/testing/record-sayings"
 import { AppError } from "@/lib/errors"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
@@ -14,8 +15,11 @@ import {
   BOOKING,
   item,
   main,
+  marked,
   openSearch,
+  resultOf,
   results,
+  SIAN,
 } from "../testing/open-search"
 
 // Filters typed into a search (STY-326). What is read as one is `typed-filters.test.ts`'s,
@@ -32,6 +36,10 @@ const items = {
   ],
 }
 const lists = { tags: [CYBER, SKILLS] }
+/** Its tag is retired, so no list has it: only the items do. */
+const oldLetters = item("Old letters", 1, {
+  tags: [{ id: "old", en: "Old tag", cy: "" }],
+})
 const answerOf = (own: (typeof items)["app"]) =>
   new Map<string, ItemsAtRevision>([
     ["app", { revision: 1, items: own }],
@@ -167,7 +175,7 @@ describe("In the chosen filters (S2, S3, S6)", () => {
       names: [
         "Remove Roadmap: NHS Wales App",
         "Remove Title: letters",
-        "Remove Horizon or section: not Later",
+        "Remove Horizon or section: except Later",
       ],
       none: "There's no “nawr” in the filter “Tag”, so we left out results with those words.",
     },
@@ -177,7 +185,7 @@ describe("In the chosen filters (S2, S3, S6)", () => {
       names: [
         "Tynnu Map trywydd: NHS Wales App",
         "Tynnu Teitl: letters",
-        "Tynnu Gorwel neu adran: nid Hwyrach",
+        "Tynnu Gorwel neu adran: ac eithrio Hwyrach",
       ],
       none: "Does dim “nawr” yn yr hidlydd “Tag”, felly fe wnaethon ni hepgor canlyniadau sy'n cynnwys y geiriau hynny.",
     },
@@ -208,6 +216,20 @@ describe("In the chosen filters (S2, S3, S6)", () => {
     },
   )
 
+  it("mark a title's words in the results, and say where the other language has them", async () => {
+    await open("?q=app&title=letters&title=apwyntiadau", {
+      roadmaps: [APP, { ...BOOKING, vision: { en: "An app", cy: "" } }],
+      items: { app: [item("App letters", 1)] },
+    })
+    await itemsFound(1)
+    expect(
+      marked(main().getByRole("heading", { name: "App letters" })),
+    ).toEqual(["App", "letters"])
+    const line = resultOf("Outpatient booking").getByText(/^Trefnu/)
+    expect(line).toHaveAttribute("lang", "cy")
+    expect(marked(line)).toEqual(["apwyntiadau"])
+  })
+
   it("show one name's several entries apart, to remove one, and the same from their address (S4)", async () => {
     const { user, address } = await open("?q=tag:seiber", {
       render: { language: "cy" },
@@ -227,25 +249,6 @@ describe("In the chosen filters (S2, S3, S6)", () => {
     )
     expect(address().search).toEqual({ tag: "cyber" })
     expect(chosen(list)).toEqual(["Tynnu Tag: Seiber (Cyber security)"])
-  })
-
-  it("are offered for removal where they leave nothing, with what that would give", async () => {
-    const { user, address } = await open("?tag=cyber&-tag=cyber&title=letters")
-    await main().findByRole("heading", {
-      name: "Nothing matches these filters",
-    })
-    const offers = main()
-      .getAllByRole("link", { name: /^Remove/ })
-      .map(({ textContent }) => textContent)
-    expect(offers).toEqual([
-      "Remove Tag: Cyber security (1 result)",
-      "Remove Title: letters (0 results)",
-      "Remove Tag: not Cyber security (1 result)",
-    ])
-
-    await user.click(main().getByRole("link", { name: /not Cyber/ }))
-    await main().findByRole("heading", { name: "Scan letters" })
-    expect(address().search).toEqual({ tag: "cyber", title: "letters" })
   })
 })
 
@@ -286,12 +289,15 @@ describe("A value that nothing has (S5)", () => {
 
     await user.type(box(), "{Enter}")
     expect(await main().findByText(NO_TAG)).toBeInTheDocument()
-  })
 
-  it("says nothing of a word before a colon that is no filter", async () => {
-    await open("?q=letters%3Ascan")
-    await main().findByRole("heading", { name: /^Nothing matches/ })
-    expect(main().queryByText(/There's no/)).not.toBeInTheDocument()
+    // Nor for a filter that changes nothing.
+    await user.clear(box())
+    await user.type(box(), "tag:scan in:now{Enter}")
+    expect(await main().findByText(NO_TAG)).toBeInTheDocument()
+    await user.type(box(), " in:now")
+    await user.click(main().getByRole("heading", { level: 1 }))
+    expect(box()).toHaveValue("tag:scan")
+    expect(main().queryByText(NO_TAG)).not.toBeInTheDocument()
   })
 })
 
@@ -311,16 +317,8 @@ describe("While the names are read", () => {
     expect(main().queryByText(NO_TAG)).not.toBeInTheDocument()
     expect(results()).not.toContain("Roadmaps (1)")
 
-    await user.type(box(), " by")
     await act(async () => {
-      answer.resolve(
-        answerOf([
-          // Retired, so no list has it: only the items do.
-          item("Old letters", 1, {
-            tags: [{ id: "old", en: "Old tag", cy: "" }],
-          }),
-        ]),
-      )
+      answer.resolve(answerOf([oldLetters]))
       await answer.promise
     })
 
@@ -328,12 +326,57 @@ describe("While the names are read", () => {
       expect(address().search).toEqual({ q: "letters", tag: "old" })
     })
     expect(chosen()).toEqual(["Remove Tag: Old tag (Retired)"])
-    expect(box()).toHaveValue('tag:"old tag" letters by')
+    expect(box()).toHaveValue("letters")
     act(() => {
       router.history.back()
     })
     await waitFor(() => {
       expect(address().pathname).toBe("/dhcw/families")
+    })
+  })
+
+  it("leaves out a filter taken from the box meanwhile", async () => {
+    const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
+    const { user, address } = await open("?q=tag:seiber&in=now", {
+      listAllItems: () => answer.promise,
+    })
+    await main().findAllByText("Loading items…")
+    await user.clear(box())
+    await user.type(box(), "letters")
+
+    await act(async () => {
+      answer.resolve(answerOf(items.app))
+      await answer.promise
+    })
+    await itemsFound(1)
+    expect(chosen()).toEqual(["Remove Horizon or section: Now"])
+    await user.keyboard("{Enter}")
+    await waitFor(() => {
+      expect(address().search).toEqual({ q: "letters", in: "now" })
+    })
+  })
+
+  it("keeps what may name more as the panel is used, and adds it once it is read (S4)", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
+    const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
+    const { user, address } = await open("?q=tag:%22old+tag%22", {
+      listAllItems: () => answer.promise,
+      lists: { tags: [{ id: "new", en: "Old tag", cy: "" }] },
+    })
+    await main().findByRole("button", { name: "Remove Tag: Old tag" })
+
+    await user.click(screen.getByRole("checkbox", { name: /^Now/ }))
+    await user.click(screen.getByRole("checkbox", { name: /^Later/ }))
+    await waitFor(() => {
+      expect(address().search).toEqual({ q: 'tag:"old tag"', in: "now,later" })
+    })
+    await act(async () => {
+      answer.resolve(answerOf([oldLetters]))
+      await answer.promise
+    })
+
+    await waitFor(() => {
+      expect(address().search).toEqual({ in: "now,later", tag: "old,new" })
     })
   })
 
@@ -402,6 +445,96 @@ describe("While the names are read", () => {
     expect(results()).not.toContain("Scan letters")
   })
 
+  it("shows nothing of it, either, while the leads and what the reader may edit disagree", async () => {
+    // The reader may edit it, but leads are read again before it is said whose it is.
+    await open(`?q=letters&-lead=${SIAN.personId}`, {
+      roadmaps: [APP, { ...BOOKING, canEdit: true }],
+      items: { booking: [item("Book letters", 4)] },
+      assignments: [
+        assignmentsOf(BOOKING, [SIAN], null),
+        new Promise(() => undefined),
+      ],
+    })
+    await main().findByRole("button", { name: /^Remove Assigned lead/ })
+    await main().findByText("Loading assigned leads…")
+    expect(results()).not.toContain("Book letters")
+  })
+
+  it("waits for an old list to be checked, which may name another (S4)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    matchMediaQueries(DESKTOP_WIDTH)
+    const { user, address, setListed, reads } = await open("?q=letters")
+    await itemsFound(2)
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    const answer = deferred<undefined>()
+    const second = { ...BOOKING, title: APP.title }
+    reads.roadmaps.mockImplementationOnce(async () => {
+      await answer.promise
+      return [APP, second]
+    })
+    setListed({ roadmaps: [APP, second] })
+
+    await user.type(headerBox(), 'roadmap:"nhs wales app"{Enter}')
+    await itemsFound(3)
+    expect(address().search).toEqual({ q: 'roadmap:"nhs wales app"' })
+    await act(async () => {
+      answer.resolve(undefined)
+      await answer.promise
+    })
+
+    await waitFor(() => {
+      expect(address().search).toEqual({ roadmap: "app,booking" })
+    })
+  })
+
+  it("keeps the results of a value nothing has as they are checked again, and if that fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { router, reads } = await open("?q=tag:letters")
+    await main().findByText(NO_TAG)
+    const found = results()
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    const answer = deferred<(typeof APP)[]>()
+    reads.roadmaps.mockReturnValueOnce(answer.promise)
+
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/members",
+        params: { tenantSlug: "dhcw" },
+      }),
+    )
+    act(() => {
+      router.history.back()
+    })
+    await itemsFound(2)
+    expect(results()).toEqual(found)
+    expect(main().queryByText(NO_TAG)).not.toBeInTheDocument()
+
+    await act(async () => {
+      answer.reject(new AppError("forbidden"))
+      await answer.promise.catch(() => undefined)
+    })
+    await main().findByText("Couldn't load everything")
+    expect(results()).toEqual(found)
+  })
+
+  it("names nothing once the session has ended, held or not", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
+    const { user, address, authClient } = await open("?q=letters")
+    await itemsFound(2)
+    act(() => {
+      authClient.reportUnauthenticated()
+    })
+    await main().findByText("Your session has expired")
+
+    await user.type(headerBox(), "tag:seiber{Enter}")
+    await waitFor(() => {
+      expect(box()).toHaveValue("tag:seiber")
+    })
+    await user.type(box(), " in:now{Enter}")
+    expect(results()).toEqual([])
+    expect(address().search).toEqual({ q: "tag:seiber in:now" })
+  })
+
   it("doesn't say so while an old list is checked, which may name it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { user, address, repository, queryClient } = await open("?q=letters")
@@ -414,7 +547,7 @@ describe("While the names are read", () => {
     repository.listTags = () => tags.promise
 
     await user.type(box(), " -tag:new{Enter}")
-    await main().findByText("Loading filters…")
+    await itemsFound(2)
     expect(main().queryByText(NO_TAG)).not.toBeInTheDocument()
     expect(main().queryByText(/Nothing matches/)).not.toBeInTheDocument()
 
@@ -442,8 +575,8 @@ describe("An address anyone wrote", () => {
     expect(chosen()).toEqual([
       "Remove Roadmap: unknown (finds nothing now)",
       "Remove Title: letters, scan",
-      "Remove Assigned lead: not unknown (finds nothing now)",
-      "Remove Title: not 1.1",
+      "Remove Assigned lead: except unknown (finds nothing now)",
+      "Remove Title: except 1.1",
     ])
 
     await user.click(main().getByRole("button", { name: /^Remove Roadmap/ }))

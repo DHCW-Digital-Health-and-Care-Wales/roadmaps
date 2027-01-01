@@ -3249,7 +3249,7 @@ export const en = {
       chosen: "Chosen filters",
       choice: "{{filter}}: <name />",
       /** One that leaves out what matches it. */
-      choiceLeftOut: "{{filter}}: <strong>not</strong> <name />",
+      choiceLeftOut: "{{filter}}: <strong>except</strong> <name />",
       /** A choice's name, and what tells it from another of the same name. */
       apart: "<name /> (<apart />)",
       /** Before a chosen filter, for a screen reader: its button removes it. */

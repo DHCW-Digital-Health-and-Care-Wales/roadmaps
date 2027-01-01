@@ -12,18 +12,19 @@ import {
   itemValues,
   narrow,
   roadmapValues,
-  titleValues,
+  type TitleFound,
+  titlesFound,
 } from "./narrow"
 import { nearestWord } from "./nearest-word"
 import type { OrganisationItems } from "./organisation-items"
-import { search, type SearchResult } from "./search"
+import { search, type SearchMatch, type SearchResult } from "./search"
 import {
   itemEntry,
   personEntry,
   roadmapEntry,
   type SearchEntry,
 } from "./search-entry"
-import type { SearchQuery } from "./search-query"
+import { joined, type SearchQuery } from "./search-query"
 
 /** The kinds of result, in the order they are listed. */
 export const RESULT_KINDS = ["roadmaps", "items", "people"] as const
@@ -55,6 +56,17 @@ function entriesOf(
     readied.set(held, entries)
   }
   return entries
+}
+
+/** `matches`, with those in one text as one: a title may have the words and a filter's. */
+function inOneText(matches: readonly SearchMatch[]): SearchMatch[] {
+  const byText = new Map<string, SearchMatch>()
+  for (const match of matches) {
+    const key = JSON.stringify([match.field, match.language, match.text])
+    const parts = [...(byText.get(key)?.parts ?? []), ...match.parts]
+    byText.set(key, { ...match, parts: joined(parts) })
+  }
+  return [...byText.values()]
 }
 
 interface SearchedThings {
@@ -108,21 +120,30 @@ export function findResults(
     const held = items.get(itemsLocation)
     return held ? entriesOf(itemsLocation, held) : []
   })
-  const roadmapTitles = titleValues(roadmapEntries, filters, language)
-  const itemTitles = titleValues(itemEntries, filters, language)
+  const roadmapTitles = titlesFound(roadmapEntries, filters, language)
+  const itemTitles = titlesFound(itemEntries, filters, language)
   const valuesOfRoadmap = ({
     subject,
   }: SearchResult<Roadmap>): FilterValues => ({
     ...byLocation.get(subject.itemsLocation)?.values,
-    title: roadmapTitles.get(subject) ?? [],
+    title: roadmapTitles.get(subject)?.map(({ title }) => title) ?? [],
   })
   const valuesOfItem = ({
     subject,
   }: SearchResult<FoundItem>): FilterValues => ({
     ...subject.values,
     ...byLocation.get(subject.itemsLocation)?.values,
-    title: itemTitles.get(subject) ?? [],
+    title: itemTitles.get(subject)?.map(({ title }) => title) ?? [],
   })
+
+  /** Why it was found: its words, and those of a title filtered by. */
+  const why = (
+    matches: readonly SearchMatch[],
+    titles: readonly TitleFound[] = [],
+  ) =>
+    titles.length > 0
+      ? inOneText([...matches, ...titles.flatMap((each) => each.matches)])
+      : matches
 
   const foundRoadmaps = matching(roadmapEntries)
   const foundItems = matching(itemEntries)
@@ -134,15 +155,25 @@ export function findResults(
   const blank = !hasWords && chosen.length === 0
   const none = blank || waiting
   const found = {
-    roadmaps: none ? [] : ofRoadmaps.kept,
+    roadmaps: none
+      ? []
+      : ofRoadmaps.kept.map(({ subject, matches }) => ({
+          subject,
+          matches: why(matches, roadmapTitles.get(subject)),
+        })),
     items: none
       ? []
-      : ofItems.kept.flatMap(
-          ({ subject: { item, itemsLocation }, matches }) => {
-            const roadmap = byLocation.get(itemsLocation)?.roadmap
-            return roadmap ? [{ subject: { item, roadmap }, matches }] : []
-          },
-        ),
+      : ofItems.kept.flatMap(({ subject, matches }) => {
+          const roadmap = byLocation.get(subject.itemsLocation)?.roadmap
+          return roadmap
+            ? [
+                {
+                  subject: { item: subject.item, roadmap },
+                  matches: why(matches, itemTitles.get(subject)),
+                },
+              ]
+            : []
+        }),
     // No filter is one a person can meet (STY-322 S5).
     people: none || chosen.length > 0 ? [] : foundPeople,
   }
@@ -189,13 +220,15 @@ export function findResults(
     /** How many items and roadmaps have each choice, whatever the filters. */
     all: bothCounts(ofItems.all, ofRoadmaps.all),
     offers,
-    national: nationalOffers(
-      names,
-      filters,
-      (ofItems.leftOutBy.get("for") ?? []).map(
-        ({ subject }) => subject.item.organisationIds,
-      ),
-    ),
+    national: waiting
+      ? []
+      : nationalOffers(
+          names,
+          filters,
+          (ofItems.leftOutBy.get("for") ?? []).map(
+            ({ subject }) => subject.item.organisationIds,
+          ),
+        ),
     toRemove:
       total === 0
         ? chosen.map((key) => ({ key, count: resultsWithout(key) }))

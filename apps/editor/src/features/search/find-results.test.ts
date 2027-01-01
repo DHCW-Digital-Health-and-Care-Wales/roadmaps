@@ -39,7 +39,12 @@ function find(
   {
     filters = {},
     organisations = TEST_ORGANISATIONS,
-  }: { filters?: Filters; organisations?: typeof TEST_ORGANISATIONS } = {},
+    waiting = false,
+  }: {
+    filters?: Filters
+    organisations?: typeof TEST_ORGANISATIONS
+    waiting?: boolean
+  } = {},
 ) {
   const names: ChoiceNames = {
     in: new Map([["now", nameOf({ en: "Now", cy: "Nawr" })]]),
@@ -62,7 +67,7 @@ function find(
       members: [SIAN],
       leadIdsOf: ({ id }) => (id === "first" ? [SIAN.personId] : []),
     },
-    { query: parseSearch(typed), language: "en", filters, names },
+    { query: parseSearch(typed), language: "en", filters, names, waiting },
   )
   return {
     ...found,
@@ -402,34 +407,11 @@ describe("What the filters leave (STY-322)", () => {
   })
 
   it("finds nothing, and offers nothing, while a filter can't be told", () => {
-    const found = findResults(
-      {
-        roadmaps: both,
-        items,
-        members: [SIAN],
-        leadIdsOf: () => [],
-      },
-      {
-        query: parseSearch("cyber"),
-        language: "en",
-        filters: {},
-        names: {
-          in: new Map(),
-          tag: tagNames(
-            [...items.values()].flatMap((held) => held.items),
-            { tags: undefined, tagsAreCurrent: false },
-          ),
-          for: new Map(),
-          family: new Map(),
-          category: new Map(),
-          lead: new Map(),
-          is: new Map(),
-          missing: new Map(),
-          roadmap: new Map(),
-        },
-        waiting: true,
-      },
-    )
-    expect(found).toMatchObject({ total: 0, offers: [], nearest: null })
+    for (const typed of ["cyber", "lettrs", ""]) {
+      const filters = { for: ["cavuhb"] }
+      expect(
+        find(typed, both, items, { filters, waiting: true }),
+      ).toMatchObject({ total: 0, offers: [], national: [], nearest: null })
+    }
   })
 })

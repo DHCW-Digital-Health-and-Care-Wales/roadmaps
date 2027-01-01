@@ -14,7 +14,7 @@ import {
   type PanelKey,
   type PublicStateChoice,
 } from "./filters"
-import { search } from "./search"
+import { search, type SearchResult } from "./search"
 import type { SearchEntry } from "./search-entry"
 import { parseSearch } from "./search-query"
 
@@ -79,30 +79,36 @@ export function roadmapValues(
   }
 }
 
-/** Which of the titles filtered by, if any, each of `entries` has the words of in its own. */
-export function titleValues<T>(
+/** A title filtered by, and where a thing's own title has its words. */
+export type TitleFound = Pick<SearchResult<unknown>, "matches"> & {
+  readonly title: string
+}
+
+/** The titles filtered by that each of `entries` has the words of in its own, if any. */
+export function titlesFound<T>(
   entries: readonly SearchEntry<T>[],
   filters: Filters,
   language: ContentLanguage,
-): ReadonlyMap<T, readonly string[]> {
-  const values = new Map<T, string[]>()
+): ReadonlyMap<T, readonly TitleFound[]> {
+  const found = new Map<T, TitleFound[]>()
   const titles = new Set([
     ...(filters.title ?? []),
     ...(filters["-title"] ?? []),
   ])
-  if (titles.size === 0) return values
+  if (titles.size === 0) return found
   const byTitle = entries.map(({ subject, texts }) => ({
     subject,
     texts: texts.filter(({ field }) => field === "title"),
   }))
   for (const title of titles) {
-    for (const { subject } of search(byTitle, parseSearch(title), language)) {
-      const own = values.get(subject)
-      if (own) own.push(title)
-      else values.set(subject, [title])
+    const query = parseSearch(title)
+    for (const { subject, matches } of search(byTitle, query, language)) {
+      const own = found.get(subject)
+      if (own) own.push({ title, matches })
+      else found.set(subject, [{ title, matches }])
     }
   }
-  return values
+  return found
 }
 
 /** How many things have each choice of the panel's. */
@@ -190,7 +196,7 @@ export function narrow<T>(
       const leftOut = leftOutBy.get(key)
       if (leftOut) leftOut.push(thing)
       else leftOutBy.set(key, [thing])
-      // Another choice under it would find this one, if it is a choice to make there.
+      // Another choice under it would find this one. Only the panel shows such counts.
       countValues(
         leaves,
         values,

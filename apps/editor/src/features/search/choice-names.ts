@@ -192,6 +192,8 @@ export function idsCalled(
   typed: string,
 ): string[] {
   const wanted = searchKey(typed)
+  // An accent alone folds to nothing, as a name with no Welsh does.
+  if (wanted === "") return []
   return [...names[key]].flatMap(([id, { name, others }]) => {
     const called =
       [name, ...others].some(

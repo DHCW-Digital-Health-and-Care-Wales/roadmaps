@@ -7,4 +7,6 @@ export interface ItemTarget {
   label: string
 }
 
-export const ITEM_TARGET_CLASSES = "outline-none focus-visible:focus-ring"
+/** Its scroll margin keeps the focus ring clear of the pinned bars. */
+export const ITEM_TARGET_CLASSES =
+  "scroll-m-4 outline-none focus-visible:focus-ring"

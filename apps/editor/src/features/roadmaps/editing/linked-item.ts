@@ -73,7 +73,7 @@ export function useLinkedItem({
     const item = itemRef.current
     if (!arriving || !item) return
     focusPageTarget(item)
-    stopRef.current = scrollBetweenBars(item, "nearest")
+    stopRef.current = scrollBetweenBars(item, "start")
     setOutcome("reached")
   }, [arriving])
   const marked = key !== undefined && !moved && !replaced

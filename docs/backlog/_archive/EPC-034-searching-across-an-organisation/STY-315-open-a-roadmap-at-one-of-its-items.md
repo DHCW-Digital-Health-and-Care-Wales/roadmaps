@@ -1,9 +1,9 @@
 # STY-315: Open a roadmap at one of its items
 
-- **Status**: Proposed — the address and what it opens are agreed
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Routing + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Epic**: [EPC-034-searching-across-an-organisation](../../EPC-034-searching-across-an-organisation/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-018, ADR-019
 - **Delivered**: _(PR link in merge history)_
@@ -94,3 +94,41 @@ page doesn't glide for someone who prefers less motion.
 - **Copy link** and **History** on an item: `STY-316`.
 - Who removed an item, and when: `STY-319`.
 - Items in saved versions and comparisons, which have addresses of their own.
+
+## Delivery
+
+An item's address is `/{tenantSlug}/roadmaps/{roadmapId}/items/{itemId}`.
+
+### Departures
+
+None. Choices the scenarios leave open:
+
+- **The mark is the moved mark's edge with its own label**, "From your link" (_O'ch dolen_), so a
+  page has one look for the item it marks. It goes for good once any item is moved.
+- **The page goes to the item once it can stay there**: the items are read afresh and the reader's
+  private edits are in. If either read fails, it goes to the item as the page shows it.
+- **The item lands under the pinned header**, rather than at the foot of the screen, so the
+  navigation names its placement.
+- **Each address draws the page afresh**, even on the same roadmap. Private edits and a save's note
+  are held above the page, so they stay. An open dialog closes, as on any change of page.
+- **Going back from a saved version returns the reader to where they were**, as `STY-229` S8 has it,
+  not to the item.
+- **The notice can be dismissed**, and a page that showed it doesn't go to the item if a later read
+  finds it.
+
+### Contract for dependents
+
+See the epic's
+[delivery notes](../../EPC-034-searching-across-an-organisation/delivery-notes.md).
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `roadmap-detail-page-linked-item.test.tsx` (both views, a Viewer), `api/linked-item.spec.ts` (the scroll clear of the pinned header) |
+| S2 | `api-routing.test.tsx` (the path kept), `api/linked-item.spec.ts` (through sign-in) |
+| S3, S4, S5, S6 | `roadmap-detail-page-linked-item.test.tsx` |
+| S7 | `roadmap-detail-page-linked-item.test.tsx` (unknown roadmap); the page and `requireTenant` are the roadmap's own address's |
+| S8 | `roadmap-detail-page-linked-item.test.tsx` (Welsh), `api/linked-item.spec.ts` (320 px in Welsh, reduced motion) |
+| S9 | `api-routing.test.tsx` (no page in Sheets mode) |

@@ -1,10 +1,8 @@
-import { Link } from "@tanstack/react-router"
 import { TriangleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
-import { textLinkClasses } from "@/components/layout/text-link-classes"
 import {
   Alert,
   AlertContent,
@@ -15,10 +13,9 @@ import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { useAuth } from "@/features/auth/use-auth"
 import { ExpiredSessionAlert } from "@/features/roadmaps/components/roadmaps-error-state"
 import { useWritten } from "@/features/roadmaps/hooks/use-content"
-import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 
 import type { ChoiceNames } from "../choice-names"
-import { filterAddress, type Filters, toggled, without } from "../filters"
+import { type Filters, toggled, without } from "../filters"
 import type { FoundResults } from "../find-results"
 import { addressOf } from "../search-address"
 import type { ReadSearch, UnknownFilter } from "../typed-filters"
@@ -36,6 +33,7 @@ import {
   NamedFilters,
   NationalWork,
   type OfferedFrom,
+  SearchLink,
 } from "./filter-offers"
 import { FilterPanel } from "./filter-panel"
 import { ResultLists } from "./result-lists"
@@ -113,9 +111,9 @@ function NarrowedResults({
   const { t } = useTranslation()
   const { words, text, filters, unknown } = asked
   const { query, found, progress } = useFoundResults(reads, names, asked)
-  const { isLoading, settled } = progress
+  const { isLoading } = progress
   const naming: Naming = { names, unnamed: unnamedIn(reads.states) }
-  const from = { tenantSlug, words: text, filters }
+  const from = { tenantSlug, asked, words: text }
   // Said as it is searched for, not at each letter of a name being typed.
   const noneCalled = useUnknownFilters(searched ? unknown : [])
   return (
@@ -125,10 +123,7 @@ function NarrowedResults({
         filters={filters}
         leaves={progress.counted ? found.leaves : null}
         all={found.all}
-        // Of none, only where that is all there is.
-        total={
-          settled && (found.total > 0 || progress.complete) ? found.total : null
-        }
+        total={progress.total}
         onToggle={(key, id) => {
           onChange((chosen) => toggled(chosen, key, id))
         }}
@@ -156,9 +151,9 @@ function NarrowedResults({
             {t("search.hint")}
           </p>
         )}
-        {settled && found.total > 0 && (
+        {progress.total !== null && progress.total > 0 && (
           <p className="text-heading-xs">
-            {t("search.count", { count: found.total })}
+            {t("search.count", { count: progress.total })}
           </p>
         )}
         <NamedFilters
@@ -326,13 +321,10 @@ function NothingFound({
             values={{ word: nearest.word }}
             components={{
               offer: (
-                <Link
-                  {...tenantLinks(from.tenantSlug).search(
-                    nearest.search,
-                    filterAddress(from.filters),
-                  )}
+                <SearchLink
+                  {...from}
+                  words={nearest.search}
                   lang={writtenIn(nearest.word, nearest.language).lang}
-                  className={textLinkClasses}
                 />
               ),
             }}

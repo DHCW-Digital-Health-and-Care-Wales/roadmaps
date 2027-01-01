@@ -5,7 +5,8 @@ import {
   type FilterKey,
   type FilterName,
   type Filters,
-  including,
+  isChosen,
+  without,
 } from "./filters"
 import { isSearch, withStraightQuotes, wordsIn } from "./search-query"
 
@@ -23,6 +24,16 @@ export interface UnknownFilter {
 /** Whether a filter's names are all read, only as they were at the last read, or never read. */
 export type NamesRead = "all" | "before" | "never"
 
+/** A typed filter whose choices may not be all there are: some may yet be read. */
+interface PendingFilter {
+  readonly key: FilterKey
+  /** As typed, its quotes closed. */
+  readonly whole: string
+  /** What it chooses so far, and which of that nothing else did. */
+  readonly ids: readonly string[]
+  readonly added: readonly string[]
+}
+
 /** What was typed, with its filters taken out of its words. */
 export interface ReadSearch {
   /** What to look for: a filter that nothing is called is searched for as words (S5). */
@@ -36,7 +47,9 @@ export interface ReadSearch {
   /** Whether one may yet name something in what was never read, so what this finds isn't known. */
   readonly waiting: boolean
   /** Whether every typed filter's names are read, so an address can hold what they chose. */
-  readonly settled: boolean
+  readonly allRead: boolean
+  /** Those that chose something before all their names are read: see `toAddress`. */
+  readonly pending: readonly PendingFilter[]
 }
 
 /**
@@ -51,6 +64,8 @@ const tidied = (text: string) => wordsIn(text.replace(/\s+/gu, " "))
 /** A filter as typed, read: `name` and `leftOut` are its key's (`filterOf`). */
 interface TypedFilter extends UnknownFilter {
   readonly key: FilterKey
+  /** As typed, its quotes closed. */
+  readonly whole: string
   /** The same without the filter's name. */
   readonly asWords: string
 }
@@ -66,6 +81,7 @@ function filterIn(match: RegExpExecArray): TypedFilter | null {
     name,
     leftOut: minus !== "",
     value,
+    whole: match[0] + (phrase !== undefined && closing === "" ? '"' : ""),
     // A value's own "-" would leave out what was asked for.
     asWords:
       minus +
@@ -91,20 +107,27 @@ export function readSearch(
   let filters = chosen
   const unknown: UnknownFilter[] = []
   let waiting = false
-  let settled = true
+  let allRead = true
+  const pending: PendingFilter[] = []
   for (const match of withStraightQuotes(typed).matchAll(TYPED)) {
     const filter = filterIn(match)
     if (!filter) continue
     const { key, name, leftOut, value, asWords } = filter
-    const before = typed.slice(from, match.index)
+    const between = typed.slice(from, match.index)
     from = match.index + match[0].length
-    words += before
-    text += before
-    const read = name === "title" ? "all" : howRead(name)
-    const ids = name === "title" ? [value] : idsCalled(names, name, value)
-    settled &&= read === "all"
-    for (const id of ids) filters = including(filters, key, id)
-    if (ids.length > 0) continue
+    words += between
+    text += between
+    const [read, ids]: [NamesRead, string[]] =
+      name === "title"
+        ? ["all", [value]]
+        : [howRead(name), idsCalled(names, name, value)]
+    allRead &&= read === "all"
+    if (ids.length > 0) {
+      const added = ids.filter((id) => !isChosen(filters, key, id))
+      filters = { ...filters, [key]: [...(filters[key] ?? []), ...added] }
+      if (read !== "all") pending.push({ ...filter, ids, added })
+      continue
+    }
     words += asWords
     text += typed.slice(match.index, from)
     if (read === "all") unknown.push({ name, leftOut, value })
@@ -112,7 +135,15 @@ export function readSearch(
   }
   if (from === 0) {
     const own = wordsIn(typed)
-    return { words: own, text: own, filters, unknown, waiting, settled }
+    return {
+      words: own,
+      text: own,
+      filters,
+      unknown,
+      waiting,
+      allRead,
+      pending,
+    }
   }
   return {
     words: tidied(words + typed.slice(from)),
@@ -120,6 +151,30 @@ export function readSearch(
     filters,
     unknown,
     waiting,
-    settled,
+    allRead,
+    pending,
+  }
+}
+
+/**
+ * What an address holds of a search `asked` for, once its words are `text` and its filters
+ * `filters`. A typed filter that may yet choose more stays as typed, for its other choices to
+ * join (S4), unless one it chose has been taken away.
+ */
+export function toAddress(
+  { pending }: ReadSearch,
+  text: string,
+  filters: Filters,
+): { text: string; filters: Filters } {
+  const kept = pending.filter(({ key, ids }) =>
+    ids.every((id) => isChosen(filters, key, id)),
+  )
+  return {
+    text: wordsIn([...kept.map(({ whole }) => whole), text].join(" ")),
+    filters: kept.reduce(
+      (rest, { key, added }) =>
+        added.reduce((left, id) => without(left, key, id), rest),
+      filters,
+    ),
   }
 }

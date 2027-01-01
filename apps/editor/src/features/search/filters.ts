@@ -89,23 +89,6 @@ export function toggled(filters: Filters, key: FilterKey, id: string): Filters {
   }
 }
 
-/** `filters` with the choice, which may be there already. */
-export function including(
-  filters: Filters,
-  key: FilterKey,
-  id: string,
-): Filters {
-  return isChosen(filters, key, id) ? filters : toggled(filters, key, id)
-}
-
-/** Whether both have the same choices, in whatever order they were made. */
-export function isSameChoice(some: Filters, others: Filters): boolean {
-  return FILTER_KEYS.every((key) => {
-    const [own, other] = [some[key] ?? [], others[key] ?? []]
-    return own.length === other.length && own.every((id) => other.includes(id))
-  })
-}
-
 /** `filters` without the choice, which may be gone already. */
 export function without(filters: Filters, key: FilterKey, id: string): Filters {
   return isChosen(filters, key, id) ? toggled(filters, key, id) : filters
@@ -130,19 +113,6 @@ export const MAX_CHOICES = 200
 /** What a title takes of a box beside its words. */
 const TITLE_KEY = "title:"
 
-/**
- * As many titles, over both keys, as a box has room to type: each is a search of its own, so
- * together they take no longer than the words of one (STY-326).
- */
-function titlesWithin(room: number, titles: readonly string[]): string[] {
-  let left = room
-  return titles.flatMap((title) => {
-    const cut = title.slice(0, Math.max(0, left - TITLE_KEY.length)).trim()
-    left -= TITLE_KEY.length + cut.length
-    return cut === "" ? [] : [cut]
-  })
-}
-
 /** The text of a value in an address, which the router may have read as something else. */
 function textOf(value: unknown): string {
   if (Array.isArray(value)) return value.map(textOf).join(",")
@@ -153,7 +123,8 @@ function textOf(value: unknown): string {
  * The filters in an address, which anyone may have written. The router reads a bare
  * `tag=2025` as a number and a key written twice as a list. Nothing is left out for being
  * unknown, so that the page can say so (STY-322 S6), up to `MAX_CHOICES` under each key.
- * Titles are cut to what a box holds.
+ * The titles of both keys are cut to as many as a box has room to type: each is a search of
+ * its own, so together they take no longer than the words of one.
  */
 export function filtersIn(address: Record<string, unknown>): Filters {
   const filters: Partial<Record<FilterKey, readonly string[]>> = {}
@@ -167,8 +138,11 @@ export function filtersIn(address: Record<string, unknown>): Filters {
       .filter((id) => id !== "")
     let chosen = [...new Set(ids)].slice(0, MAX_CHOICES)
     if (filterOf(key).name === "title") {
-      chosen = titlesWithin(room, chosen)
-      for (const title of chosen) room -= TITLE_KEY.length + title.length
+      chosen = chosen.flatMap((title) => {
+        const cut = title.slice(0, Math.max(0, room - TITLE_KEY.length)).trim()
+        room -= TITLE_KEY.length + cut.length
+        return cut === "" ? [] : [cut]
+      })
     }
     if (chosen.length > 0) filters[key] = chosen
   }

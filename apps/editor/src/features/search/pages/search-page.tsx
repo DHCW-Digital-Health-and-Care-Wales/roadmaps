@@ -20,7 +20,11 @@ import {
 } from "../search-address"
 import { wordsIn } from "../search-query"
 import { useReadSearch } from "../use-choice-names"
-import { checkSearchReads, useSearchReads } from "../use-search-reads"
+import {
+  areReadsDue,
+  checkSearchReads,
+  useSearchReads,
+} from "../use-search-reads"
 
 export interface SearchPageProps {
   tenantSlug: string
@@ -94,7 +98,8 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
     check()
   })
   // What to open: typed filters go under their own keys once their names are read.
-  const sent = asked.settled ? asked : { text: wordsIn(typed), filters }
+  const raw = { text: wordsIn(typed), filters }
+  const sent = asked.allRead ? asked : raw
 
   return (
     <div className="flex flex-col gap-6">
@@ -104,7 +109,11 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
         aria-label={t("search.title")}
         onSubmit={(event) => {
           event.preventDefault()
-          openSearch(sent.text, sent.filters)
+          // Names over a minute old are checked first: the address settles by what they are.
+          const { text, filters: chosen } = areReadsDue(client, tenantSlug)
+            ? raw
+            : sent
+          openSearch(text, chosen)
         }}
         onBlur={({ currentTarget, relatedTarget }) => {
           // On the way to a result, perhaps: going back is to return to what was typed.

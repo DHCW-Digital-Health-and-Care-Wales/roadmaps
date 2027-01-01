@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { type ChoiceNames, nameOf } from "./choice-names"
 import type { ChoiceKey, Filters } from "./filters"
-import { type NamesRead, readSearch } from "./typed-filters"
+import { type NamesRead, readSearch, toAddress } from "./typed-filters"
 
 const called = (en: string, cy = "") => nameOf({ en, cy })
 const names: ChoiceNames = {
@@ -99,7 +99,8 @@ describe("readSearch", () => {
       filters: { tag: [], ...filters },
       unknown: [],
       waiting: false,
-      settled: true,
+      allRead: true,
+      pending: [],
     })
   })
 
@@ -149,20 +150,53 @@ describe("readSearch", () => {
       text: "tag:new letters",
       unknown: [],
       waiting: true,
-      settled: false,
+      allRead: false,
     })
     expect(read("tag:old in:now", {}, unread)).toMatchObject({
       text: "",
       filters: { tag: ["old"], in: ["now"] },
       waiting: false,
-      settled: false,
+      allRead: false,
     })
-    expect(read("in:now title:a", {}, unread).settled).toBe(true)
+    expect(read("in:now title:a", {}, unread).allRead).toBe(true)
     expect(read("tag:new letters", {}, () => "before")).toMatchObject({
       words: "new letters",
       unknown: [],
       waiting: false,
-      settled: false,
+      allRead: false,
     })
+  })
+})
+
+describe("toAddress", () => {
+  // The tags aren't all read; what is fixed in the code is.
+  const asked = read(
+    '-in:now letters tag:seiber tag:"cyber security',
+    { tag: ["cyber"] },
+    (key) => (key === "tag" ? "before" : "all"),
+  )
+  const kept = { tag: ["cyber"], "-in": ["now"] }
+
+  it("keeps as typed what may yet choose more, beside any change to the rest (S4)", () => {
+    expect(toAddress(asked, asked.text, asked.filters)).toEqual({
+      text: 'tag:seiber tag:"cyber security" letters',
+      filters: kept,
+    })
+    const chosen = {
+      ...asked.filters,
+      "-in": [],
+      tag: [...(asked.filters.tag ?? []), "old"],
+    }
+    expect(toAddress(asked, '"by po', chosen)).toEqual({
+      text: 'tag:seiber tag:"cyber security" "by po',
+      filters: { tag: ["cyber", "old"], "-in": [] },
+    })
+  })
+
+  it("keeps only the rest of what one chose, where some of it is taken away", () => {
+    expect(
+      toAddress(asked, "letters", { ...asked.filters, tag: ["cyber"] }),
+    ).toEqual({ text: 'tag:"cyber security" letters', filters: kept })
+    expect(toAddress(asked, "", {})).toEqual({ text: "", filters: {} })
   })
 })

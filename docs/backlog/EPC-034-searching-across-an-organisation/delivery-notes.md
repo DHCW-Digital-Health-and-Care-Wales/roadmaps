@@ -52,12 +52,13 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `parseSearch` alone** (`STY-326`). `useReadSearch(reads)` (`use-choice-names.ts`) gives
   `read(typed, filters)` by the names held, and `useFoundResults(reads, names, asked)`
   (`use-found-results.ts`) what that finds, with its `progress`. The list under the box
-  (`STY-323`) needs the two alone: it gives a total only once `progress.settled`, and says
-  nothing matches only where `progress.nothing`.
+  (`STY-323`) needs the two alone: its total is `progress.total`, which is `null` while
+  none can be given, and it says nothing matches only where `progress.nothing`.
 - **The header's box has no names, so it sends `q` as typed**, and the results page's
   `useSettledAddress` puts its filters under their own keys, replacing the address. Once `STY-323`
-  has the reads under the box, it may still send `q` so: send filters by ID only where the
-  search read is `settled`, or an entry not yet read is lost (`STY-326` S4). A link to a filtered search takes `text`
+  has the reads under the box, it may still send `q` so. Anything else that leads to a changed
+  search goes through `toAddress` (`typed-filters.ts`), as `SearchLink` does: a typed filter
+  stays as typed until all its names are read, or an entry not yet read is lost (`STY-326` S4). A link to a filtered search takes `text`
   and `filters`, never `words`, which drops the name of a filter that named nothing. An offered filter and the
   nearest word are the exceptions, as they take the place of the words.
 - **Results while typing (`STY-323`) need nothing of their own**: a short word finds the words it

@@ -9,10 +9,9 @@ import {
   type FilterAddress,
   type Filters,
   filtersIn,
-  isSameChoice,
 } from "./filters"
 import { MAX_SEARCH_LENGTH, wordsIn } from "./search-query"
-import type { ReadSearch } from "./typed-filters"
+import { type ReadSearch, toAddress } from "./typed-filters"
 
 /** What a results page's address holds: what was typed, and the filters by ID. */
 export interface SearchAddress extends FilterAddress {
@@ -88,15 +87,8 @@ export function useChangeFilters(
       search: (now) => {
         const { words, filters } = searchIn(now)
         const asked = read(words, filters)
-        const changed = change(asked.filters)
-        // What is typed may yet choose more, so it stays until its names are read, unless
-        // what it chose is being taken away.
-        const own = change(filters)
-        const stays =
-          !asked.settled && isSameChoice(read(words, own).filters, changed)
-        return stays
-          ? search(words, filterAddress(own)).search
-          : search(asked.text, filterAddress(changed)).search
+        const next = toAddress(asked, asked.text, change(asked.filters))
+        return search(next.text, filterAddress(next.filters)).search
       },
       // The reader is part-way down the panel, or above the results.
       resetScroll: false,
@@ -145,7 +137,7 @@ export function useSettledAddress(
   const navigate = useNavigate()
   const isStillHere = useStillHere(tenantSlug, words, filters)
   const asked = read(words, filters)
-  const due = !edited && asked.settled && hasTypedFilters(words, asked)
+  const due = !edited && asked.allRead && hasTypedFilters(words, asked)
   const settle = useEffectEvent(() => {
     if (!isStillHere()) return
     void navigate({

@@ -16,7 +16,7 @@ import {
 } from "./filters"
 import { search, type SearchResult } from "./search"
 import type { SearchEntry } from "./search-entry"
-import { parseSearch } from "./search-query"
+import { parseSearch, type SearchQuery } from "./search-query"
 
 /** What something has under each filter. One it has nothing under never matches it. */
 export type FilterValues = Readonly<
@@ -79,10 +79,9 @@ export function roadmapValues(
   }
 }
 
-/** A title filtered by, and where a thing's own title has its words. */
-export type TitleFound = Pick<SearchResult<unknown>, "matches"> & {
-  readonly title: string
-}
+/** A title filtered by, its words, and where a thing's own title has them. */
+export type TitleFound = Pick<SearchResult<unknown>, "matches"> &
+  Pick<SearchQuery, "terms"> & { readonly title: string }
 
 /** The titles filtered by that each of `entries` has the words of in its own, if any. */
 export function titlesFound<T>(
@@ -104,8 +103,9 @@ export function titlesFound<T>(
     const query = parseSearch(title)
     for (const { subject, matches } of search(byTitle, query, language)) {
       const own = found.get(subject)
-      if (own) own.push({ title, matches })
-      else found.set(subject, [{ title, matches }])
+      const each = { title, terms: query.terms, matches }
+      if (own) own.push(each)
+      else found.set(subject, [each])
     }
   }
   return found

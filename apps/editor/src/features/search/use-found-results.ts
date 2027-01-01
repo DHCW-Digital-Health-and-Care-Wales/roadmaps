@@ -19,9 +19,15 @@ export const missingIn = (states: SearchReads["states"]) =>
 /** How far the reads have got, for what is found in what is in so far. */
 export interface SearchProgress {
   readonly isLoading: (kind: keyof SearchReads["states"]) => boolean
-  /** Whether what is found is all there is in what could be read: say no total until then. */
+  /** Whether what is found is all there is in what could be read. */
   readonly settled: boolean
-  /** Whether everything could be read. */
+  /**
+   * How many results to say there are: `null` until that is known, as where there are none
+   * but not everything could be read.
+   */
+  readonly total: number | null
+  /** Whether everything could be read.
+   */
   readonly complete: boolean
   /** Whether what is shown is being checked, or tried again after a failure. */
   readonly checking: boolean
@@ -54,8 +60,7 @@ export function useFoundResults(
   const waiting =
     asked.waiting ||
     (filters["-lead"] !== undefined &&
-      (!answered.leads ||
-        reads.roadmaps.some((roadmap) => leadsOf(roadmap).kind === "loading")))
+      reads.roadmaps.some((roadmap) => leadsOf(roadmap).kind !== "read"))
   const found = findResults(
     { ...reads, leadIdsOf },
     { query, language, filters, names, waiting },
@@ -74,13 +79,14 @@ export function useFoundResults(
     // "Nothing matches" waits for them too.
     !(none && SUPPORTING_READS.some(isLoading)) &&
     // A typed filter may yet name something, or a roadmap be one to leave out.
-    !(complete && (waiting || (none && !asked.settled)))
+    !(complete && waiting)
   const progress: SearchProgress = {
     isLoading,
     settled,
+    total: settled && (!none || complete) ? found.total : null,
     complete,
     checking:
-      deciding.some((kind) => underWay[kind]) || (complete && !asked.settled),
+      deciding.some((kind) => underWay[kind]) || (complete && !asked.allRead),
     nothing: none && settled && complete && !found.blank,
     counted: !waiting && answered.items && (answered.leads || !byLead),
   }

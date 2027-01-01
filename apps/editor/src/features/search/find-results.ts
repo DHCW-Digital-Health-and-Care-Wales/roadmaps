@@ -136,14 +136,18 @@ export function findResults(
     title: itemTitles.get(subject)?.map(({ title }) => title) ?? [],
   })
 
-  /** Why it was found: its words, and those of a title filtered by. */
+  /** Why it was found: by the words, and by the titles filtered by. */
   const why = (
     matches: readonly SearchMatch[],
     titles: readonly TitleFound[] = [],
-  ) =>
-    titles.length > 0
-      ? inOneText([...matches, ...titles.flatMap((each) => each.matches)])
-      : matches
+  ) => ({
+    matches:
+      titles.length > 0
+        ? inOneText([...matches, ...titles.flatMap((each) => each.matches)])
+        : matches,
+    /** What to mark in its title on screen beside the words. */
+    titleTerms: titles.flatMap(({ terms }) => terms),
+  })
 
   const foundRoadmaps = matching(roadmapEntries)
   const foundItems = matching(itemEntries)
@@ -159,7 +163,7 @@ export function findResults(
       ? []
       : ofRoadmaps.kept.map(({ subject, matches }) => ({
           subject,
-          matches: why(matches, roadmapTitles.get(subject)),
+          ...why(matches, roadmapTitles.get(subject)),
         })),
     items: none
       ? []
@@ -169,7 +173,7 @@ export function findResults(
             ? [
                 {
                   subject: { item: subject.item, roadmap },
-                  matches: why(matches, itemTitles.get(subject)),
+                  ...why(matches, itemTitles.get(subject)),
                 },
               ]
             : []
@@ -213,7 +217,6 @@ export function findResults(
     ...found,
     total,
     blank,
-    waiting,
     filtered: chosen.length > 0,
     /** How many items each choice would leave. */
     leaves: ofItems.leaves,

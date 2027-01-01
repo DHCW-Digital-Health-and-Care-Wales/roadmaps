@@ -1,7 +1,9 @@
 import {
   useQuery,
   useQueryClient,
+  type Query,
   type QueryClient,
+  type QueryKey,
   type UseQueryResult,
 } from "@tanstack/react-query"
 import { useEffect, useEffectEvent, useState } from "react"
@@ -50,8 +52,31 @@ export function checkSearchReads(
   client: QueryClient,
   tenantSlug: string,
 ): void {
+  for (const queryKey of readKeysFor(tenantSlug)) {
+    void client.refetchQueries(
+      { queryKey, exact: true, type: "active", predicate: isDue },
+      JOIN_READ,
+    )
+  }
+}
+
+/** Whether `checkSearchReads` has any to read, so that a name may have been added since. */
+export function areReadsDue(client: QueryClient, tenantSlug: string): boolean {
+  return readKeysFor(tenantSlug).some(
+    (queryKey) =>
+      client
+        .getQueryCache()
+        .findAll({ queryKey, exact: true, type: "active", predicate: isDue })
+        .length > 0,
+  )
+}
+
+const isDue = (query: Query) =>
+  query.isStale() || query.state.status === "error"
+
+function readKeysFor(tenantSlug: string): readonly QueryKey[] {
   const roadmapKeys = roadmapKeysFor(tenantSlug)
-  const keys = [
+  return [
     roadmapKeys.list(),
     roadmapKeys.tags(),
     roadmapKeys.organisations(),
@@ -61,17 +86,6 @@ export function checkSearchReads(
     membersKeysFor(tenantSlug).list(),
     assignmentKeysFor(tenantSlug),
   ]
-  for (const queryKey of keys) {
-    void client.refetchQueries(
-      {
-        queryKey,
-        exact: true,
-        type: "active",
-        predicate: (query) => query.isStale() || query.state.status === "error",
-      },
-      JOIN_READ,
-    )
-  }
 }
 
 /**
@@ -97,8 +111,11 @@ function stateOf({
 type FilterList = "tags" | "organisations" | "families" | "categories"
 
 export interface SearchReads {
-  /** Whether the last search has had its reads checked, so that an old one isn't taken as it is. */
-  readonly isChecked: boolean
+  /**
+   * Whether `states` shows which reads the last search is having checked, as it does a moment
+   * after: until then, one over a minute old is still down as read.
+   */
+  readonly isCheckShown: boolean
   /** As last read, and empty until then. */
   readonly roadmaps: readonly Roadmap[]
   readonly items: OrganisationItems
@@ -207,7 +224,7 @@ export function useSearchReads(
     categories: stateOf(filters.reads.categories),
   }
   return {
-    isChecked: checked === searches,
+    isCheckShown: checked === searches,
     roadmaps: roadmaps.data ?? NO_ROADMAPS,
     items: items.data ?? NO_ITEMS,
     listedItems,

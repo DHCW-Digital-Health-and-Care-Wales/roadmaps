@@ -230,6 +230,15 @@ describe("In the chosen filters (S2, S3, S6)", () => {
     expect(marked(line)).toEqual(["apwyntiadau"])
   })
 
+  it("mark the words on screen of a title whose other language alone has them all", async () => {
+    await open("?title=app+cymru", {
+      roadmaps: [{ ...APP, title: { en: "NHS Wales App", cy: "App Cymru" } }],
+      items: {},
+    })
+    const title = await main().findByRole("heading", { name: "NHS Wales App" })
+    expect(marked(title)).toEqual(["App"])
+  })
+
   it("show one name's several entries apart, to remove one, and the same from their address (S4)", async () => {
     const { user, address } = await open("?q=tag:seiber", {
       render: { language: "cy" },
@@ -359,7 +368,7 @@ describe("While the names are read", () => {
   it("keeps what may name more as the panel is used, and adds it once it is read (S4)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
-    const { user, address } = await open("?q=tag:%22old+tag%22", {
+    const { user, address } = await open("?q=title:letters+tag:%22old+tag%22", {
       listAllItems: () => answer.promise,
       lists: { tags: [{ id: "new", en: "Old tag", cy: "" }] },
     })
@@ -368,8 +377,13 @@ describe("While the names are read", () => {
     await user.click(screen.getByRole("checkbox", { name: /^Now/ }))
     await user.click(screen.getByRole("checkbox", { name: /^Later/ }))
     await waitFor(() => {
-      expect(address().search).toEqual({ q: 'tag:"old tag"', in: "now,later" })
+      expect(address().search).toEqual({
+        q: 'tag:"old tag"',
+        title: "letters",
+        in: "now,later",
+      })
     })
+    await user.click(main().getByRole("button", { name: /^Remove Title/ }))
     await act(async () => {
       answer.resolve(answerOf([oldLetters]))
       await answer.promise
@@ -434,18 +448,7 @@ describe("While the names are read", () => {
     expect(box()).toHaveValue("letters")
   })
 
-  it("shows nothing of what a lead left out may lead until the leads are in", async () => {
-    await open("?q=letters&-lead=sian", {
-      assignments: [new Promise(() => undefined)],
-    })
-    await main().findByText("Loading assigned leads…")
-    await waitFor(() => {
-      expect(main().queryByText("Loading items…")).not.toBeInTheDocument()
-    })
-    expect(results()).not.toContain("Scan letters")
-  })
-
-  it("shows nothing of it, either, while the leads and what the reader may edit disagree", async () => {
+  it("shows nothing of what a lead left out may lead while the leads and what the reader may edit disagree", async () => {
     // The reader may edit it, but leads are read again before it is said whose it is.
     await open(`?q=letters&-lead=${SIAN.personId}`, {
       roadmaps: [APP, { ...BOOKING, canEdit: true }],
@@ -460,41 +463,71 @@ describe("While the names are read", () => {
     expect(results()).not.toContain("Book letters")
   })
 
-  it("waits for an old list to be checked, which may name another (S4)", async () => {
+  it.each(["header's", "page's"])(
+    "waits for an old list to be checked, which may name another, from the %s box (S4)",
+    async (from) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      matchMediaQueries(DESKTOP_WIDTH)
+      const { user, address, setListed, reads } = await open("?q=letters")
+      await itemsFound(2)
+      const typed = 'roadmap:"nhs wales app"'
+      const searched = from === "page's" ? box() : headerBox()
+      await user.clear(searched)
+      await user.type(searched, typed)
+      await act(() => vi.advanceTimersByTimeAsync(61_000))
+      const answer = deferred<undefined>()
+      const second = { ...BOOKING, title: APP.title }
+      reads.roadmaps.mockImplementationOnce(async () => {
+        await answer.promise
+        return [APP, second]
+      })
+      setListed({ roadmaps: [APP, second] })
+
+      await user.keyboard("{Enter}")
+      await waitFor(() => {
+        expect(address().search).toEqual({ q: typed })
+      })
+      await itemsFound(3)
+      await act(async () => {
+        answer.resolve(undefined)
+        await answer.promise
+      })
+
+      await waitFor(() => {
+        expect(address().search).toEqual({ roadmap: "app,booking" })
+      })
+    },
+  )
+
+  it("keeps what may name more in a search the page offers meanwhile (S4)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     matchMediaQueries(DESKTOP_WIDTH)
-    const { user, address, setListed, reads } = await open("?q=letters")
+    const { user, address, reads } = await open("?q=letters")
     await itemsFound(2)
     await act(() => vi.advanceTimersByTimeAsync(61_000))
-    const answer = deferred<undefined>()
-    const second = { ...BOOKING, title: APP.title }
-    reads.roadmaps.mockImplementationOnce(async () => {
-      await answer.promise
-      return [APP, second]
-    })
-    setListed({ roadmaps: [APP, second] })
+    reads.roadmaps.mockReturnValue(new Promise(() => undefined))
+    await user.type(headerBox(), 'roadmap:"nhs wales app" security{Enter}')
 
-    await user.type(headerBox(), 'roadmap:"nhs wales app"{Enter}')
-    await itemsFound(3)
-    expect(address().search).toEqual({ q: 'roadmap:"nhs wales app"' })
-    await act(async () => {
-      answer.resolve(undefined)
-      await answer.promise
-    })
+    await user.click(
+      await main().findByRole("link", { name: /^Tag: Cyber security/ }),
+    )
 
     await waitFor(() => {
-      expect(address().search).toEqual({ roadmap: "app,booking" })
+      expect(address().search).toEqual({
+        q: 'roadmap:"nhs wales app"',
+        tag: "cyber",
+      })
     })
   })
 
   it("keeps the results of a value nothing has as they are checked again, and if that fails", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const { router, reads } = await open("?q=tag:letters")
+    const { router, repository } = await open("?q=tag:letters")
     await main().findByText(NO_TAG)
     const found = results()
     await act(() => vi.advanceTimersByTimeAsync(61_000))
-    const answer = deferred<(typeof APP)[]>()
-    reads.roadmaps.mockReturnValueOnce(answer.promise)
+    const answer = deferred<RoadmapTag[]>()
+    repository.listTags = () => answer.promise
 
     await act(() =>
       router.navigate({
@@ -533,33 +566,6 @@ describe("While the names are read", () => {
     await user.type(box(), " in:now{Enter}")
     expect(results()).toEqual([])
     expect(address().search).toEqual({ q: "tag:seiber in:now" })
-  })
-
-  it("doesn't say so while an old list is checked, which may name it", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const { user, address, repository, queryClient } = await open("?q=letters")
-    await itemsFound(2)
-    await waitFor(() => {
-      expect(queryClient.isFetching()).toBe(0)
-    })
-    await act(() => vi.advanceTimersByTimeAsync(61_000))
-    const tags = deferred<RoadmapTag[]>()
-    repository.listTags = () => tags.promise
-
-    await user.type(box(), " -tag:new{Enter}")
-    await itemsFound(2)
-    expect(main().queryByText(NO_TAG)).not.toBeInTheDocument()
-    expect(main().queryByText(/Nothing matches/)).not.toBeInTheDocument()
-
-    await act(async () => {
-      tags.resolve([CYBER, SKILLS, { id: "new", en: "New", cy: "" }])
-      await tags.promise
-    })
-    await itemsFound(2)
-    await waitFor(() => {
-      expect(address().search).toEqual({ q: "letters", "-tag": "new" })
-    })
-    expect(box()).toHaveValue("letters")
   })
 })
 

@@ -97,7 +97,7 @@ const NAMED_BY = {
 /**
  * What the filters' choices are called, and how to read a search by them: what was typed or
  * an address's `q`, beside the filters chosen already (STY-326). Without a live session,
- * none is settled, so that no address says what the names held chose (STY-320 S11).
+ * no name is taken as read, so that no address says what those held chose (STY-320 S11).
  */
 export function useReadSearch(reads: SearchReads): {
   names: ChoiceNames
@@ -107,17 +107,17 @@ export function useReadSearch(reads: SearchReads): {
   const connected = useAuth().state.status === "connected"
   const states = { ...reads.states, ...reads.listStates }
   const howRead = (key: ChoiceKey): NamesRead => {
-    const needed = NAMED_BY[key]
+    const needed: readonly (keyof typeof reads.answered)[] = NAMED_BY[key]
+    if (needed.length === 0) return "all"
     if (!needed.every((read) => reads.answered[read])) return "never"
-    return needed.every((read) => reads.isChecked && states[read] === "read")
+    return connected &&
+      reads.isCheckShown &&
+      needed.every((read) => states[read] === "read")
       ? "all"
       : "before"
   }
   return {
     names,
-    read: (typed, chosen) => {
-      const asked = readSearch(typed, chosen, names, howRead)
-      return { ...asked, settled: asked.settled && connected }
-    },
+    read: (typed, chosen) => readSearch(typed, chosen, names, howRead),
   }
 }

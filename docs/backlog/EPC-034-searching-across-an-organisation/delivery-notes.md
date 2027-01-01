@@ -32,8 +32,8 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   parameters: `{ roadmaps: [{ id, revision, items }] }`, in the order of the roadmaps list. An entry
   is what `GET …/roadmaps/{id}/items` answers, plus `id`, so the answer to that read replaces an
   entry's `revision` and `items` together. Roadmaps with no items are there with `items: []`, and
-  retired ones are left out even for an admin. `@roadmaps/api-types` has `listTenantItems…` and
-  `TenantItemsResponse`.
+  retired ones are left out even for an admin. `@roadmaps/api-types` has `TenantItemsResponse` and its
+  schema, `zTenantItemsResponse`.
 - **An entry's `revision` is the roadmap's own**, which publishing raises without a save. Compare it
   with the list's `latestSnapshot.revision` as the epic's _Freshness_ says: read a roadmap's items
   again when the list's is higher.

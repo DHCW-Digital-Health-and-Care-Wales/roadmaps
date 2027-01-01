@@ -32,10 +32,9 @@ _Synced through: STY-318 amendments; sections below are authoritative on conflic
   `Strict-Transport-Security: max-age=31536000` when `Settings.sends_hsts` holds (except
   plain-HTTP loopback), without `includeSubDomains`/`preload` (`STY-120` D4). No `/docs`
   or live OpenAPI in production (_Decision_, _STY-118_, _STY-120_).
-- **Compression**: the API compresses only the `200` of
-  `GET /api/v1/tenants/{tenantSlug}/items`, and the load balancer nothing; ask the owner
-  before its writers may not read all of it, or it holds a token or second tenant
-  (_STY-318_).
+- **Compression**: the API compresses only
+  `GET /api/v1/tenants/{tenantSlug}/items`'s `200`, and only while its writers may read
+  all of it; the load balancer compresses nothing (_STY-318_).
 - **Endpoint-identity header tiers**: `RequestContext` selects non-API tiers by
   `scope["endpoint"]` identity (never path prefixes or `scope["route"]`); other statuses
   (`404`/`405`/`206`) and `APIRoute`s use strict API headers:
@@ -51,15 +50,15 @@ _Synced through: STY-318 amendments; sections below are authoritative on conflic
     `Access-Control-Allow-Credentials`, `Vary: Origin`, `ETag` (`STY-120` D7). Cloud CDN
     (paused during temporary `pre-prod` IAP, `STY-291`) uses `USE_ORIGIN_HEADERS`,
     `serve_while_stale = 0`, excludes query strings from cache keys, no runtime API
-    invalidation (manual purge for emergency redaction). Public `404`/`5xx` send
+    invalidation (manual emergency-redaction purge). Public `404`/`5xx` send
     `Access-Control-Allow-Origin: *` and `no-store`; `OPTIONS` returns `405` (_STY-157_,
     _STY-120_).
 - **Bounded 422s**: 422s use ADR-017's envelope without submitted input (`input`, `msg`,
   `ctx`, `url`, forbidden key), keeping `{loc, type}`, trimming trailing
   `extra_forbidden` keys, never walking private internals. `params.errors` caps at 25
   (`"truncated": true` only if exceeded); string `loc` segments (caller-chosen dict keys
-  accepted) truncate past 128 chars to 127 plus `"…"` (_Decision_, _CHO-053_,
-  _DEF-040_).
+  accepted on strict JSON responses) truncate past 128 chars to 127 plus `"…"`
+  (_Decision_, _CHO-053_, _DEF-040_).
 - **Bounded request models**: `ApiRequestModel` bounds collections natively with
   concrete builtins (nested args included; no `Sequence`/`Mapping`):
   `Field(max_length=…)` on `list`, `FailFast()` with `Field(max_length=…)` on `dict`,
@@ -68,7 +67,8 @@ _Synced through: STY-318 amendments; sections below are authoritative on conflic
   validation if recursive). One public-API before-validator (`model_config`,
   `model_fields`) retains declared plus 26 unknown keys per object and requires one
   string alias per field (no by-name, `AliasChoices`, `AliasPath`) when forbidding
-  extras (_DEF-040_, _DEF-043_, _CHO-094_, _Consequences_).
+  extras; nested `list` items and JSON parsing stay within 1 MiB (_DEF-040_,
+  _DEF-043_, _CHO-094_, _Consequences_).
 - **Rate limits and invitation cap**: Edge Cloud Armor enforces decoded-path
   (`request.path.urlDecode()`) per-`IP` limits (`throttle` on editor routes for shared
   NAT; origin limits on public CDN cache misses, accepted `STY-120` D15; no

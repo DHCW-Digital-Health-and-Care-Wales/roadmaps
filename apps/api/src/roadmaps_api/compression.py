@@ -5,11 +5,30 @@ text of their own beside it, so compression is never the API's default: an endpo
 named here only when whoever can write into its answer may read all of it (STY-318 D7).
 """
 
+import re
 from http import HTTPStatus
+from typing import Final
 
 from starlette.datastructures import Headers
 from starlette.middleware.gzip import GZipResponder, IdentityResponder
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+# A weight of nought, which refuses the coding it follows (RFC 9110, 12.4.2).
+_REFUSED: Final = re.compile(r"q=0(\.0*)?")
+
+
+def _accepts_gzip(scope: Scope) -> bool:
+    """Whether the caller names gzip among the codings it accepts.
+
+    Starlette's own middleware looks only for the letters, so it would send gzip to a caller
+    that refuses it. A caller that sends `*` alone is answered uncompressed, as it may be.
+    """
+    accepted = ",".join(Headers(scope=scope).getlist("Accept-Encoding")).lower()
+    for coding in accepted.split(","):
+        name, _, weight = coding.replace(" ", "").partition(";")
+        if name == "gzip":
+            return _REFUSED.fullmatch(weight) is None
+    return False
 
 
 class EndpointGZip:
@@ -38,10 +57,11 @@ class EndpointGZip:
                 and message["status"] == HTTPStatus.OK
                 and scope.get("endpoint") is self.endpoint
             ):
-                # Starlette's own, which set `Vary`, `Content-Encoding` and the new length.
+                # Starlette's own, which set `Vary`, `Content-Encoding` and the new length,
+                # taken up here because what answered is known only as the answer starts.
                 responder = (
                     GZipResponder(self.app, minimum_size=0)
-                    if "gzip" in Headers(scope=scope).get("Accept-Encoding", "")
+                    if _accepts_gzip(scope)
                     else IdentityResponder(self.app, minimum_size=0)
                 )
                 responder.send = send

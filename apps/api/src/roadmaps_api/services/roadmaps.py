@@ -386,7 +386,7 @@ class RoadmapsService:
                 items=item_entries(session, tenant, [roadmap_id])[roadmap_id],
             )
 
-    def list_items(self, tenant: TenantContext) -> dict[UUID, RoadmapItems]:
+    def list_tenant_items(self, tenant: TenantContext) -> dict[UUID, RoadmapItems]:
         """Each active roadmap's revision and items, by its id, in the roadmaps list's order.
 
         The same for every member, whatever their role: a retired roadmap is left out even

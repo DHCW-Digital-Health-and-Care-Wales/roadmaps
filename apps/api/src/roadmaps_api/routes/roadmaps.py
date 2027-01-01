@@ -395,7 +395,7 @@ def list_tenant_items(tenant: CurrentTenant, roadmaps: RoadmapsSvc) -> TenantIte
             RoadmapWithItemsResponse(
                 id=roadmap_id, revision=read.revision, items=[_item(item) for item in read.items]
             )
-            for roadmap_id, read in roadmaps.list_items(tenant).items()
+            for roadmap_id, read in roadmaps.list_tenant_items(tenant).items()
         ]
     )
 

@@ -130,8 +130,8 @@ None. Choices the scenarios leave open:
   and revision together, so it can put that read straight in the entry's place. An item names its
   roadmap by the entry it is in, and a roadmap with no items has an empty `items`.
 - **Roadmaps come in the order of the roadmaps list**, by slug.
-- **It is compressed with gzip, whatever its size**, and sent whole to a caller that doesn't accept
-  gzip. `EndpointGZip` (`apps/api/src/roadmaps_api/compression.py`) is given the one endpoint to
+- **It is compressed with gzip, whatever its size**, and sent whole to a caller that doesn't name
+  gzip or refuses it (`gzip;q=0`). `EndpointGZip` (`apps/api/src/roadmaps_api/compression.py`) is given the one endpoint to
   compress, so no other route can be compressed by a setting or a path.
 - **The load balancer's configuration is unchanged.** Google compresses nothing unless asked, and
   the infrastructure test now fails if any backend asks.
@@ -146,6 +146,10 @@ items, in both languages, and the answer averages 1.18 KB an item.
 - **Queries**: 11 statements, the same as with no roadmaps. Four read the roadmaps and items, and
   the rest settle who is asking and each transaction's tenant and person.
 - **Size**: 3.55 MB before compression and 0.84 MB as sent, which is 24%.
+- **Many readers at once** (D5 weighs only who can add items): 20 reads together took the process
+  from 149 MB to 359 MB, the slowest answered in 5.4 s. Of 40, 17 were refused `503` for want of a
+  database connection, and the process reached 375 MB, within the 512 MB a hosted instance has.
+  The pool of 15 connections is what bounds it, beside the load balancer's limit for each address.
 
 ### Contract for dependents
 

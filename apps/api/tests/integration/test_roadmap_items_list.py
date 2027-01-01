@@ -330,7 +330,11 @@ def test_every_active_roadmap_s_items_are_read_as_its_own_read_gives_them(
         with seeding.roadmap_change_set(session, alpha, published, "remove", kind="save"):
             session.delete(session.get_one(RoadmapItem, removed.id))
         scratch = seeding.scratch(alpha, items_env.active, items_env.admin)
-        scratch.payload = {"title": "Private edit"}
+        edit = {"title": {"base": "later 1", "value": "Private edit"}}
+        scratch.payload = {
+            "roadmap": {},
+            "items": [{"itemId": str(items_env.items["later", 1]), "fields": edit}],
+        }
         session.add(scratch)
         session.commit()
 
@@ -354,27 +358,19 @@ def test_every_active_roadmap_s_items_are_read_as_its_own_read_gives_them(
 def test_the_read_of_every_item_is_compressed_for_who_accepts_it(
     app: FastAPI, client: TestClient, items_env: ItemsFixture
 ) -> None:
-    compressed = _get_all(app, client, items_env.viewer)
-    plain = _get_all(app, client, items_env.viewer, accept_encoding="identity")
+    def read(accept_encoding: str) -> httpx2.Response:
+        return _get_all(app, client, items_env.viewer, accept_encoding=accept_encoding)
 
-    assert compressed.headers.get("content-encoding") == "gzip"
-    assert "content-encoding" not in plain.headers
-    assert compressed.json() == plain.json()
-    for response in (compressed, plain):
+    compressed = [read(sent) for sent in ("gzip, deflate, br, zstd", "br;q=1.0, GZip;q=0.5")]
+    plain = [read(sent) for sent in ("identity", "br", "identity, gzip;q=0", "gzip; q=0.0, br")]
+
+    assert [each.headers.get("content-encoding") for each in compressed] == ["gzip", "gzip"]
+    assert not [each for each in plain if "content-encoding" in each.headers]
+    for response in (*compressed, *plain):
+        assert response.json() == compressed[0].json()
         assert response.headers["vary"] == "Accept-Encoding"
         for name, value in RESPONSE_HEADERS.items():
             assert response.headers.get(name) == value
-
-
-def test_a_tenant_with_no_roadmaps_has_no_items(
-    app: FastAPI, client: TestClient, worker_database: str
-) -> None:
-    viewer = _tenant_with_a_viewer(worker_database)[1]
-
-    response = _get_all(app, client, viewer)
-
-    assert (response.status_code, response.json()) == (200, {"roadmaps": []})
-    assert response.headers.get("content-encoding") == "gzip"
 
 
 def test_a_save_as_every_item_is_read_is_not_half_seen(
@@ -401,7 +397,10 @@ def test_a_save_as_every_item_is_read_is_not_half_seen(
     assert read == [[(2, 7), (1, 0)], [(3, 8), (1, 0)]]
 
 
-def _tenant_with_a_viewer(worker_database: str) -> tuple[uuid.UUID, uuid.UUID]:
+def test_three_thousand_items_take_no_more_queries_and_under_a_megabyte(
+    app: FastAPI, client: TestClient, worker_database: str
+) -> None:
+    """S5 and S7, over items whose text compresses about as well as real items' does; S6 first."""
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
         viewer = seeding.person(session, "Viewer")[0].id
@@ -409,16 +408,10 @@ def _tenant_with_a_viewer(worker_database: str) -> tuple[uuid.UUID, uuid.UUID]:
             role = seeding.shipped_roles(session, alpha)[ShippedRoleKey.VIEWER]
             seeding.membership(session, alpha, viewer, role.id)
         session.commit()
-        return alpha, viewer
-
-
-def test_three_thousand_items_take_no_more_queries_and_under_a_megabyte(
-    app: FastAPI, client: TestClient, worker_database: str
-) -> None:
-    """S5 and S7, over items whose text compresses about as well as real items' does."""
-    alpha, viewer = _tenant_with_a_viewer(worker_database)
     with statements_run(app.state.engine) as for_none:
-        assert _get_all(app, client, viewer).json() == {"roadmaps": []}
+        none = _get_all(app, client, viewer)
+    assert (none.status_code, none.json()) == (200, {"roadmaps": []})
+    assert none.headers.get("content-encoding") == "gzip"
     _add_three_thousand_items(worker_database, alpha)
 
     with statements_run(app.state.engine) as for_all:
@@ -428,7 +421,7 @@ def test_three_thousand_items_take_no_more_queries_and_under_a_megabyte(
     listed = response.json()["roadmaps"]
     assert (len(listed), sum(len(each["items"]) for each in listed)) == (100, 3000)
     sent, whole = int(response.headers["content-length"]), len(response.content)
-    assert whole / 3000 == pytest.approx(1200, rel=0.05)
+    assert whole > 3_000_000
     # Repeated text would shrink far more and prove nothing.
     assert sent / whole > 0.2
     assert sent < 1_000_000

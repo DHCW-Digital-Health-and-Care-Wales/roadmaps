@@ -232,6 +232,45 @@ describe("the organisation's items (STY-320)", () => {
     expect(readOnes()).toEqual(["a", "a"])
   })
 
+  it("hold the wait, too, for a reader who leaves while others read with the refused one are unanswered (S15)", async () => {
+    const { readOnes, checkAgain, stop, watch } = search(
+      [listed("a", 1), listed("b", 1)],
+      {
+        listItemsOf: (itemsLocation) =>
+          itemsLocation === "a"
+            ? Promise.reject(refused())
+            : new Promise(() => undefined),
+      },
+    )
+    await settle()
+    checkAgain()
+    await settle()
+    stop()
+    watch()
+    checkAgain()
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(readOnes()).toEqual(["a", "b"])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(readOnes()).toEqual(["a", "b", "a", "b"])
+  })
+
+  it("report a session that has ended over another refusal beside it, and read no more (S11)", async () => {
+    const ended = new AppError("unauthenticated", { status: 401 })
+    const { readOnes, checkAgain, result } = search(
+      [listed("a", 1), listed("b", 1)],
+      {
+        listItemsOf: (itemsLocation) =>
+          Promise.reject(itemsLocation === "a" ? refused() : ended),
+      },
+    )
+    await settle()
+    checkAgain()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(result().error).toBe(ended)
+    expect(readOnes()).toEqual(["a", "b"])
+  })
+
   it("aren't read after the wait once its reader has gone, nor twice where the session ended and came back", async () => {
     const { client, readOnes, checkAgain, stop, watch } = search(
       [listed("a", 1)],

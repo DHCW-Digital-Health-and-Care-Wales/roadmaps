@@ -86,7 +86,7 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 async function readChanged(
   client: QueryClient,
   tenantSlug: string,
-  repository: OrganisationItemsRepository,
+  listItemsOf: OrganisationItemsRepository["listItemsOf"],
   signal: AbortSignal,
 ): Promise<OrganisationItems> {
   const key = searchKeysFor(tenantSlug).items()
@@ -111,7 +111,7 @@ async function readChanged(
     for (const roadmap of few) tried.add(saveOf(roadmap))
     const answers = await Promise.allSettled(
       few.map(async ({ itemsLocation }) => {
-        const items = await repository.listItemsOf(itemsLocation, { signal })
+        const items = await listItemsOf(itemsLocation, { signal })
         return [itemsLocation, items] as const
       }),
     )
@@ -127,9 +127,8 @@ async function readChanged(
     const refused = answers.flatMap((answer) =>
       answer.status === "rejected" ? [answer.reason as Error] : [],
     )
-    const ending = refused.find(
-      (error) => isUnauthenticated(error) || isRetryable(error),
-    )
+    // A session that has ended is the one to report, whatever else was refused with it.
+    const ending = refused.find(isUnauthenticated) ?? refused.find(isRetryable)
     if (ending !== undefined) throw ending
     failures.push(...refused)
     if (nextFew().length > 0) await wait(BETWEEN_READS_MS, signal)
@@ -200,23 +199,31 @@ export function organisationItemsQueryOptions(
         }
       }
       const failures = client.getQueryState(queryKey)?.fetchFailureCount ?? 0
-      try {
+      // Noted as each read is refused, as its reader may leave before the others answer.
+      const noting = async <T>(answer: Promise<T>): Promise<T> => {
+        try {
+          return await answer
+        } catch (error) {
+          if (isRetryable(error) && client.getQueryState(queryKey)) {
+            client.setQueryData(
+              keys.retryAt(),
+              Date.now() +
+                FIRST_RETRY_MS * 2 ** failures +
+                Math.random() * RETRY_SPREAD_MS,
+            )
+          }
+          throw error
+        }
+      }
+      if (client.getQueryData(queryKey) === undefined) {
         // Without the signal, which would end the read as the reader opens a result: one
         // who comes back joins it, rather than ask again while the API is still answering.
-        return client.getQueryData(queryKey) === undefined
-          ? await repository.listAllItems()
-          : await readChanged(client, tenantSlug, repository, context.signal)
-      } catch (error) {
-        if (isRetryable(error) && client.getQueryState(queryKey)) {
-          client.setQueryData(
-            keys.retryAt(),
-            Date.now() +
-              FIRST_RETRY_MS * 2 ** failures +
-              Math.random() * RETRY_SPREAD_MS,
-          )
-        }
-        throw error
+        return noting(repository.listAllItems())
       }
+      const listItemsOf: OrganisationItemsRepository["listItemsOf"] = (
+        ...args
+      ) => noting(repository.listItemsOf(...args))
+      return readChanged(client, tenantSlug, listItemsOf, context.signal)
     },
     staleTime: Infinity,
     gcTime: Infinity,

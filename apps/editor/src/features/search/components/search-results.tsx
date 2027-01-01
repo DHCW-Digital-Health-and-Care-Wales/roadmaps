@@ -128,7 +128,7 @@ export function SearchResults({ tenantSlug, words }: SearchResultsProps) {
         ? missing.length > 0 && <MissingReads missing={missing} />
         : expired}
       {settled && found.total > 0 && <p className="text-heading-xs">{count}</p>}
-      {states.leads === "loading" && (
+      {isLoading("leads") && (
         <p role="status" className="text-body-xs text-muted-foreground">
           {t("search.loading.leads")}
         </p>
@@ -160,14 +160,13 @@ function progressOf(
   connected: boolean,
 ) {
   // What is being checked may hold the only result there is.
-  const isLoading = (kind: Kind) =>
+  const isLoading = (kind: keyof typeof states) =>
     states[kind] === "loading" || (states[kind] === "checking" && total === 0)
   const missing = [...KINDS, "leads" as const].filter(
     (kind) => states[kind] === "missing",
   )
   // Who leads what finds nothing, but is a read like the rest: "Nothing matches" waits.
-  const settled =
-    !KINDS.some(isLoading) && !(states.leads === "loading" && total === 0)
+  const settled = !KINDS.some(isLoading) && !(isLoading("leads") && total === 0)
   const complete = connected && missing.length === 0
   const nothing = total === 0 && settled && complete
   return { isLoading, missing, settled, complete, nothing }

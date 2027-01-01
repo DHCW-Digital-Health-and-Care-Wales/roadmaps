@@ -8,7 +8,10 @@ import { useEffect, useEffectEvent } from "react"
 
 import type { Member } from "@/domain/members/member"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { assignmentKeysFor } from "@/features/assignments/assignment-queries"
+import {
+  assignmentKeysFor,
+  useRoadmapAssignments,
+} from "@/features/assignments/assignment-queries"
 import { useAuth } from "@/features/auth/use-auth"
 import { refusedRead, useSessionCheck } from "@/features/auth/use-session-check"
 import type { AssignedRoadmaps } from "@/features/members/assigned-roadmaps"
@@ -116,6 +119,7 @@ export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
   const { leads } = useRoadmapsWithLeads()
   const { members } = useMemberDirectory(tenantSlug)
   const memberRoadmaps = useMemberRoadmaps(tenantSlug)
+  const { query: assignments } = useRoadmapAssignments(tenantSlug)
   const items = useQuery({
     ...organisationItemsQueryOptions(repository, tenantSlug),
     enabled: connected && repository !== null,
@@ -158,11 +162,7 @@ export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
             : "missing"
           : itemsRead,
       people: stateOf(members),
-      leads: memberRoadmaps.loading
-        ? "loading"
-        : memberRoadmaps.assignments === undefined || leads?.problem
-          ? "missing"
-          : "read",
+      leads: stateOf(assignments),
     },
     leadsOf: (roadmap) => leads?.of(roadmap) ?? { kind: "unread" },
     ledBy: memberRoadmaps.of,

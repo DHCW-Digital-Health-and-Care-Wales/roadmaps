@@ -6,8 +6,8 @@ import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 
 import { parseSearch } from "./search-query"
 
-/** The longest search an address or a box holds. */
-export const MAX_SEARCH_LENGTH = 200
+/** The longest search an address or a box holds: as long as the longest title. */
+export const MAX_SEARCH_LENGTH = 300
 
 /** What a results page's address holds: what was typed. */
 export interface SearchAddress {

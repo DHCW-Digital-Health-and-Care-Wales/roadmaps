@@ -197,6 +197,40 @@ describe("A read that is loading or missing (S8)", () => {
     })
   })
 
+  it("waits, too, for leads it has being read again, and names them once that fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const leads = deferred<RoadmapAssignments>()
+    const { search } = await openSearch({
+      assignments: [
+        { assignments: [], assignableMembers: null },
+        leads.promise,
+      ],
+    })
+    await main().findByRole("heading", { name: "Items (2)" })
+    act(() => {
+      vi.advanceTimersByTime(61_000)
+    })
+    await search("nowhere")
+
+    expect(
+      await main().findByText("Loading assigned leads…"),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(main().queryByText("Loading roadmaps…")).not.toBeInTheDocument()
+    })
+    await act(async () => {
+      leads.reject(new AppError("forbidden"))
+      await leads.promise.catch(() => undefined)
+    })
+    const missing = await main().findByText("Couldn't load everything")
+    expect(missing.closest("[role=status]")).toHaveTextContent(
+      /Assigned leads$/,
+    )
+    expect(
+      main().queryByRole("heading", { name: /^Nothing matches/ }),
+    ).not.toBeInTheDocument()
+  })
+
   it("stops naming the items once the roadmap they failed for has gone", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { search, reads } = await openSearch({

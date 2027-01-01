@@ -35,9 +35,9 @@ const sheetsLinks = {
 /**
  * A tenant's workspace's pages, under `/$tenantSlug` (STY-109 D3, D12), including
  * API-only tenant routes (`members`, STY-113 D18; `snapshot`, STY-229 S2; `comparison`,
- * STY-278; `snapshotComparison`, STY-286) that Sheets mode has none of. Within the
- * current workspace, link through `useWorkspaceLinks()` (narrowing API-only routes with
- * `"<route>" in links`). Use `tenantLinks(tenantSlug)` when naming another tenant (as
+ * STY-278; `snapshotComparison`, STY-286; `item`, STY-315; `search`, STY-320) that
+ * Sheets mode has none of. Within the current workspace, link through
+ * `useWorkspaceLinks()` (narrowing API-only routes with `"<route>" in links`). Use `tenantLinks(tenantSlug)` when naming another tenant (as
  * Account names each membership's, STY-170 D22) or on a page that already holds its
  * route's slug.
  */
@@ -56,6 +56,19 @@ export function tenantLinks(tenantSlug: string) {
       linkOptions({
         to: "/$tenantSlug/roadmaps/$roadmapId",
         params: { tenantSlug, roadmapId },
+      }),
+    /** One of the roadmap's items, which its page goes to (STY-315). */
+    item: (roadmapId: string, itemId: string) =>
+      linkOptions({
+        to: "/$tenantSlug/roadmaps/$roadmapId/items/$itemId",
+        params: { tenantSlug, roadmapId, itemId },
+      }),
+    /** The results of searching the tenant for `words` (STY-320). */
+    search: (words: string) =>
+      linkOptions({
+        to: "/$tenantSlug/search",
+        params: { tenantSlug },
+        search: { q: words },
       }),
     snapshot: (roadmapId: string, snapshotId: string) =>
       linkOptions({

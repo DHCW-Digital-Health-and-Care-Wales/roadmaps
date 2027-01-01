@@ -14,6 +14,8 @@ export interface AppHeaderProps {
    * (STY-054 D9). It takes `variant="header"`, as the actions do.
    */
   start?: ReactNode
+  /** The organisation's search, between the home link and the controls, where it has one. */
+  search?: ReactNode
   /**
    * Controls on the right: the language and the account menu. A button here takes
    * `variant="header"` (the default navy vanishes on the band). The row is tight in
@@ -30,12 +32,12 @@ export interface AppHeaderProps {
  * shell's controls on the right. Below `sm` it shows the DHCW icon and a short name in
  * place of the full logo and name.
  */
-export function AppHeader({ start, actions }: AppHeaderProps) {
+export function AppHeader({ start, search, actions }: AppHeaderProps) {
   const { t } = useTranslation()
   const nameId = useId()
 
   return (
-    <header className="bg-header text-header-foreground">
+    <header className="relative bg-header text-header-foreground">
       <PageContainer className="flex min-h-16 items-center gap-1 py-3 sm:gap-3">
         {start}
         <Link
@@ -45,7 +47,7 @@ export function AppHeader({ start, actions }: AppHeaderProps) {
           // WCAG 2.5.3 (DEF-002). The hidden name is not in it.
           aria-labelledby={nameId}
           // -ml-1 lines the logo up with the page content (the padding is the focus ring's room).
-          className="-ml-1 flex min-w-0 items-center gap-2 rounded-lg border border-transparent p-1 outline-none focus-visible:focus-ring sm:gap-3"
+          className="mr-auto -ml-1 flex min-w-0 items-center gap-2 rounded-lg border border-transparent p-1 outline-none focus-visible:focus-ring sm:gap-3"
         >
           <picture className="flex shrink-0">
             <source media={WIDER_THAN_A_PHONE} srcSet={dhcwLogo} />
@@ -61,7 +63,8 @@ export function AppHeader({ start, actions }: AppHeaderProps) {
             <span className="sr-only">{t("layout.homeSuffix")}</span>
           </span>
         </Link>
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+        {search}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {actions}
         </div>
       </PageContainer>

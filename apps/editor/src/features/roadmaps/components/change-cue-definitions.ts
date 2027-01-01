@@ -15,7 +15,7 @@ interface ChangeCueDefinition {
   readonly labelKey: ParseKeys
 }
 
-const UNPUBLISHED_DRAFT_CUE: ChangeCueDefinition = {
+export const UNPUBLISHED_DRAFT_CUE: ChangeCueDefinition = {
   key: "unpublishedDraft",
   icon: FilePenLineIcon,
   labelKey: "roadmaps.draftStatus.unpublishedChanges",

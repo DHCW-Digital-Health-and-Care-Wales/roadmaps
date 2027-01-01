@@ -6,6 +6,7 @@ import {
   ChevronsUpDownIcon,
   GlobeIcon,
   LayoutGridIcon,
+  SearchIcon,
   UsersIcon,
 } from "lucide-react"
 import { type ReactNode, type Ref, useId, useRef } from "react"
@@ -69,9 +70,9 @@ const FAMILY_CONTAINS_KEYS = {
  *
  * In full, it lists only the roadmaps its filter finds, each with the part found
  * underlined, in English or Welsh (STY-317 S1, S2), or says none match (STY-061 S1–S4),
- * or only those the count shows; the rail
- * lists every roadmap whatever the filter or the count (D4), and its count's circle opens
- * the navigation narrowed (STY-063 S7). All roadmaps, the count and the families and
+ * with API mode's search of everything for the same words (STY-320 S12), or only those
+ * the count shows; the rail lists every roadmap whatever the filter or the count (D4), and
+ * its count's circle opens the navigation narrowed (STY-063 S7). All roadmaps, the count and the families and
  * members pages always show.
  *
  * Listed whole, each family's name is a button that closes and opens its roadmaps, with
@@ -166,11 +167,26 @@ export function RoadmapNavigation({
         />
       </div>
       {filtered && listed.length === 0 ? (
-        <p className="px-2 text-body-xs wrap-anywhere">
-          {t("roadmaps.navigation.filter.noMatch", {
-            query: filter.query.trim(),
-          })}
-        </p>
+        <div className="flex flex-col gap-1">
+          <p className="px-2 text-body-xs wrap-anywhere">
+            {t("roadmaps.navigation.filter.noMatch", {
+              query: filter.query.trim(),
+            })}
+          </p>
+          {/* API mode's search of everything, for the same words (STY-320 S12). */}
+          {"search" in links && (
+            <ul>
+              <NavigationLink
+                {...links.search(filter.query.trim())}
+                rail={false}
+                name={t("roadmaps.navigation.filter.searchAll", {
+                  query: filter.query.trim(),
+                })}
+                mark={{ icon: <SearchIcon aria-hidden="true" /> }}
+              />
+            </ul>
+          )}
+        </div>
       ) : (
         <>
           {foldable && (
@@ -427,13 +443,16 @@ function RoadmapGroupLinks({
               aria-hidden="true"
               className="font-bold"
             >
-              <FoundText text={name.text} part={familyFound?.shown} />
+              <FoundText
+                text={name.text}
+                parts={familyFound?.shown && [familyFound.shown]}
+              />
             </p>
             {familyFound?.other && (
               <p lang={familyFound.other.lang}>
                 <FoundText
                   text={familyFound.other.text}
-                  part={familyFound.other.part}
+                  parts={[familyFound.other.part]}
                 />
               </p>
             )}

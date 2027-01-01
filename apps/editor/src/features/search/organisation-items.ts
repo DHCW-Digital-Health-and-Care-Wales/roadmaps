@@ -1,0 +1,197 @@
+import { queryOptions, type QueryClient } from "@tanstack/react-query"
+
+import type {
+  ItemsAtRevision,
+  OrganisationItemsRepository,
+} from "@/domain/roadmap/organisation-items-repository"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { tenantQueryKey } from "@/features/auth/auth-scoped-queries"
+import {
+  cachedRoadmaps,
+  JOIN_READ,
+  roadmapKeysFor,
+} from "@/features/roadmaps/hooks/roadmap-queries"
+import { accessRefusal, isAppError, isUnauthenticated } from "@/lib/errors"
+
+// Every item a search looks in (STY-320), held in the query cache under its tenant, so a
+// sign-out, another person and a lost tenant take it, and never in the browser's storage.
+
+/** Each roadmap's items as last read, by `Roadmap.itemsLocation`. */
+export type OrganisationItems = ReadonlyMap<string, ItemsAtRevision>
+
+/** Where `searchKeysFor` names the tenant, as `tenantQueryKey` does. */
+const TENANT_AT = 2
+
+/** The query keys of one tenant's search, under the tenant's own root. */
+export function searchKeysFor(tenantSlug: string) {
+  const all = [...tenantQueryKey(tenantSlug), "search"] as const
+  return { all, items: () => [...all, "items"] as const }
+}
+
+/** How many roadmaps' items are read at once, and the wait before the next few (S15). */
+const READ_AT_ONCE = 3
+export const BETWEEN_READS_MS = 1_000
+
+/** A failed read is tried again this often, each wait twice the last (S8). */
+const MAX_RETRIES = 3
+const FIRST_RETRY_MS = 2_000
+
+/**
+ * What holding `held` beside `roadmaps`, the list as last read, leaves to do: the roadmaps
+ * saved since their items were read, or never read, and the items of roadmaps gone from
+ * the list. Publishing leaves `savedRevision` alone, so a roadmap only published is neither.
+ */
+export function itemsBehind(
+  roadmaps: readonly Roadmap[],
+  held: OrganisationItems,
+): { readonly due: readonly Roadmap[]; readonly gone: readonly string[] } {
+  const listed = new Set(roadmaps.map(({ itemsLocation }) => itemsLocation))
+  return {
+    due: roadmaps.filter(({ itemsLocation, savedRevision = 0 }) => {
+      const items = held.get(itemsLocation)
+      return items === undefined || savedRevision > items.revision
+    }),
+    gone: [...held.keys()].filter((location) => !listed.has(location)),
+  }
+}
+
+/** Resolves after `ms`, or rejects at once as `signal` aborts. */
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer)
+      reject(signal.reason as Error)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop)
+      resolve()
+    }, ms)
+    signal.addEventListener("abort", stop, { once: true })
+  })
+}
+
+/**
+ * Brings what is held up to date with the roadmaps list, a few roadmaps at a time with a
+ * wait between, keeping each few as they answer. A failure worth trying again ends it
+ * there, so that the query's own wait before a retry holds back the rest as well; any other
+ * is that roadmap's alone, thrown once the rest are read.
+ */
+async function readChanged(
+  client: QueryClient,
+  tenantSlug: string,
+  repository: OrganisationItemsRepository,
+  signal: AbortSignal,
+): Promise<OrganisationItems> {
+  const key = searchKeysFor(tenantSlug).items()
+  const held = () =>
+    client.getQueryData<OrganisationItems>(key) ??
+    new Map<string, ItemsAtRevision>()
+  // Each read once at each save, whatever it answers.
+  const tried = new Set<string>()
+  const nextFew = () =>
+    itemsBehind(cachedRoadmaps(client, tenantSlug) ?? [], held())
+      .due.filter((roadmap) => !tried.has(saveOf(roadmap)))
+      .slice(0, READ_AT_ONCE)
+  const failures: Error[] = []
+
+  let few = nextFew()
+  while (few.length > 0) {
+    for (const roadmap of few) tried.add(saveOf(roadmap))
+    const answers = await Promise.allSettled(
+      few.map(async ({ itemsLocation }) => {
+        const items = await repository.listItemsOf(itemsLocation, { signal })
+        return [itemsLocation, items] as const
+      }),
+    )
+    // Nothing is kept for a session, or a tenant, that has been let go of.
+    signal.throwIfAborted()
+    const read = answers.flatMap((answer) =>
+      answer.status === "fulfilled" ? [answer.value] : [],
+    )
+    client.setQueryData<OrganisationItems>(
+      key,
+      (before) => before && new Map([...before, ...read]),
+    )
+    const refused = answers.flatMap((answer) =>
+      answer.status === "rejected" ? [answer.reason as Error] : [],
+    )
+    const ending = refused.find(
+      (error) => isUnauthenticated(error) || isRetryable(error),
+    )
+    if (ending !== undefined) throw ending
+    failures.push(...refused)
+    if (nextFew().length > 0) await wait(BETWEEN_READS_MS, signal)
+    few = nextFew()
+  }
+
+  if (failures.some((error) => accessRefusal(error) === "not-found")) {
+    // Gone since the list was read, which says so once it is read again.
+    void client.invalidateQueries(
+      { queryKey: roadmapKeysFor(tenantSlug).list() },
+      JOIN_READ,
+    )
+  }
+  const [failure] = failures
+  if (failure) throw failure
+  const { gone } = itemsBehind(cachedRoadmaps(client, tenantSlug) ?? [], held())
+  return new Map([...held()].filter(([location]) => !gone.includes(location)))
+}
+
+/** A roadmap as of its latest save. */
+function saveOf({ itemsLocation, savedRevision = 0 }: Roadmap): string {
+  return `${itemsLocation}@${String(savedRevision)}`
+}
+
+/** What is out of date, as text that changes only when that does; `""` for nothing. */
+export function behindKey({
+  due,
+  gone,
+}: ReturnType<typeof itemsBehind>): string {
+  return [...due.map(saveOf), ...gone].join(" ")
+}
+
+function isRetryable(error: unknown): boolean {
+  return isAppError(error) && error.retryable
+}
+
+/**
+ * Every item of the tenant. The first read is of them all; each later one, whatever asks
+ * for it, reads only what the roadmaps list says has changed. Nothing makes the items stale
+ * by age (S9), and they are kept for as long as the session and the tenant are.
+ */
+export function organisationItemsQueryOptions(
+  repository: OrganisationItemsRepository | null,
+  tenantSlug: string,
+) {
+  const queryKey = searchKeysFor(tenantSlug).items()
+  return queryOptions({
+    queryKey,
+    queryFn: (context): Promise<OrganisationItems> => {
+      if (!repository) throw new Error("No items outside a tenant")
+      const { client } = context
+      if (client.getQueryData(queryKey) === undefined) {
+        // Without the signal, which would end the read as the reader opens a result: one
+        // who comes back joins it, rather than ask again while the API is still answering.
+        return repository.listAllItems()
+      }
+      return readChanged(client, tenantSlug, repository, context.signal)
+    },
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: (failures, error) => failures < MAX_RETRIES && isRetryable(error),
+    retryDelay: (failures) => FIRST_RETRY_MS * 2 ** failures,
+  })
+}
+
+/** Lets go of every other tenant's items, and of what was worked out from them (S11). */
+export function forgetOtherSearches(
+  client: QueryClient,
+  tenantSlug: string,
+): void {
+  const { all } = searchKeysFor(tenantSlug)
+  client.removeQueries({
+    predicate: ({ queryKey }) =>
+      queryKey[TENANT_AT] !== tenantSlug &&
+      all.every((part, at) => at === TENANT_AT || queryKey[at] === part),
+  })
+}

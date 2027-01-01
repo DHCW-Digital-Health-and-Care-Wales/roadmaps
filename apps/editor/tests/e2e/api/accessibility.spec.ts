@@ -88,6 +88,25 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { menuOpen: true })
     })
 
+    test("a search's results, and one that finds nothing (STY-320)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.goto("./#/dhcw/search?q=app")
+      const main = page.getByRole("main")
+      await expect(
+        main.getByRole("heading", { name: /^Items \(/ }),
+      ).toBeVisible()
+      await expectAccessible(page, theme)
+
+      await page.goto("./#/dhcw/search?q=nowhere")
+      await expect(
+        main.getByRole("heading", { name: "Nothing matches “nowhere”" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
     test("the roadmap list to a Product Lead, every roadmap with theirs tagged and its leads, then only theirs (STY-196, STY-170)", async ({
       page,
       api,

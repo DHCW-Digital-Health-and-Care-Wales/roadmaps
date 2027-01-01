@@ -59,6 +59,7 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     ["/auth/signed-in", "/auth/signed-in"],
     ["/dhcw", "/$tenantSlug/"],
     ["/dhcw/families", "/$tenantSlug/families"],
+    ["/dhcw/search", "/$tenantSlug/search"],
     [
       "/dhcw/roadmaps/producta/items/019b0000-0000-7000-8000-000000002001",
       "/$tenantSlug/roadmaps/$roadmapId_/items/$itemId",
@@ -105,6 +106,7 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     "/auth/signed-in",
     "/account",
     "/dhcw/",
+    "/dhcw/search?q=letters",
     "/dhcw/roadmaps/producta/items/019b0000-0000-7000-8000-000000002001",
   ])("has no page at %s in Sheets mode (D12)", async (path) => {
     await renderWithProviders({ path })

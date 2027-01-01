@@ -21,9 +21,15 @@ function useRoadmapListOptions() {
   )
 }
 
-/** The user's roadmaps. `refetch()` backs the Refresh and Retry buttons. */
-export function useRoadmaps() {
-  return useQuery(useRoadmapListOptions())
+/**
+ * The user's roadmaps. `refetch()` backs the Refresh and Retry buttons. With
+ * `refetchOnWindowFocus`, a list read more than a minute ago is read again as the reader
+ * comes back to the tab.
+ */
+export function useRoadmaps({
+  refetchOnWindowFocus = false,
+}: { refetchOnWindowFocus?: boolean } = {}) {
+  return useQuery({ ...useRoadmapListOptions(), refetchOnWindowFocus })
 }
 
 /**

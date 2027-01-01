@@ -1,21 +1,38 @@
+import { Fragment } from "react"
+
 import type { FoundPart } from "../searchable-text"
 
-/** A name with the part a filter found underlined, read as the name alone. */
-export function FoundText({
-  text,
-  part,
-}: {
+export interface FoundTextProps {
   text: string
-  part: FoundPart | null | undefined
-}) {
-  if (!part) return text
+  /** Each part found, in order and apart. */
+  parts: readonly FoundPart[] | null | undefined
+  /**
+   * How a part found is marked: underlined, or, among a search's results, whose titles are
+   * underlined as links are, also shaded and bold.
+   */
+  mark?: "underline" | "highlight"
+}
+
+const MARK_CLASSES = {
+  underline: "underline decoration-2 underline-offset-3",
+  highlight:
+    "bg-status-info-bg font-bold text-status-info-fg underline decoration-2 underline-offset-3",
+}
+
+/** A text with the parts a filter or a search found marked, read as the text alone. */
+export function FoundText({ text, parts, mark = "underline" }: FoundTextProps) {
+  if (!parts || parts.length === 0) return text
   return (
     <>
-      {text.slice(0, part.start)}
-      <span className="underline decoration-2 underline-offset-3">
-        {text.slice(part.start, part.end)}
-      </span>
-      {text.slice(part.end)}
+      {parts.map(({ start, end }, index) => (
+        <Fragment key={start}>
+          {text.slice(parts[index - 1]?.end ?? 0, start)}
+          <span data-slot="found" className={MARK_CLASSES[mark]}>
+            {text.slice(start, end)}
+          </span>
+        </Fragment>
+      ))}
+      {text.slice(parts.at(-1)?.end)}
     </>
   )
 }

@@ -95,6 +95,13 @@ export interface Roadmap {
    * D7). Omitted (`undefined`) in Google Sheets mode, which has no snapshots.
    */
   draftStatus?: RoadmapDraftStatus | undefined
+  /** The short name it was added with (API mode), which a search finds it by. */
+  shortName?: string | undefined
+  /**
+   * The roadmap's revision as of its latest save (API mode): higher than the one its items
+   * were read at only if it has been saved since, as publishing leaves it alone (STY-320).
+   */
+  savedRevision?: number | undefined
 }
 
 /**

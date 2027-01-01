@@ -16,6 +16,7 @@ import {
   zSignInStartRequest,
   zSignInStartResponse,
   zTagsResponse,
+  zTenantItemsResponse,
   type InvitationLookupResponse,
   type ListedInvitationResponse,
   type MeResponse,
@@ -158,6 +159,17 @@ export class FakeApi {
     (permissions: Permissions) => unknown
   >([
     ["roadmaps", () => zRoadmapsResponse.parse({ roadmaps: this.roadmaps })],
+    [
+      "items",
+      () =>
+        zTenantItemsResponse.parse({
+          roadmaps: this.roadmaps.map(({ id, revision }) => ({
+            id,
+            revision,
+            items: id === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : [],
+          })),
+        }),
+    ],
     ["roadmap-assignments", (permissions) => this.assignments(permissions)],
     [
       "members",

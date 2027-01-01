@@ -24,6 +24,7 @@ import type {
 } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
+import type { OrganisationItemsRepositoryFor } from "@/domain/roadmap/organisation-items-repository"
 import type { RoadmapScratchRepositoryFor } from "@/domain/roadmap/roadmap-scratch-repository"
 import type { RoadmapSnapshotsRepositoryFor } from "@/domain/roadmap/roadmap-snapshots-repository"
 import type { TenantListsAdminRepositoryFor } from "@/domain/roadmap/tenant-lists-admin-repository"
@@ -85,6 +86,8 @@ interface TestServicesOptions {
   membersRepositoryFor?: MembersRepositoryFor
   /** Each tenant's assignments repository. Defaults to none, as Sheets mode has. */
   assignmentsRepositoryFor?: AssignmentsRepositoryFor
+  /** Each tenant's repository of all its items. Defaults to none, as Sheets mode has. */
+  organisationItemsRepositoryFor?: OrganisationItemsRepositoryFor
   /** The shell's version and feedback address. Defaults to version `test`, no address. */
   appInfo?: AppInfo
   /** Defaults to English. */
@@ -128,6 +131,7 @@ function createTestServices({
   listsAdminRepositoryFor = () => null,
   membersRepositoryFor = () => null,
   assignmentsRepositoryFor = () => null,
+  organisationItemsRepositoryFor = () => null,
   appInfo = { version: "test" },
   language,
 }: TestServicesOptions): TestServices {
@@ -173,6 +177,7 @@ function createTestServices({
       listsAdminRepositoryFor,
       membersRepositoryFor,
       assignmentsRepositoryFor,
+      organisationItemsRepositoryFor,
       heldState,
       appInfo,
     },

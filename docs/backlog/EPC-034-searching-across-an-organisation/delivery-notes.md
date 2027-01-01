@@ -4,7 +4,7 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 
 - **An item's address** is `/$tenantSlug/roadmaps/$roadmapId/items/$itemId` (`STY-315`), API mode
   only. Link to it through `item(roadmapId, itemId)` in `tenantLinks`
-  (`navigation/workspace-links.ts`), adding that if it isn't there.
+  (`navigation/workspace-links.ts`).
 - **`useLinkedItem` (`editing/linked-item.ts`) decides what an item's address does**: when the page
   goes to the item, its mark, and the "isn't on this roadmap" notice, which `STY-319` extends from
   its `missing`. It counts on `RoadmapView` being drawn afresh for each address, by its `key`, and
@@ -12,10 +12,11 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **The page goes to the item only if focus is on `<main>` or nowhere** when its reads are in, so as
   not to take it from a reader already using the page. A search panel or drawer that puts focus back
   on its own button after a result is chosen stops the page going to the item.
-- **Choosing the address already open does nothing**, since the page goes to its item once. A search
-  result for the item on screen needs its own answer (`STY-320`, `STY-323`). So does one chosen on
-  a saved version the reader opened from that same item's address: it counts as going back, which
-  returns them to where they were.
+- **Choosing the address already open does nothing**, since the page goes to its item once. So does
+  an item chosen on a saved version the reader opened from that same item's address: it counts as
+  going back, which returns them to where they were. A result on the results page is safe from both,
+  as opening that page closes the roadmap's. One chosen over the roadmap's own page (`STY-323`)
+  needs its own answer.
 - **The shared draft's page has two routes.** Code that asks whether the reader is on it lists both
   route IDs, as `DRAFT_ROUTE_IDS` in `use-snapshot-return.ts` does; the item's has an underscore its
   address doesn't (`$roadmapId_`).
@@ -38,7 +39,7 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `lang`), the whole `text` it is in and `parts`, every `{ start, end }` to mark, in order and apart.
   The first matched best, and the rest account for the words it lacks, so a result whose title holds
   only one of two words has the other's text second. `matches` is empty for a search of `-word`
-  alone. `FoundText` takes one part; a result needs it to take several. To mark a text that isn't in
+  alone. `FoundText` takes `parts`, and `mark="highlight"` is how a result marks them. To mark a text that isn't in
   `matches`, such as a title on screen, use
   `partsIn({ ...searchableText(text), language }, query.terms)`.
 - **`nearestWord(entries, query, language)` (`nearest-word.ts`) is for when no kind found anything**
@@ -52,9 +53,8 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **Results while typing (`STY-323`) need nothing of their own**: a short word finds the words it
   starts, and a phrase whose quote is open may end part-way through one.
 - **The sidebar's box is a filter in code too** (`NavigationFilter…`, with its copy under
-  `roadmaps.navigation.filter`), so search names are free for the header's. `FilterField`
-  (`components/filter-field.tsx`) has the filter's icon; the header's search box needs the
-  magnifying glass.
+  `roadmaps.navigation.filter`). The search's is under `search`. `FilterField`
+  (`components/filter-field.tsx`) serves both: `purpose="search"` gives it the magnifying glass.
 - **Every current item comes from `GET /api/v1/tenants/{tenantSlug}/items`** (`STY-318`), with no
   parameters: `{ roadmaps: [{ id, revision, items }] }`, in the order of the roadmaps list. An entry
   is what `GET …/roadmaps/{id}/items` answers, plus `id`, so the answer to that read replaces an
@@ -70,3 +70,33 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **The API builds four of these answers at once, lets sixteen more reads wait a few seconds, and
   refuses the next `503` (`service.unavailable`)** (`STY-318`), as it does one person's fourth. Show that search is loading, and don't
   ask again while one is under way. Leave a moment before S8's own retry after a refusal.
+- **The results page is `/$tenantSlug/search?q=…`** (`STY-320`), API mode only. `search(words)` in
+  `tenantLinks` links to it, and `useOpenSearch(tenantSlug)` (`features/search/search-address.ts`)
+  is what each box sends its text through: it opens nothing for a blank one, which `STY-322` D4
+  changes, and says whether it opened. `validateSearchAddress` reads the address, which anyone may
+  have written, and drops every key but `q`: add a filter's there (`STY-322`), and take the keys to
+  keep through sign-in from there (`STY-321`). The router reads `?q=2025` as a number, so it puts a
+  value that isn't text back as written.
+- **`useSearchReads(tenantSlug, typed)` (`use-search-reads.ts`) is all a search looks in**: the
+  roadmaps, the items, the members, who leads what, and for each whether it is read, loading or
+  missing. Mounting it reads the organisation's items, so call it only once a search has started
+  (S9): in `STY-323`, at the first letter typed and not as the box takes focus.
+- **The items are in the query cache**, under `searchKeysFor(tenantSlug).items()`
+  (`organisation-items.ts`): a map of `{ revision, items }` by `Roadmap.itemsLocation`. Keep
+  whatever else a search holds under `searchKeysFor(tenantSlug)`, and a sign-out, another person, a
+  lost organisation and a change of organisation clear it (S11). `findResults` (`find-results.ts`)
+  keeps each roadmap's prepared entries for as long as that roadmap's items are held, so nothing has
+  to clear those. It makes the entries of all three kinds and is where filters go (`STY-322`).
+- **Freshness is a comparison, not a timer.** Whenever the roadmaps list is read, for any reason,
+  `itemsBehind` finds the roadmaps whose `savedRevision` is above the revision their items were read
+  at, and only those are read. `checkSearchReads` reads the list again if it is over a minute old, at
+  a search or on coming back to the results. `STY-296` needs only to keep the list current while the
+  page is open.
+- **The header's box** is `features/search/components/header-search.tsx`, in `AppShell`'s
+  `headerSearch`: inline from 1,280 px, and opened by a button below that. It stays mounted either
+  way, and choosing leaves focus on `<main>`, never back on the button. Results while typing
+  (`STY-323`) go in it.
+- **A person's result links to the Members page** through `tenantLinks(…).members`, in
+  `PersonResultCard` (`components/result-card.tsx`), which `STY-327` points at the person.
+- **`openSearch` (`features/search/testing/open-search.ts`) renders the editor over an organisation to
+  search**, with reads a test can count and change, and `FakeApi` answers the items read.

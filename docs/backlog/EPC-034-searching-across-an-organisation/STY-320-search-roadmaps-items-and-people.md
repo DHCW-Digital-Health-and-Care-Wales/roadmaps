@@ -1,6 +1,6 @@
 # STY-320: Search roadmaps, items and people from the header
 
-- **Status**: Proposed — the design and its behaviour are agreed
+- **Status**: In progress — `feat/sty-320-search-from-header`
 - **Type**: Feature
 - **Area**: Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-034-searching-across-an-organisation](README.md)

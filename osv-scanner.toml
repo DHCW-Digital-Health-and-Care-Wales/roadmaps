@@ -4,3 +4,28 @@
 # fix is too young to install (docs/operations/dependency-updates.md). Remove an entry
 # once its fix lands. Keep the file when it holds none: the audit reads it with
 # --config, which fails when the file is missing.
+
+[[IgnoredVulns]]
+id = "CVE-2026-162207"
+effectiveUntil = 2027-01-03
+reason = "Compile-time CPU DoS (GHSA-p9q2-3w37-w9wr) in minimatch 11.0.10 under transitive dev-only linting tooling (eslint, typescript-eslint, eslint-plugin-sonarjs), never shipped to production or exposed to untrusted patterns. Waiting for minimatch 11.0.25 (and @isaacs/nonrecursive-glob-match 1.1.13) to clear pnpm's 7-day minimumReleaseAge cooldown (2027-01-01T21:29Z); then refresh pnpm-lock.yaml to 11.0.25+ and remove this entry."
+
+[[IgnoredVulns]]
+id = "CVE-2026-162208"
+effectiveUntil = 2027-01-03
+reason = "DFA cache eviction bypass (GHSA-69rp-mmxg-f33g) in minimatch 11.0.10 and @isaacs/nonrecursive-glob-match 1.1.0 under transitive dev-only linting tooling (eslint, typescript-eslint, eslint-plugin-sonarjs), never shipped to production or exposed to untrusted patterns. Fixed in minimatch 11.0.23 and @isaacs/nonrecursive-glob-match 1.1.11, but held back until minimatch 11.0.25 clears cooldown (2027-01-01T21:29Z) so the lockfile does not add an intermediate version still subject to CVE-2026-162207 (blocked by PR Dependency review); then refresh pnpm-lock.yaml to 11.0.25+ and remove this entry."
+
+[[IgnoredVulns]]
+id = "CVE-2026-162209"
+effectiveUntil = 2027-01-03
+reason = "Cache weight bypass (GHSA-x3pc-7mcg-p4r2) in minimatch 11.0.10 under transitive dev-only linting tooling (eslint, typescript-eslint, eslint-plugin-sonarjs), never shipped to production or exposed to untrusted patterns. Fixed in minimatch 11.0.14, but held back until minimatch 11.0.25 clears cooldown (2027-01-01T21:29Z) so the lockfile does not add an intermediate version still subject to CVE-2026-162207 (blocked by PR Dependency review); then refresh pnpm-lock.yaml to 11.0.25+ and remove this entry."
+
+[[IgnoredVulns]]
+id = "CVE-2026-162211"
+effectiveUntil = 2027-01-03
+reason = "optionsKey() cache poisoning (GHSA-49wm-jrhm-7jr8) in minimatch 11.0.10 under transitive dev-only linting tooling (eslint, typescript-eslint, eslint-plugin-sonarjs), never shipped to production or exposed to untrusted patterns. Fixed in minimatch 11.0.12, but held back until minimatch 11.0.25 clears cooldown (2027-01-01T21:29Z) so the lockfile does not add an intermediate version still subject to CVE-2026-162207 (blocked by PR Dependency review); then refresh pnpm-lock.yaml to 11.0.25+ and remove this entry."
+
+[[IgnoredVulns]]
+id = "CVE-2026-162249"
+effectiveUntil = 2027-01-03
+reason = "defaults() cache poisoning (GHSA-2mvf-44v5-7m6v) in minimatch 11.0.10 under transitive dev-only linting tooling (eslint, typescript-eslint, eslint-plugin-sonarjs), never shipped to production or exposed to untrusted patterns. Fixed in minimatch 11.0.11, but held back until minimatch 11.0.25 clears cooldown (2027-01-01T21:29Z) so the lockfile does not add an intermediate version still subject to CVE-2026-162207 (blocked by PR Dependency review); then refresh pnpm-lock.yaml to 11.0.25+ and remove this entry."

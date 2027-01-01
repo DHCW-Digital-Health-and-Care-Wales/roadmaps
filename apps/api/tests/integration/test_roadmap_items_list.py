@@ -11,7 +11,9 @@ matrix also holds that only the read of every item is compressed, and only its `
 """
 
 import random
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Final
 
@@ -24,6 +26,8 @@ from sqlalchemy import Connection, Engine, insert
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
 from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.models import ItemOrganisation, ItemTag, Organisation, RoadmapItem, Tag
+from roadmaps_api.routes.roadmaps import MAX_TENANT_ITEMS_READS
+from roadmaps_api.services.roadmaps import RoadmapItems, RoadmapsService
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import (
@@ -425,6 +429,38 @@ def test_three_thousand_items_take_no_more_queries_and_under_a_megabyte(
     # Repeated text would shrink far more and prove nothing.
     assert sent / whole > 0.2
     assert sent < 1_000_000
+
+
+def test_more_reads_of_every_item_than_the_limit_wait_and_hold_up_no_other_route(
+    app: FastAPI,
+    client: TestClient,
+    items_env: ItemsFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entered = threading.Semaphore(0)
+    release = threading.Event()
+
+    def held(_service: RoadmapsService, _tenant: object) -> dict[uuid.UUID, RoadmapItems]:
+        entered.release()
+        assert release.wait(timeout=10)
+        return {}
+
+    monkeypatch.setattr(RoadmapsService, "list_tenant_items", held)
+    with ThreadPoolExecutor() as pool:
+        reads = [
+            pool.submit(_get_all, app, client, items_env.viewer)
+            for _ in range(2 * MAX_TENANT_ITEMS_READS)
+        ]
+        try:
+            assert all(entered.acquire(timeout=10) for _ in range(MAX_TENANT_ITEMS_READS))
+            other = _get(app, client, items_env.viewer, items_env.active)
+            one_more = entered.acquire(timeout=0.2)
+        finally:
+            release.set()
+
+    assert other.status_code == 200
+    assert not one_more
+    assert [read.result().status_code for read in reads] == [200] * len(reads)
 
 
 def _add_three_thousand_items(worker_database: str, tenant_id: uuid.UUID) -> None:

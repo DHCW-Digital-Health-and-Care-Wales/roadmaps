@@ -133,6 +133,9 @@ None. Choices the scenarios leave open:
 - **It is compressed with gzip, whatever its size**, and sent whole to a caller that doesn't name
   gzip or refuses it (`gzip;q=0`). `EndpointGZip` (`apps/api/src/roadmaps_api/compression.py`) is given the one endpoint to
   compress, so no other route can be compressed by a setting or a path.
+- **Four are answered at once in each process**, and the rest wait, holding neither a database
+  connection nor a thread (`MAX_TENANT_ITEMS_READS`). Security's review asked what bounded the
+  memory of many at once, and nothing did (_Measured_).
 - **The load balancer's configuration is unchanged.** Google compresses nothing unless asked, and
   the infrastructure test now fails if any backend asks.
 
@@ -146,11 +149,11 @@ items, in both languages, and the answer averages 1.18 KB an item.
 - **Queries**: 11 statements, the same as with no roadmaps. Four read the roadmaps and items, and
   the rest settle who is asking and each transaction's tenant and person.
 - **Size**: 3.55 MB before compression and 0.84 MB as sent, which is 24%.
-- **Many readers at once** (D5 weighs only who can add items): 20 reads together took the process
-  from 149 MB to 359 MB, the slowest answered in 5.4 s. Of 40, 17 were refused `503` for want of a
-  database connection, and the process reached 375 MB, within the 512 MB a hosted instance has.
-  The pool of 15 connections limits the reads under way, but not the answers being written out after
-  them, so the peak is what was seen and not a ceiling. The load balancer also limits each address.
+- **Many readers at once** (D5 weighs only who can add items): 60 reads arriving at 8 a second, with
+  the process held to one processor as a hosted instance is. Unlimited, it reached 661 MB, past the
+  512 MB an instance has, and refused eight reads and one of seven saves made meanwhile, the slowest
+  of which took 16 s. Four at a time, it reached 290 MB and refused nothing, and the slowest save
+  took 1.1 s. The last reads waited up to 15 s.
 
 ### Contract for dependents
 

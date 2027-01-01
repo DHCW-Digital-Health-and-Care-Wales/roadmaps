@@ -40,3 +40,5 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **That read alone is compressed**, and the browser undoes it, so the editor does nothing for it.
   Before its answer differs between members, holds a token or shows text its readers can't all
   read, take ADR-020 _STY-318 amendments_ back to the owner. It is `no-store`: hold it in memory.
+- **The API answers four of these reads at once and the rest wait their turn** (`STY-318`), so show that
+  search is loading, and don't ask again while one is under way.

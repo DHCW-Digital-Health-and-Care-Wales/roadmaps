@@ -8,10 +8,10 @@ unpublishing one (STY-141), keeping the caller's scratch of one (STY-153) and sa
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import UUID7, AfterValidator, Field, StrictBool
 from pydantic_core import PydanticCustomError
 
@@ -381,9 +381,26 @@ def list_roadmap_items(
     return RoadmapItemsResponse(revision=read.revision, items=[_item(item) for item in read.items])
 
 
+# How many answers holding a whole organisation the process builds and sends at once. Each
+# takes memory and processor time from every other request, long after its database
+# connection is back in the pool; the rest wait, holding neither a connection nor a thread.
+MAX_TENANT_ITEMS_READS: Final = 4
+
+
+def _tenant_items_turn() -> Generator[None]:
+    """Holds one of the turns until the answer is sent."""
+    yield
+
+
 # The one answer the API compresses (`EndpointGZip`). Before it shows some members what it
 # hides from others, or holds a token, read ADR-020 _STY-318 amendments_.
-@router.get("/items", dependencies=[tenant_member()])
+@router.get(
+    "/items",
+    dependencies=[
+        tenant_member(),
+        Depends(_tenant_items_turn, max_concurrency=MAX_TENANT_ITEMS_READS),
+    ],
+)
 def list_tenant_items(tenant: CurrentTenant, roadmaps: RoadmapsSvc) -> TenantItemsResponse:
     """Returns every active roadmap's revision and items, by slug, then as on its page.
 

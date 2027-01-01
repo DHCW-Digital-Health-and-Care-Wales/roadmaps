@@ -3055,6 +3055,34 @@
         "title": "RoadmapTagResponse",
         "type": "object"
       },
+      "RoadmapWithItemsResponse": {
+        "description": "A roadmap's id, beside what its own items read answers (STY-318 S1, S8).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "items",
+          "id"
+        ],
+        "title": "RoadmapWithItemsResponse",
+        "type": "object"
+      },
       "RoadmapsResponse": {
         "properties": {
           "roadmaps": {
@@ -5154,6 +5182,23 @@
         "title": "TagsResponse",
         "type": "object"
       },
+      "TenantItemsResponse": {
+        "description": "Every active roadmap's items, those with none included (STY-318).",
+        "properties": {
+          "roadmaps": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapWithItemsResponse"
+            },
+            "title": "Roadmaps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roadmaps"
+        ],
+        "title": "TenantItemsResponse",
+        "type": "object"
+      },
       "TextLanguage": {
         "enum": [
           "en",
@@ -6192,6 +6237,35 @@
           }
         },
         "summary": "Revoke Invitation"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/items": {
+      "get": {
+        "description": "Returns every active roadmap's revision and items, by slug, then as on its page.\n\nEvery member gets the same answer, without private edits or retired roadmaps, compressed\nfor a caller that accepts gzip.",
+        "operationId": "list_tenant_items_api_v1_tenants__tenantSlug__items_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantItemsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tenant Items"
       }
     },
     "/api/v1/tenants/{tenantSlug}/members": {

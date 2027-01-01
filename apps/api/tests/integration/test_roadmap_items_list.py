@@ -1,13 +1,16 @@
-"""STY-137 S2, S3: `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items`.
+"""`GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items` and `…/{tenantSlug}/items`.
 
+The first reads one roadmap's (STY-137 S2, S3) and the second every active one's (STY-318).
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected: the roadmap's revision and its items in page order, each with every
 tag and organisation linked to it, retired or not, read from one snapshot. Which members
 and non-members reach the route, that it writes nothing and that another tenant's
 members are answered 404 are `test_authorisation.py`'s matrix and sweeps; which members
-see a retired roadmap is here, since that rests on the roadmap and its assignments.
+see a retired roadmap is here, since that rests on the roadmap and its assignments. The
+matrix also holds that only the read of every item is compressed, and only its `200`.
 """
 
+import random
 import uuid
 from dataclasses import dataclass
 from typing import Final
@@ -16,10 +19,11 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, insert
 
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
-from roadmaps_api.models import Organisation, Tag
+from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
+from roadmaps_api.models import ItemOrganisation, ItemTag, Organisation, RoadmapItem, Tag
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import (
@@ -29,6 +33,7 @@ from tests.support import (
     statements_run,
     transaction_mode,
 )
+from tools.seed.tenants import TENANT_ROADMAPS
 
 NOT_FOUND: Final = {
     "detail": "Nothing is found at this path.",
@@ -152,6 +157,14 @@ def _get(
     principal = make_principal(person_id)
     app.dependency_overrides[get_current_principal] = lambda: principal
     return client.get(f"/api/v1/tenants/alpha/roadmaps/{roadmap_id}/items")
+
+
+def _get_all(
+    app: FastAPI, client: TestClient, person_id: uuid.UUID, *, accept_encoding: str = "gzip, br"
+) -> httpx2.Response:
+    principal = make_principal(person_id)
+    app.dependency_overrides[get_current_principal] = lambda: principal
+    return client.get("/api/v1/tenants/alpha/items", headers={"Accept-Encoding": accept_encoding})
 
 
 def _bare(item_id: uuid.UUID, placement: str, position: int) -> dict[str, object]:
@@ -302,3 +315,191 @@ def test_the_snapshot_does_not_outlive_its_request(
 
     with app_engine.connect() as connection:
         assert transaction_mode(connection) == ("read committed", "off")
+
+
+def test_every_active_roadmap_s_items_are_read_as_its_own_read_gives_them(
+    app: FastAPI, client: TestClient, items_env: ItemsFixture, worker_database: str
+) -> None:
+    alpha = items_env.alpha
+    with harness.admin_session(worker_database) as session:
+        # First by slug and made last; published, then changed on its shared draft.
+        published = seeding.roadmap(session, alpha, "above", published=True).id
+        with seeding.roadmap_change_set(session, alpha, published, "add", kind="save"):
+            seeding.roadmap_item(session, alpha, published, "next", 1)
+            removed = seeding.roadmap_item(session, alpha, published, "now", 1)
+        with seeding.roadmap_change_set(session, alpha, published, "remove", kind="save"):
+            session.delete(session.get_one(RoadmapItem, removed.id))
+        scratch = seeding.scratch(alpha, items_env.active, items_env.admin)
+        scratch.payload = {"title": "Private edit"}
+        session.add(scratch)
+        session.commit()
+
+    response = _get_all(app, client, items_env.viewer)
+
+    assert response.status_code == 200, response.text
+    # The retired roadmap, the removed item and the other tenant's are in none of these.
+    assert response.json() == {
+        "roadmaps": [
+            {"id": str(roadmap_id)} | _get(app, client, items_env.viewer, roadmap_id).json()
+            for roadmap_id in (published, items_env.active, items_env.empty)
+        ]
+    }
+    assert [len(each["items"]) for each in response.json()["roadmaps"]] == [1, 7, 0]
+    assert "Private edit" not in response.text
+    # An admin and the retired roadmap's lead could open it, and the admin holds the edit.
+    for person_id in (items_env.admin, items_env.lead):
+        assert _get_all(app, client, person_id).json() == response.json()
+
+
+def test_the_read_of_every_item_is_compressed_for_who_accepts_it(
+    app: FastAPI, client: TestClient, items_env: ItemsFixture
+) -> None:
+    compressed = _get_all(app, client, items_env.viewer)
+    plain = _get_all(app, client, items_env.viewer, accept_encoding="identity")
+
+    assert compressed.headers.get("content-encoding") == "gzip"
+    assert "content-encoding" not in plain.headers
+    assert compressed.json() == plain.json()
+    for response in (compressed, plain):
+        assert response.headers["vary"] == "Accept-Encoding"
+        for name, value in RESPONSE_HEADERS.items():
+            assert response.headers.get(name) == value
+
+
+def test_a_tenant_with_no_roadmaps_has_no_items(
+    app: FastAPI, client: TestClient, worker_database: str
+) -> None:
+    viewer = _tenant_with_a_viewer(worker_database)[1]
+
+    response = _get_all(app, client, viewer)
+
+    assert (response.status_code, response.json()) == (200, {"roadmaps": []})
+    assert response.headers.get("content-encoding") == "gzip"
+
+
+def test_a_save_as_every_item_is_read_is_not_half_seen(
+    app: FastAPI, client: TestClient, items_env: ItemsFixture, worker_database: str
+) -> None:
+    def save(connection: Connection) -> None:
+        assert transaction_mode(connection) == ("repeatable read", "on")
+        with harness.admin_session(worker_database) as session:
+            with seeding.roadmap_change_set(
+                session, items_env.alpha, items_env.active, "save", kind="save"
+            ):
+                seeding.roadmap_item(session, items_env.alpha, items_env.active, "later", 2)
+            session.commit()
+
+    with before_first(app.state.engine, "roadmap_items", save) as triggered_by:
+        during = _get_all(app, client, items_env.viewer)
+    after = _get_all(app, client, items_env.viewer)
+
+    assert len(triggered_by) == 1
+    read = [
+        [(each["revision"], len(each["items"])) for each in response.json()["roadmaps"]]
+        for response in (during, after)
+    ]
+    assert read == [[(2, 7), (1, 0)], [(3, 8), (1, 0)]]
+
+
+def _tenant_with_a_viewer(worker_database: str) -> tuple[uuid.UUID, uuid.UUID]:
+    with harness.admin_session(worker_database) as session:
+        alpha = seeding.tenant(session, "alpha").id
+        viewer = seeding.person(session, "Viewer")[0].id
+        with seeding.access_change_set(session, alpha, "members"):
+            role = seeding.shipped_roles(session, alpha)[ShippedRoleKey.VIEWER]
+            seeding.membership(session, alpha, viewer, role.id)
+        session.commit()
+        return alpha, viewer
+
+
+def test_three_thousand_items_take_no_more_queries_and_under_a_megabyte(
+    app: FastAPI, client: TestClient, worker_database: str
+) -> None:
+    """S5 and S7, over items whose text compresses about as well as real items' does."""
+    alpha, viewer = _tenant_with_a_viewer(worker_database)
+    with statements_run(app.state.engine) as for_none:
+        assert _get_all(app, client, viewer).json() == {"roadmaps": []}
+    _add_three_thousand_items(worker_database, alpha)
+
+    with statements_run(app.state.engine) as for_all:
+        response = _get_all(app, client, viewer)
+
+    assert len(for_all) == len(for_none)
+    listed = response.json()["roadmaps"]
+    assert (len(listed), sum(len(each["items"]) for each in listed)) == (100, 3000)
+    sent, whole = int(response.headers["content-length"]), len(response.content)
+    assert whole / 3000 == pytest.approx(1200, rel=0.05)
+    # Repeated text would shrink far more and prove nothing.
+    assert sent / whole > 0.2
+    assert sent < 1_000_000
+
+
+def _add_three_thousand_items(worker_database: str, tenant_id: uuid.UUID) -> None:
+    """Thirty items on each of a hundred roadmaps, each with a tag and an organisation.
+
+    Their text is pairs of words that follow each other in the seeded tenants' own items,
+    in each language.
+    """
+    texts = [
+        text
+        for tenant in TENANT_ROADMAPS.values()
+        for roadmap in tenant.roadmaps
+        for item in roadmap.items
+        for text in (item.title, item.description, item.expected_outcome, item.details)
+        if text is not None
+    ]
+    # An outline's hyphens are levels, which only a whole outline keeps in order.
+    english = [word for text in texts for word in text.en.split() if word.strip("-")]
+    welsh = [word for text in texts for word in (text.cy or "").split() if word.strip("-")]
+    draw = random.Random(318)  # noqa: S311 - test text, the same on every run
+
+    def words(language: list[str], pairs: int) -> str:
+        starts = draw.choices(range(len(language) - 1), k=pairs)
+        return " ".join(f"{language[start]} {language[start + 1]}" for start in starts)
+
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, tenant_id, "lists"):
+            tags = [
+                seeding.tag(session, tenant_id, f"Tag {number}", name_cy=f"Tag Cymraeg {number}").id
+                for number in range(40)
+            ]
+            organisations = [
+                seeding.organisation(session, tenant_id, f"O{number}").id for number in range(12)
+            ]
+        for number in range(100):
+            roadmap_id = seeding.roadmap(session, tenant_id, f"roadmap-{number}").id
+            items = [
+                {
+                    "tenant_id": tenant_id,
+                    "roadmap_id": roadmap_id,
+                    "id": uuid.uuid7(),
+                    "placement": ROADMAP_ITEM_PLACEMENTS[index % len(ROADMAP_ITEM_PLACEMENTS)],
+                    "position": index + 1,
+                    "title_en": words(english, 3),
+                    "title_cy": words(welsh, 3),
+                    "description_en": words(english, 9),
+                    "description_cy": words(welsh, 9),
+                    "expected_outcome_en": words(english, 6),
+                    "expected_outcome_cy": words(welsh, 6),
+                    "details_en": words(english, 9),
+                    "details_cy": words(welsh, 9),
+                }
+                for index in range(30)
+            ]
+            links = [
+                {"tenant_id": tenant_id, "roadmap_id": roadmap_id, "item_id": item["id"]}
+                for item in items
+            ]
+            # In bulk, over the factories, which write a row at a time.
+            with seeding.roadmap_change_set(
+                session, tenant_id, roadmap_id, f"items:{number}", kind="save"
+            ):
+                session.execute(insert(RoadmapItem), items)
+                session.execute(
+                    insert(ItemTag), [link | {"tag_id": draw.choice(tags)} for link in links]
+                )
+                session.execute(
+                    insert(ItemOrganisation),
+                    [link | {"organisation_id": draw.choice(organisations)} for link in links],
+                )
+        session.commit()

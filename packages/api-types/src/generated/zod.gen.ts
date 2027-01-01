@@ -858,6 +858,17 @@ export const zRoadmapItemsResponse = z.object({
 });
 
 /**
+ * RoadmapWithItemsResponse
+ *
+ * A roadmap's id, beside what its own items read answers (STY-318 S1, S8).
+ */
+export const zRoadmapWithItemsResponse = z.object({
+    id: z.uuid(),
+    items: z.array(zRoadmapItemResponse),
+    revision: z.int()
+});
+
+/**
  * RoadmapsResponse
  */
 export const zRoadmapsResponse = z.object({
@@ -1618,6 +1629,15 @@ export const zTagsResponse = z.object({
     tags: z.array(zRoadmapTagResponse)
 });
 
+/**
+ * TenantItemsResponse
+ *
+ * Every active roadmap's items, those with none included (STY-318).
+ */
+export const zTenantItemsResponse = z.object({
+    roadmaps: z.array(zRoadmapWithItemsResponse)
+});
+
 export const zTextLanguage = z.enum(['en', 'cy']);
 
 /**
@@ -1967,6 +1987,15 @@ export const zRevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevok
  * Successful Response
  */
 export const zRevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponse = zRevokedInvitationResponse;
+
+export const zListTenantItemsApiV1TenantsTenantSlugItemsGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListTenantItemsApiV1TenantsTenantSlugItemsGetResponse = zTenantItemsResponse;
 
 export const zListMembersApiV1TenantsTenantSlugMembersGetPath = z.object({
     tenantSlug: z.string()

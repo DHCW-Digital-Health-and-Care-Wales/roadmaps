@@ -12,6 +12,7 @@ from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from roadmaps_api.authz import PolicyAPIRoute, validate_shipped_roles, verify_app_routes
+from roadmaps_api.compression import EndpointGZip
 from roadmaps_api.database import create_database_engine, create_sessions
 from roadmaps_api.editor_files import editor_files
 from roadmaps_api.errors import register_error_handlers
@@ -29,7 +30,7 @@ from roadmaps_api.middleware import (
 )
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.openapi import shape_openapi_document
-from roadmaps_api.routes import api_v1, probes, public_read
+from roadmaps_api.routes import api_v1, probes, public_read, roadmaps
 from roadmaps_api.services.readiness import serving_role
 from roadmaps_api.services.sessions import SessionService
 from roadmaps_api.settings import (
@@ -158,6 +159,8 @@ def create_app(
     # than the limit, the read stopping at the message that crosses it. A route that reads
     # no body runs first: a declared oversize body is answered 413 once it answers, and a
     # streamed one gets the route's own answer (ADR-020).
+    # Inside all three, one endpoint's answer is compressed (ADR-020 _STY-318 amendments_).
+    app.add_middleware(EndpointGZip, endpoint=roadmaps.list_tenant_items)
     app.add_middleware(RequestBodyLimitMiddleware, max_body_size=settings.max_body_bytes)
     # The `Host` header only, never `X-Forwarded-Host`; no redirect to a `www.` name.
     app.add_middleware(

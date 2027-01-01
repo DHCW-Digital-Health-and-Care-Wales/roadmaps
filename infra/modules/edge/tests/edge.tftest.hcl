@@ -254,6 +254,16 @@ run "the_public_read_alone_is_cached_and_never_stale" {
   }
 }
 
+run "no_backend_compresses_an_answer" {
+  command = plan
+
+  assert {
+    # Unset, Google compresses nothing.
+    condition     = alltrue([for b in google_compute_backend_service.this : coalesce(b.compression_mode, "DISABLED") == "DISABLED"])
+    error_message = "The API alone compresses, and only the one answer where that leaks nothing (ADR-020, STY-318 amendments)."
+  }
+}
+
 run "every_backend_logs_every_request" {
   command = plan
 

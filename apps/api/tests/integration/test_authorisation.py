@@ -573,6 +573,9 @@ def _assignment_path(slug: str, roadmap: uuid.UUID, target: uuid.UUID) -> str:
     return ASSIGNMENT_PATH.format(tenantSlug=slug, roadmapId=roadmap, personId=target)
 
 
+# The one route whose answer is compressed (ADR-020 _STY-318 amendments_).
+TENANT_ITEMS: Final = "/api/v1/tenants/{tenantSlug}/items"
+
 CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("GET", "/health"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _data: "/health"),
     ("GET", "/ready"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _data: "/ready"),
@@ -735,6 +738,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/roadmaps",
         success_status=201,
         new_request=_new_roadmap,
+    ),
+    ("GET", TENANT_ITEMS): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda data: f"/api/v1/tenants/{data.tenant_a_slug}/items",
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
@@ -1249,6 +1256,11 @@ def test_generated_role_by_route_matrix_exercises_every_route_and_principal(  # 
                     f"{method} {template} as {label}: expected {expected}, "
                     f"got {response.status_code} ({response.text})"
                 )
+                # Every call accepts gzip, as a browser does.
+                assert "gzip" in response.request.headers["accept-encoding"]
+                assert ("content-encoding" in response.headers) == (
+                    template == TENANT_ITEMS and expected == 200
+                ), f"{method} {template} as {label}"
                 if expected == 401:
                     assert response.json()["code"] == "auth.unauthenticated"
                 elif expected == 403:

@@ -1,16 +1,17 @@
-"""Service for `GET` and `POST …/roadmaps`, `GET …/roadmaps/{roadmapId}/items` and publishing.
+"""Service for `GET` and `POST …/roadmaps`, the reads of their items, and publishing.
 
 Lists the tenant's active roadmaps in one read-only transaction, shaped as the wire has
 them: bilingual text as one `{ en, cy }` value, absent when its English is (ADR-017
 _STY-116 amendments_), each with what the caller may do to it (STY-137 S1). Creates one
 in one transaction that writes its `'create'` change set and, for a creator holding
 `roadmaps:edit`, their assignment in an `'access'` one (STY-128). Reads a roadmap's
-items and their links from one snapshot (STY-137 S2). Pins any valid v2 snapshot of a
-roadmap, or unpublishes it, in one `'publish'` or `'unpublish'` change set (STY-141,
-STY-185).
+items and their links from one snapshot (STY-137 S2), or every active roadmap's (STY-318).
+Pins any valid v2 snapshot of a roadmap, or unpublishes it, in one `'publish'` or
+`'unpublish'` change set (STY-141, STY-185).
 """
 
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 from typing import Annotated, Final, Literal
@@ -246,20 +247,23 @@ def _item_entry(
 
 
 def item_entries(
-    session: Session, tenant: TenantContext, roadmap_id: UUID
-) -> tuple[RoadmapItemEntry, ...]:
-    """The roadmap's items in page order, each with every link, in three queries."""
+    session: Session, tenant: TenantContext, roadmap_ids: Collection[UUID]
+) -> dict[UUID, tuple[RoadmapItemEntry, ...]]:
+    """Each roadmap's items in page order, each with every link, in three queries in all.
+
+    Every roadmap asked for has its entry, in the order asked, one with no items too.
+    """
     items = RoadmapItemsRepository(session, tenant.tenant_id)
     tags: defaultdict[UUID, list[RoadmapTag]] = defaultdict(list)
-    for item_id, tag in items.item_tags(roadmap_id):
+    for item_id, tag in items.item_tags(roadmap_ids):
         tags[item_id].append(tag_entry(tag))
     organisation_ids: defaultdict[UUID, list[UUID]] = defaultdict(list)
-    for item_id, organisation_id in items.item_organisation_ids(roadmap_id):
+    for item_id, organisation_id in items.item_organisation_ids(roadmap_ids):
         organisation_ids[item_id].append(organisation_id)
-    return tuple(
-        _item_entry(item, tags[item.id], organisation_ids[item.id])
-        for item in items.in_page_order(roadmap_id)
-    )
+    entries: dict[UUID, list[RoadmapItemEntry]] = {roadmap_id: [] for roadmap_id in roadmap_ids}
+    for item in items.in_page_order(roadmap_ids):
+        entries[item.roadmap_id].append(_item_entry(item, tags[item.id], organisation_ids[item.id]))
+    return {roadmap_id: tuple(listed) for roadmap_id, listed in entries.items()}
 
 
 # A unique violation's answer, by the constraint it names (ADR-017 _STY-128 amendments_),
@@ -379,8 +383,23 @@ class RoadmapsService:
             read = readable_roadmap(session, tenant, roadmap_id)
             return RoadmapItems(
                 revision=read.roadmap.revision,
-                items=item_entries(session, tenant, roadmap_id),
+                items=item_entries(session, tenant, [roadmap_id])[roadmap_id],
             )
+
+    def list_items(self, tenant: TenantContext) -> dict[UUID, RoadmapItems]:
+        """Each active roadmap's revision and items, by its id, in the roadmaps list's order.
+
+        The same for every member, whatever their role: a retired roadmap is left out even
+        for who may edit it, and nobody's private edits are read (STY-318 S2).
+        """
+        with tenant.open_session() as session:
+            begin_one_snapshot(session)
+            revisions = RoadmapsRepository(session, tenant.tenant_id).active_revisions()
+            entries = item_entries(session, tenant, revisions.keys())
+            return {
+                roadmap_id: RoadmapItems(revision=revision, items=entries[roadmap_id])
+                for roadmap_id, revision in revisions.items()
+            }
 
     def create_roadmap(
         self, tenant: TenantContext, *, idempotency_key: UUID, roadmap: NewRoadmap

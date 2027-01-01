@@ -148,7 +148,7 @@ class _ReadDraft:
 def _read_draft(session: Session, tenant: TenantContext, roadmap_id: UUID) -> _ReadDraft:
     """The roadmap and its items as this transaction reads them, after the open's lock."""
     roadmap = RoadmapsRepository(session, tenant.tenant_id).get(roadmap_id).roadmap
-    entries = item_entries(session, tenant, roadmap_id)
+    entries = item_entries(session, tenant, [roadmap_id])[roadmap_id]
     return _ReadDraft(
         roadmap=DraftRoadmap(
             title=roadmap.title_en,

@@ -1,9 +1,9 @@
 # STY-318: Read every current item of an organisation from the API
 
-- **Status**: Proposed — what it returns and who may read it are agreed
+- **Status**: Done — `GET …/tenants/{tenantSlug}/items` gives any member every current item, compressed
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Epic**: [EPC-034-searching-across-an-organisation](../../EPC-034-searching-across-an-organisation/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-015, ADR-017, ADR-019, ADR-020
 - **Delivered**: _(PR link in merge history)_
@@ -116,3 +116,52 @@ at, as the roadmap's own read does, so that a caller can tell which are out of d
 
 - The items of published versions, for searching the public site: `STY-324`.
 - Any use of it in the editor: `STY-320`.
+
+## Delivery
+
+`GET /api/v1/tenants/{tenantSlug}/items`, for any active member. Nothing calls it yet.
+
+### Departures
+
+None. Choices the scenarios leave open:
+
+- **The answer is grouped by roadmap**: `{ roadmaps: [{ id, revision, items }] }`, each entry what
+  that roadmap's own read gives, with its `id` beside it. `STY-320` S15 replaces one roadmap's items
+  and revision together, so it can put that read straight in the entry's place. An item names its
+  roadmap by the entry it is in, and a roadmap with no items has an empty `items`.
+- **Roadmaps come in the order of the roadmaps list**, by slug.
+- **It is compressed with gzip, whatever its size**, and sent whole to a caller that doesn't accept
+  gzip. `EndpointGZip` (`apps/api/src/roadmaps_api/compression.py`) is given the one endpoint to
+  compress, so no other route can be compressed by a setting or a path.
+- **The load balancer's configuration is unchanged.** Google compresses nothing unless asked, and
+  the infrastructure test now fails if any backend asks.
+
+### Measured
+
+On the slot's development database, through uvicorn, with 3,000 items across 100 roadmaps, each
+item with a tag and an organisation. Their text is pairs of words from the seeded tenants' own
+items, in both languages, and the answer averages 1.18 KB an item.
+
+- **Time**: 0.46 s for the first read and 0.37 s in the middle of twelve, whole answer received.
+- **Queries**: 11 statements, the same as with no roadmaps. Four read the roadmaps and items, and
+  the rest settle who is asking and each transaction's tenant and person.
+- **Size**: 3.55 MB before compression and 0.84 MB as sent, which is 24%.
+
+### Contract for dependents
+
+See the epic's
+[delivery notes](../../EPC-034-searching-across-an-organisation/delivery-notes.md).
+
+### Scenario evidence
+
+Paths are from `apps/api/tests/integration/`, but for the infrastructure test's.
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1, S2, S8 | `test_roadmap_items_list.py` (equal to each roadmap's own read; a save between the reads) |
+| S3 | `test_authorisation.py` (every role, an ended member, another tenant's, signed out; the cross-tenant sweep) |
+| S4 | `apps/api/openapi.json` (no parameter but the tenant's slug); the log line is the one every route shares |
+| S5 | `test_roadmap_items_list.py` (queries), _Measured_ (time) |
+| S6 | `test_roadmap_items_list.py` |
+| S7 | `test_roadmap_items_list.py` (size, headers), `test_authorisation.py` (no other route, no refusal), `infra/modules/edge/tests/edge.tftest.hcl` (the load balancer) |

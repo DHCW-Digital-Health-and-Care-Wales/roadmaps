@@ -1,6 +1,6 @@
 """The tenant's roadmaps: listing, adding, reading items of, publishing and editing one.
 
-The list (STY-116 S4), adding one (STY-128), their items (STY-137), publishing or
+The list (STY-116 S4), adding one (STY-128), their items (STY-137, STY-318), publishing or
 unpublishing one (STY-141), keeping the caller's scratch of one (STY-153) and saving it
 (STY-154), publishing it too or republishing it if published (STY-148).
 """
@@ -156,6 +156,18 @@ class RoadmapItemsResponse(ApiResponseModel):
 
     revision: int
     items: list[RoadmapItemResponse]
+
+
+class RoadmapWithItemsResponse(RoadmapItemsResponse):
+    """A roadmap's id, beside what its own items read answers (STY-318 S1, S8)."""
+
+    id: UUID
+
+
+class TenantItemsResponse(ApiResponseModel):
+    """Every active roadmap's items, those with none included (STY-318)."""
+
+    roadmaps: list[RoadmapWithItemsResponse]
 
 
 class RoadmapScratchResponse(ApiResponseModel):
@@ -367,6 +379,25 @@ def list_roadmap_items(
     """
     read = roadmaps.list_roadmap_items(tenant, roadmap_id)
     return RoadmapItemsResponse(revision=read.revision, items=[_item(item) for item in read.items])
+
+
+# The one answer the API compresses (`EndpointGZip`). Before it shows some members what it
+# hides from others, or holds a token, read ADR-020 _STY-318 amendments_.
+@router.get("/items", dependencies=[tenant_member()])
+def list_tenant_items(tenant: CurrentTenant, roadmaps: RoadmapsSvc) -> TenantItemsResponse:
+    """Returns every active roadmap's revision and items, by slug, then as on its page.
+
+    Every member gets the same answer, without private edits or retired roadmaps, compressed
+    for a caller that accepts gzip.
+    """
+    return TenantItemsResponse(
+        roadmaps=[
+            RoadmapWithItemsResponse(
+                id=roadmap_id, revision=read.revision, items=[_item(item) for item in read.items]
+            )
+            for roadmap_id, read in roadmaps.list_items(tenant).items()
+        ]
+    )
 
 
 @router.post(

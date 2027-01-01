@@ -43,16 +43,29 @@ describe("Searching from the header (S2)", () => {
     expect(screen.getByRole("main")).toHaveFocus()
   })
 
-  it("opens nothing for a search that looks for nothing (D7)", async () => {
-    const { user, address, reads } = await openSearch({
-      path: "/dhcw/families",
+  it("opens the page to filter, with no results, for nothing typed (STY-322 S1)", async () => {
+    const { user, address } = await openSearch({ path: "/dhcw/families" })
+
+    await user.type(box(), "{Enter}")
+
+    expect(
+      await main().findByRole("button", { name: "Filters" }),
+    ).toBeInTheDocument()
+    expect(address()).toMatchObject({ pathname: "/dhcw/search", search: {} })
+    expect(main().queryByRole("heading", { level: 2 })).toBeNull()
+    expect(screen.getByRole("main")).toHaveFocus()
+  })
+
+  it("starts afresh, without the filters of the search on screen", async () => {
+    const { user, address } = await openSearch({
+      path: "/dhcw/search?q=letters&in=later",
     })
+    await main().findByRole("heading", { name: "Items (1)" })
 
-    await user.type(box(), '""{Enter}')
+    await user.type(box(), "text{Enter}")
 
-    expect(address().pathname).toBe("/dhcw/families")
-    expect(box()).toHaveFocus()
-    expect(reads.all).not.toHaveBeenCalled()
+    await main().findByRole("heading", { name: "Text reminders" })
+    expect(address().search).toEqual({ q: "text" })
   })
 
   it("checks the reads again, and shows its words in the page's box, as the search on screen is asked for again", async () => {

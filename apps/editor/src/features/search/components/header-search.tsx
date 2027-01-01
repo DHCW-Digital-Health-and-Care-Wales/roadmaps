@@ -90,7 +90,7 @@ function TenantSearch({ tenantSlug }: { tenantSlug: string }) {
         aria-label={t("search.label")}
         onSubmit={(event) => {
           event.preventDefault()
-          if (!openSearch(typed)) return
+          openSearch(typed)
           setTyped("")
           setOpen(false)
           // To the results, as the box may close, and may be over the page they open on.

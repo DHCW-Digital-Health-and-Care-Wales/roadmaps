@@ -45,9 +45,9 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **`nearestWord(entries, query, language)` (`nearest-word.ts`) is for when no kind found anything**
   (`STY-320` S7). Pass the roadmaps' and items' entries together. It gives `{ word, language, search }`:
   offer `word`, and `search` is what was typed with it put right.
-- **A blank search finds nothing**, so filters with no words (`STY-322` S1) list the entries'
-  subjects themselves. With words, filter the entries by `subject` before searching, or the results
-  after. `title:` (`STY-326`) can search entries cut down to their `title` texts.
+- **`search` finds nothing for a blank search**, so `findResults` takes every entry where filters
+  have no words with them (`STY-322`). `title:` (`STY-326`) can search entries cut down to their
+  `title` texts.
 - **`parseSearch` knows no `key:value`**: it reads `tag:x` as one word, and `tag:"two words"` as two.
   `STY-326` takes its filters out of what was typed first, and passes on the rest.
 - **Results while typing (`STY-323`) need nothing of their own**: a short word finds the words it
@@ -70,22 +70,25 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **The API builds four of these answers at once, lets sixteen more reads wait a few seconds, and
   refuses the next `503` (`service.unavailable`)** (`STY-318`), as it does one person's fourth. Show that search is loading, and don't
   ask again while one is under way. Leave a moment before S8's own retry after a refusal.
-- **The results page is `/$tenantSlug/search?q=…`** (`STY-320`), API mode only. `search(words)` in
-  `tenantLinks` links to it, and `useOpenSearch(tenantSlug)` (`features/search/search-address.ts`)
-  is what each box sends its text through: it opens nothing for a blank one, which `STY-322` D4
-  changes, and says whether it opened. `validateSearchAddress` reads the address, which anyone may
-  have written, and gives the page `q` alone: add a filter's key there (`STY-322`). The router
-  still leaves any other key in the address itself, so it is no list of what to keep: `STY-321`
-  names the keys to carry through sign-in, and keeps them in the browser, as `returnTo` is sent to
-  the API and a search's words never are (S9). Only the `#` keeps them from a server, so an
-  address without one would break S9. The router writes text so that it reads the same text back,
-  but takes an address someone wrote by hand as JSON where it can: `?q=1.10` is the number 1.1,
-  and `?q="two words"` loses its quotes.
-- **`useSearchReads(tenantSlug, typed)` (`use-search-reads.ts`) is all a search looks in**: the
-  roadmaps, the items, the members, who leads what, and for each whether it is read, being checked
-  again, loading or missing. "Nothing matches" waits for all four. Mounting it reads the
-  organisation's items, so call it only once a search has started (S9): in `STY-323`, at the first
-  letter typed and not as the box takes focus.
+- **The results page is `/$tenantSlug/search?q=…&tag=…`** (`STY-320`, `STY-322`), API mode only.
+  `search(words, filterAddress(filters))` in `tenantLinks` links to it, and
+  `useOpenSearch(tenantSlug)` (`features/search/search-address.ts`) is what each box sends its text
+  through, with the filters to keep if any. It always opens the page, without `q` where the text
+  looks for nothing. `validateSearchAddress` reads the address, which anyone may have written, and
+  gives the page `q` and the filters' keys. The router still leaves any other key in the address
+  itself, so it is no list of what to keep: `STY-321` names the keys to carry through sign-in, and
+  keeps them in the browser, as `returnTo` is sent to the API and a search's words never are (S9).
+  The page's own box writes `q` on Enter, on a choice or as focus leaves it, and its results follow
+  each letter before that. Leaving it is no search, so `SearchResults` takes `searches`, which
+  doesn't count it. Only the `#` keeps them from a server, so an address without one would break S9.
+  The router writes text so that it reads the same text back, but takes an address someone wrote by
+  hand as JSON where it can: `?q=1.10` is the number 1.1, and `?q="two words"` loses its quotes.
+- **`useSearchReads(tenantSlug, searches)` (`use-search-reads.ts`) is all a search looks in**: the
+  roadmaps, the items, the members, who leads what, the lists that name the filters, and for each
+  whether it is read, being checked again, loading or missing. `searches` counts the searches made,
+  and the reads are checked as it goes up: a letter typed is none. "Nothing matches" waits for all
+  five. Mounting it reads the organisation's items, so call it only on the results page or once a
+  search has started (S9): in `STY-323`, at the first letter typed and not as the box takes focus.
 - **The items are in the query cache**, under `searchKeysFor(tenantSlug).items()`
   (`organisation-items.ts`): a map of `{ revision, items }` by `Roadmap.itemsLocation`. Keep
   whatever else a search holds under `searchKeysFor(tenantSlug)`, and a sign-out, another person,
@@ -97,7 +100,7 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   long as that roadmap's items are held, so nothing has to clear those. An item's entry names only
   where its roadmap's items are kept, and the roadmap is found at each search, as the list may be
   newer than the items: a title or a published state in the entry would go stale. It makes the
-  entries of all three kinds and is where filters go (`STY-322`).
+  entries of all three kinds and applies the filters.
 - **Freshness is a comparison, not a timer.** Whenever the roadmaps list is read, for any reason,
   `itemsBehind` finds the roadmaps whose `savedRevision` is above the revision their items were
   read at, and only those are read. The list is read again if it is over a minute old: by
@@ -113,3 +116,25 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `PersonResultCard` (`components/result-card.tsx`), which `STY-327` points at the person.
 - **`openSearch` (`features/search/testing/open-search.ts`) renders the editor over an organisation to
   search**, with reads a test can count and change, and `FakeApi` answers the items read.
+- **Filters are `Filters` (`features/search/filters.ts`)**: under each of `FILTER_KEYS`, the IDs
+  chosen. Two under one key find either, and different keys must all match. `filtersIn(address)`
+  reads them from an address and `filterAddress(filters)` writes them, as `{ tag: "id1,id2" }`, so
+  an ID can hold no comma. Nothing is dropped for being unknown, only past `MAX_CHOICES`. `in`, `is`
+  and `missing` take the fixed words in the code, such as `now`, `not-public` and
+  `expected-outcome`, and the others the API's IDs. `STY-321` carries `q` and `FILTER_KEYS` through
+  sign-in.
+- **`itemValues` and `roadmapValues` (`narrow.ts`) say what a thing has under each key**, and
+  `narrow` filters and counts in one pass: what is `kept`, what each choice `leaves` with the other
+  filters, `all` whatever the filters, and what each filter alone leaves out (`leftOutBy`). A new
+  filter needs a key, its values there, its names in `useChoiceNames` and its copy. `-` and `title:`
+  (`STY-326`) aren't choices under a key, so they need their own place in `Filters` and the address.
+- **`useChoiceNames(reads)` names every choice, by key and ID**, in both languages, with whether it
+  is retired or national. `offersFor(query, names, filters, leaves)` (`choice-names.ts`) finds the
+  choices that typed words name. A typed value (`STY-326`) is looked up in the same names, and the
+  list under the box (`STY-323`) offers `findResults(…).offers` as the page does. An offer takes the
+  place of the words, but for those left out with `-` (`SearchQuery.typedWithout`).
+- **Tags come from the items as well as the list**, as the API's list has no retired ones. An item
+  with a tag or organisation that isn't in its list has the list read again, once, before a tag is
+  called retired.
+- **A page lists 50 results of a kind at once** (`components/result-lists.tsx`), which is most of
+  what keeps 3,000 items quick. `STY-323` lists fewer.

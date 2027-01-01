@@ -320,17 +320,62 @@ describe("A read that is loading or missing (S8)", () => {
 })
 
 describe("What is read, and when (S9, S10, S15)", () => {
-  it("reads no items until something is searched for", async () => {
+  it("reads the items once, for the filters' numbers and every search", async () => {
     const { reads, search } = await openSearch({ path: "/dhcw/search" })
 
     expect(main().getByText(/^Find roadmaps and items/)).toBeInTheDocument()
-    expect(reads.all).not.toHaveBeenCalled()
-
     await search("letters")
     await main().findByRole("heading", { name: "Items (2)" })
     await search("text")
     await main().findByRole("heading", { name: "Items (1)" })
     expect(reads.all).toHaveBeenCalledOnce()
+  })
+
+  it("checks what it holds as other words are started, not at each letter", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const { reads, user } = await openSearch()
+    await main().findByRole("heading", { name: "Items (2)" })
+    vi.setSystemTime(Date.now() + 61_000)
+
+    await user.type(box(), " hospital")
+    await main().findByRole("heading", { name: "Items (1)" })
+    expect(reads.roadmaps).toHaveBeenCalledTimes(2)
+
+    vi.setSystemTime(Date.now() + 61_000)
+    await user.type(box(), " appointment")
+    expect(reads.roadmaps).toHaveBeenCalledTimes(2)
+    await user.type(box(), "{Enter}")
+    await waitFor(() => {
+      expect(reads.roadmaps).toHaveBeenCalledTimes(3)
+    })
+  })
+
+  it("takes it in on going back from words that were only left in the box", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { user, router, reads, setListed, address } = await openSearch()
+    await main().findByRole("heading", { name: "Items (2)" })
+    await user.type(box(), " hospital")
+    await user.click(main().getByRole("heading", { level: 1 }))
+    await waitFor(() => {
+      expect(address().search).toEqual({ q: "letters hospital" })
+    })
+    setListed({
+      roadmaps: [{ ...APP, savedRevision: 2 }, BOOKING],
+      items: { app: [LETTERS] },
+    })
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    expect(reads.roadmaps).toHaveBeenCalledOnce()
+
+    act(() => {
+      router.history.back()
+    })
+
+    await waitFor(() => {
+      expect(results()).toContain("Roadmaps (1)")
+    })
+    await main().findByRole("heading", { name: "Items (1)" })
+    expect(results()).not.toContain("Text reminders")
+    expect(reads.roadmaps).toHaveBeenCalledTimes(2)
   })
 
   it("takes in a colleague's save at a search more than a minute later, and not before", async () => {
@@ -438,7 +483,6 @@ describe("Changing person, organisation or session (S11)", () => {
   it("keeps the results, with the notice, when the session only expires, and carries on once it is back", async () => {
     const { user, authClient, search, reads } = await openSearch()
     await main().findByRole("heading", { name: "Items (2)" })
-    await user.type(box(), " and more")
 
     act(() => {
       authClient.reportUnauthenticated()
@@ -447,12 +491,14 @@ describe("Changing person, organisation or session (S11)", () => {
       await main().findByText("Your session has expired"),
     ).toBeInTheDocument()
     expect(results()).toEqual(EVERYTHING)
-    expect(box()).toHaveValue("letters and more")
 
     // Held, but not what was on screen: the session may have ended for good.
-    await search("text")
+    await user.type(box(), " and")
     expect(results()).toEqual([])
+    expect(box()).toHaveValue("letters and")
     expect(main().getByText("Your session has expired")).toBeInTheDocument()
+    await user.type(box(), "{Backspace>4}")
+    expect(results()).toEqual(EVERYTHING)
     await search("nowhere")
 
     act(() => {

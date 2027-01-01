@@ -4,13 +4,19 @@ import { useEffect, useEffectEvent } from "react"
 import { useAuth } from "@/features/auth/use-auth"
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 
+import {
+  filterAddress,
+  type FilterAddress,
+  type Filters,
+  filtersIn,
+} from "./filters"
 import { parseSearch } from "./search-query"
 
 /** The longest search an address or a box holds: as long as the longest title. */
 export const MAX_SEARCH_LENGTH = 300
 
-/** What a results page's address holds: what was typed. */
-export interface SearchAddress {
+/** What a results page's address holds: what was typed, and the filters by ID. */
+export interface SearchAddress extends FilterAddress {
   readonly q?: string | undefined
 }
 
@@ -23,9 +29,10 @@ export function validateSearchAddress(
   search: Record<string, unknown>,
 ): SearchAddress {
   const { q } = search
-  if (q === undefined) return {}
+  const filters = filterAddress(filtersIn(search))
+  if (q === undefined) return filters
   const typed = typeof q === "string" ? q : JSON.stringify(q)
-  return { q: typed.slice(0, MAX_SEARCH_LENGTH) }
+  return { q: typed.slice(0, MAX_SEARCH_LENGTH), ...filters }
 }
 
 /** Whether `typed` looks for anything, or leaves anything out. */
@@ -34,16 +41,28 @@ export function isSearch(typed: string): boolean {
   return terms.length > 0 || without.length > 0
 }
 
+/** The words to search for in what was typed: none, where it looks for nothing. */
+export const wordsIn = (typed: string): string =>
+  isSearch(typed) ? typed.trim() : ""
+
 /**
- * Opens the results of what was typed, and tells whether it did: text that looks for
- * nothing opens nothing (STY-320 D7).
+ * Opens the results of what was typed, with any `filters`. Text that looks for nothing
+ * opens the page without it, to choose filters alone (STY-322 D4). `resetScroll` is whether
+ * the page goes back to its top.
  */
-export function useOpenSearch(tenantSlug: string): (typed: string) => boolean {
+export function useOpenSearch(
+  tenantSlug: string,
+): (
+  typed: string,
+  filters?: Filters,
+  options?: { resetScroll: boolean },
+) => void {
   const navigate = useNavigate()
-  return (typed) => {
-    if (!isSearch(typed)) return false
-    void navigate(tenantLinks(tenantSlug).search(typed.trim()))
-    return true
+  return (typed, filters = {}, options = { resetScroll: true }) => {
+    void navigate({
+      ...tenantLinks(tenantSlug).search(wordsIn(typed), filterAddress(filters)),
+      ...options,
+    })
   }
 }
 

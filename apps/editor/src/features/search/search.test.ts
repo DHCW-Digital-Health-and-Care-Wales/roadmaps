@@ -223,6 +223,16 @@ describe("phrases and words to leave out (S3)", () => {
   })
 })
 
+describe("what is left out, to keep once the rest is replaced (STY-322 S3)", () => {
+  it.each([
+    ['cyber -"care plan" -text', '-"care plan" -text'],
+    ['cyber -"care pl', '-"care pl'],
+    ["cyber", ""],
+  ])("is as typed in %j", (typed, without) => {
+    expect(parseSearch(typed).typedWithout).toBe(without)
+  })
+})
+
 describe("best first (S4)", () => {
   it("puts a whole title, a title's start, a title, other text, then tags", () => {
     const items = [

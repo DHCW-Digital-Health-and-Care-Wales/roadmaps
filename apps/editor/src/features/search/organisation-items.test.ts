@@ -360,6 +360,7 @@ describe("Letting go of a search (S11)", () => {
     const keys = searchKeysFor("dhcw")
     client.setQueryData(keys.items(), new Map())
     client.setQueryData(keys.retryAt(), 1)
+    client.setQueryData(keys.shown(), new Map())
     const heldState = createAppHeldState(client)
     heldState.holdTenant("dhcw")
 
@@ -367,12 +368,14 @@ describe("Letting go of a search (S11)", () => {
 
     expect(client.getQueryData(keys.items())).toBeUndefined()
     expect(client.getQueryData(keys.retryAt())).toBeUndefined()
+    expect(client.getQueryData(keys.shown())).toBeUndefined()
   })
 
   it("drops every other tenant's items, and nothing else of theirs, in another organisation", () => {
     const { client } = search([])
     client.setQueryData(searchKeysFor("dhcw").items(), new Map())
     client.setQueryData(searchKeysFor("cwm-aur").items(), new Map())
+    client.setQueryData(searchKeysFor("cwm-aur").shown(), new Map())
     client.setQueryData(roadmapKeysFor("cwm-aur").list(), [])
 
     keepOnlySearchesOf(client, ["dhcw"])
@@ -380,6 +383,9 @@ describe("Letting go of a search (S11)", () => {
     expect(client.getQueryData(searchKeysFor("dhcw").items())).toBeDefined()
     expect(
       client.getQueryData(searchKeysFor("cwm-aur").items()),
+    ).toBeUndefined()
+    expect(
+      client.getQueryData(searchKeysFor("cwm-aur").shown()),
     ).toBeUndefined()
     expect(client.getQueryData(roadmapKeysFor("cwm-aur").list())).toBeDefined()
   })

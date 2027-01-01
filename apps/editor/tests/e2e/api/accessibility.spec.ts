@@ -29,6 +29,7 @@ import {
   NHS_WALES_APP_UNREADABLE_SNAPSHOT,
 } from "./fixtures/fake-api"
 import {
+  CARDIFF_AND_VALE,
   DHCW_ORGANISATIONS,
   NHS_WALES_APP_ITEMS,
   PUBLIC_HEALTH,
@@ -88,7 +89,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { menuOpen: true })
     })
 
-    test("a search's results, and one that finds nothing (STY-320)", async ({
+    test("a search's results, one that finds nothing, and its filters, on a phone too (STY-320, STY-322)", async ({
       page,
       api,
     }) => {
@@ -104,6 +105,25 @@ for (const theme of THEMES) {
       await expect(
         main.getByRole("heading", { name: "Nothing matches “nowhere”" }),
       ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.goto(
+        `./#/dhcw/search?q=cyber&for=${CARDIFF_AND_VALE}&tag=gone`,
+      )
+      await expect(
+        main.getByRole("heading", { name: /with these filters$/ }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.goto(`./#/dhcw/search?for=${CARDIFF_AND_VALE}`)
+      await expect(
+        main.getByRole("link", { name: "Include All Wales" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+
+      await page.setViewportSize({ width: 320, height: 640 })
+      await main.getByRole("button", { name: "Filters" }).click()
+      await expect(page.getByRole("dialog")).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
 

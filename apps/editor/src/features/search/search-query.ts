@@ -43,6 +43,8 @@ export interface SearchQuery {
   terms: readonly SearchTerm[]
   /** What no result may hold. */
   without: readonly SearchTerm[]
+  /** What was typed for that alone, as `-word`, to keep once the rest is replaced. */
+  typedWithout: string
   /** All it looks for as one text, `withoutPunctuation`, to compare with a title so. */
   whole: Spelling
   /** The search as typed, and each word it looks for. */
@@ -159,10 +161,19 @@ export function parseSearch(typed: string): SearchQuery {
     return term ? [{ ...each, term }] : []
   })
   const wanted = all.filter(({ leftOut }) => !leftOut)
+  const leftOut = all.filter((each) => each.leftOut)
   const whole = searchKey(wanted.map(({ text }) => text).join(" "))
   return {
     terms: wanted.map(({ term }) => term),
-    without: all.filter(({ leftOut }) => leftOut).map(({ term }) => term),
+    without: leftOut.map(({ term }) => term),
+    typedWithout: leftOut
+      .map(({ text, quote }) =>
+        quote === "none"
+          ? `-${text}`
+          : // An open one may end part-way through a word, and is the last.
+            `-"${text}${quote === "closed" ? '"' : ""}`,
+      )
+      .join(" "),
     whole: wholeWords(
       withoutPunctuation(whole),
       wanted.at(-1)?.quote === "closed",

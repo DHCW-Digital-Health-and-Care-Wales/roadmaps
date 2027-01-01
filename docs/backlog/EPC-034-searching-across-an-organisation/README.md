@@ -99,7 +99,7 @@ The API's own line for each request names its route and holds no person, organis
 word. It is kept 30 days, so whoever wants a trend notes the figure each month. The count is of
 reads of the whole organisation, not of searches or people: one may serve several searches, and a
 save during a search adds none. It means something only while nothing reads the items before
-someone starts a search.
+someone starts a search or opens the results page to filter.
 
 ### Private edits
 

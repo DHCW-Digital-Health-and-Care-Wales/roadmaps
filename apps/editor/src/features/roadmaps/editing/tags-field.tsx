@@ -247,8 +247,11 @@ function TagsEditor({
     focusControl(rowsRef, "remove", index)
   }
   const undoRemove = (tag: string, index: number) => {
-    // The tenant's tags, read since, can have made another tag this one (STY-317 S8).
-    const has = tags.indexOf(tag)
+    // The tenant's tags, read since, can have made another tag this one (STY-317 S8). In
+    // Google Sheets mode an item keeps one tag in two capitalisations (STY-037 D6).
+    const has = tags.findIndex((other) =>
+      choices.scope === "tenant" ? sameTag(other, tag) : other === tag,
+    )
     const at = has < 0 ? Math.min(index, tags.length) : has
     apply(
       has < 0 ? [...tags.slice(0, at), tag, ...tags.slice(at)] : tags,

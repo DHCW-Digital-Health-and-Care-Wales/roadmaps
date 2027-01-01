@@ -6,7 +6,12 @@ import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import type { Language } from "@/i18n"
 import { renderWithI18n } from "@/test/render-with-i18n"
 
-import { indexTenantTags, tagsInUse, tenantTagChoices } from "./item-tags"
+import {
+  indexTenantTags,
+  type TagChoices,
+  tagsInUse,
+  tenantTagChoices,
+} from "./item-tags"
 import { TagsField } from "./tags-field"
 
 // The offers of a Tags field in API mode, drawn alone (STY-253). How the page reads the
@@ -34,12 +39,15 @@ async function openField({
   initial = ["Patients"],
   inUse = [],
   tenant = null,
+  choices,
   language,
   error,
 }: {
   initial?: string[]
   inUse?: string[]
   tenant?: readonly (string | RoadmapTag)[] | null
+  /** In place of API mode's. */
+  choices?: TagChoices
   language?: Language
   error?: string
 } = {}) {
@@ -49,7 +57,7 @@ async function openField({
     <TagsField
       label="Tags"
       initial={initial}
-      choices={choicesOf(tenant, inUse)}
+      choices={choices ?? choicesOf(tenant, inUse)}
       onChange={onChange}
       error={error}
     />
@@ -378,6 +386,23 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     ])
   })
 
+  it("keeps a tag typed by its Welsh name when the one in other capitals is renamed (S8)", async () => {
+    const { user, onChange, read } = await openField({ initial: [] })
+    await user.type(addField(), "patient safety, Diogelwch cleifion{Enter}")
+    await user.click(
+      screen.getByRole("button", { name: "Rename patient safety" }),
+    )
+
+    read([SAFETY])
+    await user.clear(
+      screen.getByRole("textbox", { name: "Rename patient safety" }),
+    )
+    await user.keyboard("Doctors{Enter}")
+
+    expect(rows()).toEqual(["Rename Doctors", "Rename Patient safety"])
+    expect(onChange).toHaveBeenLastCalledWith(["Doctors", "Patient safety"])
+  })
+
   it.each([
     ["Add Carers", `Added Carers. ${USED}`],
     ["Remove Video", `${USED} Removed “Video”.`],
@@ -400,11 +425,11 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
 
   it("puts back no second of a tag another became once the tags were read (S8)", async () => {
     const { user, onChange, read } = await openField({
-      initial: ["Patient safety", "Video"],
+      initial: ["patient safety", "Video"],
     })
     await user.type(addField(), "Diogelwch cleifion{Enter}")
     await user.click(
-      screen.getByRole("button", { name: "Remove Patient safety" }),
+      screen.getByRole("button", { name: "Remove patient safety" }),
     )
     read([SAFETY])
 
@@ -414,9 +439,12 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     expect(onChange).toHaveBeenLastCalledWith(["Video", "Patient safety"])
   })
 
-  it("puts back a tag the item also has in other capitals (STY-037 D6)", async () => {
+  it("puts back a tag a Google Sheets item also has in other capitals (STY-037 D6)", async () => {
     const initial = ["Patients", "patients"]
-    const { user, onChange } = await openField({ initial })
+    const { user, onChange } = await openField({
+      initial,
+      choices: { scope: "roadmap", inUse: [] },
+    })
     await user.click(screen.getByRole("button", { name: "Remove Patients" }))
 
     await user.click(screen.getByRole("button", { name: /^Undo/ }))

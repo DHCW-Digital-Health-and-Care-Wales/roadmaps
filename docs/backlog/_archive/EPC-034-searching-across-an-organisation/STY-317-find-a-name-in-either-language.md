@@ -151,3 +151,8 @@ Paths are from `apps/editor/src/features/`, but for the browser's.
 | S6 | `roadmaps/navigation/navigation-filter.test.tsx`, `tests/e2e/structure.spec.ts`, `tests/e2e/navigation-welsh.spec.ts` |
 | S7 | `roadmaps/navigation/navigation-filter.test.tsx` (that mode), `roadmaps/pages/roadmap-detail-page-tags.test.tsx` (unchanged) |
 | S8 | `roadmaps/editing/tags-field.test.tsx` (open, shut, focus, a rename under way), `roadmaps/pages/roadmap-detail-page-tenant-tags.test.tsx` (**Done** before and after) |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2027-01-01 STY-317/three-launches counter | delivery agent, Claude Opus 5.6, high | 4d89481d7 | read each new worker's status three minutes after its launch | round 1's four, round 2's four and the final pass were each read at about three minutes, round 1's just after a compaction | none, every worker had started | STY-317 Delivery
+- [experiment:interaction-cases-before-review] 2027-01-01 STY-317/shared-welsh-name support | delivery agent, Claude Opus 5.6, high | e1b95fb1e | work through layout and focus changes before review | the two tested ways to type a shared Welsh name worked, but a paste, a rename left for another control, closing the field and a late load did not; round 2 then found a late load during another tag's rename | the choice was redesigned as a row of its own, then a second round of fixes | STY-317 Delivery

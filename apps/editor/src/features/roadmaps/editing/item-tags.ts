@@ -447,7 +447,8 @@ export function matchLateTags(
   for (const typed of tags) {
     const { tag, by } = tagNamed(typed, [], choices)
     if (by !== "welsh" || opened.includes(typed)) continue
-    if (renaming === typed || renaming === tag) continue
+    if (renaming === typed) continue
+    if (renaming !== undefined && sameTag(renaming, tag)) continue
     const renamed = renameTag(next, next.indexOf(typed), tag, choices)
     next = renamed.tags
     notes.push(

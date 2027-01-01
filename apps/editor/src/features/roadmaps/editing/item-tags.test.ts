@@ -539,8 +539,8 @@ describe("a tenant's tags by their Welsh names (STY-317)", () => {
     it("leaves the tag being renamed, and one that would become it", () => {
       const tags = [SAFETY_CY, "Video"]
       expect(matchLateTags(tags, [], safety, SAFETY_CY).tags).toBe(tags)
-      const both = [SAFETY_CY, SAFETY]
-      expect(matchLateTags(both, [], safety, SAFETY).tags).toBe(both)
+      const both = [SAFETY_CY, "patient safety"]
+      expect(matchLateTags(both, [], safety, "patient safety").tags).toBe(both)
     })
 
     it("leaves the tags the field opened with, and a shared name, as they are", () => {

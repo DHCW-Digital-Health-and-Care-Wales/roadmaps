@@ -48,8 +48,11 @@ test("from the header, opens a result at its item and goes back to the same plac
   await page.goBack()
   await expect(result).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place)
+  // Opened as a link, when the browser asks a server for the page itself.
+  await page.reload()
+  await expect(result).toBeVisible()
   expect(sent.filter((each) => /consultations/i.test(each))).toEqual([])
-  expect(sent.filter((each) => each.includes("/dhcw/items"))).toHaveLength(1)
+  expect(sent.filter((each) => each.includes("/dhcw/items"))).toHaveLength(2)
 })
 
 test("on a 320px phone in Cymraeg, opens its box from a button, and nothing scrolls sideways (S1, S13)", async ({

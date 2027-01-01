@@ -72,8 +72,8 @@ const FAMILY_CONTAINS_KEYS = {
  * underlined, in English or Welsh (STY-317 S1, S2), or says none match (STY-061 S1–S4),
  * with API mode's search of everything for the same words (STY-320 S12), or only those
  * the count shows; the rail lists every roadmap whatever the filter or the count (D4), and
- * its count's circle opens the navigation narrowed (STY-063 S7). All roadmaps, the count and the families and
- * members pages always show.
+ * its count's circle opens the navigation narrowed (STY-063 S7). All roadmaps, the count
+ * and the families and members pages always show.
  *
  * Listed whole, each family's name is a button that closes and opens its roadmaps, with
  * "Close all" above them (STY-062 S1, S3); narrowed by the filter or the count, a closed

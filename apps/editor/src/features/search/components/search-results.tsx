@@ -20,7 +20,7 @@ import { useLanguage } from "@/i18n"
 
 import { findResults, type FoundResults } from "../find-results"
 import { parseSearch } from "../search-query"
-import { useSearchReads } from "../use-search-reads"
+import { type SearchReads, useSearchReads } from "../use-search-reads"
 import {
   ItemResultCard,
   PersonResultCard,
@@ -49,31 +49,34 @@ export interface SearchResultsProps {
 /**
  * What a search finds, each kind under its heading, best first. It shows what it has while
  * a read is loading or missing, and names that one; it says nothing was found only once
- * everything it looks in is read (S8).
+ * everything it looks in is read (S8). Once the session has ended, it keeps the search on
+ * screen and runs no other (S11).
  */
 export function SearchResults({ tenantSlug, words }: SearchResultsProps) {
   const { t } = useTranslation()
   const language = useLanguage()
   const connected = useAuth().state.status === "connected"
   const reads = useSearchReads(tenantSlug, words)
+  // The tab may be a disabled account's, or one signed out of elsewhere: the API answers
+  // those as it does an expired session, so what is held is no longer there to search.
+  const [run, setRun] = useState<string | null>(null)
+  if (connected && run !== words) setRun(words)
+  const expired = (
+    <ExpiredSessionAlert>
+      {t("roadmaps.expired.descriptionApi")}
+    </ExpiredSessionAlert>
+  )
+  if (!connected && run !== words) return expired
+
   const query = parseSearch(words)
   const found = findResults(reads, query, language)
   const { states } = reads
 
-  // What is being checked may hold the only result there is.
-  const isLoading = (kind: Kind) =>
-    states[kind] === "loading" ||
-    (states[kind] === "checking" && found.total === 0)
-  const missing = KINDS.filter((kind) => states[kind] === "missing")
-  const settled = !KINDS.some(isLoading)
-  const complete = connected && missing.length === 0
-  const nothing = found.total === 0 && settled && complete
-  // Who leads what matters only beside a result that names them.
-  const namesLeads = found.roadmaps.length + found.people.length > 0
-  const named =
-    states.leads === "missing" && namesLeads
-      ? [...missing, "leads" as const]
-      : missing
+  const { isLoading, missing, settled, complete, nothing } = progressOf(
+    states,
+    found.total,
+    connected,
+  )
 
   const count = t("search.count", { count: found.total })
   const saying = !settled
@@ -121,15 +124,11 @@ export function SearchResults({ tenantSlug, words }: SearchResultsProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      {connected ? (
-        named.length > 0 && <MissingReads missing={named} />
-      ) : (
-        <ExpiredSessionAlert>
-          {t("roadmaps.expired.descriptionApi")}
-        </ExpiredSessionAlert>
-      )}
+      {connected
+        ? missing.length > 0 && <MissingReads missing={missing} />
+        : expired}
       {settled && found.total > 0 && <p className="text-heading-xs">{count}</p>}
-      {states.leads === "loading" && namesLeads && (
+      {states.leads === "loading" && (
         <p role="status" className="text-body-xs text-muted-foreground">
           {t("search.loading.leads")}
         </p>
@@ -152,6 +151,26 @@ export function SearchResults({ tenantSlug, words }: SearchResultsProps) {
       <Saying key={words} text={saying} />
     </div>
   )
+}
+
+/** How far the reads have got, for a search that finds `total` in what is in so far. */
+function progressOf(
+  states: SearchReads["states"],
+  total: number,
+  connected: boolean,
+) {
+  // What is being checked may hold the only result there is.
+  const isLoading = (kind: Kind) =>
+    states[kind] === "loading" || (states[kind] === "checking" && total === 0)
+  const missing = [...KINDS, "leads" as const].filter(
+    (kind) => states[kind] === "missing",
+  )
+  // Who leads what finds nothing, but is a read like the rest: "Nothing matches" waits.
+  const settled =
+    !KINDS.some(isLoading) && !(states.leads === "loading" && total === 0)
+  const complete = connected && missing.length === 0
+  const nothing = total === 0 && settled && complete
+  return { isLoading, missing, settled, complete, nothing }
 }
 
 /** One kind's heading, with how many were found, over its results; nothing for none. */

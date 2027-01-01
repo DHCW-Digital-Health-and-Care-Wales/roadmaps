@@ -82,10 +82,11 @@ function stateOf({
 }
 
 export interface SearchReads {
-  /** As last read, and whether that is all there is; `[]` or none until then. */
+  /** As last read, and empty until then. */
   readonly roadmaps: readonly Roadmap[]
   readonly items: OrganisationItems
   readonly members: readonly Member[]
+  /** Whether each of them is all there is. */
   readonly states: {
     readonly roadmaps: ReadState
     readonly items: ReadState

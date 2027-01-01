@@ -1,5 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query"
 
+import { apiSessionOf, type AuthClient } from "@/domain/auth/auth-client"
 import type {
   ItemsAtRevision,
   OrganisationItemsRepository,
@@ -39,7 +40,6 @@ export const BETWEEN_READS_MS = 1_000
 
 /** The wait before a failed read is tried again, twice as long the next time (S8). */
 const FIRST_RETRY_MS = 2_000
-const retryDelay = (failures: number) => FIRST_RETRY_MS * 2 ** failures
 /** Up to this much longer, so that tabs refused together don't all ask again together. */
 const RETRY_SPREAD_MS = 1_000
 
@@ -80,7 +80,7 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 /**
  * Brings what is held up to date with the roadmaps list, a few roadmaps at a time with a
  * wait between, keeping each few as they answer. A failure worth trying again ends it
- * there, so that the query's own wait before a retry holds back the rest as well; any other
+ * there, so that the wait before the next read holds back the rest as well; any other
  * is that roadmap's alone, thrown once the rest are read.
  */
 async function readChanged(
@@ -182,14 +182,20 @@ export function organisationItemsQueryOptions(
     queryFn: async (context): Promise<OrganisationItems> => {
       if (!repository) throw new Error("No items outside a tenant")
       const { client } = context
-      // Leaving the results ends the query's own wait before a retry. This one holds for a
-      // reader who comes back, or searches again, before it is over.
+      // Here, and not as the query's `retryDelay`, so that it holds for a reader who leaves
+      // the results and comes back, or searches again, before it is over.
       const early =
         (client.getQueryData<number>(keys.retryAt()) ?? 0) - Date.now()
       if (early > 0) {
+        // This read, for as long as someone is on the results and nothing has ended it.
+        const wanted = () =>
+          client
+            .getQueryCache()
+            .find({ queryKey, type: "active", fetchStatus: "fetching" })
+            ?.promise
+        const read = wanted()
         await wait(early)
-        // Let go of meanwhile, with its session or its tenant.
-        if (client.getQueryState(queryKey)?.fetchStatus !== "fetching") {
+        if (read === undefined || wanted() !== read) {
           throw new Error("The items are no longer wanted")
         }
       }
@@ -204,7 +210,9 @@ export function organisationItemsQueryOptions(
         if (isRetryable(error) && client.getQueryState(queryKey)) {
           client.setQueryData(
             keys.retryAt(),
-            Date.now() + retryDelay(failures) + Math.random() * RETRY_SPREAD_MS,
+            Date.now() +
+              FIRST_RETRY_MS * 2 ** failures +
+              Math.random() * RETRY_SPREAD_MS,
           )
         }
         throw error
@@ -212,19 +220,43 @@ export function organisationItemsQueryOptions(
     },
     staleTime: Infinity,
     gcTime: Infinity,
-    retryDelay,
+    retryDelay: 0,
   })
 }
 
-/** Lets go of every other tenant's items, and of what was worked out from them (S11). */
-export function forgetOtherSearches(
+/** Lets go of all that is held for a search of any tenant but `tenantSlugs` (S11). */
+export function keepOnlySearchesOf(
   client: QueryClient,
-  tenantSlug: string,
+  tenantSlugs: readonly string[],
 ): void {
-  const { all } = searchKeysFor(tenantSlug)
   client.removeQueries({
-    predicate: ({ queryKey }) =>
-      queryKey[TENANT_AT] !== tenantSlug &&
-      all.every((part, at) => at === TENANT_AT || queryKey[at] === part),
+    predicate: ({ queryKey }) => {
+      const tenantSlug = queryKey[TENANT_AT]
+      if (typeof tenantSlug !== "string") return false
+      const { all } = searchKeysFor(tenantSlug)
+      return (
+        all.every((part, at) => queryKey[at] === part) &&
+        !tenantSlugs.includes(tenantSlug)
+      )
+    },
+  })
+}
+
+/**
+ * Lets go of the searches of a tenant as soon as a session check no longer lists it,
+ * whatever page is open: a page outside any tenant has no guard, or header, to do it (S11).
+ * Returns the unsubscribe function.
+ */
+export function forgetLostSearches(
+  authClient: Pick<AuthClient, "getSnapshot" | "subscribe">,
+  client: QueryClient,
+): () => void {
+  return authClient.subscribe(() => {
+    const session = apiSessionOf(authClient.getSnapshot())
+    if (!session) return
+    keepOnlySearchesOf(
+      client,
+      session.memberships.map(({ tenantSlug }) => tenantSlug),
+    )
   })
 }

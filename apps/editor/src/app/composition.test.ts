@@ -9,6 +9,7 @@ import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import { searchKeysFor } from "@/features/search/organisation-items"
 import { errorEnvelope } from "@/infrastructure/roadmaps-api/testing/error-envelope"
 import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-response"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
@@ -476,6 +477,27 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
       reason: "person-mismatch",
       changesDiscarded: true,
     })
+  })
+
+  it("lets go of a search of an organisation the person has lost, whatever page is open (STY-320 S11)", async () => {
+    const { authClient, queryClient } = await composeSignedIn()
+    const keys = searchKeysFor("dhcw")
+    queryClient.setQueryData(keys.items(), new Map())
+    server.use(
+      http.get("/api/v1/me", () =>
+        HttpResponse.json(
+          createTestMeResponse(Date.now(), { memberships: [] }),
+        ),
+      ),
+    )
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] })
+
+    window.dispatchEvent(new FocusEvent("focus"))
+
+    await vi.waitFor(() => {
+      expect(apiSessionOf(authClient.getSnapshot())?.memberships).toEqual([])
+    })
+    expect(queryClient.getQueryData(keys.items())).toBeUndefined()
   })
 
   it("lets go of the session's data and the tab's work once a sign-out is confirmed, saying nothing more (STY-109 D10)", async () => {

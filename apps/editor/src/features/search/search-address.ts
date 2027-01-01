@@ -1,6 +1,7 @@
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { useEffect, useEffectEvent } from "react"
 
+import { useAuth } from "@/features/auth/use-auth"
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 
 import { parseSearch } from "./search-query"
@@ -52,11 +53,16 @@ export function useOpenSearch(tenantSlug: string): (typed: string) => boolean {
  */
 export function useSearchedAgain(onAgain: () => void): void {
   const router = useRouter()
-  const again = useEffectEvent(onAgain)
+  const { state } = useAuth()
+  const reload = useEffectEvent(() => {
+    // The router reloads the address, too, as the session changes, which is before the
+    // page has the new one: nobody has searched, and may be part-way through typing.
+    if (router.options.context.auth.getSnapshot() === state) onAgain()
+  })
   useEffect(
     () =>
       router.subscribe("onBeforeNavigate", ({ hrefChanged }) => {
-        if (!hrefChanged) again()
+        if (!hrefChanged) reload()
       }),
     [router],
   )

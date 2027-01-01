@@ -74,33 +74,37 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `tenantLinks` links to it, and `useOpenSearch(tenantSlug)` (`features/search/search-address.ts`)
   is what each box sends its text through: it opens nothing for a blank one, which `STY-322` D4
   changes, and says whether it opened. `validateSearchAddress` reads the address, which anyone may
-  have written, and gives the page `q` alone: add a filter's key there (`STY-322`). The router still
-  leaves any other key in the address itself, so it is no list of what to keep: `STY-321` names the
-  keys to carry through sign-in, and keeps them in the browser, as `returnTo` is sent to the API and
-  a search's words never are (S9). The router writes text so that it reads the same text
-  back, but takes an address someone wrote by hand as JSON where it can: `?q=1.10` is the number
-  1.1, and `?q="two words"` loses its quotes.
+  have written, and gives the page `q` alone: add a filter's key there (`STY-322`). The router
+  still leaves any other key in the address itself, so it is no list of what to keep: `STY-321`
+  names the keys to carry through sign-in, and keeps them in the browser, as `returnTo` is sent to
+  the API and a search's words never are (S9). Only the `#` keeps them from a server, so an
+  address without one would break S9. The router writes text so that it reads the same text back,
+  but takes an address someone wrote by hand as JSON where it can: `?q=1.10` is the number 1.1,
+  and `?q="two words"` loses its quotes.
 - **`useSearchReads(tenantSlug, typed)` (`use-search-reads.ts`) is all a search looks in**: the
   roadmaps, the items, the members, who leads what, and for each whether it is read, being checked
-  again, loading or missing. "Nothing matches" needs all but the leads read. Mounting it reads the organisation's items, so call it only once a search has started
-  (S9): in `STY-323`, at the first letter typed and not as the box takes focus.
+  again, loading or missing. "Nothing matches" waits for all four. Mounting it reads the
+  organisation's items, so call it only once a search has started (S9): in `STY-323`, at the first
+  letter typed and not as the box takes focus.
 - **The items are in the query cache**, under `searchKeysFor(tenantSlug).items()`
   (`organisation-items.ts`): a map of `{ revision, items }` by `Roadmap.itemsLocation`. Keep
-  whatever else a search holds under `searchKeysFor(tenantSlug)`, and a sign-out, another person, a
-  lost organisation and a change of organisation clear it (S11). A disabled account doesn't yet: its
-  API answers as an expired session's does, which keeps what is held, until `STY-295` S13 tells them
-  apart. `findResults` (`find-results.ts`)
-  keeps each roadmap's prepared entries for as long as that roadmap's items are held, so nothing has
-  to clear those. An item's entry names only where its roadmap's items are kept, and the roadmap is
-  found at each search, as the list may be newer than the items: a title or a published state in the
-  entry would go stale. It makes the entries of all three kinds and is where filters go (`STY-322`).
+  whatever else a search holds under `searchKeysFor(tenantSlug)`, and a sign-out, another person,
+  a lost organisation and a change of organisation clear it (S11). A session ended elsewhere
+  doesn't yet, by a disabled account or a sign-out in another tab or on another device: the API
+  answers as it does for an expired session, which keeps what is held, until `STY-295` S13 tells
+  them apart. Until then `SearchResults` keeps the search on screen and runs no new one without a
+  live session. `findResults` (`find-results.ts`) keeps each roadmap's prepared entries for as
+  long as that roadmap's items are held, so nothing has to clear those. An item's entry names only
+  where its roadmap's items are kept, and the roadmap is found at each search, as the list may be
+  newer than the items: a title or a published state in the entry would go stale. It makes the
+  entries of all three kinds and is where filters go (`STY-322`).
 - **Freshness is a comparison, not a timer.** Whenever the roadmaps list is read, for any reason,
-  `itemsBehind` finds the roadmaps whose `savedRevision` is above the revision their items were read
-  at, and only those are read. The list is read again if it is over a minute old: by
+  `itemsBehind` finds the roadmaps whose `savedRevision` is above the revision their items were
+  read at, and only those are read. The list is read again if it is over a minute old: by
   `checkSearchReads` at a search or on going back to the results, by `useSearchedAgain` when the
-  search on screen is asked for again, which leaves the address as it is, and by `refetchOnWindowFocus` on
-  coming back to the browser's tab. `STY-296` needs only to keep the list current while the
-  page is open.
+  search on screen is asked for again, which leaves the address as it is, and by
+  `refetchOnWindowFocus` on coming back to the browser's tab. `STY-296` needs only to keep the
+  list current while the page is open.
 - **The header's box** is `features/search/components/header-search.tsx`, in `AppShell`'s
   `headerSearch`: inline from 1,280 px, and opened by a button below that. It stays mounted either
   way, and choosing leaves focus on `<main>`, never back on the button. Results while typing

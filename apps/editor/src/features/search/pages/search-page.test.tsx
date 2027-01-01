@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import { act, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
 import type { ItemsAtRevision } from "@/domain/roadmap/organisation-items-repository"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
@@ -123,12 +124,15 @@ describe("Nothing found (S7)", () => {
 describe("A read that is loading or missing (S8)", () => {
   it("shows what it has, names what is loading, and never says nothing was found", async () => {
     const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
+    const leads = deferred<RoadmapAssignments>()
     const { search, reads } = await openSearch({
       listAllItems: () => answer.promise,
+      assignments: [leads.promise],
     })
 
     expect(await main().findByText("Loading items…")).toBeInTheDocument()
     await main().findByRole("heading", { name: "People (1)" })
+    expect(main().getByText("Loading assigned leads…")).toBeInTheDocument()
     await search("nowhere")
     expect(main().getByText("Loading items…")).toBeInTheDocument()
     expect(
@@ -139,7 +143,19 @@ describe("A read that is loading or missing (S8)", () => {
       answer.resolve(new Map([["app", { revision: 1, items: [LETTERS] }]]))
       await answer.promise
     })
-    // The booking roadmap's items were not in it, so they are still on their way.
+    // The booking roadmap's items were not in it, so they are read on their own.
+    await waitFor(() => {
+      expect(main().queryByText("Loading items…")).not.toBeInTheDocument()
+    })
+    expect(main().getByText("Loading assigned leads…")).toBeInTheDocument()
+    expect(
+      main().queryByRole("heading", { name: /^Nothing matches/ }),
+    ).not.toBeInTheDocument()
+
+    await act(async () => {
+      leads.resolve({ assignments: [], assignableMembers: null })
+      await leads.promise
+    })
     await main().findByRole("heading", { name: "Nothing matches “nowhere”" })
     expect(reads.all).toHaveBeenCalledOnce()
   })
@@ -217,13 +233,6 @@ describe("A read that is loading or missing (S8)", () => {
     expect(reads.one).toHaveBeenCalledOnce()
   })
 
-  it("names the leads as they load, beside a result that would show them", async () => {
-    await openSearch({ assignments: [never()] })
-    await main().findByRole("heading", { name: "People (1)" })
-
-    expect(main().getByText("Loading assigned leads…")).toBeInTheDocument()
-  })
-
   it("names what it couldn't read, and reads it again at the next search", async () => {
     let fails = true
     const { search, reads } = await openSearch({
@@ -260,8 +269,9 @@ describe("A read that is loading or missing (S8)", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("names the leads only beside a result that would show them", async () => {
-    const { search } = await openSearch({
+  it("names the leads, too, and doesn't say nothing was found without them", async () => {
+    await openSearch({
+      path: "/dhcw/search?q=nowhere",
       assignments: [new AppError("forbidden")],
     })
 
@@ -269,10 +279,8 @@ describe("A read that is loading or missing (S8)", () => {
     expect(missing.closest("[role=status]")).toHaveTextContent(
       /Assigned leads$/,
     )
-    await search("nowhere")
-    await main().findByRole("heading", { name: "Nothing matches “nowhere”" })
     expect(
-      main().queryByText("Couldn't load everything"),
+      main().queryByRole("heading", { name: /^Nothing matches/ }),
     ).not.toBeInTheDocument()
   })
 })
@@ -393,21 +401,10 @@ describe("Changing person, organisation or session (S11)", () => {
     expect(heldBySearch(queryClient)).toEqual([])
   })
 
-  it("keeps nothing of an organisation the member has lost", async () => {
-    const { heldState, queryClient, unmount } = await openSearch()
-    await main().findByRole("heading", { name: "Items (2)" })
-    unmount()
-
-    act(() => {
-      heldState.discard("tenant-removed", "dhcw")
-    })
-
-    expect(heldBySearch(queryClient)).toEqual([])
-  })
-
   it("keeps the results, with the notice, when the session only expires, and carries on once it is back", async () => {
-    const { authClient, search, reads } = await openSearch()
+    const { user, authClient, search, reads } = await openSearch()
     await main().findByRole("heading", { name: "Items (2)" })
+    await user.type(box(), " and more")
 
     act(() => {
       authClient.reportUnauthenticated()
@@ -416,10 +413,13 @@ describe("Changing person, organisation or session (S11)", () => {
       await main().findByText("Your session has expired"),
     ).toBeInTheDocument()
     expect(results()).toEqual(EVERYTHING)
+    expect(box()).toHaveValue("letters and more")
+
+    // Held, but not what was on screen: the session may have ended for good.
+    await search("text")
+    expect(results()).toEqual([])
+    expect(main().getByText("Your session has expired")).toBeInTheDocument()
     await search("nowhere")
-    expect(
-      main().queryByText("Couldn't load everything"),
-    ).not.toBeInTheDocument()
 
     act(() => {
       authClient.connect()

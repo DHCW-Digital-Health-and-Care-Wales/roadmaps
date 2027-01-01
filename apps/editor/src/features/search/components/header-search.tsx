@@ -11,7 +11,7 @@ import { useWorkspaceTenant } from "@/features/roadmaps/navigation/workspace-lin
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { cn } from "@/lib/utils"
 
-import { forgetOtherSearches } from "../organisation-items"
+import { keepOnlySearchesOf } from "../organisation-items"
 import { useOpenSearch } from "../search-address"
 import { SearchField } from "./search-field"
 
@@ -44,7 +44,7 @@ function TenantSearch({ tenantSlug }: { tenantSlug: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    forgetOtherSearches(client, tenantSlug)
+    keepOnlySearchesOf(client, [tenantSlug])
   }, [client, tenantSlug])
 
   return (

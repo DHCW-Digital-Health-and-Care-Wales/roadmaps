@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ItemsAtRevision } from "@/domain/roadmap/organisation-items-repository"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createAppHeldState } from "@/features/roadmaps/editing/held-state"
 import {
   JOIN_READ,
   roadmapKeysFor,
@@ -14,8 +15,8 @@ import { deferred } from "@/test/deferred"
 
 import {
   BETWEEN_READS_MS,
-  forgetOtherSearches,
   itemsBehind,
+  keepOnlySearchesOf,
   organisationItemsQueryOptions,
   searchKeysFor,
 } from "./organisation-items"
@@ -231,6 +232,28 @@ describe("the organisation's items (STY-320)", () => {
     expect(readOnes()).toEqual(["a", "a"])
   })
 
+  it("aren't read after the wait once its reader has gone, nor twice where the session ended and came back", async () => {
+    const { client, readOnes, checkAgain, stop, watch } = search(
+      [listed("a", 1)],
+      { listItemsOf: () => Promise.reject(refused()) },
+    )
+    await settle()
+    checkAgain()
+    await settle()
+    stop()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(readOnes()).toEqual(["a"])
+
+    watch()
+    checkAgain()
+    await settle()
+    expect(readOnes()).toEqual(["a", "a"])
+    await client.cancelQueries({ queryKey: searchKeysFor("dhcw").all })
+    checkAgain()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(readOnes()).toEqual(["a", "a", "a"])
+  })
+
   it("keep what is held, and read nothing, while there is no roadmaps list to go by", async () => {
     const { client, readOnes, checkAgain, held } = search([listed("a", 1)], {
       listAllItems: () => Promise.resolve(new Map([["a", at(1)]])),
@@ -287,14 +310,28 @@ describe("the organisation's items (STY-320)", () => {
   })
 })
 
-describe("forgetOtherSearches (S11)", () => {
-  it("drops every other tenant's items, and nothing else of theirs", () => {
+describe("Letting go of a search (S11)", () => {
+  it("takes all of it with the tenant, as the session loses that", () => {
+    const { client } = search([])
+    const keys = searchKeysFor("dhcw")
+    client.setQueryData(keys.items(), new Map())
+    client.setQueryData(keys.retryAt(), 1)
+    const heldState = createAppHeldState(client)
+    heldState.holdTenant("dhcw")
+
+    heldState.discard("tenant-removed", "dhcw")
+
+    expect(client.getQueryData(keys.items())).toBeUndefined()
+    expect(client.getQueryData(keys.retryAt())).toBeUndefined()
+  })
+
+  it("drops every other tenant's items, and nothing else of theirs, in another organisation", () => {
     const { client } = search([])
     client.setQueryData(searchKeysFor("dhcw").items(), new Map())
     client.setQueryData(searchKeysFor("cwm-aur").items(), new Map())
     client.setQueryData(roadmapKeysFor("cwm-aur").list(), [])
 
-    forgetOtherSearches(client, "dhcw")
+    keepOnlySearchesOf(client, ["dhcw"])
 
     expect(client.getQueryData(searchKeysFor("dhcw").items())).toBeDefined()
     expect(

@@ -244,6 +244,41 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     )
   })
 
+  it.each([
+    ["the row being renamed", 0, ["Safety", "Security"]],
+    ["the other row", 1, ["Security", "Safety"]],
+  ])(
+    "asks it of two rows of one name apart, %s answered first (D3)",
+    async (_, first, tags) => {
+      const { user, onChange, read } = await openField()
+      await user.type(addField(), "Diogelwch{Enter}")
+      await user.click(screen.getByRole("button", { name: "Rename Patients" }))
+      await user.clear(screen.getByRole("textbox", { name: "Rename Patients" }))
+      await user.keyboard("Diogelwch")
+      read(SHARED)
+
+      const safety = screen.getAllByRole("button", { name: "Safety" })
+      await user.click(safety[first] ?? document.body)
+      await user.click(choose("Diogelwch", "Security"))
+
+      expect(onChange).toHaveBeenLastCalledWith(tags)
+    },
+  )
+
+  it("leaves a tag the field opened with, when a rename to its name in other capitals is answered (D3)", async () => {
+    const { user, onChange } = await openField({
+      initial: ["Patients", "Diogelwch"],
+      tenant: SHARED,
+    })
+    await user.click(screen.getByRole("button", { name: "Rename Patients" }))
+    await user.clear(screen.getByRole("textbox", { name: "Rename Patients" }))
+    await user.keyboard("diogelwch")
+
+    await user.click(choose("diogelwch", "Safety"))
+
+    expect(onChange).toHaveBeenLastCalledWith(["Safety", "Diogelwch"])
+  })
+
   it("asks it of a name typed as the field was shut, or before the tags were read (D3, S8)", async () => {
     const { user, onChange, read } = await openField()
     await user.type(addField(), "Cymorth{Enter}")

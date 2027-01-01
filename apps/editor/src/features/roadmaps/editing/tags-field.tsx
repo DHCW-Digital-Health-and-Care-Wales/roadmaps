@@ -21,6 +21,7 @@ import { useWritten } from "../hooks/use-content"
 import {
   addTags,
   asOneName,
+  chooseTag,
   endsATag,
   NO_DRAFT,
   renameTag,
@@ -284,13 +285,11 @@ function TagsEditor({
     sayChange(result.notes)
     focusRow(index)
   }
-  /** Takes the tag `name` as `tag`, one of those it may mean (STY-317 D3). */
-  const resolve = (name: string, tag: string) => {
-    const kept = renamed()
-    const index = kept.tags.findIndex((other) => sameTag(other, name))
-    const result = renameTag(kept.tags, index, tag, choices)
+  /** Takes the row at `index` as `tag`, one of those its name may mean (STY-317 D3). */
+  const resolve = (index: number, tag: string) => {
+    const result = chooseTag(tags, index, tag, draft.renaming, choices)
     apply(result.tags, { ...draft, renaming: null })
-    sayChange([...kept.notes, ...result.notes])
+    sayChange(result.notes)
     focusRow(index)
   }
 
@@ -430,7 +429,9 @@ function TagsEditor({
               <WhichTag
                 typed={draft.renaming?.index === index ? newName : tag}
                 sharing={sharing}
-                onChoose={resolve}
+                onChoose={(tag) => {
+                  resolve(index, tag)
+                }}
               />
             </li>
           ))}
@@ -494,7 +495,7 @@ function TagsEditor({
         <WhichTag
           typed={typed}
           sharing={sharing}
-          onChoose={(_, tag) => {
+          onChoose={(tag) => {
             add(tag)
             focusNextRef.current = () => addField()?.focus()
           }}

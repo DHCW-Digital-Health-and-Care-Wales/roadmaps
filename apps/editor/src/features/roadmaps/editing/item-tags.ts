@@ -431,6 +431,35 @@ export function renameTag(
 }
 
 /**
+ * `tags` with the one at `index` as `tag`, chosen of those its name may mean (STY-317 D3),
+ * and with the new name of the one `renaming`, if another, kept too (S15).
+ */
+export function chooseTag(
+  tags: readonly string[],
+  index: number,
+  tag: string,
+  renaming: TagsDraft["renaming"],
+  choices: TagChoices,
+): { tags: readonly string[]; notes: TagNote[] } {
+  const name = tags[index] ?? ""
+  const old = renaming && renaming.index !== index && tags[renaming.index]
+  if (!old) return renameTag(tags, index, tag, choices)
+  const choice = [name, tag] as const
+  const newName = collapseWhiteSpace(asOneName(renaming.name))
+  const rename = [old, newName] as const
+  // Renamed first to the name chosen for, the two would be one tag, and one go unasked.
+  const order = sameTag(newName, name) ? [choice, rename] : [rename, choice]
+  let next = tags
+  const notes: TagNote[] = []
+  for (const [from, to] of order) {
+    const renamed = renameTag(next, next.indexOf(from), to, choices)
+    next = renamed.tags
+    notes.push(...renamed.notes)
+  }
+  return { tags: next, notes }
+}
+
+/**
  * `tags` with each typed since the field `opened`, before the tenant's tags were read, as
  * the tag that has it for its Welsh name, if one does, dropping one the item then has twice
  * (STY-317 S8). `notes` says which, and is empty where `tags` stay as they are. The tag

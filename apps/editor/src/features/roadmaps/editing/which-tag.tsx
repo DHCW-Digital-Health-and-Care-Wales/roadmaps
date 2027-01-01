@@ -9,8 +9,7 @@ export interface WhichTagProps {
   typed: string
   /** The tags a name may mean, those the item already has among them. */
   sharing: (name: string) => readonly string[]
-  /** Called with `typed` and the tag chosen. */
-  onChoose: (typed: string, tag: string) => void
+  onChoose: (tag: string) => void
 }
 
 /**
@@ -44,7 +43,7 @@ export function WhichTag({ typed, sharing, onChoose }: WhichTagProps) {
             data-tag-control="choice"
             className="max-w-full text-left wrap-anywhere"
             onClick={() => {
-              onChoose(typed, tag)
+              onChoose(tag)
             }}
           >
             <WrittenText written="en" text={tag} />

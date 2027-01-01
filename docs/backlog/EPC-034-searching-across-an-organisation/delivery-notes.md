@@ -41,5 +41,5 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   Before its answer differs between members, holds a token or shows text its readers can't all
   read, take ADR-020 _STY-318 amendments_ back to the owner. It is `no-store`: hold it in memory.
 - **The API builds four of these answers at once, lets sixteen more reads wait a few seconds, and
-  refuses the next `503` (`service.unavailable`)** (`STY-318`). Show that search is loading, don't ask
-  again while one is under way, and offer to try again after a refusal.
+  refuses the next `503` (`service.unavailable`)** (`STY-318`), as it does one person's fourth. Show that search is loading, and don't
+  ask again while one is under way. Leave a moment before S8's own retry after a refusal.

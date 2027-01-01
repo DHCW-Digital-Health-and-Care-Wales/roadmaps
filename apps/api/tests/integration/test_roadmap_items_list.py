@@ -20,11 +20,16 @@ from typing import Final
 
 import httpx2
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, insert, update
 
-from roadmaps_api.authz import ShippedRoleKey, TenantContext, get_current_principal
+from roadmaps_api.authz import (
+    AuthenticatedPrincipal,
+    ShippedRoleKey,
+    TenantContext,
+    get_current_principal,
+)
 from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.models import (
     ItemOrganisation,
@@ -34,7 +39,8 @@ from roadmaps_api.models import (
     RoadmapItem,
     Tag,
 )
-from roadmaps_api.routes.roadmaps import MAX_TENANT_ITEMS_HELD, MAX_TENANT_ITEMS_READS
+from roadmaps_api.routes import roadmaps
+from roadmaps_api.routes.roadmaps import MAX_TENANT_ITEMS_HELD_EACH
 from roadmaps_api.services.roadmaps import RoadmapItems, RoadmapsService
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
@@ -439,12 +445,22 @@ def test_three_thousand_items_take_no_more_queries_and_under_a_megabyte(
     assert sent < 1_000_000
 
 
-def test_reads_of_every_item_past_the_limit_wait_then_are_refused_and_hold_up_no_other_route(
+@pytest.mark.parametrize(
+    ("callers", "building"),
+    [
+        pytest.param(["viewer"] * (MAX_TENANT_ITEMS_HELD_EACH + 1), 3, id="one person's share"),
+        pytest.param([*["viewer", "lead", "admin"] * 2, "other_lead"], 4, id="everyone's places"),
+    ],
+)
+def test_a_read_of_every_item_past_the_places_is_refused_and_holds_up_no_other_route(  # noqa: PLR0913, PLR0917
     app: FastAPI,
     client: TestClient,
     items_env: ItemsFixture,
     monkeypatch: pytest.MonkeyPatch,
+    callers: list[str],
+    building: int,
 ) -> None:
+    """All but one are answered, `MAX_TENANT_ITEMS_READS` at a time; the last is refused at once."""
     entered = threading.Semaphore(0)
     release = threading.Event()
 
@@ -453,27 +469,34 @@ def test_reads_of_every_item_past_the_limit_wait_then_are_refused_and_hold_up_no
         assert release.wait(timeout=10)
         return {}
 
+    def named_principal(request: Request) -> AuthenticatedPrincipal:
+        return make_principal(getattr(items_env, request.headers["X-Test-Person"]))
+
+    def read(path: str, person: str) -> httpx2.Response:
+        return client.get(f"/api/v1/tenants/alpha/{path}", headers={"X-Test-Person": person})
+
+    app.dependency_overrides[get_current_principal] = named_principal
     monkeypatch.setattr(RoadmapsService, "list_tenant_items", held)
-    with ThreadPoolExecutor(MAX_TENANT_ITEMS_HELD + 1) as pool:
-        reads = [
-            pool.submit(_get_all, app, client, items_env.viewer)
-            for _ in range(MAX_TENANT_ITEMS_HELD + 1)
-        ]
+    monkeypatch.setattr(roadmaps, "MAX_TENANT_ITEMS_HELD", 6)
+    with ThreadPoolExecutor(len(callers)) as pool:
+        reads = [pool.submit(read, "items", person) for person in callers]
         try:
-            assert all(entered.acquire(timeout=10) for _ in range(MAX_TENANT_ITEMS_READS))
+            assert all(entered.acquire(timeout=10) for _ in range(building))
             refused = wait(reads, timeout=10, return_when=FIRST_COMPLETED).done
-            other = _get(app, client, items_env.viewer, items_env.active)
+            other = read(f"roadmaps/{items_env.active}/items", "viewer")
             one_more = entered.acquire(timeout=0.2)
         finally:
             release.set()
 
     assert other.status_code == 200
     assert not one_more
-    assert [read.result().json()["code"] for read in refused] == ["service.unavailable"]
-    assert sorted(read.result().status_code for read in reads) == [
-        *[200] * MAX_TENANT_ITEMS_HELD,
+    assert [each.result().json()["code"] for each in refused] == ["service.unavailable"]
+    assert sorted(each.result().status_code for each in reads) == [
+        *[200] * (len(callers) - 1),
         503,
     ]
+    # Every place is given back.
+    assert read("items", "viewer").status_code == 200
 
 
 def test_a_member_whose_access_ends_as_they_wait_their_turn_reads_nothing(

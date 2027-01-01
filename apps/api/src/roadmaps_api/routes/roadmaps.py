@@ -5,10 +5,11 @@ unpublishing one (STY-141), keeping the caller's scratch of one (STY-153) and sa
 (STY-154), publishing it too or republishing it if published (STY-148).
 """
 
+from collections import Counter
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date, datetime
-from threading import BoundedSemaphore
+from threading import Lock
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -391,17 +392,31 @@ MAX_TENANT_ITEMS_READS: Final = 4
 # waiting leaves a read that is still built, so an endless queue would feed itself.
 MAX_TENANT_ITEMS_HELD: Final = 20
 
-_tenant_items_places: Final = BoundedSemaphore(MAX_TENANT_ITEMS_HELD)
+# How many of them one person may hold, so that no one member, nor a fault in their browser,
+# can keep everyone else from reading.
+MAX_TENANT_ITEMS_HELD_EACH: Final = 3
+
+_tenant_items_held: Final[Counter[UUID]] = Counter()
+_tenant_items_held_lock: Final = Lock()
 
 
-def _tenant_items_place() -> Generator[None]:
+def _tenant_items_place(tenant: CurrentTenant) -> Generator[None]:
     """Holds a place, building or waiting, or refuses as when no database connection is free."""
-    if not _tenant_items_places.acquire(blocking=False):
-        raise ApiError(ErrorCode.SERVICE_UNAVAILABLE)
+    person_id = tenant.person_id
+    with _tenant_items_held_lock:
+        if (
+            _tenant_items_held[person_id] >= MAX_TENANT_ITEMS_HELD_EACH
+            or _tenant_items_held.total() >= MAX_TENANT_ITEMS_HELD
+        ):
+            raise ApiError(ErrorCode.SERVICE_UNAVAILABLE)
+        _tenant_items_held[person_id] += 1
     try:
         yield
     finally:
-        _tenant_items_places.release()
+        with _tenant_items_held_lock:
+            _tenant_items_held[person_id] -= 1
+            if not _tenant_items_held[person_id]:
+                del _tenant_items_held[person_id]
 
 
 def _tenant_items_turn() -> Generator[None]:

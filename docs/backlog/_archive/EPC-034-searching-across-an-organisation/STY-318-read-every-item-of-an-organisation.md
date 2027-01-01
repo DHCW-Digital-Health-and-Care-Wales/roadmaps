@@ -134,8 +134,9 @@ None. Choices the scenarios leave open:
   gzip or refuses it (`gzip;q=0`). `EndpointGZip` (`apps/api/src/roadmaps_api/compression.py`) is given the one endpoint to
   compress, so no other route can be compressed by a setting or a path.
 - **Four are built at once in each process**, up to sixteen more wait, holding neither a database
-  connection nor a thread, and the next is refused `503`, as when no connection is free
-  (`MAX_TENANT_ITEMS_READS`, `MAX_TENANT_ITEMS_HELD`). Security's review asked what bounded the
+  connection nor a thread, and the next is refused `503`, as when no connection is free. So is one
+  person's fourth, so that nobody can take every place (`MAX_TENANT_ITEMS_READS`,
+  `MAX_TENANT_ITEMS_HELD`, `MAX_TENANT_ITEMS_HELD_EACH`). Security's review asked what bounded the
   memory of many at once, and nothing did (_Measured_). Answers a slow caller has yet to take are
   outside the limit. Since a wait can last seconds, the read checks
   the caller's membership again in the snapshot it reads, and answers `404` if it has ended.
@@ -152,11 +153,11 @@ items, in both languages, and the answer averages 1.18 KB an item.
 - **Queries**: 12 statements, the same as with no roadmaps. Four read the roadmaps and items, and
   the rest settle who is asking and each transaction's tenant and person.
 - **Size**: 3.55 MB before compression and 0.84 MB as sent, which is 24%.
-- **Many readers at once** (D5 weighs only who can add items): 60 reads arriving at 8 a second, with
+- **Many readers at once** (D5 weighs only who can add items): 60 reads by thirty people arriving at 8 a second, with
   the process held to one processor as a hosted instance is. Unlimited, it reached 661 MB, past the
   512 MB an instance has, and refused eight reads and one of seven saves made meanwhile, the slowest
-  of which took 16 s. With both limits, it reached 290 MB, refused 23 reads and no save, and the
-  slowest save took 0.9 s and the slowest read 7.9 s. At 4 a second, it refused nothing.
+  of which took 16 s. With the limits, it reached 285 MB, refused 23 reads and no save, and the
+  slowest save took 0.8 s and the slowest read 8.1 s. At 4 a second, it refused nothing.
 
 ### Contract for dependents
 
@@ -176,3 +177,8 @@ Paths are from `apps/api/tests/integration/`, but for the infrastructure test's.
 | S5 | `test_roadmap_items_list.py` (queries), _Measured_ (time) |
 | S6 | `test_roadmap_items_list.py` |
 | S7 | `test_roadmap_items_list.py` (size, headers), `test_authorisation.py` (no other route, no refusal), `infra/modules/edge/tests/edge.tftest.hcl` (the load balancer) |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2027-01-01 STY-318/four-launches counter | delivery agent, Claude Opus 5.6, high | 6893191b4 | read each new worker's status three minutes after its launch | round 1's five, round 2's two, the final pass's two and its recheck's two were each read at about three minutes, round 2's just after a compaction | none, every worker had started | STY-318 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-01 STY-318/gate-held counter | delivery agent, Claude Opus 5.6, high | 6893191b4 | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran after each round of fixes and the gate waited for the final recheck | no gate was cancelled | STY-318 Delivery

@@ -139,6 +139,16 @@ private identifiers committed here):
   the `2027-01-22` (`STY-264`) and `2027-01-23` (`STY-258`) captures directly from an
   isolated host, followed by rolling captures at most every 29 days (next due ~`2027-02-20`)
   through `STY-261` revocation and final sign-off.
+- **D3** (owner, 2026-12-31, `STY-261` D14, D15 & S4 live findings): (i) `STY-261` S4
+  confirmed `--email` is captured across `audit-logs` v1 `data_access`, `_Required`
+  `system_event` and v2 Cloud Run Execution resources (`template.containers[].args`), so
+  S3(a)'s inherited `run.executions.get`/`list` and `_Required` log-read checks on
+  `pre-prod` are mandatory; (ii) before `STY-269` admits real data, confirm
+  distinct-principal `run.googleapis.com/creator` attribution (proving `system_event` /
+  Execution `creator` names the invoker rather than the job applier when applier and
+  operator differ, satisfied by `STY-268` S6 or verified directly here); and (iii) per
+  `STY-261` D15, S2(1) verifies the owner's post-`STY-261` `gcloud`/ADC revocation on the
+  agent host before real data enters `pre-prod`.
 
 ## Out of scope
 

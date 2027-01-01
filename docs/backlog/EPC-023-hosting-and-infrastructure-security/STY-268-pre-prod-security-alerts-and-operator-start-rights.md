@@ -361,6 +361,17 @@ entitlement grants, confirms refusal after expiry, and records zero standing
   (iii) S2's PAM entitlements include `STY-312`'s custom `iam.serviceAccounts.getAccessToken`
   impersonation grant for `<env>-infra-apply` alongside `bootstrap-apply` and
   `projectIamAdmin`.
+- **D15** (owner, 2026-12-31, `STY-261` D9, D14 & S2/S4 live findings): settles S5 item 3
+  and updates S3/S6 for live Cloud Run behaviour — (i) `STY-261` proved conditional Cloud
+  Run Job IAM bindings accepted and enforced (returning `403` on expiry) at policy version 3
+  via Cloud Run v2 REST, and proved per-job `roadmapsExecutionReader` covers execution reads
+  directly; (ii) neither Cloud Run v1 nor v2 `RunJob` `data_access` carries `execution_id`,
+  so S3's `RunJob` Data Access alert does not assume `execution_id` on `data_access` (exact
+  `execution_id` attribution uses `audit-logs`'s `system_event` `/Jobs.RunJob`
+  `run.googleapis.com/creator` paired with `data_access`); and (iii) because `STY-261`'s
+  job applier and operator were the same account, S6 adds a pre-real-data distinct-principal
+  check proving `system_event` / Execution `run.googleapis.com/creator` records the invoker
+  (not the job applier) when applier and operator differ (shared with `STY-313` D3).
 
 ## Starting point
 

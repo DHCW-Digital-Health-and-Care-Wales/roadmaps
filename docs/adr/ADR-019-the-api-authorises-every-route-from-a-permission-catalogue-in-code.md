@@ -1,11 +1,11 @@
 # ADR-019: The API authorises every route by a declared policy, from a permission catalogue in code and three shipped roles
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-31, DEF-092)
+- Date: 2026-11-21 (last amended 2026-12-31, STY-261)
 
 ## Binding rules
 
-_Synced through: DEF-092 amendments (2026-12-31); sections below are authoritative on conflict._
+_Synced through: STY-261 amendments (2026-12-31); sections below are authoritative on conflict._
 
 - **Catalogue and shipped roles**: typed `Permission` enum (`check_permissions.py` forbids
   literals outside `authz/permissions.py`); checks test permissions, never role names. Three
@@ -40,29 +40,29 @@ _Synced through: DEF-092 amendments (2026-12-31); sections below are authoritati
 - **Access hygiene**: removing or demoting the last admin fails under lock (platform job
   replaces a lost sole admin); six-monthly reviews show last sign-in and log `'access'`
   confirmations.
-- **Platform operators (_STY-102_, _STY-104 / STY-259_, _STY-260 / STY-270_, _STY-309_, _DEF-092_)**:
+- **Platform operators (_STY-102_, _STY-104 / STY-259_, _STY-260 / STY-270_, _STY-309_, _DEF-092_, _STY-261_)**:
   `create-tenant`, `invite-admin`, `revoke-invitation`, `lookup-person`, `disable-person`,
   `enable-person`, `remove-identity` and redaction escalations are single-command
-  IAM-gated Cloud Run jobs (no web UI, impersonation or tenant-content access) with a
-  dedicated SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures.
-  Hosted jobs run isolated (`python -I` in immutable `command`, `args` unset, refusing
-  unless `sys.flags.isolated == 1`), refuse `ROADMAPS_*` env vars, allow-list exact Cloud
-  Run vars (`HOME=/nonexistent`, `PWD` cleared) plus baked image vars, write `'access'` change sets on
-  tenant-access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
+  IAM-gated Cloud Run jobs (no web UI, impersonation or content access) with a dedicated
+  SA, `roadmaps_platform` DB role and `roadmaps_platform_definer` procedures. Hosted jobs
+  run isolated (`python -I` in immutable `command`, `args` unset,
+  `sys.flags.isolated == 1`), refuse `ROADMAPS_*`, allow-list exact Cloud Run vars
+  (`HOME=/nonexistent`, `PWD` cleared) plus baked vars, write `'access'` change sets on
+  access mutations (`create-tenant`, `invite-admin`, `revoke-invitation`,
   `disable-person`), mount Terraform-pinned `/run/roadmaps/platform.json` (never `latest`;
-  bounded `pre-prod-infra-apply` writes alone), read `CLOUD_RUN_EXECUTION` strictly (no CLI flag), deliver
-  Admin links and `lookup-person` metadata via same-project `europe-west2`
-  `platform-operator-output` (`execution_id`, `command`, write-only adder IAM, never
-  `stdout`/`stderr`), omit emails from `platform_audit_log.details`, join execution IDs to
-  Cloud Audit Logs in restricted `audit-logs` (2-year locked, `STY-267`), and use
-  `run_platform_job.py` (no auto-opening unrelated versions; output-only leftover
-  warnings). `infra/bootstrap-env/` owns split `roadmapsPlatformJobRunner`,
-  `roadmapsExecutionReader`, `pre-prod`-only `roadmapsPreProdDatabaseReset`, and `_Default`
-  (`global`) `platform-job-stdout` (empty authoritative `roles/logging.viewAccessor`,
-  queried by `run_platform_job.py` instead of project-level `logging.logEntries.list`). No
-  DB gate blocks `invite-admin`; JIT/two-person IAM, audit logs and `EPC-023` alerts
-  (`platform_audit_log`, job changes) bound abuse; `pre-prod` resets end before `dhcw`
-  (`STY-269`).
+  bounded `pre-prod-infra-apply` writes alone), read `CLOUD_RUN_EXECUTION` strictly, deliver
+  links and `lookup-person` metadata via `europe-west2` `platform-operator-output`
+  (`execution_id`, `command`, write-only adder IAM, never `stdout`/`stderr`), omit emails in
+  `platform_audit_log.details`, join execution IDs via `audit-logs`'s `system_event`
+  (`/Jobs.RunJob` `execution_name` + `creator`) paired with `data_access` (no
+  timestamp-only pairing; 2-year locked, `STY-267`; distinct-principal check in
+  `STY-268`/`STY-313`), and `run_platform_job.py` (no auto-opening unrelated versions;
+  output-only leftover warnings). `infra/bootstrap-env/` owns split
+  `roadmapsPlatformJobRunner`, `roadmapsExecutionReader` (both proven conditional v3
+  per-job), `pre-prod`-only `roadmapsPreProdDatabaseReset`, and `_Default` (`global`)
+  `platform-job-stdout` (empty authoritative `viewAccessor`, replacing
+  `logging.logEntries.list`). No DB gate blocks `invite-admin`; JIT/two-person IAM, audit
+  logs and `EPC-023` alerts bound abuse; `pre-prod` resets end before `dhcw` (`STY-269`).
 - **Route policies (_STY-105_, _STY-118_, _STY-157_)**: every API route declares one policy
   (`public`, signed-in, `tenant_member`, `tenant_permission`; object checks in services).
   `verify_app_routes` admits only: `PolicyAPIRoute`s (non-empty
@@ -513,6 +513,42 @@ refines _STY-104 / STY-259 amendments_, it holds; the rest stands.
   refusal of every other undocumented environment variable. Admission and clearing are
   enforced by `apps/api/tests/platform/test_launch.py`, and admission in the built image by
   `scripts/container/verify-image.sh`.
+
+### STY-261 amendments (2026-12-31)
+
+From live `pre-prod` proof (`STY-261` D9, D14 & S2/S4, owner answers 2026-12-31). Where
+these bullets refine _Platform operators_, _STY-102 amendments_ and _STY-104 / STY-259
+amendments_, they hold; the rest stands.
+
+- **Exact `execution_id` attribution uses `audit-logs` `system_event` paired with
+  `data_access` (`STY-261` D14)**: live probes proved neither Cloud Run `v1.Jobs.RunJob`
+  (`gcloud`) nor `v2.Jobs.RunJob` (REST) records `execution_id` or `operation.id` in
+  `cloudaudit.googleapis.com/data_access`. Exact `execution_id` → principal attribution
+  therefore joins `platform_audit_log.execution_id` to `audit-logs`'s
+  `cloudaudit.googleapis.com/system_event` (`/Jobs.RunJob`:
+  `labels."run.googleapis.com/execution_name"`, `protoPayload.response.metadata.name`, and
+  `protoPayload.response.metadata.annotations."run.googleapis.com/creator"`), paired with
+  corroborating `cloudaudit.googleapis.com/data_access` entries (`principalEmail`,
+  `authorizationInfo`, `status`, caller IP, user agent and refused `403`s); timestamp-only
+  pairing is never accepted as attribution proof, and `infra/scripts/run_platform_job.py`
+  stays on `gcloud`. Distinct-principal verification that `run.googleapis.com/creator`
+  names the invoker (rather than the job applier) when applier and operator differ is
+  gated ahead of real data in `STY-268` D15 and `STY-313` D3.
+- **Confirmed three-store `--email` DPIA capture (`STY-261` S4)**: all seven platform
+  commands accept `--email` (`create-tenant`, `invite-admin`, `revoke-invitation` and
+  `lookup-person` were live-exercised with `--email`; `disable-person`, `enable-person` and
+  `remove-identity` accept `--tenant-slug` + `--email` via `PERSON` options). Live
+  inspection confirmed `--email` arguments are captured in: (1) `audit-logs` v1
+  `data_access` (`europe-west2`), (2) `_Required` (`global`, 400d) and `audit-logs`
+  (`europe-west2`) `system_event`, and (3) v2 Cloud Run Execution resources
+  (`europe-west2`, `template.containers[0].args[*]`, retained up to 1,000 per job across
+  database resets). `CHO-149` D4, `STY-269` D8 and `STY-313` D3 carry the DPIA, execution
+  cleanup and inherited-reader consequences.
+- **Conditional v3 per-job IAM and per-job `roadmapsExecutionReader` (`STY-261` D9)**:
+  Cloud Run v2 REST conditional IAM bindings at policy version 3 are accepted and enforced
+  on Cloud Run Jobs (expired bindings return `403 PERMISSION_DENIED`), and per-job
+  `roadmapsExecutionReader` covers execution polling directly on both platform jobs and
+  `api-migrate --wait` without project-level fallback.
 
 ## Consequences
 

@@ -788,9 +788,11 @@ governance record. Only that the check was done, and when, may be public.
    > **`hashicorp/google` 8.12.0 log-bucket importer bug:** do **not** run
    > `terraform import` on `google_logging_project_bucket_config` (`audit` or `requests`)
    > when adopting pre-existing log buckets. Provider 8.12.0 imports `project` with a
-   > `projects/` prefix, forcing a replacement caught by `prevent_destroy`. Omitting the
-   > import lets `AcquireOrCreate` adopt existing `audit-logs` and `request-logs` buckets
-   > in place cleanly.
+   > `projects/` prefix, forcing replacement against `project = var.project_id` (`audit`
+   > has `prevent_destroy = true`, while `requests` carries no `prevent_destroy` and would
+   > plan a destructive replace). Omitting both imports lets `AcquireOrCreate` adopt
+   > existing `audit-logs` and `request-logs` buckets in place cleanly (shown as `+ create`
+   > in the saved plan).
 
    Admit that empty authoritative `roles/logging.viewAccessor`
    binding on `platform-job-stdout` (and on `audit-logs`/`request-logs` `_AllLogs` when
@@ -858,10 +860,12 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
        import_if_missing "google_project_iam_audit_config.this[\"$svc\"]" "$PROJECT_ID $svc"
      done
      import_if_missing google_project_iam_audit_config.job_starts "$PROJECT_ID run.googleapis.com"
-     # Do NOT import google_logging_project_bucket_config.audit or .requests on
-     # hashicorp/google 8.12.0: the importer prefixes `project` with `projects/`, forcing
-     # replacement blocked by prevent_destroy. Omitting both imports lets AcquireOrCreate
-     # adopt the existing buckets in place.
+     # Do not import google_logging_project_bucket_config.{audit,requests}: hashicorp/google
+     # 8.12.0's importer stores `project = "projects/<PROJECT_ID>"`, which forces replacement
+     # against `project = var.project_id` (`audit` has `prevent_destroy = true`, while
+     # `requests` does not and would plan a destructive replace). Leaving them out of state
+     # lets the provider's AcquireOrCreate Create path adopt both existing buckets in place
+     # on apply with zero destroys (STY-261).
      import_if_missing google_logging_project_sink.audit "projects/$PROJECT_ID/sinks/audit-logs"
      import_if_missing google_logging_project_exclusion.audit \
        "projects/$PROJECT_ID/exclusions/audit-logs"
@@ -899,8 +903,10 @@ the Cloud SQL, Secret Manager and Cloud Run Data Access audit configs already li
    - creation of the `platform-job-stdout` custom log view on `_Default`
      (`location = "global"`) and its empty authoritative `roles/logging.viewAccessor`
      binding (`members = []`, admitted in plan review);
-   - an in-place `description` update on `google_logging_project_bucket_config.audit`
-     (remaining unlocked at 30 days);
+   - adoption in place of `google_logging_project_bucket_config.{audit,requests}` (the
+     saved plan displays `+ create`, which the provider's AcquireOrCreate path adopts in
+     place at apply time, updating `audit-logs`'s `description` only, remaining unlocked
+     at 30 days, with zero destroys);
    - an in-place widened filter on `google_logging_project_sink.audit`;
    - creation of any `google_logging_log_view_iam_binding` (`audit_readers` /
      `request_readers`) whose bucket view had no existing standing binding.
@@ -1159,7 +1165,8 @@ first deployment still waits for Phase 1 sign-off.
        --format='value(image_summary.digest)')
      trigger=$(gcloud builds triggers describe build-prod --region="$REGION" \
        --project="$DEV_PROJECT_ID" --format='value(id)')
-     gcloud artifacts docker images describe "$source@$digest" --show-provenance \
+     CLOUDSDK_BILLING_QUOTA_PROJECT="$DEV_PROJECT_ID" \
+       gcloud artifacts docker images describe "$source@$digest" --show-provenance \
        --project="$DEV_PROJECT_ID" --billing-project="$DEV_PROJECT_ID" \
        --format=json > "$work/image.json"
      python3 infra/cloudbuild/scripts/verify_production_image.py --digest "$digest" \
@@ -1581,8 +1588,8 @@ Run every command below by hand in an interactive shell. **Never** pass `--quiet
      [Cloud Run's v2 REST API at IAM policy version 3](#apply-the-platform-operator-jobs),
      never project-level `run.jobs.run`);
    - `projects/$PROJECT_ID/roles/roadmapsExecutionReader` (`run.executions.get` and
-     `run.executions.list` alone), tried on `api-migrate` first (or granted read-only at
-     project level if per-job binding does not cover execution polling for `--wait`).
+     `run.executions.list` alone), granted conditionally on `api-migrate` alone (proven live
+     in `STY-261` to cover `api-migrate --wait` without any project-level fallback).
 3. **Confirm the baseline backup and restore manually.** Confirm `$BACKUP_ID` is
    `SUCCESSFUL` in `europe-west2`:
 
@@ -2081,13 +2088,25 @@ restore**, complete all five steps in order (Window 4), keeping `roadmaps` at
    for e in json.load(open(sys.argv[1])):
      jp = e.get("jsonPayload") or {}
      pp = e.get("protoPayload") or {}
-     resp_meta = (pp.get("response") or {}).get("metadata") or {}
+     log_type = (e.get("logName") or "").rsplit("/", 1)[-1]
+     resp = pp.get("response") or {}
+     resp_meta = resp.get("metadata") or {}
+     resp_containers = (((resp.get("spec") or {}).get("template") or {}).get("spec") or {}).get("containers") or []
+     resp_args = resp_containers[0].get("args") if resp_containers else None
      req_ov = ((pp.get("request") or {}).get("overrides") or {}).get("containerOverrides")
-     exec_id = jp.get("execution_id") or resp_meta.get("name") or ""
+     exec_id = jp.get("execution_id") or (e.get("labels") or {}).get("run.googleapis.com/execution_name") or resp_meta.get("name") or ""
      fields = {k: jp[k] for k in ("code","tenant_id","person_id","identity_id","provider","invitation_id","revoked_invitation_ids") if k in jp}
+     creator = (resp_meta.get("annotations") or {}).get("run.googleapis.com/creator")
+     if creator:
+       fields["creator"] = creator
+     status_code = (pp.get("status") or {}).get("code")
+     if status_code is not None:
+       fields["status_code"] = status_code
+     if resp_args:
+       fields["args"] = resp_args
      if req_ov:
        fields["overrides"] = req_ov
-     print(e.get("timestamp"), jp.get("message") or pp.get("methodName"), exec_id, pp.get("resourceName") or "", fields)
+     print(e.get("timestamp"), log_type, jp.get("message") or pp.get("methodName"), exec_id, pp.get("resourceName") or "", fields)
    ' "$replay_dir/platform-events.json"
    ```
 
@@ -2271,7 +2290,7 @@ gcloud logging read --project="$PROJECT_ID" --freshness=30d \
 
 [`infra/modules/platform-operator/`](../../infra/modules/platform-operator/) makes the seven
 jobs that create a tenant, invite its first Admin and act on a person (ADR-019), each running
-one command. `STY-261` runs them live for the first time, and
+one command. `STY-261` proved them live on `pre-prod`, and
 [_Run a platform operator job_](#run-a-platform-operator-job) says how to start one.
 
 1. **Before the apply**, check that `api-migrate` has succeeded from a `migration_image` that
@@ -2383,13 +2402,14 @@ one command. `STY-261` runs them live for the first time, and
    )
    ```
 
-   If Google refuses conditional bindings on Cloud Run Job IAM policies (`STY-261` D9),
-   rerun the same block with `mode=unconditional` and `allow_unconditional=yes` set inside
-   the subshell for a session-scoped per-job grant, revoke it immediately at clean-up with
-   `action=remove`, `mode=unconditional` and `allow_unconditional=yes` inside the subshell
-   (which fails non-zero if not found), and verify zero bindings remain via
-   `getIamPolicy?options.requestedPolicyVersion=3` (never fall back to project-level
-   `run.jobs.run`).
+   Conditional bindings on Cloud Run Job IAM policies at policy version 3 were proven
+   accepted and enforced (`403` after expiry) live on `pre-prod` (`STY-261` D9), so every
+   routine grant carries an expiry condition (`mode=conditional`). If Google ever refuses
+   conditional bindings on a job policy, **stop and return to the owner** for explicit
+   approval before using an unconditional session-scoped binding (`mode=unconditional` and
+   `allow_unconditional=yes` inside the subshell, which discards expiry — never fall back
+   to project-level `run.jobs.run`, revoke immediately at clean-up, and verify zero
+   bindings remain via `getIamPolicy?options.requestedPolicyVersion=3`).
 
 4. **Remove every grant made for the apply**, as its last step does, and before testing what
    an operator who only starts jobs may do, or the test proves nothing. Then update
@@ -2484,8 +2504,9 @@ irreversible, so finish every check in step 1 before flipping `lock_audit_logs =
      (`data_access`, `activity`, `system_event`, `policy`, API `auth.*`, `authz.refused`,
      `platform.person_created`, purge/clean-up JSON `stdout`, and a synthetic platform
      job's `platform.*` and `platform.refused` joining `execution_id` to Cloud Run's
-     `RunJob` Data Access entry) while `stderr` and request logs did **not** enter
-     `audit-logs`.
+     `system_event` `/Jobs.RunJob` `execution_name` / `run.googleapis.com/creator` paired
+     with `data_access` `RunJob` per `STY-261` D14) while `stderr` and request logs did
+     **not** enter `audit-logs`.
    - **Post-reset persistence:** complete `STY-261`'s clean-empty baseline restore before
      any real sign-in enters `pre-prod`, and confirm the synthetic platform job's
      `audit-logs` `execution_id` → `RunJob` join remains readable.
@@ -2519,25 +2540,50 @@ locks irreversibly at **730 days** (`lock_audit_logs = true`) with a
 - JSON `stdout` alone (never `stderr`) from all seven platform operator jobs and all four
   scheduled purge and clean-up jobs.
 
-An entry for a started job may hold the arguments typed, an email address among them.
-Admin Activity audit logs also stay in Google's own `_Required` bucket.
+An entry for a started job captures the arguments typed — including `--email` — across
+three stores (`STY-261` S4): `audit-logs` v1 `data_access`
+(`protoPayload.request.overrides.containerOverrides[0].args`), `_Required` (`global`, 400d)
+and `audit-logs` (`europe-west2`) `system_event`
+(`protoPayload.response.spec.template.spec.containers[0].args`), and the v2 Cloud Run
+Execution resource (`template.containers[0].args`, kept up to 1,000 per job across database
+resets). Admin Activity audit logs also stay in Google's own `_Required` bucket.
 
 `audit_log_readers` (in `bootstrap.tfvars.json`) names whoever may always read them, and
 is empty by default. Grant or revoke time-limited access as for
-[the request logs](#read-the-request-logs), editing `bucket=audit-logs` inside the subshell.
-This shows who started which job:
+[the request logs](#read-the-request-logs), editing `bucket=audit-logs` inside the subshell
+(explicit `--bucket=… --view=_AllLogs` queries require `roles/logging.viewAccessor` on the
+view or `roles/logging.privateLogViewer`, not `roles/logging.viewer` alone). Neither Cloud Run v1 nor v2 `RunJob` `data_access` carries `execution_id` or `operation.id`
+(`STY-261` D14). Exact `execution_id` → principal attribution comes from `audit-logs`'s
+`cloudaudit.googleapis.com/system_event` `/Jobs.RunJob` entry
+(`labels."run.googleapis.com/execution_name"`, `protoPayload.response.metadata.name`, and
+`protoPayload.response.metadata.annotations."run.googleapis.com/creator"`), paired with
+corroborating `cloudaudit.googleapis.com/data_access` entries (`principalEmail`,
+`authorizationInfo`, `status`, caller IP, user agent and refused `403`s). Never rely on
+timestamp-only pairing between `data_access` and `platform_audit_log` as attribution proof:
 
 ```sh
 gcloud logging read --project="$PROJECT_ID" --freshness=1d \
   --bucket=audit-logs --location="$REGION" --view=_AllLogs \
-  --format='table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.resourceName)' \
+  --format='table(timestamp, logName, protoPayload.status.code, protoPayload.authorizationInfo[].permission, protoPayload.authorizationInfo[].granted, protoPayload.authenticationInfo.principalEmail, labels."run.googleapis.com/execution_name", protoPayload.response.metadata.annotations."run.googleapis.com/creator", protoPayload.resourceName)' \
   'protoPayload.methodName:"Jobs.RunJob"'
 ```
 
-**Check who could read them** after the bootstrap and in each access review. List the view's own
-readers via Cloud Logging's v2 REST API at IAM policy version 3 (so conditional bindings and
-their expiries are returned), then look for any role that holds `logging.views.access` on the
-project or above it, as for the request logs, which the same roles read:
+**Check who could read them (and every `--email` store)** after the bootstrap and in each
+access review. Because `--email` arguments land in all three stores (`audit-logs`,
+`_Required` `system_event` and Cloud Run v2 Execution resources), check **both direct
+project/resource grants and inherited ancestor grants**:
+
+- **`audit-logs/_AllLogs`**: list the view's own readers via Cloud Logging's v2 REST API
+  at IAM policy version 3 (so conditional bindings and their expiries are returned) and
+  check for any direct or inherited role holding `logging.views.access` (as for request
+  logs);
+- **`_Required` (`system_event`)**: check for any direct project-level or inherited role
+  holding `logging.logEntries.list` (such as `roles/logging.viewer` or
+  `roles/logging.privateLogViewer`, which can read `_Required` without a per-view grant);
+- **Cloud Run Execution resources** (and `Task` subresources if `CHO-149`'s pending check
+  confirms resolved override capture there): check direct project-level, inherited and
+  per-job bindings for any role holding `run.executions.get` or `run.executions.list` (such
+  as `roles/run.viewer`, `roles/run.admin` or `roadmapsExecutionReader`):
 
 ```bash
 (
@@ -3008,7 +3054,7 @@ its evidence.
 Seven Cloud Run Jobs act across tenants, for what no screen offers (ADR-019 _Platform
 operators_). Each does one thing, records it in the platform audit log and cannot be given
 another command. They exist in `pre-prod` once an operator
-[applies them](#apply-the-platform-operator-jobs), and `STY-261` proves them there. Run one through
+[applies them](#apply-the-platform-operator-jobs), and `STY-261` proved them live there. Run one through
 [`infra/scripts/run_platform_job.py`](../../infra/scripts/run_platform_job.py), which needs
 Python 3.11 or later and a signed-in `gcloud`:
 
@@ -3030,11 +3076,11 @@ data. The one provider to invite with is `google`.
 - `projects/$PROJECT_ID/roles/roadmapsPlatformJobRunner` (`run.jobs.get`, `run.jobs.run`
   and `run.jobs.runWithOverrides`) on the **one job** via
   [Cloud Run's v2 REST API at IAM policy version 3](#apply-the-platform-operator-jobs)
-  (never on the project, where it would reach `api-migrate` too);
+  (conditional expiry bindings proven accepted and enforced live in `STY-261` D9; never on
+  the project, where it would reach `api-migrate` too);
 - `projects/$PROJECT_ID/roles/roadmapsExecutionReader` (`run.executions.get` and
-  `run.executions.list`), tried on the one job first, or granted read-only at project
-  level if per-job binding does not cover execution reads (without widening `run.jobs.run`
-  to `api-migrate`);
+  `run.executions.list`) conditionally on the **one job** (proven live in `STY-261` to cover
+  execution reads without any project-level fallback);
 - `roles/logging.viewAccessor` on the `_Default` bucket's `platform-job-stdout` custom
   view alone — **never** project-level `logging.logEntries.list`, so operators cannot read
   `_Required` (including `system_event` copies of `RunJob`), `request-logs`, `audit-logs`,
@@ -3740,6 +3786,41 @@ enabling an API, or a resource Terraform will adopt or remove. Strike an entry t
 once Terraform has. An IAM grant made by hand in any project, a policy change or a
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
+
+- **2026-12-31, `pre-prod` (and `dev` read-only image copy)**, the owner and an agent
+  (`STY-261`, `DEF-092`):
+  - Granted temporary time-bound least-privilege roles (never `roles/owner`) across
+    strictly separated windows on `pre-prod` (baseline pre-check, `infra/bootstrap-env/`
+    `STY-267` imports and `STY-309` apply, `infra/envs/pre-prod/` Stage 5 apply and
+    post-`DEF-092` `platform_image` update, S2 conditional v3 IAM/refusal/log-view/audit
+    windows, S3 seven-CLI and `--resume` proof windows, S4 REST negative-override and DPIA
+    windows, and S5 manual reset + read-only verification windows) and `dev` (read-only
+    provenance verification and immutable digest copy of the `DEF-092` image), removing
+    every temporary binding at the end of each window.
+  - During `infra/bootstrap-env/` import, left `google_logging_project_bucket_config.{audit,requests}`
+    unimported after `hashicorp/google` 8.12.0's importer triggered a ForceNew diff
+    (blocked by `prevent_destroy` on `audit`; `requests` carries no `prevent_destroy`),
+    allowing Terraform's AcquireOrCreate path to adopt both existing buckets in place with
+    zero destroys.
+  - Ran one narrow-window diagnostic Cloud Run job (`sty261-diag-sm-read`) pinned to the
+    verified image digest as the `platform` service account with zero mounted volumes to
+    prove `403 PERMISSION_DENIED` on `platform-operator-output` reads; recorded its
+    execution name, service account and exact command privately for `STY-313` S1 and
+    deleted the diagnostic job immediately (`0` leftover diagnostic jobs, `0` platform job
+    executions deleted).
+  - Executed the first `pre-prod`-only clean-empty Cloud SQL baseline restore by hand
+    (`CLOUDSDK_CORE_DISABLE_PROMPTS=false gcloud sql backups restore`, no `--quiet`)
+    followed by `api-migrate --wait`, post-reset restricted `roadmaps-disable-person`
+    refusal proof, and read-only `terraform plan -lock=false` (zero unexpected drift beyond
+    the known cosmetic `backup_configuration[0].location` diff).
+  - Verified full before/after inventories privately (`0` conditional project bindings,
+    `0` per-job/log-view/SA bindings read back at IAM policy version 3, `0` `ENABLED`
+    versions in `platform-operator-output`, `0` user-managed keys, `8` Cloud Run jobs,
+    `2` Cloud Run services, `0` Compute VMs, `0` `0.0.0.0/0` VPC routes,
+    `DISALLOW_DATA_API`, six expected SQL users, `audit-logs` intact at 30d unlocked),
+    and deleted all saved `.tfplan` files and temporary directories; per `STY-261` D15, the
+    owner deferred final `gcloud`/ADC revocation on the host until immediately after their
+    follow-on tasks (still verified in `STY-313` S2 before any real data enters `pre-prod`).
 
 - **2026-12-30, `dev`**, an agent, with the owner's permission (`STY-265` grilling R2 #4):
   granted the active operator account temporary time-bound roles on `dev` alone (zero

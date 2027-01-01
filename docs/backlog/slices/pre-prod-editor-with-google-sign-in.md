@@ -43,7 +43,7 @@
 ## Path
 
 Steps 1–8 are the same records as
-[Platform operator CLI and live `pre-prod` validation](platform-operator-cli.md), which runs
+[Platform operator CLI and live `pre-prod` validation](../_archive/slices/platform-operator-cli.md), which runs
 in parallel and numbers them differently: each is delivered once and counts for both slices.
 That slice's _Path_ holds their settled rules. Two milestones follow:
 

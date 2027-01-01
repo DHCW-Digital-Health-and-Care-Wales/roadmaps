@@ -37,3 +37,17 @@ need beyond it.
   from the wrapper.
 - **Cloud Run checks a template without changing the service**: a v2 `services.patch`
   with `validateOnly=true` answers as an update would, where a `terraform plan` cannot.
+- **Cloud Run `RunJob` `execution_id` lives in `system_event`, not `data_access`**: neither
+  v1 (`gcloud`) nor v2 (REST) `RunJob` `cloudaudit.googleapis.com/data_access` carries
+  `execution_id` or `operation.id` (`STY-261` D14). Exact `execution_id` → principal
+  attribution in `audit-logs` joins `cloudaudit.googleapis.com/system_event` (`/Jobs.RunJob`
+  `labels."run.googleapis.com/execution_name"`, `protoPayload.response.metadata.name`,
+  `protoPayload.response.metadata.annotations."run.googleapis.com/creator"`) with
+  `data_access` (`principalEmail`, `authorizationInfo`, caller IP, user agent, refused
+  `403`s); alerts on `data_access` cannot group by `execution_id`.
+- **Do not `terraform import` `google_logging_project_bucket_config` on `hashicorp/google`
+  8.12.0**: its importer writes `project = "projects/<PROJECT_ID>"`, forcing replacement
+  against `project = var.project_id` (`audit` has `prevent_destroy = true`, while `requests`
+  does not and would plan a destructive replace). Leaving existing buckets unimported shows
+  `+ create` in `terraform plan`, and the provider's AcquireOrCreate `Create` path adopts
+  them in place at apply time with zero destroys (`STY-261`).

@@ -23,9 +23,10 @@ resource "google_project_iam_audit_config" "this" {
   depends_on = [google_project_service.this]
 }
 
-# Starting a Cloud Run job alone, which ties the invoking principal to the execution_id
-# the job itself logs. Reads of Cloud Run's own settings are not logged, by decision
-# (ADR-019, STY-260 D5).
+# Logs RunJob Data Access writes (principalEmail, authorizationInfo, status, caller IP,
+# user agent and refused 403s), paired in audit-logs with system_event /Jobs.RunJob
+# (execution_name + creator) for exact execution_id attribution (ADR-019 STY-261
+# amendments, STY-260 D5, STY-261 D14). Reads of Cloud Run's own settings are not logged.
 #trivy:ignore:AVD-GCP-0079
 resource "google_project_iam_audit_config" "job_starts" {
   project = var.project_id

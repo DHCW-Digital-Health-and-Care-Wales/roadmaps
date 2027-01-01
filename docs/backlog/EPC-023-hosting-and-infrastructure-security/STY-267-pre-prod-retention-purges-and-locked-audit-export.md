@@ -1,8 +1,7 @@
 # STY-267: `pre-prod` retention purges and locked audit export
 
-- **Status**: In progress — S1–S4 code, Terraform, tests and runbook delivered on
-  `feat/pre-prod-retention-purges-audit-export`; S5 live proof awaits `STY-261` and an
-  isolated operator session
+- **Status**: In progress — S1–S4 code, Terraform, tests and runbook delivered on `main`;
+  S5 live synthetic proof and 730-day lock await an isolated operator session
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -226,7 +225,18 @@ verifies `locked: true` and `retentionDays: 730`, and records evidence privately
   `platform_image` digest floor — `97624fd9b` predates `DEF-092`, so every platform
   operator job run in S5 requires a verified `main` digest containing `DEF-092` (which
   transitively carries `97624fd9b`'s refactored `platform/delivery.py` and which `STY-261`
-  D13 promotes into `pre-prod` before S5; confirm the live digest first).
+  D13 promoted into `pre-prod`; confirm the live digest before S5).
+- **D13** (owner, 2026-12-31, `STY-261` D14 & S4 live findings): updates S5's `audit-logs`
+  proof expectations — neither Cloud Run v1 nor v2 `RunJob` `data_access` carries
+  `execution_id`, so S5 verifies the exact `execution_id` → principal join through
+  `audit-logs`'s `system_event` `/Jobs.RunJob` (`labels."run.googleapis.com/execution_name"`,
+  `protoPayload.response.metadata.name`, `run.googleapis.com/creator`) paired with
+  `data_access` (`principalEmail`, `authorizationInfo`, caller IP, user agent and refused
+  `403`s); both `data_access` and `system_event` in `audit-logs` are confirmed to capture
+  `--email` arguments and stay for 730 days once locked (accepted in D5/D10). Also note
+  `STY-261` already completed S5's one-off `infra/bootstrap-env/` logging/audit-config
+  moves (with `lock_audit_logs = false`) and `platform_image` promotion to a post-`DEF-092`
+  digest.
 
 ## Starting point
 
@@ -313,4 +323,4 @@ Audited at `c57c05868`:
 | S2 ✅ | `apps/api/tests/test_operator_outputs.py`, `scripts/container/verify-image.sh`, `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (`roadmapsPlatformOutputCleaner`), `infra/envs/pre-prod/tests/pre_prod.tftest.hcl`, `docs/operations/google-cloud-hosting.md` (unrevoked-invitation warning) |
 | S3 ✅ | `infra/bootstrap-env/tests/bootstrap_env.tftest.hcl` (`audit_and_request_logs_filters_and_stage_one_defaults`, `stage_two_locks_audit_logs_at_730_days_with_project_lien`, `broad_log_readers_are_refused`), `terraform graph` on backend-free copies, `docs/operations/google-cloud-hosting.md` (state moves and removal of `roles/logging.admin` from `envs/pre-prod`) |
 | S4 ✅ | `pnpm api:test`, `pnpm infra:verify`, `pnpm repo:test`, `pnpm test:docs` |
-| S5 ⏳ | Runbook procedure documented in `docs/operations/google-cloud-hosting.md`; live synthetic proof and irreversible 730-day lock wait for `STY-261` and an isolated operator session |
+| S5 ⏳ | Runbook procedure documented in `docs/operations/google-cloud-hosting.md`; `STY-261` completed the bootstrap logging moves and post-`DEF-092` `platform_image` promotion (D13); live synthetic purge proof and irreversible 730-day lock await an isolated operator session |

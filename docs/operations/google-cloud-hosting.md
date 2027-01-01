@@ -2082,15 +2082,17 @@ restore**, complete all five steps in order (Window 4), keeping `roadmaps` at
    ```
 
    Verify `remaining_active_sessions` is `0` before proceeding (keep the private tunnel
-   open only if also running step 4's `bootstrap.sql` verification in the same Window 4,
-   then tear down the temporary admin login, VM, disk and firewall rule unconditionally).
+   open only if also running step 3's restored-state read or step 4's `bootstrap.sql`
+   verification in the same Window 4, then tear down the temporary admin login, VM, disk
+   and firewall rule unconditionally).
 
 2. **Replay `platform.*` actions from `audit-logs`.** Query the locked `audit-logs` bucket
    from `$POINT_IN_TIME` through the incident in chronological order (`--order=asc`),
    filtering on `jsonPayload.message` (the field `JsonFormatter` and the `audit-logs` sink
    write) and restricting `Jobs.RunJob` to the seven platform operator jobs. Write the
-   full JSON to a private `0600` directory outside any Git repository, keep it through
-   reconciliation, and delete the directory explicitly once reconciliation finishes:
+   full JSON to a private `0700` directory (holding `0600` files) outside any Git
+   repository, keep it through reconciliation, and delete the directory explicitly once
+   reconciliation finishes:
 
    ```bash
    replay_dir=$(umask 077; mktemp -d)
@@ -2150,9 +2152,11 @@ restore**, complete all five steps in order (Window 4), keeping `roadmaps` at
    - **Inspect the preserved forensic backup `$FORENSIC_BACKUP_ID` on
      `roadmaps-restore-drill`:** once the recovery backup has been restored onto
      `roadmaps`, restore `$FORENSIC_BACKUP_ID` onto `roadmaps-restore-drill`, immediately
-     disable automated backups on the clone (`--no-backup` alone — `gcloud` refuses
-     combining `--no-backup` and `--backup-location` in one command), confirm
-     `backupConfiguration.enabled` is `false`, and verify zero out-of-region gap backups
+     disable PITR and automated backups on the clone (`--no-enable-point-in-time-recovery
+--no-backup` — `gcloud` refuses combining `--no-backup` and `--backup-location` in one
+     command; if Cloud SQL refuses disabling backups on the clone, patch
+     `--backup-location="$REGION"` instead), confirm `backupConfiguration.enabled` is
+     `false` (or `location` is `europe-west2`), and verify zero out-of-region gap backups
      appeared on the clone before inspecting (if any backup landed outside
      `europe-west2`, delete it immediately and report the residency incident to the owner
      privately):
@@ -2161,9 +2165,10 @@ restore**, complete all five steps in order (Window 4), keeping `roadmaps` at
      CLOUDSDK_CORE_DISABLE_PROMPTS=false gcloud sql backups restore "$FORENSIC_BACKUP_ID" \
        --restore-instance=roadmaps-restore-drill --backup-instance=roadmaps \
        --project="$PROJECT_ID"
-     gcloud sql instances patch roadmaps-restore-drill --project="$PROJECT_ID" --no-backup
+     gcloud sql instances patch roadmaps-restore-drill --project="$PROJECT_ID" \
+       --no-enable-point-in-time-recovery --no-backup
      gcloud sql instances describe roadmaps-restore-drill --project="$PROJECT_ID" \
-       --format='value(settings.backupConfiguration.enabled)'
+       --format='json(settings.backupConfiguration.enabled,settings.backupConfiguration.location)'
      gcloud sql backups list --instance=roadmaps-restore-drill --project="$PROJECT_ID" \
        --format='table(id,type,status,location,windowStartTime,endTime)'
      ```
@@ -2173,34 +2178,51 @@ restore**, complete all five steps in order (Window 4), keeping `roadmaps` at
      `DISALLOW_DATA_API` if workload-account compromise is suspected), and delete
      `roadmaps-restore-drill` in recovery step 9 only after reconciliation completes.
 
-   - **Query the forensic clone for post-`$POINT_IN_TIME` tenant-Admin changes:**
+   - **Query the forensic clone per tenant under forced RLS and reconcile active state:**
      tenant-Admin operations are recorded in PostgreSQL (`change_sets`, `memberships`,
      `invitations`, `roadmap_assignments`, `publications`) and are **not** emitted to
      `audit-logs` (exported `auth.*`/`authz.*` logs record events such as sign-ins,
      sign-outs, session extensions, OIDC discovery/JWKS failures and refusals — not
      tenant-Admin writes — so use them as supporting context rather than a change ledger).
-     Run timestamp-filtered queries on `roadmaps-restore-drill` alone for rows created or
-     updated after `$POINT_IN_TIME` in those five tables (keeping any temporary extract in
-     a `0600` directory outside any Git repository and deleting it once reconciliation
-     finishes, as for `$replay_dir` in step 2) to identify and reconcile every
-     post-`$POINT_IN_TIME` tenant-level access, publication or redaction change:
+     Every tenant-owned table enforces **forced row-level security** (even on
+     `roadmaps_owner`): first enumerate every tenant from `tenants`, then inspect each
+     tenant in its own read-only transaction with `SET LOCAL app.tenant_id = '<tenant_id>'`
+     and a positive visibility check (confirming expected tenant rows return before
+     accepting an empty result, so an unset tenant context is never mistaken for "no
+     changes"). Because PostgreSQL `now()` records transaction **start** time while PITR
+     recovers by **commit** time, use timestamp filters (with a margin before
+     `$POINT_IN_TIME`) only as a discovery aid alongside verifying complete active
+     forensic `memberships`, `invitations`, `roadmap_assignments` and `publications` per
+     tenant against restored `roadmaps` (read over step 1's private-IP tunnel; keep any
+     temporary extract in a `0700` directory holding `0600` files outside any Git
+     repository and delete it once reconciliation finishes, as for `$replay_dir` in step
+     2). Where tenant-Admin API routes are needed to execute replays while Window 0 blocks
+     general traffic, temporarily admit a confirmed tenant Admin (or operator holding a
+     confirmed tenant-Admin role) to Window 0's allow-list and remove them once
+     reconciliation finishes. Reconcile every difference:
      - `member.remove` (re-remove departed tenant members);
      - `member.change_role` (re-apply demotions and restrictive role changes; confirm any
        promotion with a tenant Admin before replaying);
      - `invitation.revoke` (re-revoke cancelled invitations);
      - `roadmap_assignments` removals, **including Product Lead self-unassignments**
        (verify no unassigned Product Lead regained edit or publish access on a roadmap);
-     - `roadmap.unpublish` (re-unpublish any roadmap pulled from the public site since
-       `$POINT_IN_TIME`);
-     - **post-`$POINT_IN_TIME` republishes (fail-closed for redactions):** because a
-       snapshot created after `$POINT_IN_TIME` does not exist in restored `roadmaps`
-       (`pin_snapshot` refuses unknown snapshot IDs with `404`), and an operator cannot
-       distinguish a redacting republish from a routine republish by ID alone, treat every
-       roadmap whose forensic active publication pins a post-`$POINT_IN_TIME` snapshot as
-       fail-closed — **unpublish it immediately** on `roadmaps` and keep it unpublished
-       until its Product Lead either re-makes the redacting edit and publishes a new
-       snapshot, confirms an earlier restored snapshot is safe to pin, or positively
-       confirms the restored version;
+     - **unpublished or retired publications (`roadmap.unpublish` and `'retire'`):**
+       unpublish (or retire) on `roadmaps` any roadmap whose active publication ended
+       before the incident;
+     - **changed active publication pins (fail-closed for redactions, including rollbacks
+       to an earlier snapshot):** trigger on **every** roadmap whose forensic active
+       publication pins a different `snapshot_id` than restored `roadmaps` (regardless of
+       when the snapshot was created — covering both new post-`$POINT_IN_TIME` snapshots
+       and rollbacks to an earlier clean snapshot). **Unpublish it immediately** on
+       `roadmaps`:
+       - if the forensic `snapshot_id` exists in restored `roadmaps` (for example, a
+         rollback to an earlier snapshot), re-pin it by ID once any owner redaction fix
+         below has been re-run;
+       - if the forensic `snapshot_id` does not exist in restored `roadmaps` (`pin_snapshot`
+         refuses unknown snapshot IDs with `404`), keep it unpublished until its Product
+         Lead re-makes the redacting edit and publishes a new snapshot, confirms an
+         earlier restored snapshot is safe to pin, or positively confirms the restored
+         version;
      - **owner redaction fixes (ADR-015):** check forensic `change_sets` (and private
        governance records) for any post-`$POINT_IN_TIME` interim owner redaction fix
        (`'migration'` change set rewriting stored snapshots, `change_summaries` or

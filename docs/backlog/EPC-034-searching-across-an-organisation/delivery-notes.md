@@ -29,8 +29,8 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   should match or rank. `roadmapEntry`, `itemEntry` and `personEntry` (`search-entry.ts`) each make
   one thing's texts ready, `parseSearch(typed)` (`search-query.ts`) reads what was typed, and
   `search(entries, query, language)` (`search.ts`) gives one kind's results, best first, as
-  `{ subject, matches }`. `subject` is the object its entry was made from, so give `itemEntry`
-  `{ item, roadmap }` or whatever a result must show. Export a type when something needs it.
+  `{ subject, matches }`. `subject` is the object its entry was made from, so give it
+  whatever a result must show. Export a type when something needs it.
 - **Keep the entries and build them a roadmap at a time.** Making 3,000 items ready takes about a
   fifth of a second, and a search far less. When a roadmap is read again (`STY-320` S15), replace
   its own entries alone. Entries hold the organisation's text, so let them go with its items (S11).
@@ -39,8 +39,8 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `lang`), the whole `text` it is in and `parts`, every `{ start, end }` to mark, in order and apart.
   The first matched best, and the rest account for the words it lacks, so a result whose title holds
   only one of two words has the other's text second. `matches` is empty for a search of `-word`
-  alone. `FoundText` takes `parts`, and `mark="highlight"` is how a result marks them. To mark a text that isn't in
-  `matches`, such as a title on screen, use
+  alone. `FoundText` takes `parts`, and `mark="highlight"` is how a result marks them. To mark a
+  text that isn't in `matches`, such as a title on screen, use
   `partsIn({ ...searchableText(text), language }, query.terms)`.
 - **`nearestWord(entries, query, language)` (`nearest-word.ts`) is for when no kind found anything**
   (`STY-320` S7). Pass the roadmaps' and items' entries together. It gives `{ word, language, search }`:
@@ -74,23 +74,32 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `tenantLinks` links to it, and `useOpenSearch(tenantSlug)` (`features/search/search-address.ts`)
   is what each box sends its text through: it opens nothing for a blank one, which `STY-322` D4
   changes, and says whether it opened. `validateSearchAddress` reads the address, which anyone may
-  have written, and drops every key but `q`: add a filter's there (`STY-322`), and take the keys to
-  keep through sign-in from there (`STY-321`). The router reads `?q=2025` as a number, so it puts a
-  value that isn't text back as written.
+  have written, and gives the page `q` alone: add a filter's key there (`STY-322`). The router still
+  leaves any other key in the address itself, so it is no list of what to keep: `STY-321` names the
+  keys to carry through sign-in, and keeps them in the browser, as `returnTo` is sent to the API and
+  a search's words never are (S9). The router writes text so that it reads the same text
+  back, but takes an address someone wrote by hand as JSON where it can: `?q=1.10` is the number
+  1.1, and `?q="two words"` loses its quotes.
 - **`useSearchReads(tenantSlug, typed)` (`use-search-reads.ts`) is all a search looks in**: the
-  roadmaps, the items, the members, who leads what, and for each whether it is read, loading or
-  missing. Mounting it reads the organisation's items, so call it only once a search has started
+  roadmaps, the items, the members, who leads what, and for each whether it is read, being checked
+  again, loading or missing. "Nothing matches" needs all but the leads read. Mounting it reads the organisation's items, so call it only once a search has started
   (S9): in `STY-323`, at the first letter typed and not as the box takes focus.
 - **The items are in the query cache**, under `searchKeysFor(tenantSlug).items()`
   (`organisation-items.ts`): a map of `{ revision, items }` by `Roadmap.itemsLocation`. Keep
   whatever else a search holds under `searchKeysFor(tenantSlug)`, and a sign-out, another person, a
-  lost organisation and a change of organisation clear it (S11). `findResults` (`find-results.ts`)
+  lost organisation and a change of organisation clear it (S11). A disabled account doesn't yet: its
+  API answers as an expired session's does, which keeps what is held, until `STY-295` S13 tells them
+  apart. `findResults` (`find-results.ts`)
   keeps each roadmap's prepared entries for as long as that roadmap's items are held, so nothing has
-  to clear those. It makes the entries of all three kinds and is where filters go (`STY-322`).
+  to clear those. An item's entry names only where its roadmap's items are kept, and the roadmap is
+  found at each search, as the list may be newer than the items: a title or a published state in the
+  entry would go stale. It makes the entries of all three kinds and is where filters go (`STY-322`).
 - **Freshness is a comparison, not a timer.** Whenever the roadmaps list is read, for any reason,
   `itemsBehind` finds the roadmaps whose `savedRevision` is above the revision their items were read
-  at, and only those are read. `checkSearchReads` reads the list again if it is over a minute old, at
-  a search or on coming back to the results. `STY-296` needs only to keep the list current while the
+  at, and only those are read. The list is read again if it is over a minute old: by
+  `checkSearchReads` at a search or on going back to the results, by `useSearchedAgain` when the
+  search on screen is asked for again, which leaves the address as it is, and by `refetchOnWindowFocus` on
+  coming back to the browser's tab. `STY-296` needs only to keep the list current while the
   page is open.
 - **The header's box** is `features/search/components/header-search.tsx`, in `AppShell`'s
   `headerSearch`: inline from 1,280 px, and opened by a button below that. It stays mounted either

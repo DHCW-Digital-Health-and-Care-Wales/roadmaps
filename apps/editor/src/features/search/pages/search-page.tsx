@@ -1,11 +1,15 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { Button } from "@/components/ui/button"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { useAuth } from "@/features/auth/use-auth"
 
-import { SearchForm } from "../components/search-form"
+import { SearchField } from "../components/search-field"
 import { SearchResults } from "../components/search-results"
-import { isSearch } from "../search-address"
+import { isSearch, useOpenSearch, useSearchedAgain } from "../search-address"
+import { checkSearchReads } from "../use-search-reads"
 
 export interface SearchPageProps {
   tenantSlug: string
@@ -18,17 +22,52 @@ export interface SearchPageProps {
  * The words stay in the part of the address after its `#`, which no server is sent. Nothing
  * is read for an address with no search in it (S9).
  */
-export function SearchPage({ tenantSlug, words }: SearchPageProps) {
-  const { t } = useTranslation()
+export function SearchPage(props: SearchPageProps) {
   const personId = heldApiSessionOf(useAuth().state)?.personId
+  // Afresh for another person or tenant, so nothing typed or found is carried over.
   return (
-    // Afresh for another person or tenant, so nothing typed or found is carried over.
-    <div
-      key={JSON.stringify([tenantSlug, personId])}
-      className="flex flex-col gap-6"
-    >
+    <PersonSearch
+      key={JSON.stringify([props.tenantSlug, personId])}
+      {...props}
+    />
+  )
+}
+
+function PersonSearch({ tenantSlug, words }: SearchPageProps) {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const openSearch = useOpenSearch(tenantSlug)
+  const [typed, setTyped] = useState(words)
+  // Going back, or a link to another search, shows that one's words.
+  const [shown, setShown] = useState(words)
+  if (shown !== words) {
+    setShown(words)
+    setTyped(words)
+  }
+  useSearchedAgain(() => {
+    setTyped(words)
+    checkSearchReads(client, tenantSlug)
+  })
+
+  return (
+    <div className="flex flex-col gap-6">
       <h1 className="text-heading-xl">{t("search.title")}</h1>
-      <SearchForm tenantSlug={tenantSlug} words={words} />
+      <form
+        role="search"
+        aria-label={t("search.title")}
+        onSubmit={(event) => {
+          event.preventDefault()
+          openSearch(typed)
+        }}
+        className="flex gap-2"
+      >
+        <SearchField
+          value={typed}
+          onValueChange={setTyped}
+          className="flex-1"
+        />
+        <Button type="submit">{t("search.title")}</Button>
+      </form>
       {isSearch(words) ? (
         <SearchResults tenantSlug={tenantSlug} words={words} />
       ) : (

@@ -29,10 +29,13 @@ const refused = () => new AppError("rate-limited", { status: 503 })
 
 beforeEach(() => {
   vi.useFakeTimers()
+  // No spread between tabs, so each wait is its shortest.
+  vi.spyOn(Math, "random").mockReturnValue(0)
 })
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 /** The items query of DHCW, watched as a results page does, over a list and its answers. */
@@ -63,12 +66,14 @@ function search(
       "dhcw",
     ),
   )
-  const stop = observer.subscribe(() => undefined)
+  const watch = () => observer.subscribe(() => undefined)
+  const stop = watch()
   return {
     client,
     all,
     one,
     stop,
+    watch,
     setList,
     readOnes: () => one.mock.calls.map(([itemsLocation]) => itemsLocation),
     checkAgain: () => {
@@ -143,35 +148,29 @@ describe("the organisation's items (STY-320)", () => {
     expect(readOnes()).toEqual(["a", "b", "c", "d", "e"])
   })
 
-  it.each([
-    ["429", new AppError("rate-limited", { status: 429 })],
-    ["503", refused()],
-  ])(
-    "wait with all the rest once one is refused as %s, then read only what is left (S15)",
-    async (_name, refusal) => {
-      let refusals = 1
-      const { readOnes, checkAgain, held, result } = search(
-        ["a", "b", "c", "d"].map((id) => listed(id, 1)),
-        {
-          listItemsOf: (itemsLocation) =>
-            itemsLocation === "b" && refusals-- > 0
-              ? Promise.reject(refusal)
-              : Promise.resolve(at(1)),
-        },
-      )
-      await settle()
-      checkAgain()
-      await settle()
-      await vi.advanceTimersByTimeAsync(1_999)
-      expect(readOnes()).toEqual(["a", "b", "c"])
-      expect(held()).toEqual({ a: 1, c: 1 })
+  it("wait with all the rest once one is refused, then read only what is left (S15)", async () => {
+    let refusals = 1
+    const { readOnes, checkAgain, held, result } = search(
+      ["a", "b", "c", "d"].map((id) => listed(id, 1)),
+      {
+        listItemsOf: (itemsLocation) =>
+          itemsLocation === "b" && refusals-- > 0
+            ? Promise.reject(refused())
+            : Promise.resolve(at(1)),
+      },
+    )
+    await settle()
+    checkAgain()
+    await settle()
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(readOnes()).toEqual(["a", "b", "c"])
+    expect(held()).toEqual({ a: 1, c: 1 })
 
-      await vi.advanceTimersByTimeAsync(1)
-      expect(readOnes()).toEqual(["a", "b", "c", "b", "d"])
-      expect(held()).toEqual({ a: 1, b: 1, c: 1, d: 1 })
-      expect(result().isError).toBe(false)
-    },
-  )
+    await vi.advanceTimersByTimeAsync(1)
+    expect(readOnes()).toEqual(["a", "b", "c", "b", "d"])
+    expect(held()).toEqual({ a: 1, b: 1, c: 1, d: 1 })
+    expect(result().isError).toBe(false)
+  })
 
   it("try a whole read again by themselves, after a longer pause each time, then stop (S8)", async () => {
     const { all, result } = search([], {
@@ -182,7 +181,6 @@ describe("the organisation's items (STY-320)", () => {
     for (const [pause, reads] of [
       [2_000, 2],
       [4_000, 3],
-      [8_000, 4],
     ] as const) {
       await vi.advanceTimersByTimeAsync(pause - 1)
       expect(all).toHaveBeenCalledTimes(reads - 1)
@@ -191,7 +189,7 @@ describe("the organisation's items (STY-320)", () => {
     }
     expect(result().isError).toBe(true)
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(all).toHaveBeenCalledTimes(4)
+    expect(all).toHaveBeenCalledTimes(3)
   })
 
   it("read the rest past a roadmap that isn't there any more, and then ask for the list again", async () => {
@@ -216,15 +214,34 @@ describe("the organisation's items (STY-320)", () => {
     ).toBe(true)
   })
 
-  it("join a read already under way", async () => {
-    const { all, checkAgain } = search([], {
-      listAllItems: () => new Promise(() => undefined),
+  it("hold the wait for a reader who leaves during it and comes back (S8)", async () => {
+    const { readOnes, checkAgain, stop, watch } = search([listed("a", 1)], {
+      listItemsOf: () => Promise.reject(refused()),
     })
     await settle()
     checkAgain()
+    await settle()
+    stop()
+    await vi.advanceTimersByTimeAsync(500)
+    watch()
+    checkAgain()
+    await vi.advanceTimersByTimeAsync(1_499)
+    expect(readOnes()).toEqual(["a"])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(readOnes()).toEqual(["a", "a"])
+  })
+
+  it("keep what is held, and read nothing, while there is no roadmaps list to go by", async () => {
+    const { client, readOnes, checkAgain, held } = search([listed("a", 1)], {
+      listAllItems: () => Promise.resolve(new Map([["a", at(1)]])),
+    })
+    await settle()
+    client.removeQueries({ queryKey: roadmapKeysFor("dhcw").list() })
     checkAgain()
     await settle()
-    expect(all).toHaveBeenCalledOnce()
+
+    expect(readOnes()).toEqual([])
+    expect(held()).toEqual({ a: 1 })
   })
 
   it("keep a whole read going while its reader opens a result, and stop reading one by one", async () => {
@@ -253,29 +270,21 @@ describe("the organisation's items (STY-320)", () => {
     expect(signals.map((signal) => signal?.aborted)).toEqual([true, true, true])
   })
 
-  it.each(["whole", "one by one"])(
-    "keep no answer that comes after they were let go of, read %s (S11)",
-    async (how) => {
-      const whole = deferred<ReadonlyMap<string, ItemsAtRevision>>()
-      const one = deferred<ItemsAtRevision>()
-      const { client, checkAgain } = search([listed("a", 1)], {
-        ...(how === "whole" && {
-          listAllItems: () => whole.promise,
-        }),
-        listItemsOf: () => one.promise,
-      })
-      await settle()
-      if (how !== "whole") checkAgain()
-      await settle()
+  it("keep no answer that comes after they were let go of (S11)", async () => {
+    const one = deferred<ItemsAtRevision>()
+    const { client, checkAgain } = search([listed("a", 1)], {
+      listItemsOf: () => one.promise,
+    })
+    await settle()
+    checkAgain()
+    await settle()
 
-      client.removeQueries({ queryKey: searchKeysFor("dhcw").all })
-      whole.resolve(new Map([["a", at(1)]]))
-      one.resolve(at(1))
-      await vi.advanceTimersByTimeAsync(60_000)
+    client.removeQueries({ queryKey: searchKeysFor("dhcw").all })
+    one.resolve(at(1))
+    await vi.advanceTimersByTimeAsync(60_000)
 
-      expect(client.getQueryData(searchKeysFor("dhcw").items())).toBeUndefined()
-    },
-  )
+    expect(client.getQueryData(searchKeysFor("dhcw").items())).toBeUndefined()
+  })
 })
 
 describe("forgetOtherSearches (S11)", () => {

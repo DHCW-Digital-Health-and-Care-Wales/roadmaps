@@ -3079,6 +3079,7 @@ export const cy = {
       roadmaps: "Wrthi'n llwytho mapiau trywydd…",
       items: "Wrthi'n llwytho eitemau…",
       people: "Wrthi'n llwytho pobl…",
+      leads: "Wrthi'n llwytho arweinwyr penodedig…",
     },
     missing: {
       title: "Doedd dim modd llwytho popeth",

@@ -14,7 +14,7 @@ import { UNPUBLISHED_DRAFT_CUE } from "@/features/roadmaps/components/change-cue
 import { ContentText } from "@/features/roadmaps/components/content-text"
 import { NotPublishedBadge } from "@/features/roadmaps/components/not-published-badge"
 import { RoadmapSwatch } from "@/features/roadmaps/components/roadmap-swatch"
-import { useContent } from "@/features/roadmaps/hooks/use-content"
+import { useContent, useWritten } from "@/features/roadmaps/hooks/use-content"
 import type { CardLeads } from "@/features/roadmaps/hooks/use-roadmaps-with-leads"
 import { leadNames } from "@/features/roadmaps/lead-names"
 import { FoundText } from "@/features/roadmaps/navigation/found-text"
@@ -78,18 +78,18 @@ function ResultCard({
   )
 }
 
-/** A title in the interface's language, with what the search found in it marked. */
-function FoundTitle({
-  title,
+/** A text in the interface's language, with what the search found in it marked. */
+function FoundContent({
+  value,
   query,
 }: {
-  title: LocalisedText
+  value: LocalisedText
   query: SearchQuery
 }) {
-  const interfaceLanguage = useLanguage()
-  const { text, language } = resolve(title, interfaceLanguage)
+  const { text, language } = resolve(value, useLanguage())
+  const { lang } = useWritten()(text, language)
   return (
-    <span lang={language === interfaceLanguage ? undefined : language}>
+    <span lang={lang}>
       <FoundText
         text={text}
         parts={partsIn({ ...searchableText(text), language }, query.terms)}
@@ -113,8 +113,8 @@ function MatchLines({
   of: "item" | "product"
 }) {
   const { t } = useTranslation()
-  const interfaceLanguage = useLanguage()
-  const shownTitle = resolve(title, interfaceLanguage)
+  const writtenIn = useWritten()
+  const shownTitle = resolve(title, useLanguage())
   return matches
     .filter(
       ({ field, language }) =>
@@ -129,13 +129,7 @@ function MatchLines({
       return (
         <p key={`${field} ${language ?? ""} ${text}`}>
           <strong>{t("search.field", { name })}</strong>{" "}
-          <span
-            lang={
-              language === null || language === interfaceLanguage
-                ? undefined
-                : language
-            }
-          >
+          <span lang={writtenIn(text, language).lang}>
             <FoundText
               text={excerpt.text}
               parts={excerpt.parts}
@@ -189,11 +183,12 @@ export function RoadmapResultCard({
     <ResultCard
       mark={<RoadmapSwatch colour={roadmap.colour} />}
       link={tenantLinks(tenantSlug).roadmap(roadmap.id)}
-      title={<FoundTitle title={roadmap.title} query={query} />}
+      title={<FoundContent value={roadmap.title} query={query} />}
     >
-      {roadmap.family && (
+      {/* One that matched is under it with its field's name instead. */}
+      {roadmap.family && !matches.some(({ field }) => field === "family") && (
         <p className="text-muted-foreground">
-          <ContentText value={roadmap.family} />
+          <FoundContent value={roadmap.family} query={query} />
         </p>
       )}
       {leads.kind === "read" && (
@@ -237,7 +232,7 @@ export function ItemResultCard({
           ? links.roadmap(roadmap.id)
           : links.item(roadmap.id, item.id)
       }
-      title={<FoundTitle title={item.title} query={query} />}
+      title={<FoundContent value={item.title} query={query} />}
     >
       <p className="text-muted-foreground">
         <ContentText value={roadmap.title} />

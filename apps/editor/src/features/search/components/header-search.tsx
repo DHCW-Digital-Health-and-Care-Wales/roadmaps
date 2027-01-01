@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 
-import { FilterField } from "@/components/filter-field"
 import { MAIN_ID } from "@/components/layout/main-landmark"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/features/auth/use-auth"
@@ -13,7 +12,8 @@ import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { cn } from "@/lib/utils"
 
 import { forgetOtherSearches } from "../organisation-items"
-import { MAX_SEARCH_LENGTH, useOpenSearch } from "../search-address"
+import { useOpenSearch } from "../search-address"
+import { SearchField } from "./search-field"
 
 /**
  * The header's search of the organisation in view (STY-320 S1), in API mode alone: a box
@@ -103,17 +103,7 @@ function TenantSearch({ tenantSlug }: { tenantSlug: string }) {
             : "hidden",
         )}
       >
-        <FilterField
-          ref={inputRef}
-          purpose="search"
-          aria-label={t("search.label")}
-          placeholder={t("search.label")}
-          enterKeyHint="search"
-          maxLength={MAX_SEARCH_LENGTH}
-          value={typed}
-          onValueChange={setTyped}
-          clearLabel={t("search.clear")}
-        />
+        <SearchField ref={inputRef} value={typed} onValueChange={setTyped} />
       </form>
     </div>
   )

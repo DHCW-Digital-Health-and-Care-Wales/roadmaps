@@ -25,16 +25,23 @@ const TENANT_AT = 2
 /** The query keys of one tenant's search, under the tenant's own root. */
 export function searchKeysFor(tenantSlug: string) {
   const all = [...tenantQueryKey(tenantSlug), "search"] as const
-  return { all, items: () => [...all, "items"] as const }
+  return {
+    all,
+    items: () => [...all, "items"] as const,
+    /** When the items may be read again after a failure, by `Date.now()`. */
+    retryAt: () => [...all, "retry-at"] as const,
+  }
 }
 
 /** How many roadmaps' items are read at once, and the wait before the next few (S15). */
 const READ_AT_ONCE = 3
 export const BETWEEN_READS_MS = 1_000
 
-/** A failed read is tried again this often, each wait twice the last (S8). */
-const MAX_RETRIES = 3
+/** The wait before a failed read is tried again, twice as long the next time (S8). */
 const FIRST_RETRY_MS = 2_000
+const retryDelay = (failures: number) => FIRST_RETRY_MS * 2 ** failures
+/** Up to this much longer, so that tabs refused together don't all ask again together. */
+const RETRY_SPREAD_MS = 1_000
 
 /**
  * What holding `held` beside `roadmaps`, the list as last read, leaves to do: the roadmaps
@@ -55,18 +62,18 @@ export function itemsBehind(
   }
 }
 
-/** Resolves after `ms`, or rejects at once as `signal` aborts. */
-function wait(ms: number, signal: AbortSignal): Promise<void> {
+/** Resolves after `ms`, or rejects at once as `signal`, if given, aborts. */
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const stop = () => {
       clearTimeout(timer)
-      reject(signal.reason as Error)
+      reject(signal?.reason as Error)
     }
     const timer = setTimeout(() => {
-      signal.removeEventListener("abort", stop)
+      signal?.removeEventListener("abort", stop)
       resolve()
     }, ms)
-    signal.addEventListener("abort", stop, { once: true })
+    signal?.addEventListener("abort", stop, { once: true })
   })
 }
 
@@ -88,8 +95,13 @@ async function readChanged(
     new Map<string, ItemsAtRevision>()
   // Each read once at each save, whatever it answers.
   const tried = new Set<string>()
+  // With no list to go by, nothing held is known to be out of date, or gone.
+  const behind = () => {
+    const roadmaps = cachedRoadmaps(client, tenantSlug)
+    return roadmaps ? itemsBehind(roadmaps, held()) : { due: [], gone: [] }
+  }
   const nextFew = () =>
-    itemsBehind(cachedRoadmaps(client, tenantSlug) ?? [], held())
+    behind()
       .due.filter((roadmap) => !tried.has(saveOf(roadmap)))
       .slice(0, READ_AT_ONCE)
   const failures: Error[] = []
@@ -133,8 +145,8 @@ async function readChanged(
   }
   const [failure] = failures
   if (failure) throw failure
-  const { gone } = itemsBehind(cachedRoadmaps(client, tenantSlug) ?? [], held())
-  return new Map([...held()].filter(([location]) => !gone.includes(location)))
+  const gone = new Set(behind().gone)
+  return new Map([...held()].filter(([location]) => !gone.has(location)))
 }
 
 /** A roadmap as of its latest save. */
@@ -163,23 +175,44 @@ export function organisationItemsQueryOptions(
   repository: OrganisationItemsRepository | null,
   tenantSlug: string,
 ) {
-  const queryKey = searchKeysFor(tenantSlug).items()
+  const keys = searchKeysFor(tenantSlug)
+  const queryKey = keys.items()
   return queryOptions({
     queryKey,
-    queryFn: (context): Promise<OrganisationItems> => {
+    queryFn: async (context): Promise<OrganisationItems> => {
       if (!repository) throw new Error("No items outside a tenant")
       const { client } = context
-      if (client.getQueryData(queryKey) === undefined) {
+      // Leaving the results ends the query's own wait before a retry. This one holds for a
+      // reader who comes back, or searches again, before it is over.
+      const early =
+        (client.getQueryData<number>(keys.retryAt()) ?? 0) - Date.now()
+      if (early > 0) {
+        await wait(early)
+        // Let go of meanwhile, with its session or its tenant.
+        if (client.getQueryState(queryKey)?.fetchStatus !== "fetching") {
+          throw new Error("The items are no longer wanted")
+        }
+      }
+      const failures = client.getQueryState(queryKey)?.fetchFailureCount ?? 0
+      try {
         // Without the signal, which would end the read as the reader opens a result: one
         // who comes back joins it, rather than ask again while the API is still answering.
-        return repository.listAllItems()
+        return client.getQueryData(queryKey) === undefined
+          ? await repository.listAllItems()
+          : await readChanged(client, tenantSlug, repository, context.signal)
+      } catch (error) {
+        if (isRetryable(error) && client.getQueryState(queryKey)) {
+          client.setQueryData(
+            keys.retryAt(),
+            Date.now() + retryDelay(failures) + Math.random() * RETRY_SPREAD_MS,
+          )
+        }
+        throw error
       }
-      return readChanged(client, tenantSlug, repository, context.signal)
     },
     staleTime: Infinity,
     gcTime: Infinity,
-    retry: (failures, error) => failures < MAX_RETRIES && isRetryable(error),
-    retryDelay: (failures) => FIRST_RETRY_MS * 2 ** failures,
+    retryDelay,
   })
 }
 

@@ -3186,6 +3186,7 @@ export const en = {
       roadmaps: "Loading roadmaps…",
       items: "Loading items…",
       people: "Loading people…",
+      leads: "Loading assigned leads…",
     },
     /** Before a list of what couldn't be loaded, by the names above. */
     missing: {

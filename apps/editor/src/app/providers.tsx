@@ -71,10 +71,10 @@ export interface AppProvidersProps {
  * or `PasswordField`), then i18n (so everything below, the session warning included, is
  * translated), theme, query cache, auth, the dialog that asks to reconnect before an
  * action that needs a session, the roadmap data source, the members' and the
- * assignments', every item for a search, the Product Lead's pending edits (which outlive a session, and decide
- * what Disconnect asks), the hold after a write the app couldn't read back, then the
- * app's own details (version, feedback address). The reconnect dialog, the hold and the
- * session warning are dialogs over whichever page is open.
+ * assignments', every item for a search, the Product Lead's pending edits (which outlive a
+ * session, and decide what Disconnect asks), the hold after a write the app couldn't read
+ * back, then the app's own details (version, feedback address). The reconnect dialog, the
+ * hold and the session warning are dialogs over whichever page is open.
  */
 export function AppProviders({ services, children }: AppProvidersProps) {
   return (

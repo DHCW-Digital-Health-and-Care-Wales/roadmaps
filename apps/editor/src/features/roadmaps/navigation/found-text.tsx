@@ -15,6 +15,7 @@ export interface FoundTextProps {
 
 const MARK_CLASSES = {
   underline: "underline decoration-2 underline-offset-3",
+  // `focus-link` clears its fill, so that a focused link's own shows (ADR-010).
   highlight:
     "bg-status-info-bg font-bold text-status-info-fg underline decoration-2 underline-offset-3",
 }

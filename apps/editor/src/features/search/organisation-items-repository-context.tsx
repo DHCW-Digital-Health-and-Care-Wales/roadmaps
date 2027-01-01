@@ -25,16 +25,20 @@ export function OrganisationItemsRepositoryProvider({
   )
 }
 
-/** The repository of `tenantSlug`'s items; `null` in Sheets mode, which has no search. */
-// eslint-disable-next-line react-refresh/only-export-components -- context and its hook belong together
-export function useOrganisationItemsRepository(
-  tenantSlug: string,
-): OrganisationItemsRepository | null {
+function useOrganisationItemsRepositoryFor(): OrganisationItemsRepositoryFor {
   const repositoryFor = use(OrganisationItemsRepositoryContext)
   if (!repositoryFor) {
     throw new Error(
       "useOrganisationItemsRepository must be used within an OrganisationItemsRepositoryProvider",
     )
   }
-  return repositoryFor(tenantSlug)
+  return repositoryFor
+}
+
+/** The repository of `tenantSlug`'s items; `null` in Sheets mode, which has no search. */
+// eslint-disable-next-line react-refresh/only-export-components -- context and its hook belong together
+export function useOrganisationItemsRepository(
+  tenantSlug: string,
+): OrganisationItemsRepository | null {
+  return useOrganisationItemsRepositoryFor()(tenantSlug)
 }

@@ -15,9 +15,9 @@ export function useContent(): (value: LocalisedText) => ShownContent {
 /** Text shown in one language, as an element in the interface shows it (`showWritten`). */
 export function useWritten(): (
   text: string,
-  written: ContentLanguage,
+  written: ContentLanguage | null,
 ) => ShownContent {
   const language = useLanguage()
-  return (text: string, written: ContentLanguage) =>
+  return (text: string, written: ContentLanguage | null) =>
     showWritten(text, written, language)
 }

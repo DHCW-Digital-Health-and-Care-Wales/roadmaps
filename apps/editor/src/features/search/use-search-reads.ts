@@ -62,17 +62,23 @@ export function checkSearchReads(
   }
 }
 
-/** Whether what a search needs of one kind is in, on its way, or not to be had for now. */
-type ReadState = "read" | "loading" | "missing"
+/**
+ * Whether what a search needs of one kind is in, in but being checked, on its way, or not
+ * to be had for now.
+ */
+type ReadState = "read" | "checking" | "loading" | "missing"
 
 function stateOf({
   data,
   isError,
   fetchStatus,
 }: Pick<UseQueryResult, "data" | "isError" | "fetchStatus">): ReadState {
-  if (isError && fetchStatus !== "fetching") return "missing"
-  if (data !== undefined) return "read"
-  return fetchStatus === "fetching" ? "loading" : "missing"
+  // One that failed with something held stays so until it is read again.
+  if (isError || fetchStatus === "paused") return "missing"
+  if (fetchStatus === "fetching") {
+    return data === undefined ? "loading" : "checking"
+  }
+  return data === undefined ? "missing" : "read"
 }
 
 export interface SearchReads {
@@ -129,10 +135,13 @@ export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
   const behind =
     roadmaps.data && items.data ? itemsBehind(roadmaps.data, items.data) : null
   const changed = behind ? behindKey(behind) : ""
-  const { refetch } = items
+  // A failure may have been over a roadmap the list no longer has.
+  const catchUp = useEffectEvent(() => {
+    if (changed !== "" || items.isError) void items.refetch(JOIN_READ)
+  })
   useEffect(() => {
-    if (connected && changed !== "") void refetch(JOIN_READ)
-  }, [connected, changed, refetch])
+    if (connected) catchUp()
+  }, [connected, changed])
 
   const itemsRead = stateOf(items)
   return {
@@ -142,7 +151,7 @@ export function useSearchReads(tenantSlug: string, typed: string): SearchReads {
     states: {
       roadmaps: stateOf(roadmaps),
       items:
-        itemsRead === "read" && behind && behind.due.length > 0
+        itemsRead !== "missing" && behind && behind.due.length > 0
           ? connected
             ? "loading"
             : "missing"

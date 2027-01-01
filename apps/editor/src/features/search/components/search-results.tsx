@@ -13,11 +13,10 @@ import {
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/features/auth/use-auth"
-import { RoadmapsErrorState } from "@/features/roadmaps/components/roadmaps-error-state"
-import { TYPING_PAUSE_MS } from "@/features/roadmaps/navigation/navigation-filter-provider"
+import { ExpiredSessionAlert } from "@/features/roadmaps/components/roadmaps-error-state"
+import { useWritten } from "@/features/roadmaps/hooks/use-content"
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 import { useLanguage } from "@/i18n"
-import { AppError } from "@/lib/errors"
 
 import { findResults, type FoundResults } from "../find-results"
 import { parseSearch } from "../search-query"
@@ -28,7 +27,8 @@ import {
   RoadmapResultCard,
 } from "./result-card"
 
-const SESSION_EXPIRED = new AppError("unauthenticated")
+/** How long a search stays as it is before a screen reader is told what it found. */
+export const SETTLING_MS = 600
 
 const KINDS = ["roadmaps", "items", "people"] as const
 type Kind = (typeof KINDS)[number]
@@ -60,14 +60,18 @@ export function SearchResults({ tenantSlug, words }: SearchResultsProps) {
   const found = findResults(reads, query, language)
   const { states } = reads
 
-  const loading = KINDS.some((kind) => states[kind] === "loading")
+  // What is being checked may hold the only result there is.
+  const isLoading = (kind: Kind) =>
+    states[kind] === "loading" ||
+    (states[kind] === "checking" && found.total === 0)
   const missing = KINDS.filter((kind) => states[kind] === "missing")
-  const settled = !loading
-  const nothing = found.total === 0 && settled && missing.length === 0
+  const settled = !KINDS.some(isLoading)
+  const complete = connected && missing.length === 0
+  const nothing = found.total === 0 && settled && complete
   // Who leads what matters only beside a result that names them.
+  const namesLeads = found.roadmaps.length + found.people.length > 0
   const named =
-    states.leads === "missing" &&
-    found.roadmaps.length + found.people.length > 0
+    states.leads === "missing" && namesLeads
       ? [...missing, "leads" as const]
       : missing
 
@@ -80,7 +84,7 @@ export function SearchResults({ tenantSlug, words }: SearchResultsProps) {
           ...(found.total > 0
             ? [t("search.found", { count: found.total, query: words })]
             : []),
-          ...(missing.length > 0 ? [t("search.missing.said")] : []),
+          ...(complete ? [] : [t("search.missing.said")]),
         ].join(" ")
 
   const cards: Record<Kind, ReactNode[]> = {
@@ -120,21 +124,21 @@ export function SearchResults({ tenantSlug, words }: SearchResultsProps) {
       {connected ? (
         named.length > 0 && <MissingReads missing={named} />
       ) : (
-        <RoadmapsErrorState
-          variant="alert"
-          error={SESSION_EXPIRED}
-          onRetry={() => undefined}
-          retrying={false}
-        />
+        <ExpiredSessionAlert>
+          {t("roadmaps.expired.descriptionApi")}
+        </ExpiredSessionAlert>
       )}
       {settled && found.total > 0 && <p className="text-heading-xs">{count}</p>}
+      {states.leads === "loading" && namesLeads && (
+        <p role="status" className="text-body-xs text-muted-foreground">
+          {t("search.loading.leads")}
+        </p>
+      )}
       {KINDS.map((kind) => (
         <ResultSection
           key={kind}
           name={t(KIND_KEYS[kind])}
-          loading={
-            states[kind] === "loading" ? t(`search.loading.${kind}`) : null
-          }
+          loading={isLoading(kind) ? t(`search.loading.${kind}`) : null}
           cards={cards[kind]}
         />
       ))}
@@ -214,7 +218,7 @@ function NothingFound({
   nearest,
 }: SearchResultsProps & { nearest: FoundResults["nearest"] }) {
   const { t } = useTranslation()
-  const language = useLanguage()
+  const writtenIn = useWritten()
   return (
     <Empty>
       <EmptyHeader>
@@ -232,11 +236,7 @@ function NothingFound({
               offer: (
                 <Link
                   {...tenantLinks(tenantSlug).search(nearest.search)}
-                  lang={
-                    nearest.language === null || nearest.language === language
-                      ? undefined
-                      : nearest.language
-                  }
+                  lang={writtenIn(nearest.word, nearest.language).lang}
                   className={textLinkClasses}
                 />
               ),
@@ -254,7 +254,7 @@ function Saying({ text }: { text: string }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       setSaid(text)
-    }, TYPING_PAUSE_MS)
+    }, SETTLING_MS)
     return () => {
       clearTimeout(timer)
     }

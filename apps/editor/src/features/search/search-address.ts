@@ -1,10 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
+import { useNavigate, useRouter } from "@tanstack/react-router"
+import { useEffect, useEffectEvent } from "react"
 
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 
 import { parseSearch } from "./search-query"
-import { checkSearchReads } from "./use-search-reads"
 
 /** The longest search an address or a box holds. */
 export const MAX_SEARCH_LENGTH = 200
@@ -15,8 +14,9 @@ export interface SearchAddress {
 }
 
 /**
- * The search in an address, which anyone may have written. The router reads `?q=2025` as a
- * number, so a value that is no string is put back as it was written.
+ * The search in an address, which anyone may have written. The router writes text so
+ * that it reads the same text back, but reads a bare `?q=2025`, which only a person writes,
+ * as a number: such a value is taken as its text.
  */
 export function validateSearchAddress(
   search: Record<string, unknown>,
@@ -35,16 +35,29 @@ export function isSearch(typed: string): boolean {
 
 /**
  * Opens the results of what was typed, and tells whether it did: text that looks for
- * nothing opens nothing (STY-320 D7). The results on screen for the same words are checked
- * again, as their address doesn't change.
+ * nothing opens nothing (STY-320 D7).
  */
 export function useOpenSearch(tenantSlug: string): (typed: string) => boolean {
   const navigate = useNavigate()
-  const client = useQueryClient()
   return (typed) => {
     if (!isSearch(typed)) return false
     void navigate(tenantLinks(tenantSlug).search(typed.trim()))
-    checkSearchReads(client, tenantSlug)
     return true
   }
+}
+
+/**
+ * Calls `onAgain` as the search on screen is asked for again, by either box or a link: its
+ * address stays as it is, so nothing else tells the page.
+ */
+export function useSearchedAgain(onAgain: () => void): void {
+  const router = useRouter()
+  const again = useEffectEvent(onAgain)
+  useEffect(
+    () =>
+      router.subscribe("onBeforeNavigate", ({ hrefChanged }) => {
+        if (!hrefChanged) again()
+      }),
+    [router],
+  )
 }

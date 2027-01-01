@@ -43,22 +43,19 @@ describe("Searching from the header (S2)", () => {
     expect(screen.getByRole("main")).toHaveFocus()
   })
 
-  it.each(["{Enter}", "   {Enter}", '""{Enter}'])(
-    "opens nothing for %j (D7)",
-    async (typed) => {
-      const { user, address, reads } = await openSearch({
-        path: "/dhcw/families",
-      })
+  it("opens nothing for a search that looks for nothing (D7)", async () => {
+    const { user, address, reads } = await openSearch({
+      path: "/dhcw/families",
+    })
 
-      await user.type(box(), typed)
+    await user.type(box(), '""{Enter}')
 
-      expect(address().pathname).toBe("/dhcw/families")
-      expect(box()).toHaveFocus()
-      expect(reads.all).not.toHaveBeenCalled()
-    },
-  )
+    expect(address().pathname).toBe("/dhcw/families")
+    expect(box()).toHaveFocus()
+    expect(reads.all).not.toHaveBeenCalled()
+  })
 
-  it("checks the reads again when the same words are searched for again", async () => {
+  it("checks the reads again, and shows its words in the page's box, as the search on screen is asked for again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { user, reads } = await openSearch()
     await main().findByRole("heading", { name: "Items (2)" })
@@ -67,11 +64,14 @@ describe("Searching from the header (S2)", () => {
     act(() => {
       vi.advanceTimersByTime(61_000)
     })
+    const pageBox = main().getByRole("searchbox")
+    await user.type(pageBox, " not sent")
     await user.type(box(), "letters{Enter}")
 
     await waitFor(() => {
       expect(reads.roadmaps).toHaveBeenCalledTimes(2)
     })
+    expect(pageBox).toHaveValue("letters")
   })
 
   it("shows the last of several searches, and each again on going back", async () => {
@@ -229,9 +229,10 @@ describe("Another organisation or person (S11)", () => {
 })
 
 describe("The sidebar's filter that finds nothing (S12)", () => {
-  it("offers to search everything for the same words", async () => {
+  it("offers to search everything for the same words, and checks the reads if they are on screen", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     matchMediaQueries(DESKTOP_WIDTH)
-    const { user, address } = await openSearch({
+    const { user, address, reads } = await openSearch({
       path: "/dhcw/families",
       items: { app: [item("Appointment letters", 1)] },
     })
@@ -243,14 +244,22 @@ describe("The sidebar's filter that finds nothing (S12)", () => {
       "appointment ",
     )
 
-    await user.click(
-      await navigation.findByRole("link", {
-        name: "Search everything for “appointment”",
-      }),
-    )
+    const offer = await navigation.findByRole("link", {
+      name: "Search everything for “appointment”",
+    })
+    await user.click(offer)
 
     await main().findByRole("heading", { name: "Appointment letters" })
     expect(address().search).toEqual({ q: "appointment" })
+
+    const before = reads.roadmaps.mock.calls.length
+    act(() => {
+      vi.advanceTimersByTime(61_000)
+    })
+    await user.click(offer)
+    await waitFor(() => {
+      expect(reads.roadmaps).toHaveBeenCalledTimes(before + 1)
+    })
   })
 })
 

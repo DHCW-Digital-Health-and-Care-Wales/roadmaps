@@ -121,7 +121,8 @@ None from the scenarios. Choices they leave open:
   nothing is said to be found or not** if it may yet name something. It is put under its own key,
   in the same step of the browser's history, once all that could have the name is read and a list
   over a minute old is checked (D3). Meanwhile, the panel's choices go in the address beside it.
-  It isn't put there while the page's box is being changed, nor once the session has ended.
+  It isn't put there while the page's box is being changed, nor once the session has ended: then
+  only taking away one of several it chose leaves the others' IDs, which are on screen already.
 - **Searching for the same typed filter twice from the header's box is two steps back**, as that
   box has no names to tell that the second is the same. Words alone are still one.
 - **An address holds as many titles as a box has room to type**, both keys together, as each is a

@@ -18,20 +18,29 @@ export interface Naming {
 
 /**
  * A choice's name, in the interface's language or marked as English, with what tells it
- * from another of that name (STY-326 S4).
+ * from another of that name (STY-326 S4): whether it is retired is part of that.
  */
-export function NamedChoice({ choice }: { choice: ChoiceName }) {
-  const name = <ContentText value={choice.name} />
-  const { apart } = choice
-  if (!apart) return name
-  return (
+export function NamedChoice({
+  choice: { name: value, apart, retired },
+}: {
+  choice: ChoiceName
+}) {
+  const own = <ContentText value={value} />
+  const name = apart ? (
     <Trans
       i18nKey="search.filters.apart"
       components={{
-        name,
+        name: own,
         apart: <WrittenText text={apart.text} written={apart.language} />,
       }}
     />
+  ) : (
+    own
+  )
+  return retired ? (
+    <Trans i18nKey="search.filters.retired" components={{ name }} />
+  ) : (
+    name
   )
 }
 
@@ -42,7 +51,7 @@ export interface ChoiceLabelProps {
 }
 
 /**
- * A choice's name, and whether it is retired, or a title's words. One that can't be named
+ * A choice's name, or a title's words. One that can't be named
  * says why, and that it finds nothing where nothing is known by its ID (STY-322 S6).
  */
 export function ChoiceLabel({ naming, filter, id }: ChoiceLabelProps) {
@@ -55,12 +64,7 @@ export function ChoiceLabel({ naming, filter, id }: ChoiceLabelProps) {
       ? t("roadmaps.edit.nameUnavailable")
       : t("search.filters.unknown")
   }
-  const name = <NamedChoice choice={known} />
-  return known.retired ? (
-    <Trans i18nKey="search.filters.retired" components={{ name }} />
-  ) : (
-    name
-  )
+  return <NamedChoice choice={known} />
 }
 
 /** A filter's name, then its choices': "Tag: Cyber security", or "Tag: except Cyber security". */

@@ -217,9 +217,14 @@ export function useSearchReads(
     ({ itemsLocation }) => items.data?.get(itemsLocation)?.items ?? [],
   )
   const filters = useFilterLists(listedItems, items.dataUpdatedAt)
+  // One about to be read again isn't all there is, though that read has yet to start.
+  const listState = (list: "tags" | "organisations"): ReadState => {
+    const state = stateOf(filters.reads[list])
+    return state === "read" && filters.due[list] ? "checking" : state
+  }
   const listStates = {
-    tags: stateOf(filters.reads.tags),
-    organisations: stateOf(filters.reads.organisations),
+    tags: listState("tags"),
+    organisations: listState("organisations"),
     families: stateOf(filters.reads.families),
     categories: stateOf(filters.reads.categories),
   }

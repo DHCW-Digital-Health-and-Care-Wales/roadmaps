@@ -1,4 +1,4 @@
-import { useNavigate, useRouter } from "@tanstack/react-router"
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router"
 import { useEffect, useEffectEvent } from "react"
 
 import { useAuth } from "@/features/auth/use-auth"
@@ -95,6 +95,10 @@ export function useChangeFilters(
     })
   }
 }
+
+/** Which step of the browser's history this is: one that replaces another is the same. */
+export const useHistoryStep = (): number =>
+  useRouterState({ select: ({ location }) => location.state.__TSR_index })
 
 /** Whether any filter typed in `words` has been taken out of them. */
 export const hasTypedFilters = (words: string, { text }: ReadSearch): boolean =>

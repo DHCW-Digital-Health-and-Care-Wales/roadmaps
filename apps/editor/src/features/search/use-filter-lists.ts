@@ -18,7 +18,7 @@ import type { FilterLists } from "./choice-names"
  * The organisation's lists of tags, organisations, families and categories, which name the
  * filters' choices (STY-322 D3). One of `items` may have a tag or an organisation added
  * since its list was read: that list is read again, once for each time the items are, and
- * until then it doesn't say that a tag is retired.
+ * until then it doesn't say that a tag is retired, and the list is `due`.
  */
 export function useFilterLists(
   items: readonly RoadmapItem[],
@@ -47,9 +47,13 @@ export function useFilterLists(
   )
   const tagsOld = tags.dataUpdatedAt < itemsReadAt
   const organisationsOld = organisations.dataUpdatedAt < itemsReadAt
+  const due = {
+    tags: unlistedTag && tagsOld,
+    organisations: unlistedOrganisation && organisationsOld,
+  }
   const readAgain = useEffectEvent(() => {
-    if (unlistedTag && tagsOld) void tags.refetch()
-    if (unlistedOrganisation && organisationsOld) void organisations.refetch()
+    if (due.tags) void tags.refetch()
+    if (due.organisations) void organisations.refetch()
   })
   useEffect(() => {
     readAgain()
@@ -62,7 +66,7 @@ export function useFilterLists(
     families: families.data,
     categories: categories.data,
   }
-  return { lists, reads: { tags, organisations, families, categories } }
+  return { lists, reads: { tags, organisations, families, categories }, due }
 }
 
 /** Whether `list`, once read, has no entry for one of the IDs in `used`. */

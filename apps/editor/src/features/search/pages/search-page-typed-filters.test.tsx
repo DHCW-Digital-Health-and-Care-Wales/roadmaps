@@ -365,6 +365,70 @@ describe("While the names are read", () => {
     })
   })
 
+  it("shows the words of a search gone back to, though its filters are those typed since", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
+    const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
+    const { user, address, router } = await open("?tag=cyber", {
+      listAllItems: () => answer.promise,
+      lists: { tags: [CYBER] },
+    })
+    await user.type(headerBox(), "tag:seiber{Enter}")
+    await waitFor(() => {
+      expect(box()).toHaveValue("tag:seiber")
+    })
+    await user.clear(box())
+    await user.type(box(), "letters")
+
+    act(() => {
+      router.history.back()
+    })
+
+    await waitFor(() => {
+      expect(address().search).toEqual({ tag: "cyber" })
+    })
+    expect(box()).toHaveValue("")
+  })
+
+  it("waits for a list read again for what the items have (S4)", async () => {
+    const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
+    const { address, repository } = await open("?q=tag:seiber", {
+      listAllItems: () => answer.promise,
+      lists: { tags: [CYBER] },
+    })
+    await main().findByRole("button", { name: "Remove Tag: Cyber security" })
+    const again = deferred<RoadmapTag[]>()
+    repository.listTags = () => again.promise
+    await act(async () => {
+      answer.resolve(
+        answerOf([...items.app, item("Old", 4, { tags: oldLetters.tags })]),
+      )
+      await answer.promise
+    })
+    await itemsFound(3)
+    expect(address().search).toEqual({ q: "tag:seiber" })
+
+    await act(async () => {
+      again.resolve([CYBER, SKILLS, { id: "third", en: "Third", cy: "Seiber" }])
+      await again.promise
+    })
+    await waitFor(() => {
+      expect(address().search).toEqual({ tag: "cyber,skills,third" })
+    })
+  })
+
+  it("offers two of one name apart, one of them retired (S4)", async () => {
+    await open("?q=seiber", {
+      lists: { tags: [CYBER] },
+      render: { language: "cy" },
+    })
+    await main().findByRole("link", {
+      name: "Tag: Seiber (Wedi'i ymddeol) (1)",
+    })
+    expect(
+      main().getByRole("link", { name: "Tag: Seiber (2)" }),
+    ).toBeInTheDocument()
+  })
+
   it("keeps what may name more as the panel is used, and adds it once it is read (S4)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()

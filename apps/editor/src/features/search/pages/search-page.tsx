@@ -13,6 +13,7 @@ import {
   addressOf,
   hasTypedFilters,
   useChangeFilters,
+  useHistoryStep,
   useOpenSearch,
   useSearchedAgain,
   useSettledAddress,
@@ -68,11 +69,13 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
   const address = addressOf(words, filters)
   // The address as focus leaves the box, which is no search.
   const [left, setLeft] = useState<string | null>(null)
-  const [shown, setShown] = useState({ address, words, filters })
+  const step = useHistoryStep()
+  const [shown, setShown] = useState({ address, words, filters, step })
   if (shown.address !== address) {
-    setShown({ address, words, filters })
+    setShown({ address, words, filters, step })
     const before = read(shown.words, shown.filters)
     if (
+      step === shown.step &&
       hasTypedFilters(shown.words, before) &&
       addressOf(before.text, before.filters) === address
     ) {

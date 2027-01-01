@@ -63,6 +63,21 @@ describe("nearestWord (S6)", () => {
     expect(nearest('"prescribin"')?.word).toBe("prescribing")
   })
 
+  it("gives the whole word for part of one before punctuation inside a word", () => {
+    const texts = ["Follow-up", "Patient’s record"].map((title) =>
+      itemEntry({ item: createTestRoadmapItem(title) }),
+    )
+    const search = (typed: string) =>
+      nearestWord(texts, parseSearch(typed), "en")?.search
+    expect(search("follo-up")).toBe("follow-up")
+    expect(search("patien's record")).toBe("patient's record")
+  })
+
+  it("takes the last word of an open phrase as unfinished, whatever follows it", () => {
+    expect(nearest('"by prescribin')).toBeNull()
+    expect(nearest('"by prescribin. ')).toBeNull()
+  })
+
   it("never gives back a word the search can't find, such as one after a number", () => {
     const texts = ["10min calls", "Men’s health"].map((title) =>
       itemEntry({ item: createTestRoadmapItem(title) }),

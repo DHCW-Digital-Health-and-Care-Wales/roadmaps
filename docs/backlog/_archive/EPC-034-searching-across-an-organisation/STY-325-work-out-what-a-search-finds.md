@@ -139,12 +139,12 @@ three kinds, with the nearest word where it finds nothing, over 30 runs.
 | Search | Median | Slowest |
 | --- | --- | --- |
 | Two words ("patient letters", 446 results) | 10 ms | 10 ms |
-| One letter ("a", 3,124 results) | 25 ms | 36 ms |
-| Four single letters, each in nearly every item | 89 ms | 93 ms |
-| A misspelt word ("prescribng") | 30 ms | 31 ms |
-| Five words that nothing holds or is near | 32 ms | 35 ms |
+| One letter ("a", 3,124 results) | 25 ms | 30 ms |
+| Four single letters, each in nearly every item | 90 ms | 92 ms |
+| A misspelt word ("prescribng") | 33 ms | 37 ms |
+| Five words that nothing holds or is near | 34 ms | 35 ms |
 
-The first search after loading took 19 ms, or 78 ms where it found nothing. Before it, the texts are
+The first search after loading took 18 ms, or 83 ms where it found nothing. Before it, the texts are
 made ready once, which took about 200 ms for all 3,000 items, or 2 ms for a roadmap. With 4.7 MB of
 text, the four single letters took 104 ms, over the target, and every other search stayed under
 45 ms.
@@ -164,3 +164,11 @@ Paths are from `apps/editor/src/features/`.
 | S1 to S5 | `search/search.test.ts`, with the folding in `roadmaps/searchable-text.test.ts` and `roadmaps/find-name.test.ts` |
 | S6 | `search/nearest-word.test.ts` |
 | S7 | Measured, as above. No test holds it, since a time limit would fail on a busy machine. |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2027-01-01 STY-325/four-launches counter | delivery agent, Claude Opus 5.6, high | 6822f3af2 | read each new worker's status three minutes after its launch | rounds 1 and 2 were read a little early, when the first report of each woke the agent, and showed the rest running; the final pass and its recheck reported before their timers ran out | none, every worker had started | STY-325 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-01 STY-325/gate-held counter | delivery agent, Claude Opus 5.6, high | 6822f3af2 | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran after each round of fixes and the gate waited for the final recheck | no gate was cancelled | STY-325 Delivery
+- Taking the "s" off a word drew a finding in all four Correctness passes. Each of the first two fixes
+  added endings or exceptions. The later two said where the rule holds: in English text alone, then
+  in no name.

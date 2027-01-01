@@ -141,14 +141,14 @@ function termOf(text: string, quote: Typed["quote"]): SearchTerm | null {
     : phraseTerm(text, quote === "closed")
 }
 
-/** Each word of a word or phrase, as a term alone. */
+/** Each word of what was typed, as a term alone. */
 function typedWordsOf({ text, at, quote }: Typed): TypedWord[] {
-  return [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((match) => {
-    const word = match[0]
-    // Only the last word of an open phrase may still be being typed.
-    const isLast = match.index + word.length === text.length
-    const term = termOf(word, quote === "open" && !isLast ? "closed" : quote)
-    return { word, at: at + match.index, term: term ?? [] }
+  const words = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
+  return words.map(({ 0: word, index }, place) => {
+    // Any but the last is whole: "care" in `"care pl`, and "follow" in "follow-up".
+    const isLast = place === words.length - 1
+    const term = termOf(word, isLast ? quote : "closed")
+    return { word, at: at + index, term: term ?? [] }
   })
 }
 

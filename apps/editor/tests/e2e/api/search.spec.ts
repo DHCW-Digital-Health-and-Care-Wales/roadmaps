@@ -127,6 +127,39 @@ test("filters without words, from an empty box, and sends no filter in any reque
   expect(sent.filter((each) => each.includes("/dhcw/items"))).toHaveLength(2)
 })
 
+test("goes back from a result to the words typed in the page's own box, and to its place (STY-322 S10, S11)", async ({
+  page,
+  api,
+}) => {
+  const sent: string[] = []
+  page.on("request", (request) => {
+    sent.push(`${request.url()} ${request.postData() ?? ""}`)
+  })
+  api.signIn()
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 1280, height: 300 })
+  await page.goto("./#/dhcw/search")
+  const main = page.getByRole("main")
+  await main.getByRole("searchbox").pressSequentially("consultations")
+  const result = main.getByRole("link", {
+    name: "Video consultations in the app",
+  })
+  await result.scrollIntoViewIfNeeded()
+  const place = await page.evaluate(() => window.scrollY)
+  expect(place).toBeGreaterThan(0)
+  expect(page.url()).not.toContain("consultations")
+
+  // The press takes focus from the box, which puts the words in the address.
+  await result.click()
+  await expect(itemOf(page, "Video consultations in the app")).toBeFocused()
+
+  await page.goBack()
+  await expect(result).toBeVisible()
+  await expect(main.getByRole("searchbox")).toHaveValue("consultations")
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place)
+  expect(sent.filter((each) => /consultations/i.test(each))).toEqual([])
+})
+
 test("has its filters on a screen of their own on a 320px phone in Cymraeg, with what has focus never under its foot (STY-322 S9)", async ({
   page,
   api,

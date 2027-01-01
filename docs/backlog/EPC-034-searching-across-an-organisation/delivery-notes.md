@@ -75,16 +75,18 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `useOpenSearch(tenantSlug)` (`features/search/search-address.ts`) is what each box sends its text
   through, with the filters to keep if any. It always opens the page, without `q` where the text
   looks for nothing. `validateSearchAddress` reads the address, which anyone may have written, and
-  gives the page `q` and the filters' keys. The router still leaves any other key in the address itself, so it is no list of what to keep: `STY-321`
-  names the keys to carry through sign-in, and keeps them in the browser, as `returnTo` is sent to
-  the API and a search's words never are (S9). Only the `#` keeps them from a server, so an
-  address without one would break S9. The router writes text so that it reads the same text back,
-  but takes an address someone wrote by hand as JSON where it can: `?q=1.10` is the number 1.1,
-  and `?q="two words"` loses its quotes.
+  gives the page `q` and the filters' keys. The router still leaves any other key in the address
+  itself, so it is no list of what to keep: `STY-321` names the keys to carry through sign-in, and
+  keeps them in the browser, as `returnTo` is sent to the API and a search's words never are (S9).
+  The page's own box writes `q` on Enter, on a choice or as focus leaves it, and its results follow
+  each letter before that, so `SearchResults` takes the `words` typed and those last `searched`.
+  Only the `#` keeps them from a server, so an address without one would break S9. The router writes
+  text so that it reads the same text back, but takes an address someone wrote by hand as JSON where
+  it can: `?q=1.10` is the number 1.1, and `?q="two words"` loses its quotes.
 - **`useSearchReads(tenantSlug, search)` (`use-search-reads.ts`) is all a search looks in**: the
   roadmaps, the items, the members, who leads what, the lists that name the filters, and for each
-  whether it is read, being checked again, loading or missing. `search` is the words and filters as
-  one text, and the reads are checked as it changes. "Nothing matches" waits for all five. Mounting
+  whether it is read, being checked again, loading or missing. `search` is the last search
+  made, as one text, and the reads are checked as it changes: pass it no words still being typed. "Nothing matches" waits for all five. Mounting
   it reads the organisation's items, so call it only on the results page or once a search has
   started (S9): in `STY-323`, at the first letter typed and not as the box takes focus.
 - **The items are in the query cache**, under `searchKeysFor(tenantSlug).items()`
@@ -116,24 +118,23 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   search**, with reads a test can count and change, and `FakeApi` answers the items read.
 - **Filters are `Filters` (`features/search/filters.ts`)**: under each of `FILTER_KEYS`, the IDs
   chosen. Two under one key find either, and different keys must all match. `filtersIn(address)`
-  reads them from an address and `filterAddress(filters)` writes them, as `{ tag: "id1,id2" }`, so an
-  ID can hold no comma. Nothing is dropped for being unknown, only past
-  `MAX_CHOICES`. `in`, `is` and `missing` take the fixed
-  words in the code, such as `now`, `not-public` and `expected-outcome`, and the others the API's
-  IDs. `STY-321` carries `q` and `FILTER_KEYS` through sign-in.
+  reads them from an address and `filterAddress(filters)` writes them, as `{ tag: "id1,id2" }`, so
+  an ID can hold no comma. Nothing is dropped for being unknown, only past `MAX_CHOICES`. `in`, `is`
+  and `missing` take the fixed words in the code, such as `now`, `not-public` and
+  `expected-outcome`, and the others the API's IDs. `STY-321` carries `q` and `FILTER_KEYS` through
+  sign-in.
 - **`itemValues` and `roadmapValues` (`narrow.ts`) say what a thing has under each key**, and
   `narrow` filters and counts in one pass: what is `kept`, what each choice `leaves` with the other
-  filters, `all` whatever the
-  filters, and what each filter alone leaves out (`leftOutBy`). A new
+  filters, `all` whatever the filters, and what each filter alone leaves out (`leftOutBy`). A new
   filter needs a key, its values there, its names in `useChoiceNames` and its copy. `-` and `title:`
   (`STY-326`) aren't choices under a key, so they need their own place in `Filters` and the address.
-- **`useChoiceNames(reads)` names every choice, by key and ID**, in both languages, with whether it is
-  retired or national. `offersFor(query, names, filters, leaves)` (`choice-names.ts`) finds the
+- **`useChoiceNames(reads)` names every choice, by key and ID**, in both languages, with whether it
+  is retired or national. `offersFor(query, names, filters, leaves)` (`choice-names.ts`) finds the
   choices that typed words name. A typed value (`STY-326`) is looked up in the same names, and the
   list under the box (`STY-323`) offers `findResults(…).offers` as the page does. An offer takes the
   place of the words, but for those left out with `-` (`SearchQuery.typedWithout`).
 - **Tags come from the items as well as the list**, as the API's list has no retired ones. An item
   with a tag or organisation that isn't in its list has the list read again, once, before a tag is
   called retired.
-- **A page lists 50 results of a kind at once** (`components/result-lists.tsx`), which is most of what keeps
-  3,000 items quick. `STY-323` lists fewer.
+- **A page lists 50 results of a kind at once** (`components/result-lists.tsx`), which is most of
+  what keeps 3,000 items quick. `STY-323` lists fewer.

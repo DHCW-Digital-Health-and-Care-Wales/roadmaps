@@ -331,6 +331,22 @@ describe("What is read, and when (S9, S10, S15)", () => {
     expect(reads.all).toHaveBeenCalledOnce()
   })
 
+  it("checks what it holds at a search, not at each letter typed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const { reads, user } = await openSearch()
+    await main().findByRole("heading", { name: "Items (2)" })
+    vi.setSystemTime(Date.now() + 61_000)
+
+    await user.type(box(), " hospital")
+    await main().findByRole("heading", { name: "Items (1)" })
+    expect(reads.roadmaps).toHaveBeenCalledOnce()
+
+    await user.type(box(), "{Enter}")
+    await waitFor(() => {
+      expect(reads.roadmaps).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it("takes in a colleague's save at a search more than a minute later, and not before", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     const { reads, search, setListed } = await openSearch()
@@ -436,7 +452,6 @@ describe("Changing person, organisation or session (S11)", () => {
   it("keeps the results, with the notice, when the session only expires, and carries on once it is back", async () => {
     const { user, authClient, search, reads } = await openSearch()
     await main().findByRole("heading", { name: "Items (2)" })
-    await user.type(box(), " and more")
 
     act(() => {
       authClient.reportUnauthenticated()
@@ -445,12 +460,14 @@ describe("Changing person, organisation or session (S11)", () => {
       await main().findByText("Your session has expired"),
     ).toBeInTheDocument()
     expect(results()).toEqual(EVERYTHING)
-    expect(box()).toHaveValue("letters and more")
 
     // Held, but not what was on screen: the session may have ended for good.
-    await search("text")
+    await user.type(box(), " and")
     expect(results()).toEqual([])
+    expect(box()).toHaveValue("letters and")
     expect(main().getByText("Your session has expired")).toBeInTheDocument()
+    await user.type(box(), "{Backspace>4}")
+    expect(results()).toEqual(EVERYTHING)
     await search("nowhere")
 
     act(() => {

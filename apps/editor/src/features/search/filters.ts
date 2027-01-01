@@ -59,6 +59,11 @@ export function toggled(filters: Filters, key: FilterKey, id: string): Filters {
   }
 }
 
+/** `filters` without the choice, which may be gone already. */
+export function without(filters: Filters, key: FilterKey, id: string): Filters {
+  return isChosen(filters, key, id) ? toggled(filters, key, id) : filters
+}
+
 export function filterAddress(filters: Filters): FilterAddress {
   return Object.fromEntries(
     chosenKeys(filters).map((key) => [key, (filters[key] ?? []).join(",")]),

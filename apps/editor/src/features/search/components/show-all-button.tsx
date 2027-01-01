@@ -25,8 +25,8 @@ export function ShowAllButton({
     >
       {inFull
         ? t("roadmaps.linkList.showFewer")
-        : t("roadmaps.linkList.showAll", { total })}{" "}
-      <span className="sr-only">{of}</span>
+        : t("roadmaps.linkList.showAll", { total })}
+      <span className="sr-only">{`: ${of}`}</span>
     </button>
   )
 }

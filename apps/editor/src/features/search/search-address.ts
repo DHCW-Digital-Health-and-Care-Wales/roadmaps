@@ -41,17 +41,28 @@ export function isSearch(typed: string): boolean {
   return terms.length > 0 || without.length > 0
 }
 
+/** The words to search for in what was typed: none, where it looks for nothing. */
+export const wordsIn = (typed: string): string =>
+  isSearch(typed) ? typed.trim() : ""
+
 /**
  * Opens the results of what was typed, with any `filters`. Text that looks for nothing
- * opens the page without it, to choose filters alone (STY-322 D4).
+ * opens the page without it, to choose filters alone (STY-322 D4). `resetScroll` is whether
+ * the page goes back to its top.
  */
 export function useOpenSearch(
   tenantSlug: string,
-): (typed: string, filters?: Filters) => void {
+): (
+  typed: string,
+  filters?: Filters,
+  options?: { resetScroll: boolean },
+) => void {
   const navigate = useNavigate()
-  return (typed, filters = {}) => {
-    const words = isSearch(typed) ? typed.trim() : ""
-    void navigate(tenantLinks(tenantSlug).search(words, filterAddress(filters)))
+  return (typed, filters = {}, options = { resetScroll: true }) => {
+    void navigate({
+      ...tenantLinks(tenantSlug).search(wordsIn(typed), filterAddress(filters)),
+      ...options,
+    })
   }
 }
 

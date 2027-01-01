@@ -9,7 +9,7 @@ import { useAuth } from "@/features/auth/use-auth"
 import { SearchField } from "../components/search-field"
 import { SearchResults } from "../components/search-results"
 import type { Filters } from "../filters"
-import { isSearch, useOpenSearch, useSearchedAgain } from "../search-address"
+import { useOpenSearch, useSearchedAgain, wordsIn } from "../search-address"
 import { checkSearchReads } from "../use-search-reads"
 
 export interface SearchPageProps {
@@ -22,7 +22,9 @@ export interface SearchPageProps {
 /**
  * `/$tenantSlug/search?q=…&tag=…` (STY-320, STY-322), in API mode: what a search of the
  * organisation finds. The words and filters stay in the part of the address after its `#`,
- * which no server is sent. With neither, it offers the filters.
+ * which no server is sent. With neither, it offers the filters. The results follow each
+ * letter typed here (STY-322 S10), and the address each search made: a step in the browser's
+ * history for each letter would leave nothing to go back to.
  */
 export function SearchPage(props: SearchPageProps) {
   const personId = heldApiSessionOf(useAuth().state)?.personId
@@ -61,6 +63,13 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
           event.preventDefault()
           openSearch(typed, filters)
         }}
+        onBlur={({ currentTarget, relatedTarget }) => {
+          // On the way to a result, perhaps: going back is to return to what was typed.
+          if (currentTarget.contains(relatedTarget)) return
+          if (wordsIn(typed) === wordsIn(words)) return
+          // What is being pressed must stay under the pointer.
+          openSearch(typed, filters, { resetScroll: false })
+        }}
         className="flex gap-2"
       >
         <SearchField
@@ -72,7 +81,8 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
       </form>
       <SearchResults
         tenantSlug={tenantSlug}
-        words={isSearch(words) ? words : ""}
+        words={wordsIn(typed)}
+        searched={words}
         filters={filters}
       />
     </div>

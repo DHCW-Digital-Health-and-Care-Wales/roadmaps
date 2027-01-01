@@ -19,11 +19,13 @@ import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 import { useLanguage } from "@/i18n"
 
 import {
+  chosenKeys,
   filterAddress,
   type FilterKey,
   type Filters,
   filtersIn,
   toggled,
+  without,
 } from "../filters"
 import { findResults, type FoundResults, RESULT_KINDS } from "../find-results"
 import { parseSearch } from "../search-query"
@@ -50,25 +52,33 @@ const READ_KEYS = {
 /** The reads that find nothing themselves. */
 const SUPPORTING_READS = ["leads", "filters"] as const
 
-export interface SearchResultsProps {
+/** What is being asked for. */
+interface AskedSearch {
   tenantSlug: string
   /** What was typed, perhaps blank. */
   words: string
   filters: Filters
 }
 
+export interface SearchResultsProps extends AskedSearch {
+  /** The words last searched for, which those being typed may have moved on from. */
+  searched: string
+}
+
 /**
  * What a search finds, beside the filters that narrow it, which work without words too. It
  * shows what it has while a read is loading or missing, and names that one; it says nothing
- * was found only once everything it looks in is read (S8). Once the session has ended, it
+ * was found only once everything it looks in is read (S8), and checks what it holds for each
+ * search made, not each letter typed. Once the session has ended, it
  * keeps the search on screen and runs no other (S11).
  */
-export function SearchResults(props: SearchResultsProps) {
+export function SearchResults({ searched, ...props }: SearchResultsProps) {
   const { tenantSlug, words, filters } = props
   const { t } = useTranslation()
   const connected = useAuth().state.status === "connected"
-  const asked = JSON.stringify([words, filterAddress(filters)])
-  const reads = useSearchReads(tenantSlug, asked)
+  const address = filterAddress(filters)
+  const asked = JSON.stringify([words, address])
+  const reads = useSearchReads(tenantSlug, JSON.stringify([searched, address]))
   // The tab may be a disabled account's, or one signed out of elsewhere: the API answers
   // those as it does an expired session, so what is held is no longer there to search.
   const [run, setRun] = useState<string | null>(null)
@@ -97,11 +107,12 @@ function NarrowedResults({
   filters,
   asked,
   reads,
-}: SearchResultsProps & { asked: string; reads: SearchReads }) {
+}: AskedSearch & { asked: string; reads: SearchReads }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { query, found, names } = useFoundResults(reads, words, filters)
-  const progress = useProgress(reads.states, found)
+  const byLead = chosenKeys(filters).includes("lead")
+  const progress = useProgress(reads.states, found, byLead)
   const { isLoading, settled } = progress
   const naming: Naming = { names, unnamed: unnamedIn(reads.states) }
   const from = { tenantSlug, words, filters }
@@ -124,7 +135,11 @@ function NarrowedResults({
       <FilterPanel
         naming={naming}
         filters={filters}
-        leaves={reads.items.size > 0 ? found.leaves : null}
+        leaves={
+          reads.answered.items && (reads.answered.leads || !byLead)
+            ? found.leaves
+            : null
+        }
         all={found.all}
         // Of none, only where that is all there is.
         total={
@@ -138,7 +153,9 @@ function NarrowedResults({
         <ChosenFilters
           naming={naming}
           filters={filters}
-          onRemove={toggle}
+          onRemove={(key, id) => {
+            open((chosen) => without(chosen, key, id))
+          }}
           onClear={() => {
             open(() => ({}))
           }}
@@ -210,7 +227,8 @@ function useFoundResults(reads: SearchReads, words: string, filters: Filters) {
 /** Why a choice has no name, by the reads that name them. */
 function unnamedIn(states: SearchReads["states"]): Naming["unnamed"] {
   const all = Object.values(states)
-  if (all.includes("loading")) return "loading"
+  // A list being checked may be about to name it.
+  if (all.includes("loading") || all.includes("checking")) return "loading"
   return all.includes("missing") ? "missing" : "unknown"
 }
 
@@ -219,11 +237,16 @@ const missingIn = (states: SearchReads["states"]) =>
     (kind) => states[kind] === "missing",
   )
 
-/** How far the reads have got, for what is found in what is in so far. */
+/**
+ * How far the reads have got, for what is found in what is in so far. Who leads what decides
+ * that too where the results are filtered `byLead`.
+ */
 function useProgress(
   states: SearchReads["states"],
   { total, blank }: FoundResults,
+  byLead: boolean,
 ) {
+  const deciding = [...RESULT_KINDS, ...(byLead ? (["leads"] as const) : [])]
   const connected = useAuth().state.status === "connected"
   // What is being checked may hold the only result there is.
   const isLoading = (kind: keyof typeof states) =>
@@ -231,7 +254,7 @@ function useProgress(
   // Who leads what and the filters' names find nothing, but may offer the only way on, so
   // "Nothing matches" waits for them too.
   const settled =
-    !RESULT_KINDS.some(isLoading) &&
+    !deciding.some(isLoading) &&
     !(total === 0 && SUPPORTING_READS.some(isLoading))
   const complete = connected && missingIn(states).length === 0
   return {
@@ -239,7 +262,7 @@ function useProgress(
     settled,
     complete,
     // What is being checked is shown as it is, but said once, when that is over.
-    checking: RESULT_KINDS.some((kind) => states[kind] === "checking"),
+    checking: deciding.some((kind) => states[kind] === "checking"),
     nothing: total === 0 && settled && complete && !blank,
   }
 }
@@ -306,7 +329,7 @@ function NothingFound({
   found: { filtered, toRemove, nearest },
   naming,
   ...from
-}: SearchResultsProps & { found: FoundResults; naming: Naming }) {
+}: AskedSearch & { found: FoundResults; naming: Naming }) {
   const { t } = useTranslation()
   const writtenIn = useWritten()
   return (

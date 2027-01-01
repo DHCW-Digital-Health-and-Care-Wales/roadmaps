@@ -1,8 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
 import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
+import { assignmentsOf } from "@/features/assignments/testing/test-assignments"
 import { expectOpeningFocus } from "@/features/roadmaps/testing/opening-focus"
 import { recordSayings } from "@/features/roadmaps/testing/record-sayings"
 import { AppError } from "@/lib/errors"
@@ -10,7 +12,15 @@ import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 
-import { item, main, openSearch, results } from "../testing/open-search"
+import { SETTLING_MS } from "../components/search-results"
+import {
+  APP,
+  BOOKING,
+  item,
+  main,
+  openSearch,
+  results,
+} from "../testing/open-search"
 
 // The filters on the results page (STY-322). What they leave, count and offer is
 // `find-results.test.ts`'s and what they are called, `choice-names.test.ts`'s. The phone's
@@ -99,10 +109,49 @@ describe("The panel (S1, S9)", () => {
     const box = main().getByRole("searchbox")
 
     await user.clear(box)
-    await user.type(box, "{Enter}")
-
     await main().findByRole("heading", { name: "Items (2)" })
+
+    await user.type(box, "{Enter}")
     expect(address().search).toEqual({ tag: "cyber" })
+  })
+
+  it("follows each letter typed in the page's box, which going back from a result returns to (S10)", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
+    const { user, address, router } = await open("?tag=cyber")
+    await main().findByRole("heading", { name: "Items (2)" })
+    const box = main().getByRole("searchbox")
+
+    await user.type(box, "s")
+    await user.type(box, "c")
+
+    expect(results()).toEqual(
+      expect.arrayContaining(["Items (1)", "Scan letters"]),
+    )
+    expect(choice("Horizon or section", /^Now/)).toHaveAccessibleName(/1 item$/)
+    expect(box).toHaveFocus()
+    expect(address().search).toEqual({ tag: "cyber" })
+
+    await user.click(main().getByRole("link", { name: "Scan letters" }))
+    await waitFor(() => {
+      expect(address().pathname).not.toBe("/dhcw/search")
+    })
+    act(() => {
+      router.history.back()
+    })
+    await main().findByRole("heading", { name: "Items (1)" })
+    expect(main().getByRole("searchbox")).toHaveValue("sc")
+    expect(address().search).toEqual({ q: "sc", tag: "cyber" })
+  })
+
+  it("says each choice would leave none where the organisation has no items", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
+    await open("", { roadmaps: [], items: {} })
+
+    await waitFor(() => {
+      expect(choice("Horizon or section", /^Now/)).toHaveAccessibleName(
+        "Now 0 items",
+      )
+    })
   })
 
   it("keeps a choice just unticked where it is, outside the first few as it was (S9)", async () => {
@@ -123,10 +172,10 @@ describe("The panel (S1, S9)", () => {
       lists: { tags: [...tags, rare] },
     })
     await user.click(
-      await main().findByRole("button", { name: "Show all 8 Tag" }),
+      await main().findByRole("button", { name: "Show all 8: Tag" }),
     )
     await user.click(choice("Tag", /^Rare/))
-    await user.click(main().getByRole("button", { name: "Show fewer Tag" }))
+    await user.click(main().getByRole("button", { name: "Show fewer: Tag" }))
 
     await user.click(choice("Tag", /^Rare/))
 
@@ -174,6 +223,22 @@ describe("The chosen filters (S2, S6)", () => {
     expect(results()).toEqual([])
   })
 
+  it("stay removed where the button is pressed twice before the first is drawn", async () => {
+    const { address } = await open("?q=letters&tag=cyber")
+    const remove = await main().findByRole("button", {
+      name: "Remove Tag: Cyber security",
+    })
+
+    act(() => {
+      remove.click()
+      remove.click()
+    })
+
+    await waitFor(() => {
+      expect(address().search).toEqual({ q: "letters" })
+    })
+  })
+
   it("show one that nothing has the ID of as finding nothing, once the names are in", async () => {
     const tags = deferred<RoadmapTag[]>()
     const { queryClient, repository } = await open("?tag=gone")
@@ -200,6 +265,73 @@ describe("The chosen filters (S2, S6)", () => {
     })
     await main().findByText("Couldn't load everything")
     expect(chosen()).toEqual(["Remove Tag: Name unavailable"])
+  })
+})
+
+describe("What is held being checked", () => {
+  /** The results, a while after `reads` last answered. */
+  const openLater = async (...[path, rest]: Parameters<typeof open>) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const opened = await open(path, rest)
+    await main().findByRole("list", { name: "Chosen filters" })
+    await waitFor(() => {
+      expect(opened.queryClient.isFetching()).toBe(0)
+    })
+    vi.setSystemTime(Date.now() + 61_000)
+    return opened
+  }
+
+  it("calls no filter unknown while the list that may name it is (S6)", async () => {
+    const { repository, user } = await openLater("?tag=new")
+    expect(chosen()).toEqual(["Remove Tag: unknown (finds nothing now)"])
+    const tags = deferred<RoadmapTag[]>()
+    repository.listTags = () => tags.promise
+
+    await user.type(main().getByRole("searchbox"), "letters{Enter}")
+    await waitFor(() => {
+      expect(chosen()).toEqual(["Remove Tag: loading its name…"])
+    })
+    await act(async () => {
+      tags.resolve([CYBER, { id: "new", en: "New tag", cy: "" }])
+      await tags.promise
+    })
+    await waitFor(() => {
+      expect(chosen()).toEqual(["Remove Tag: New tag"])
+    })
+  })
+
+  it("says the number for a lead only once who leads what is in (S9)", async () => {
+    const sian = { personId: "sian", displayName: "Siân Letters" }
+    const ofBooking = assignmentsOf(BOOKING, [sian])
+    const answer = deferred<RoadmapAssignments>()
+    const { user } = await openLater("?lead=sian", {
+      items: {
+        ...items,
+        booking: [item("Clinic letters", 4), item("Ward letters", 5)],
+      },
+      assignments: [ofBooking, answer.promise],
+    })
+    const said = recordSayings()
+
+    await user.type(main().getByRole("searchbox"), "letters{Enter}")
+    await main().findByRole("heading", { name: "Items (2)" })
+    await act(() => vi.advanceTimersByTimeAsync(SETTLING_MS * 2))
+    expect(said.join()).not.toMatch(/result/)
+
+    await act(async () => {
+      answer.resolve({
+        ...ofBooking,
+        assignments: [
+          ...ofBooking.assignments,
+          ...assignmentsOf(APP, [sian]).assignments,
+        ],
+      })
+      await answer.promise
+    })
+    await waitFor(() => {
+      expect(said.join()).toMatch(/results for “letters”/)
+    })
+    expect(said.filter((each) => each.includes("result"))).toHaveLength(1)
   })
 })
 

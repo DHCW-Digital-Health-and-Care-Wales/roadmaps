@@ -109,6 +109,8 @@ export interface SearchReads {
     readonly leads: ReadState
     readonly filters: ReadState
   }
+  /** Whether each has ever answered, so that what it lacks is known not to be there. */
+  readonly answered: { readonly items: boolean; readonly leads: boolean }
   readonly leadsOf: (roadmap: Roadmap) => CardLeads
   readonly ledBy: (member: Member) => AssignedRoadmaps
 }
@@ -196,6 +198,10 @@ export function useSearchReads(
       people: stateOf(members),
       leads: stateOf(assignments),
       filters: worstOf(filters.reads.map(stateOf)),
+    },
+    answered: {
+      items: roadmaps.data !== undefined && items.data !== undefined,
+      leads: assignments.data !== undefined,
     },
     leadsOf: (roadmap) => leads?.of(roadmap) ?? { kind: "unread" },
     ledBy: memberRoadmaps.of,

@@ -144,17 +144,18 @@ type: `in`, `tag`, `for`, `family`, `category`, `lead`, `is` and `missing`.
 - **S8 offers to remove each filter with every choice made in it**, not each choice: with two tags
   chosen that leave nothing, removing either alone would still leave nothing.
 
-- **S10's results as a letter is typed come with `STY-323`.** The page's own box still searches on
-  Enter, as `STY-320` left it, with filters chosen or not. _Time taken_ measures each letter as a
-  search of its own, which is what `STY-323` will run.
-
 Choices the scenarios leave open:
 
 - **The panel's numbers are of items**, since most filters are ones only an item can meet, and
-  the page says so over them. A family or a lead that only a roadmap has is listed too, with 0. The phone's button and S8's offers count every result.
+  the page says so over them. A family or a lead that only a roadmap has is listed too, with 0.
+  The phone's button and S8's offers count every result.
 - **The words that name a filter must all be in its name** (S3): "cardiff letters" offers
   nothing. Words left out with `-` stay beside the filter chosen. One that would leave no items
   isn't offered.
+- **The results follow each letter typed in the page's own box** (S10), which under `STY-320`
+  waited for Enter. The words go in the address, as one step in the browser's history, on Enter,
+  on a choice, or as focus leaves the box, so that going back from a result returns to them. What
+  is held is checked again then too, and not at each letter.
 - **The header's box starts a search afresh; the page's own box keeps the filters.** Emptying
   the page's box leaves the filters alone to find things.
 - **Each choice is a step in the browser's history**, so going back undoes it.
@@ -173,13 +174,17 @@ Choices the scenarios leave open:
 ### Time taken (S10)
 
 With 3,000 items in 100 roadmaps and 200 members, in headless Chromium on an eight-core Linux
-server, from the press to the paint after the last change to the page:
+server shared with other work, from the press to the paint after the last change to the page. The
+slowest of each was its first:
 
 <!-- prettier-ignore -->
 | What | Times taken | Median | Slowest |
 | --- | --- | --- | --- |
-| Ticking or unticking a filter, over a word that 2,100 items match | 24 | 70 ms | 102 ms |
-| Each letter as a search of its own, with two filters chosen | 22 | 54 ms | 76 ms |
+| Ticking or unticking a filter, over a word that 2,100 items match | 24 | 52 ms | 127 ms |
+| Typing a letter in the page's box, with two filters chosen | 22 | 33 ms | 104 ms |
+
+A run a minute earlier, with the server fully loaded, gave medians of 95 ms and 54 ms, and a
+slowest of 204 ms and 110 ms.
 
 ### Contract for dependents
 
@@ -200,9 +205,12 @@ See the epic's
 | S7 | `choice-names.test.ts`, `search-page-filters.test.tsx` |
 | S8 | `find-results.test.ts`, `search-page-filters.test.tsx` |
 | S9 | `search-page-filters.test.tsx` (focus, what is said, Welsh), `api/search.spec.ts` (320 px in Welsh), `api/accessibility.spec.ts` (both themes) |
-| S10 | _Time taken_, `search-page-filters.test.tsx` (a page of results at a time) |
+| S10 | _Time taken_, `search-page-filters.test.tsx` (each letter, and a page of results at a time), `api/search.spec.ts` (going back to what was typed) |
 | S11 | `api/search.spec.ts` (no request holds a filter), `organisation-items.test.ts` (what is held goes with the organisation). `STY-321` isn't delivered |
 
 ### Observations
 
-OBSERVATIONS
+<!-- prettier-ignore -->
+- [experiment:interaction-cases-before-review] 2027-01-01 STY-322/quick-presses-and-old-reads support | delivery agent, Claude Opus 5.6, high | 3f655fc3e | work through what can change under the page, and how controls may be pressed, before review | round 1 found a second tick made before the first is drawn, and an offer after a failed read; round 2 found a second press on a remove button, and three states of a read that is old or empty | two rounds of fixes to one component | STY-322 Delivery
+- [experiment:timely-startup-checks] 2027-01-01 STY-322/three-launches counter | delivery agent, Claude Opus 5.6, high | 3f655fc3e | read each new worker's status three minutes after its launch | round 1's five, round 2's four and the final pass's one were each read within three minutes | none, every worker had started | STY-322 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-01 STY-322/gate-held counter | delivery agent, Claude Opus 5.6, high | 3f655fc3e | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran after each round of fixes and the gate waited for the final pass | no gate was cancelled | STY-322 Delivery

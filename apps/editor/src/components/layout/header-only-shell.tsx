@@ -17,7 +17,7 @@ export interface HeaderOnlyShellProps {
 /**
  * The page frame outside any tenant's workspace (STY-109 D4): sign-in, a refusal, "No
  * organisation access" and what follows a sign-in. `AppShell`'s skip link, header, phase
- * banner, main landmark and footer, with no navigation, drawer or search, since there is
+ * banner, main landmark and footer, with no navigation, drawer or filter, since there is
  * nothing yet to navigate.
  */
 export function HeaderOnlyShell({

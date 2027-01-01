@@ -7,22 +7,22 @@ import type { RoadmapChangeCues } from "@/domain/roadmap/roadmap-change-cues"
 import type { RoadmapGroup } from "../group-roadmaps"
 
 /** What takes focus as the navigation next shows it: opening it from the rail asks for one. */
-export type NavigationFocusTarget = "search" | "count"
+export type NavigationFocusTarget = "filter" | "count"
 
 /**
- * The navigation's search and what it lists (STY-061), the families it keeps closed
+ * The navigation's filter and what it lists (STY-061), the families it keeps closed
  * (STY-062), the reconciled change summary shared with the shell (STY-219), and whether
  * the change count narrows it (STY-063, STY-219), held above the routes' pages and shared
  * by the navigation beside the page and in the drawer, so it lasts while moving between
- * pages and as the drawer closes. The search and the narrowing by the count do not last
+ * pages and as the drawer closes. The filter and the narrowing by the count do not last
  * past a reload, sign-out or a change of person or organisation (D3, STY-063 D4, STY-219
  * D7); the closed families do.
  */
-export interface NavigationSearch {
+export interface NavigationFilter {
   /** Every group of roadmaps, as the list orders them; `null` until they are read. */
   groups: readonly RoadmapGroup[] | null
   /**
-   * The groups the navigation narrows to, by the search or the count: `groups` itself
+   * The groups the navigation narrows to, by the filter or the count: `groups` itself
    * while neither narrows it.
    */
   found: readonly RoadmapGroup[]
@@ -41,35 +41,35 @@ export interface NavigationSearch {
   changeCuesOf: (roadmap: Pick<Roadmap, "id">) => RoadmapChangeCues
   /** Whether the count can act as the toggle filter (`groups !== null` and at least two match). */
   canNarrow: boolean
-  /** What the search holds, as typed. */
+  /** What the filter holds, as typed. */
   query: string
   /**
-   * `query` as the search compares it (`searchKey`); blank narrows nothing, as it is
-   * while the roadmaps are unread (`groups` is `null`) and the search does not show.
+   * `query` as the filter compares it (`searchKey`); blank narrows nothing, as it is
+   * while the roadmaps are unread (`groups` is `null`) and the filter does not show.
    */
   key: string
   /**
-   * Typing in the search: sets `query`, and restarts the pause after which a screen
+   * Typing in the filter: sets `query`, and restarts the pause after which a screen
    * reader is told how many match (S6).
    */
   type: (query: string) => void
   /**
-   * Empties the search, telling a screen reader every roadmap shows (S5), unless the
-   * count narrows the list, which a blank search leaves as it is (STY-063 S3).
+   * Empties the filter, telling a screen reader every roadmap shows (S5), unless the
+   * count narrows the list, which a blank filter leaves as it is (STY-063 S3).
    */
   clear: () => void
   /**
    * The change count shows only the matching roadmaps (STY-063, STY-219): while two or
-   * more match and the roadmaps are read. Typing in the search, fewer than two left
+   * more match and the roadmaps are read. Typing in the filter, fewer than two left
    * matching, or a change of person or organisation ends it.
    */
   onlyChanged: boolean
-  /** Shows only the matching roadmaps, empties the search and says so (STY-063 S1, STY-219 D5). */
+  /** Shows only the matching roadmaps, empties the filter and says so (STY-063 S1, STY-219 D5). */
   showChanged: () => void
   /** Shows every roadmap again, telling a screen reader (STY-063 S2). */
   showEveryRoadmap: () => void
   /**
-   * Asks for focus in `target` as it next shows: the rail's spyglass opens the search
+   * Asks for focus in `target` as it next shows: the rail's button opens the filter
    * (STY-061 S9) and its count opens the count (STY-063 S7, STY-219 D5).
    */
   requestFocus: (target: NavigationFocusTarget) => void
@@ -91,18 +91,18 @@ export interface NavigationSearch {
   takeFocusRequest: (target: NavigationFocusTarget) => boolean
 }
 
-/** Provided by `NavigationSearchProvider`; read it through `useNavigationSearch`. */
-export const NavigationSearchContext = createContext<NavigationSearch | null>(
+/** Provided by `NavigationFilterProvider`; read it through `useNavigationFilter`. */
+export const NavigationFilterContext = createContext<NavigationFilter | null>(
   null,
 )
 
-/** The navigation's search and what it lists. */
-export function useNavigationSearch(): NavigationSearch {
-  const search = use(NavigationSearchContext)
-  if (!search) {
+/** The navigation's filter and what it lists. */
+export function useNavigationFilter(): NavigationFilter {
+  const filter = use(NavigationFilterContext)
+  if (!filter) {
     throw new Error(
-      "useNavigationSearch must be used within a NavigationSearchProvider",
+      "useNavigationFilter must be used within a NavigationFilterProvider",
     )
   }
-  return search
+  return filter
 }

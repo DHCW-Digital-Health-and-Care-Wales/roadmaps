@@ -169,6 +169,7 @@ function s4Roadmaps(canEditPrivate = true): Roadmap[] {
       draftStatus: PUBLISHED_WITH_DRAFT,
     }),
     createTestRoadmap("prescribing", "Electronic prescribing", {
+      title: { en: "Electronic prescribing", cy: "Presgripsiynu electronig" },
       family: SINGLE_RECORD,
       colour: "#005eb8",
       published: true,
@@ -351,13 +352,13 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
     expect(nav.queryByRole("link", { name: "Staff rostering" })).toBeNull()
 
     // Spaces alone do not drop the changes filter (D5, STY-063 S3).
-    const search = nav.getByRole("searchbox", { name: "Search roadmaps" })
-    await user.type(search, "   ")
+    const filter = nav.getByRole("searchbox", { name: "Filter roadmaps" })
+    await user.type(filter, "   ")
     expect(countButton).toHaveAttribute("aria-pressed", "true")
 
-    // Typing non-blank search replaces the changes filter and keeps normal icons without reasons (D3, D5).
-    await user.clear(search)
-    await user.type(search, "Shared")
+    // Typing text that is not blank replaces the changes filter and keeps normal icons without reasons (D3, D5).
+    await user.clear(filter)
+    await user.type(filter, "Shared")
     expect(countButton).toHaveAttribute("aria-pressed", "false")
     expect(
       countButton.querySelector("[data-slot=active-filter-bar]"),
@@ -372,6 +373,15 @@ describe("STY-219 S4, D2, D3: distinct counts, role wording, right-aligned icons
         }),
       ),
     ).toEqual(["privateEdits", "unpublishedDraft"])
+
+    // Found by its Welsh alone, that is read after what its cues say (STY-317 S2).
+    await user.clear(filter)
+    await user.type(filter, "presgrip")
+    expect(
+      nav.getByRole("link", {
+        name: "Electronic prescribing, Unpublished draft changes Presgripsiynu electronig",
+      }),
+    ).toBeInTheDocument()
   })
 
   it("combines private and shared cues from DIFFERENT roadmaps inside one closed family (D3)", async () => {
@@ -936,15 +946,15 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
       expect(nav.getByRole("link", { name: "All roadmaps" })).toHaveFocus()
     })
 
-    // Restore 2 matches, leave focus on the search input, then drop to 0: unaffected focus stays put.
+    // Restore 2 matches, leave focus on the filter input, then drop to 0: unaffected focus stays put.
     patchListed(repository, "ndr", { draftStatus: PUBLISHED_WITH_DRAFT })
     await refreshList(queryClient)
     await nav.findByRole("button", {
       name: "2 roadmaps with unpublished draft changes",
     })
-    const search = nav.getByRole("searchbox", { name: "Search roadmaps" })
-    search.focus()
-    expect(search).toHaveFocus()
+    const filter = nav.getByRole("searchbox", { name: "Filter roadmaps" })
+    filter.focus()
+    expect(filter).toHaveFocus()
 
     repository.coLead((listed) => {
       for (const r of listed) {
@@ -956,7 +966,7 @@ describe("STY-219 S5, D4–D6: snapshot draft link, focus rescue, unread vs know
     await waitFor(() => {
       expect(nav.queryByText(/unpublished draft changes/)).toBeNull()
     })
-    expect(search).toHaveFocus()
+    expect(filter).toHaveFocus()
     expect(shellLiveRegion()).toHaveTextContent(
       "No roadmaps with unpublished draft changes",
     )

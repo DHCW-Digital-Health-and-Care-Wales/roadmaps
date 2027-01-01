@@ -7,11 +7,11 @@ import { NAVIGATION_WORLD } from "./fixtures/navigation-world"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
- * STY-061: the search at the top of the shell's navigation, in a browser: its top row
- * stays in view as the list scrolls, the rail scrolls with no scrollbar, its spyglass
+ * STY-061: the filter at the top of the shell's navigation, in a browser: its top row
+ * stays in view as the list scrolls, the rail scrolls with no scrollbar, its filter button
  * still in reach, and on a phone it shares the drawer's top row with Close menu. What it
  * finds as the Product Lead types, word by word, what it tells a screen reader and what
- * is remembered are held in `navigation-search.test.tsx`.
+ * is remembered are held in `navigation-filter.test.tsx`.
  */
 
 const DESKTOP = { width: 1280, height: 800 }
@@ -20,7 +20,7 @@ const PHONE = { width: 375, height: 812 }
 const COPY = {
   navigation: "Roadmaps",
   connect: "Connect Google",
-  search: "Search roadmaps",
+  filter: "Filter roadmaps",
   last: "Staff directory",
 } as const
 
@@ -28,12 +28,12 @@ function navigation(page: Page): Locator {
   return page.getByRole("navigation", { name: COPY.navigation })
 }
 
-function searchBox(page: Page): Locator {
-  return navigation(page).getByRole("searchbox", { name: COPY.search })
+function filterBox(page: Page): Locator {
+  return navigation(page).getByRole("searchbox", { name: COPY.filter })
 }
 
-/** The search input's bordered container, whose outer edge aligns with the row's button. */
-function searchGroup(page: Page): Locator {
+/** The filter input's bordered container, whose outer edge aligns with the row's button. */
+function filterGroup(page: Page): Locator {
   return navigation(page).locator("[data-slot=input-group]")
 }
 
@@ -57,7 +57,7 @@ test.describe("on a desktop", () => {
     await page.setViewportSize(DESKTOP)
   })
 
-  test("keeps the search and the fold button in view as the list scrolls (S8)", async ({
+  test("keeps the filter and the fold button in view as the list scrolls (S8)", async ({
     page,
     sheets,
   }) => {
@@ -65,7 +65,7 @@ test.describe("on a desktop", () => {
     const fold = navigation(page).getByRole("button", {
       name: "Fold the navigation",
     })
-    const before = await boxOf(searchBox(page))
+    const before = await boxOf(filterBox(page))
 
     await navigationList(page).evaluate((list) => {
       list.scrollTop = list.scrollHeight
@@ -76,16 +76,16 @@ test.describe("on a desktop", () => {
         name: "Families, categories and organisations",
       }),
     ).toBeInViewport()
-    expect(await boxOf(searchBox(page))).toEqual(before)
-    await expect(searchBox(page)).toBeInViewport()
+    expect(await boxOf(filterBox(page))).toEqual(before)
+    await expect(filterBox(page)).toBeInViewport()
     await expect(fold).toBeInViewport()
-    // On one row, the fold button to the search's right.
-    const [search, button] = await boxesOf(searchGroup(page), fold)
-    expect(button.x).toBeGreaterThan(search.right)
-    expect(Math.abs(button.y - search.y)).toBeLessThan(1)
+    // On one row, the fold button to the filter's right.
+    const [filter, button] = await boxesOf(filterGroup(page), fold)
+    expect(button.x).toBeGreaterThan(filter.right)
+    expect(Math.abs(button.y - filter.y)).toBeLessThan(1)
   })
 
-  test("folded, scrolls its rail with no scrollbar, and its spyglass opens the search (S9)", async ({
+  test("folded, scrolls its rail with no scrollbar, and its filter button opens the filter (S9)", async ({
     page,
     sheets,
   }) => {
@@ -107,10 +107,10 @@ test.describe("on a desktop", () => {
       .toBeGreaterThan(0)
 
     await navigation(page)
-      .getByRole("button", { name: "Search roadmaps" })
+      .getByRole("button", { name: "Filter roadmaps" })
       .click()
 
-    await expect(searchBox(page)).toBeFocused()
+    await expect(filterBox(page)).toBeFocused()
   })
 })
 
@@ -119,7 +119,7 @@ test.describe("on a phone", () => {
     await page.setViewportSize(PHONE)
   })
 
-  test("shares the drawer's top row with Close menu, which Escape reaches once the search is empty (S10)", async ({
+  test("shares the drawer's top row with Close menu, which Escape reaches once the filter is empty (S10)", async ({
     page,
     sheets,
   }) => {
@@ -129,12 +129,12 @@ test.describe("on a phone", () => {
 
     const close = drawer.getByRole("button", { name: "Close menu" })
     await expect(close).toBeFocused()
-    const [search, button] = await boxesOf(searchGroup(page), close)
-    expect(Math.abs(button.y - search.y)).toBeLessThan(1)
+    const [filter, button] = await boxesOf(filterGroup(page), close)
+    expect(Math.abs(button.y - filter.y)).toBeLessThan(1)
 
-    await searchBox(page).fill("care")
+    await filterBox(page).fill("care")
     await page.keyboard.press("Escape")
-    await expect(searchBox(page)).toHaveValue("")
+    await expect(filterBox(page)).toHaveValue("")
     await expect(drawer).toBeVisible()
 
     await escapeFrom(drawer)

@@ -2383,4 +2383,14 @@ test("on a phone in Welsh, the organisation's tags fit, narrow and are added by 
   await page.keyboard.press("Enter")
   await expect(add).toBeFocused()
   await expect(add).toHaveValue("")
+
+  // Found by its Welsh name, which shows in its button (STY-317 S4).
+  await add.fill("diogelwch")
+  await expect(
+    dialog.getByRole("button", {
+      name: /Patient safety \(Diogelwch cleifion\)/,
+    }),
+  ).toBeVisible()
+  await expectNoAxeViolations(page, "light")
+  expect(await scrollsSideways(page)).toBe(false)
 })

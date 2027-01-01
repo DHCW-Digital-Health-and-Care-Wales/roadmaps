@@ -1,7 +1,7 @@
 - dialog "Menu":
   - heading "Menu" [level=2]
   - navigation "Roadmaps":
-    - searchbox "Search roadmaps"
+    - searchbox "Filter roadmaps"
     - button "Close menu"
     - list:
       - listitem:

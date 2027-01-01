@@ -62,7 +62,7 @@ async function renderAgain(
     roadmapItems: ROADMAP_ITEMS,
     ...options,
   })
-  // The search shows once the roadmaps are read.
+  // The filter shows once the roadmaps are read.
   await within(navigation()).findByRole("searchbox")
   return { user, ...rendered }
 }
@@ -315,13 +315,13 @@ describe("going to a roadmap opens its family (S5)", () => {
   })
 })
 
-describe("a search finds roadmaps in closed families (S6)", () => {
+describe("a filter finds roadmaps in closed families (S6)", () => {
   it("shows them under a plain heading, with no Close all, and closes the family again once cleared", async () => {
     const { user } = await renderFamilies()
     await user.click(familyButton("Single Record"))
 
     await user.type(
-      within(navigation()).getByRole("searchbox", { name: "Search roadmaps" }),
+      within(navigation()).getByRole("searchbox", { name: "Filter roadmaps" }),
       "shared",
     )
 
@@ -337,7 +337,7 @@ describe("a search finds roadmaps in closed families (S6)", () => {
     ).not.toBeInTheDocument()
 
     await user.click(
-      within(navigation()).getByRole("button", { name: "Clear search" }),
+      within(navigation()).getByRole("button", { name: "Clear filter" }),
     )
 
     expect(familyButton("Single Record")).toHaveAttribute(

@@ -19,9 +19,9 @@ import {
 import { useShell } from "@/features/auth/use-shell"
 import { DisconnectQuestion } from "@/features/roadmaps/editing/disconnect-question"
 import { RoadmapListViewProvider } from "@/features/roadmaps/list-view/roadmap-list-view-provider"
-import { NavigationSearchBox } from "@/features/roadmaps/navigation/navigation-search"
-import { useNavigationSearch } from "@/features/roadmaps/navigation/navigation-search-context"
-import { NavigationSearchProvider } from "@/features/roadmaps/navigation/navigation-search-provider"
+import { NavigationFilterBox } from "@/features/roadmaps/navigation/navigation-filter"
+import { useNavigationFilter } from "@/features/roadmaps/navigation/navigation-filter-context"
+import { NavigationFilterProvider } from "@/features/roadmaps/navigation/navigation-filter-provider"
 import { OrganisationBand } from "@/features/roadmaps/navigation/organisation-band"
 import { RoadmapNavigation } from "@/features/roadmaps/navigation/roadmap-navigation"
 import { useWorkspaceTenant } from "@/features/roadmaps/navigation/workspace-links"
@@ -71,15 +71,15 @@ function HeaderActions() {
  */
 function WorkspaceLayout() {
   return (
-    <NavigationSearchProvider>
+    <NavigationFilterProvider>
       <WorkspaceShell />
-    </NavigationSearchProvider>
+    </NavigationFilterProvider>
   )
 }
 
 /** Feeds the navigation provider's reconciled change summary into `AppShell`. */
 function WorkspaceShell() {
-  const { summary } = useNavigationSearch()
+  const { summary } = useNavigationFilter()
   return (
     <RoadmapListViewProvider>
       <AppShell
@@ -87,8 +87,8 @@ function WorkspaceShell() {
         navigation={(form, openNavigation) => (
           <RoadmapNavigation form={form} onOpenNavigation={openNavigation} />
         )}
-        navigationSearch={(form, openNavigation) => (
-          <NavigationSearchBox form={form} onOpenNavigation={openNavigation} />
+        navigationFilter={(form, openNavigation) => (
+          <NavigationFilterBox form={form} onOpenNavigation={openNavigation} />
         )}
         navigationHead={(form) => <OrganisationBand form={form} />}
         changeSummary={summary}

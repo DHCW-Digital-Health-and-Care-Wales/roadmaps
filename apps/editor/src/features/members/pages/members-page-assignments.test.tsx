@@ -417,12 +417,14 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
     const filter = panel.getByRole("searchbox", { name: "Filter roadmaps" })
     await user.clear(filter)
     await user.type(filter, "dental")
-    expect(panel.getByText("No roadmaps match “dental”")).toBeVisible()
+    expect(
+      panel.getByText("No roadmaps match the filter “dental”"),
+    ).toBeVisible()
     expect(panel.getByRole("status")).toHaveTextContent(
       "Showing 0 of 8 roadmaps",
     )
     const emptyState = panel
-      .getByText("No roadmaps match “dental”")
+      .getByText("No roadmaps match the filter “dental”")
       .closest("[data-slot=empty]")
     expect(emptyState).not.toBeNull()
     await user.click(
@@ -438,6 +440,43 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
       many[6],
       APP,
     ])
+  })
+
+  it("finds a roadmap by its name or family in either language, showing the one that matched (STY-317 S2, S3)", async () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      roadmap(`s${String(index)}`, `Clinical service ${String(index + 1)}`),
+    )
+    const { user } = await renderMembers({
+      roadmaps: [
+        {
+          ...APP,
+          title: { en: "NHS Wales App", cy: "Ap GIG Cymru" },
+          family: { en: "Public services", cy: "Gwasanaethau cyhoeddus" },
+        },
+        ...many,
+      ],
+    })
+    const panel = await openManage(user, "Nia Williams")
+    const filter = panel.getByRole("searchbox", { name: "Filter roadmaps" })
+
+    await user.type(filter, "GIG")
+    expect(panel.getAllByRole("checkbox")).toEqual([
+      panel.getByRole("checkbox", { name: "NHS Wales App Ap GIG Cymru" }),
+    ])
+    expect(panel.getByText("Ap GIG Cymru")).toHaveAttribute("lang", "cy")
+
+    await user.clear(filter)
+    await user.type(filter, "cyhoeddus")
+    const family = panel.getByRole("group", {
+      name: "Public services Gwasanaethau cyhoeddus",
+    })
+    expect(
+      within(family).getByRole("checkbox", { name: "NHS Wales App" }),
+    ).toBeVisible()
+    expect(within(family).getByText("Gwasanaethau cyhoeddus")).toHaveAttribute(
+      "lang",
+      "cy",
+    )
   })
 
   it("clears the filter by either button or Escape, keeping the panel open", async () => {
@@ -461,7 +500,7 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
 
     await user.type(filter, "dental")
     const emptyState = panel
-      .getByText("No roadmaps match “dental”")
+      .getByText("No roadmaps match the filter “dental”")
       .closest("[data-slot=empty]")
     expect(emptyState).not.toBeNull()
     await user.click(

@@ -1,5 +1,5 @@
 - navigation "Roadmaps":
-  - button "Search roadmaps"
+  - button "Filter roadmaps"
   - button "Open the navigation"
   - list:
     - listitem:

@@ -257,7 +257,7 @@ for (const theme of THEMES) {
       await connect(page)
       const navigation = page.getByRole("navigation", { name: "Roadmaps" })
       const search = navigation.getByRole("searchbox", {
-        name: "Search roadmaps",
+        name: "Filter roadmaps",
       })
       await search.fill("product a")
       await expect(navigation.getByRole("link")).toHaveCount(3)
@@ -265,7 +265,7 @@ for (const theme of THEMES) {
 
       await search.fill("xyz")
       await expect(
-        navigation.getByText("No roadmaps match “xyz”"),
+        navigation.getByText("No roadmaps match the filter “xyz”"),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
 

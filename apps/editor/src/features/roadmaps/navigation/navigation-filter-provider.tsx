@@ -15,16 +15,17 @@ import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { useLanguage } from "@/i18n"
 
 import { usePendingChanges } from "../editing/pending-changes-context"
+import { searchKey } from "../find-name"
 import { groupRoadmaps } from "../group-roadmaps"
 import { useRoadmapChangeCues } from "../hooks/use-roadmap-change-cues"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useRoadmapScope } from "../roadmap-scope"
-import { narrowGroups, narrowToRoadmaps, searchKey } from "./narrow-roadmaps"
+import { narrowGroups, narrowToRoadmaps } from "./narrow-roadmaps"
 import {
   type NavigationFocusTarget,
-  type NavigationSearch,
-  NavigationSearchContext,
-} from "./navigation-search-context"
+  type NavigationFilter,
+  NavigationFilterContext,
+} from "./navigation-filter-context"
 import { NAVIGATION_WORDING, navigationAudience } from "./navigation-wording"
 import { useClosedFamilies } from "./use-closed-families"
 
@@ -32,23 +33,23 @@ import { useClosedFamilies } from "./use-closed-families"
 export const TYPING_PAUSE_MS = 600
 
 /**
- * Holds the navigation's search (STY-061), its closed families (STY-062), the reconciled
+ * Holds the navigation's filter (STY-061), its closed families (STY-062), the reconciled
  * navigation change calculation (STY-219), and whether the count narrows it (STY-063,
  * STY-219), above the shell, so the navigation beside the page, in the drawer, both phone
  * Menu buttons and the shell's spoken total agree from one shared calculation and last
- * between pages (D3, STY-219 D1–D7). Its live region says what the search finds once
+ * between pages (D3, STY-219 D1–D7). Its live region says what the filter finds once
  * typing pauses (STY-061 S6), that every roadmap shows once it is cleared (S5), that
  * every family closed or opened (STY-062 S3), and that only the matching roadmaps show,
  * or every one again (STY-063 S1, S2; STY-219 D2, D5); it is always in the page, as the
- * drawer the search may be in is not.
+ * drawer the filter may be in is not.
  *
- * In API mode it uses `useRoadmapChangeCues` and resets search, narrowing and spoken
+ * In API mode it uses `useRoadmapChangeCues` and resets filter, narrowing and spoken
  * state on a change of person or organisation while keeping narrowing across refresh
  * failure and same-organisation role changes while at least two matches remain
  * (`STY-219` S6, D7). Google Sheets mode stays on tab pending edits untouched. Going to a
  * roadmap opens its family (STY-062 S5, D5).
  */
-export function NavigationSearchProvider({
+export function NavigationFilterProvider({
   children,
 }: {
   children: ReactNode
@@ -76,7 +77,7 @@ export function NavigationSearchProvider({
   const [pressed, setPressed] = useState(false)
   const focusOnShowRef = useRef<NavigationFocusTarget | null>(null)
 
-  // Reset search, narrowing and announcements immediately on a change of person or
+  // Reset filter, narrowing and announcements immediately on a change of person or
   // organisation so no previous organisation's results or spoken total leak (STY-219 S6, D7).
   if (scopeState !== scope) {
     setScopeState(scope)
@@ -123,15 +124,15 @@ export function NavigationSearchProvider({
   }
   const canNarrow = groups !== null && enoughMatches
 
-  // The search narrows only while it shows: kept from before Disconnect in Sheets mode,
+  // The filter narrows only while it shows: kept from before Disconnect in Sheets mode,
   // it waits for the roadmaps to be read again (S11).
   const key = groups ? searchKey(query) : ""
-  // The count narrows only while the roadmaps are read, as the search does. It empties
-  // the search, so the two never narrow together.
+  // The count narrows only while the roadmaps are read, as the filter does. It empties
+  // the filter, so the two never narrow together.
   const onlyChanged = pressed && canNarrow
   const found = onlyChanged
     ? narrowToRoadmaps(groups, changedIds)
-    : narrowGroups(groups ?? [], key, language)
+    : narrowGroups(groups ?? [], key)
 
   const families = useClosedFamilies(groups)
 
@@ -144,8 +145,8 @@ export function NavigationSearchProvider({
     const count = found.reduce((sum, group) => sum + group.roadmaps.length, 0)
     say(
       key === ""
-        ? t("roadmaps.navigation.search.showingAll")
-        : t("roadmaps.navigation.search.found", { count }),
+        ? t("roadmaps.navigation.filter.cleared")
+        : t("roadmaps.navigation.filter.found", { count }),
     )
   })
   useEffect(() => {
@@ -156,7 +157,7 @@ export function NavigationSearchProvider({
     }
   }, [typed])
 
-  const search: NavigationSearch = {
+  const filter: NavigationFilter = {
     groups,
     found,
     summary,
@@ -174,7 +175,7 @@ export function NavigationSearchProvider({
     clear: () => {
       setQuery("")
       setTyped(0)
-      if (!onlyChanged) say(t("roadmaps.navigation.search.showingAll"))
+      if (!onlyChanged) say(t("roadmaps.navigation.filter.cleared"))
     },
     onlyChanged,
     showChanged: () => {
@@ -188,7 +189,7 @@ export function NavigationSearchProvider({
       // Spaces typed just before leave no pending saying to repeat it.
       setTyped(0)
       setPressed(false)
-      say(t("roadmaps.navigation.search.showingAll"))
+      say(t("roadmaps.navigation.showingAll"))
     },
     closed: families.closed,
     allClosed: families.allClosed,
@@ -214,12 +215,12 @@ export function NavigationSearchProvider({
   }
 
   return (
-    <NavigationSearchContext value={search}>
+    <NavigationFilterContext value={filter}>
       {children}
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {/* Keyed by each saying, so words said again are new to a screen reader. */}
         <span key={said.times}>{said.text}</span>
       </div>
-    </NavigationSearchContext>
+    </NavigationFilterContext>
   )
 }

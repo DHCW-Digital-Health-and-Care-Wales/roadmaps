@@ -27,20 +27,22 @@ import {
   type RoadmapChangeCues,
 } from "@/domain/roadmap/roadmap-change-cues"
 import { useAuth } from "@/features/auth/use-auth"
+import { useLanguage } from "@/i18n"
 import { cn } from "@/lib/utils"
 
+import { findName } from "../find-name"
 import { namesFamilies, type RoadmapGroup } from "../group-roadmaps"
 import { useContent } from "../hooks/use-content"
 import { useGroupName } from "../hooks/use-group-name"
 import { AS_PLAIN_WORDS } from "../plain-words"
-import { findIn } from "./narrow-roadmaps"
+import { FoundText } from "./found-text"
 import { NavigationChangeIcons } from "./navigation-change-icons"
 import {
   NavigationButton,
   NavigationLink,
   NavigationText,
 } from "./navigation-link"
-import { useNavigationSearch } from "./navigation-search-context"
+import { useNavigationFilter } from "./navigation-filter-context"
 import { roadmapInitials } from "./roadmap-initials"
 import { useWorkspaceLinks } from "./workspace-links"
 
@@ -65,14 +67,15 @@ const FAMILY_CONTAINS_KEYS = {
  * there is nothing to show (S4). Folded to a rail, each shows as an icon or a roadmap's
  * initials (`NavigationLink`).
  *
- * In full, it lists only the roadmaps its search finds, each with the part found
- * underlined, or says none match (STY-061 S1–S4), or only those the count shows; the rail
- * lists every roadmap whatever the search or the count (D4), and its count's circle opens
+ * In full, it lists only the roadmaps its filter finds, each with the part found
+ * underlined, in English or Welsh (STY-317 S1, S2), or says none match (STY-061 S1–S4),
+ * or only those the count shows; the rail
+ * lists every roadmap whatever the filter or the count (D4), and its count's circle opens
  * the navigation narrowed (STY-063 S7). All roadmaps, the count and the families and
  * members pages always show.
  *
  * Listed whole, each family's name is a button that closes and opens its roadmaps, with
- * "Close all" above them (STY-062 S1, S3); narrowed by the search or the count, a closed
+ * "Close all" above them (STY-062 S1, S3); narrowed by the filter or the count, a closed
  * family shows what it holds under a plain heading (S6), and the rail lists every
  * roadmap, with no family control (S7).
  *
@@ -96,20 +99,20 @@ export function RoadmapNavigation({
   const { mode } = useAuth()
   const isApiMode = mode === "api"
   const links = useWorkspaceLinks()
-  const search = useNavigationSearch()
-  const groups = search.groups ?? []
+  const filter = useNavigationFilter()
+  const groups = filter.groups ?? []
   const rail = form === "rail"
   const named = namesFamilies(groups)
-  const searched = !rail && search.key !== ""
-  const filteringChanges = !rail && search.onlyChanged
-  const narrowed = searched || filteringChanges
-  const listed = narrowed ? search.found : groups
+  const filtered = !rail && filter.key !== ""
+  const filteringChanges = !rail && filter.onlyChanged
+  const narrowed = filtered || filteringChanges
+  const listed = narrowed ? filter.found : groups
   // Only the whole list in full has families to close, where there are some and they have
   // names.
   const foldable = !rail && !narrowed && named && groups.length > 0
-  const changed = search.changedIds
-  const count = search.summary.count ?? 0
-  const narrows = search.canNarrow
+  const changed = filter.changedIds
+  const count = filter.summary.count ?? 0
+  const narrows = filter.canNarrow
   const currentId = useParams({
     strict: false,
     select: (params) => params.roadmapId,
@@ -153,7 +156,7 @@ export function RoadmapNavigation({
         </ul>
         <ChangeTotal
           count={count}
-          countKey={search.summary.countKey}
+          countKey={filter.summary.countKey}
           isApiMode={isApiMode}
           narrows={narrows}
           leadsTo={leadsTo}
@@ -162,18 +165,18 @@ export function RoadmapNavigation({
           onOpenNavigation={onOpenNavigation}
         />
       </div>
-      {searched && listed.length === 0 ? (
+      {filtered && listed.length === 0 ? (
         <p className="px-2 text-body-xs wrap-anywhere">
-          {t("roadmaps.navigation.search.noMatch", {
-            query: search.query.trim(),
+          {t("roadmaps.navigation.filter.noMatch", {
+            query: filter.query.trim(),
           })}
         </p>
       ) : (
         <>
           {foldable && (
             <CloseAllFamilies
-              allClosed={search.allClosed}
-              onPress={search.toggleAllFamilies}
+              allClosed={filter.allClosed}
+              onPress={filter.toggleAllFamilies}
             />
           )}
           {listed.map((group) => (
@@ -184,13 +187,13 @@ export function RoadmapNavigation({
               rail={rail}
               isApiMode={isApiMode}
               changed={changed}
-              changeCuesOf={search.changeCuesOf}
+              changeCuesOf={filter.changeCuesOf}
               showReasons={isApiMode && filteringChanges}
-              searchKey={searched ? search.key : ""}
+              searchKey={filtered ? filter.key : ""}
               closable={foldable}
-              closed={foldable && search.closed.has(group.key)}
+              closed={foldable && filter.closed.has(group.key)}
               onToggle={() => {
-                search.toggleFamily(group.key)
+                filter.toggleFamily(group.key)
               }}
             />
           ))}
@@ -347,7 +350,7 @@ interface RoadmapGroupLinksProps {
   changeCuesOf: (roadmap: Pick<Roadmap, "id">) => RoadmapChangeCues
   /** Spell out change reasons below each roadmap name (API changes filter only, D3). */
   showReasons: boolean
-  /** What the search compares (`searchKey`), underlined where a title holds it. */
+  /** What the filter compares (`searchKey`), underlined where a name holds it. */
   searchKey: string
   /** The family's name is a button that closes its list, rather than a heading. */
   closable: boolean
@@ -379,6 +382,10 @@ function RoadmapGroupLinks({
   const nameId = useId()
   const listId = useId()
   const name = groupName(group)
+  const language = useLanguage()
+  const familyFound = group.family
+    ? findName(group.family, searchKey, language)
+    : null
   const unpublished =
     !isApiMode && closed && group.roadmaps.some((r) => changed.has(r.id))
   const closedCues =
@@ -410,18 +417,27 @@ function RoadmapGroupLinks({
         )
       ) : (
         named && (
-          // The list's name: read with the list, not again before it.
-          <p
-            id={nameId}
-            lang={name.lang}
-            aria-hidden="true"
-            className={cn(
-              "px-2 text-body-xs font-bold wrap-anywhere",
-              rail && "sr-only",
-            )}
+          <div
+            className={cn("px-2 text-body-xs wrap-anywhere", rail && "sr-only")}
           >
-            {name.text}
-          </p>
+            {/* The list's name: read with the list, not again before it. */}
+            <p
+              id={nameId}
+              lang={name.lang}
+              aria-hidden="true"
+              className="font-bold"
+            >
+              <FoundText text={name.text} part={familyFound?.shown} />
+            </p>
+            {familyFound?.other && (
+              <p lang={familyFound.other.lang}>
+                <FoundText
+                  text={familyFound.other.text}
+                  part={familyFound.other.part}
+                />
+              </p>
+            )}
+          </div>
         )
       )}
       {!closed && (
@@ -452,7 +468,7 @@ function RoadmapGroupLinks({
                         kind: "pending",
                         unpublished: changed.has(roadmap.id),
                       },
-                  found: findIn(title, searchKey),
+                  found: findName(roadmap.title, searchKey, language),
                 }}
               />
             )
@@ -535,12 +551,12 @@ function ChangeTotal({
 }: ChangeTotalProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
-  const search = useNavigationSearch()
+  const filter = useNavigationFilter()
   if (count === 0) return null
-  const pressed = rail ? undefined : search.onlyChanged
+  const pressed = rail ? undefined : filter.onlyChanged
   const decoration = !isApiMode
     ? ("dot" as const)
-    : !rail && search.onlyChanged
+    : !rail && filter.onlyChanged
       ? ("active-bar" as const)
       : undefined
   const entry = {
@@ -551,13 +567,13 @@ function ChangeTotal({
   const press = () => {
     if (rail) {
       // The circle always opens the navigation narrowed, with focus on the count (S7).
-      search.requestFocus("count")
-      search.showChanged()
+      filter.requestFocus("count")
+      filter.showChanged()
       onOpenNavigation()
-    } else if (search.onlyChanged) {
-      search.showEveryRoadmap()
+    } else if (filter.onlyChanged) {
+      filter.showEveryRoadmap()
     } else {
-      search.showChanged()
+      filter.showChanged()
     }
   }
   return (
@@ -566,7 +582,7 @@ function ChangeTotal({
         <NavigationButton
           {...entry}
           ref={(element) => {
-            if (element && search.takeFocusRequest("count")) element.focus()
+            if (element && filter.takeFocusRequest("count")) element.focus()
           }}
           pressed={pressed}
           onPress={press}

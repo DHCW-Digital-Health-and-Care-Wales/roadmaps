@@ -44,7 +44,8 @@ export interface EditFormField<F extends string> {
    * An item's tags (STY-037), edited in a `TagsField`, which opens on request: the
    * field's value holds them as `tagsValue` gives them, with whatever is half done in
    * the field kept. `choices` are the tags it offers. A tag the field did not open with is
-   * held to `tagNameProblem`: confirming one it refuses keeps the form open.
+   * held to `tagNameProblem`, and may not be the Welsh name of more than one of them
+   * (STY-317 D3): confirming one refused keeps the form open.
    */
   tags?: { choices: TagChoices }
   /**
@@ -74,7 +75,7 @@ export interface EditFormField<F extends string> {
 
 /**
  * Why a field keeps the form open: its message's key under `roadmaps.edit`, with the
- * bound a length error names.
+ * bound a length error names, or the tag's name typed.
  */
 export type FieldError =
   | "titleRequired"
@@ -84,6 +85,7 @@ export type FieldError =
   | "dateInvalid"
   | "tagInvisibleCharacter"
   | { kind: "tooLong" | "tagTooLong"; max: number }
+  | { kind: "tags.shared"; typed: string }
 
 /** Why a field that must hold a value keeps the form open while it holds none. */
 type RequiredError = Extract<

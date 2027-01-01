@@ -84,8 +84,8 @@ export interface NavigationDrawerProps {
   handle: NavigationDrawerHandle
   /** Where focus goes once a link in the drawer is chosen: the page it leads to. */
   page: RefObject<HTMLElement | null>
-  /** The search, sharing the top row with Close menu (STY-061 S10, D5). */
-  search: ReactNode
+  /** The filter, sharing the top row with Close menu (STY-061 S10, D5). */
+  filter: ReactNode
   /** Above the top row: whose workspace this is, in API mode (STY-109 Design 1A). */
   head?: ReactNode
   children: ReactNode
@@ -107,14 +107,14 @@ function isPlainLinkClick(event: MouseEvent): boolean {
  * The navigation as a drawer over the page, from the screen's left edge (STY-054 S5): a
  * modal dialog, so focus stays in it while it is open. Closing it returns focus to the
  * menu button that opened it, unless a link was chosen: then it closes and focus moves
- * to the page, as on any navigation (S1). Its top row holds the search and Close menu,
+ * to the page, as on any navigation (S1). Its top row holds the filter and Close menu,
  * so "Menu" names it without showing (STY-061 D5); it opens with focus on Close menu, so
- * a phone's keyboard stays shut until the search is chosen (D7).
+ * a phone's keyboard stays shut until the filter is chosen (D7).
  */
 export function NavigationDrawer({
   handle,
   page,
-  search,
+  filter,
   head,
   children,
 }: NavigationDrawerProps) {
@@ -152,7 +152,7 @@ export function NavigationDrawer({
         <NavigationLandmark
           top={
             <>
-              {search}
+              {filter}
               <SheetClose
                 ref={closeButtonRef}
                 render={

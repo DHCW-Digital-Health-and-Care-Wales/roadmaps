@@ -135,7 +135,8 @@ None. Choices the scenarios leave open:
   compress, so no other route can be compressed by a setting or a path.
 - **Four are answered at once in each process**, and the rest wait, holding neither a database
   connection nor a thread (`MAX_TENANT_ITEMS_READS`). Security's review asked what bounded the
-  memory of many at once, and nothing did (_Measured_).
+  memory of many at once, and nothing did (_Measured_). Since a wait can last seconds, the read checks
+  the caller's membership again in the snapshot it reads, and answers `404` if it has ended.
 - **The load balancer's configuration is unchanged.** Google compresses nothing unless asked, and
   the infrastructure test now fails if any backend asks.
 
@@ -145,8 +146,8 @@ On the slot's development database, through uvicorn, with 3,000 items across 100
 item with a tag and an organisation. Their text is pairs of words from the seeded tenants' own
 items, in both languages, and the answer averages 1.18 KB an item.
 
-- **Time**: 0.46 s for the first read and 0.37 s in the middle of twelve, whole answer received.
-- **Queries**: 11 statements, the same as with no roadmaps. Four read the roadmaps and items, and
+- **Time**: 0.56 s for the first read and 0.40 s in the middle of twelve, whole answer received.
+- **Queries**: 12 statements, the same as with no roadmaps. Four read the roadmaps and items, and
   the rest settle who is asking and each transaction's tenant and person.
 - **Size**: 3.55 MB before compression and 0.84 MB as sent, which is 24%.
 - **Many readers at once** (D5 weighs only who can add items): 60 reads arriving at 8 a second, with

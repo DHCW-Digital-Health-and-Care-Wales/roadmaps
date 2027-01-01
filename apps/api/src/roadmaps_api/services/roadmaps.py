@@ -25,6 +25,7 @@ from roadmaps_api.database import begin_one_snapshot
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText, optional_text
 from roadmaps_api.models import RoadmapItem
+from roadmaps_api.repositories.authorisation import TenantAuthorisationRepository
 from roadmaps_api.repositories.change_set import (
     AccessChangeSetRepository,
     ChangeSetOpenResult,
@@ -390,10 +391,15 @@ class RoadmapsService:
         """Each active roadmap's revision and items, by its id, in the roadmaps list's order.
 
         The same for every member, whatever their role: a retired roadmap is left out even
-        for who may edit it, and nobody's private edits are read (STY-318 S2).
+        for who may edit it, and nobody's private edits are read (STY-318 S2). The caller may
+        have waited seconds for a turn since their membership was resolved, so it is read
+        again in the snapshot: one ended meanwhile answers not found, as for any non-member.
         """
         with tenant.open_session() as session:
             begin_one_snapshot(session)
+            members = TenantAuthorisationRepository(session, tenant.tenant_id)
+            if members.caller_role_id(person_id=tenant.person_id) is None:
+                raise ApiError(ErrorCode.NOT_FOUND)
             revisions = RoadmapsRepository(session, tenant.tenant_id).active_revisions()
             entries = item_entries(session, tenant, revisions.keys())
             return {

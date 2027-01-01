@@ -15,17 +15,25 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Final
 
 import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, insert
+from sqlalchemy import Connection, Engine, insert, update
 
-from roadmaps_api.authz import ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import ShippedRoleKey, TenantContext, get_current_principal
 from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
-from roadmaps_api.models import ItemOrganisation, ItemTag, Organisation, RoadmapItem, Tag
+from roadmaps_api.models import (
+    ItemOrganisation,
+    ItemTag,
+    Membership,
+    Organisation,
+    RoadmapItem,
+    Tag,
+)
 from roadmaps_api.routes.roadmaps import MAX_TENANT_ITEMS_READS
 from roadmaps_api.services.roadmaps import RoadmapItems, RoadmapsService
 from tests import harness, seeding
@@ -440,7 +448,7 @@ def test_more_reads_of_every_item_than_the_limit_wait_and_hold_up_no_other_route
     entered = threading.Semaphore(0)
     release = threading.Event()
 
-    def held(_service: RoadmapsService, _tenant: object) -> dict[uuid.UUID, RoadmapItems]:
+    def held(_service: RoadmapsService, _tenant: TenantContext) -> dict[uuid.UUID, RoadmapItems]:
         entered.release()
         assert release.wait(timeout=10)
         return {}
@@ -461,6 +469,35 @@ def test_more_reads_of_every_item_than_the_limit_wait_and_hold_up_no_other_route
     assert other.status_code == 200
     assert not one_more
     assert [read.result().status_code for read in reads] == [200] * len(reads)
+
+
+def test_a_member_whose_access_ends_as_they_wait_their_turn_reads_nothing(
+    app: FastAPI,
+    client: TestClient,
+    items_env: ItemsFixture,
+    worker_database: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read = RoadmapsService.list_tenant_items
+
+    def read_after_removal(
+        service: RoadmapsService, tenant: TenantContext
+    ) -> dict[uuid.UUID, RoadmapItems]:
+        with harness.admin_session(worker_database) as session:
+            with seeding.access_change_set(session, items_env.alpha, "remove"):
+                session.execute(
+                    update(Membership)
+                    .where(Membership.person_id == items_env.viewer)
+                    .values(ended_at=datetime.now(UTC))
+                )
+            session.commit()
+        return read(service, tenant)
+
+    monkeypatch.setattr(RoadmapsService, "list_tenant_items", read_after_removal)
+
+    response = _get_all(app, client, items_env.viewer)
+
+    assert (response.status_code, response.json()) == (404, NOT_FOUND)
 
 
 def _add_three_thousand_items(worker_database: str, tenant_id: uuid.UUID) -> None:

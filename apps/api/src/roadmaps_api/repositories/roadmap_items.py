@@ -1,9 +1,9 @@
 """A roadmap's items and their links, under tenant-scoped row-level security.
 
-Read a roadmap at a time (STY-137 S2), each read one query whatever the number of items,
-and written by a save in its open `'save'` change set (STY-147 S3): one statement for each
-item whose fields change, and one for each other kind of write. Never ends a transaction
-(ADR-017 _Layering_).
+Read for one roadmap (STY-137 S2) or several at once (STY-318), each read one query
+whatever the number of roadmaps or items, and written by a save in its open `'save'`
+change set (STY-147 S3): one statement for each item whose fields change, and one for each
+other kind of write. Never ends a transaction (ADR-017 _Layering_).
 """
 
 from collections.abc import Collection, Iterable, Sequence
@@ -82,36 +82,41 @@ class ItemLinks:
 
 
 class RoadmapItemsRepository:
-    """One tenant's roadmap items, read and written a roadmap at a time."""
+    """One tenant's roadmap items, read for the roadmaps given and written a roadmap at a time."""
 
     def __init__(self, session: Session, tenant_id: UUID) -> None:
         self._session = session
         self._tenant_id = tenant_id
 
-    def in_page_order(self, roadmap_id: UUID) -> Sequence[RoadmapItem]:
-        """The roadmap's items by placement, in page order, then by position."""
+    def in_page_order(self, roadmap_ids: Collection[UUID]) -> Sequence[RoadmapItem]:
+        """The roadmaps' items by placement, in page order, then by position.
+
+        Items of several roadmaps are interleaved, each roadmap's own in its page's order.
+        """
         statement = (
             select(RoadmapItem)
-            .where(RoadmapItem.tenant_id == self._tenant_id, RoadmapItem.roadmap_id == roadmap_id)
+            .where(
+                RoadmapItem.tenant_id == self._tenant_id, RoadmapItem.roadmap_id.in_(roadmap_ids)
+            )
             .order_by(_PAGE_ORDER, RoadmapItem.position)
         )
         return self._session.scalars(statement).all()
 
-    def item_tags(self, roadmap_id: UUID) -> Sequence[Row[UUID, Tag]]:
-        """Each `(item id, tag)` the roadmap's items are marked with, retired tags too.
+    def item_tags(self, roadmap_ids: Collection[UUID]) -> Sequence[Row[UUID, Tag]]:
+        """Each `(item id, tag)` the roadmaps' items are marked with, retired tags too.
 
         By the tag's English name as its unique key folds it, then by id (STY-137 D1).
         """
         statement = (
             select(ItemTag.item_id, Tag)
             .join(Tag, (Tag.tenant_id == ItemTag.tenant_id) & (Tag.id == ItemTag.tag_id))
-            .where(ItemTag.tenant_id == self._tenant_id, ItemTag.roadmap_id == roadmap_id)
+            .where(ItemTag.tenant_id == self._tenant_id, ItemTag.roadmap_id.in_(roadmap_ids))
             .order_by(func.lower(func.btrim(Tag.name_en)), Tag.id)
         )
         return self._session.execute(statement).all()
 
-    def item_organisation_ids(self, roadmap_id: UUID) -> Sequence[Row[UUID, UUID]]:
-        """Each `(item id, organisation id)` the roadmap's items are for, by organisation id.
+    def item_organisation_ids(self, roadmap_ids: Collection[UUID]) -> Sequence[Row[UUID, UUID]]:
+        """Each `(item id, organisation id)` the roadmaps' items are for, by organisation id.
 
         Retired organisations too: what references an entry keeps it (ADR-015).
         """
@@ -119,7 +124,7 @@ class RoadmapItemsRepository:
             select(ItemOrganisation.item_id, ItemOrganisation.organisation_id)
             .where(
                 ItemOrganisation.tenant_id == self._tenant_id,
-                ItemOrganisation.roadmap_id == roadmap_id,
+                ItemOrganisation.roadmap_id.in_(roadmap_ids),
             )
             .order_by(ItemOrganisation.organisation_id)
         )

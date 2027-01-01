@@ -1,17 +1,19 @@
 """The tenant's roadmaps: listing, adding, reading items of, publishing and editing one.
 
-The list (STY-116 S4), adding one (STY-128), their items (STY-137), publishing or
+The list (STY-116 S4), adding one (STY-128), their items (STY-137, STY-318), publishing or
 unpublishing one (STY-141), keeping the caller's scratch of one (STY-153) and saving it
 (STY-154), publishing it too or republishing it if published (STY-148).
 """
 
+from collections import Counter
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date, datetime
-from typing import Annotated, Literal
+from threading import Lock
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import UUID7, AfterValidator, Field, StrictBool
 from pydantic_core import PydanticCustomError
 
@@ -156,6 +158,18 @@ class RoadmapItemsResponse(ApiResponseModel):
 
     revision: int
     items: list[RoadmapItemResponse]
+
+
+class RoadmapWithItemsResponse(RoadmapItemsResponse):
+    """A roadmap's id, beside what its own items read answers (STY-318 S1, S8)."""
+
+    id: UUID
+
+
+class TenantItemsResponse(ApiResponseModel):
+    """Every active roadmap's items, those with none included (STY-318)."""
+
+    roadmaps: list[RoadmapWithItemsResponse]
 
 
 class RoadmapScratchResponse(ApiResponseModel):
@@ -367,6 +381,73 @@ def list_roadmap_items(
     """
     read = roadmaps.list_roadmap_items(tenant, roadmap_id)
     return RoadmapItemsResponse(revision=read.revision, items=[_item(item) for item in read.items])
+
+
+# How many answers holding a whole organisation the process builds at once. Each takes
+# memory and processor time from every other request, after its database connection is back
+# in the pool; the rest wait, holding neither a connection nor a thread. One handed to the
+# server but not yet read by a slow caller is outside the limit.
+MAX_TENANT_ITEMS_READS: Final = 4
+# How many may be building or waiting before the next is refused: a caller who gives up
+# waiting leaves a read that is still built, so an endless queue would feed itself.
+MAX_TENANT_ITEMS_HELD: Final = 20
+
+# How many of them one person may hold, so that no one member, nor a fault in their browser,
+# can keep everyone else from reading.
+MAX_TENANT_ITEMS_HELD_EACH: Final = 3
+
+_tenant_items_held: Final[Counter[UUID]] = Counter()
+_tenant_items_held_lock: Final = Lock()
+
+
+def _tenant_items_place(tenant: CurrentTenant) -> Generator[None]:
+    """Holds a place, building or waiting, or refuses as when no database connection is free."""
+    person_id = tenant.person_id
+    with _tenant_items_held_lock:
+        if (
+            _tenant_items_held[person_id] >= MAX_TENANT_ITEMS_HELD_EACH
+            or _tenant_items_held.total() >= MAX_TENANT_ITEMS_HELD
+        ):
+            raise ApiError(ErrorCode.SERVICE_UNAVAILABLE)
+        _tenant_items_held[person_id] += 1
+    try:
+        yield
+    finally:
+        with _tenant_items_held_lock:
+            _tenant_items_held[person_id] -= 1
+            if not _tenant_items_held[person_id]:
+                del _tenant_items_held[person_id]
+
+
+def _tenant_items_turn() -> Generator[None]:
+    """Holds one of the turns until the answer is built and handed to the server."""
+    yield
+
+
+# The one answer the API compresses (`EndpointGZip`). Before it shows some members what it
+# hides from others, or holds a token, read ADR-020 _STY-318 amendments_.
+@router.get(
+    "/items",
+    dependencies=[
+        tenant_member(),
+        Depends(_tenant_items_place),
+        Depends(_tenant_items_turn, max_concurrency=MAX_TENANT_ITEMS_READS),
+    ],
+)
+def list_tenant_items(tenant: CurrentTenant, roadmaps: RoadmapsSvc) -> TenantItemsResponse:
+    """Returns every active roadmap's revision and items, by slug, then as on its page.
+
+    Every member gets the same answer, without private edits or retired roadmaps, compressed
+    for a caller that accepts gzip.
+    """
+    return TenantItemsResponse(
+        roadmaps=[
+            RoadmapWithItemsResponse(
+                id=roadmap_id, revision=read.revision, items=[_item(item) for item in read.items]
+            )
+            for roadmap_id, read in roadmaps.list_tenant_items(tenant).items()
+        ]
+    )
 
 
 @router.post(

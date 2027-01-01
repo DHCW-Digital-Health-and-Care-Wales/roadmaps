@@ -166,6 +166,15 @@ class RoadmapsRepository:
         )
         return [_read(row) for row in self._session.execute(statement)]
 
+    def active_revisions(self) -> dict[UUID, int]:
+        """The revision of each of the tenant's roadmaps that is not retired, ordered by slug."""
+        statement = (
+            select(Roadmap.id, Roadmap.revision)
+            .where(Roadmap.tenant_id == self._tenant_id, Roadmap.retired_at.is_(None))
+            .order_by(Roadmap.slug)
+        )
+        return dict(self._session.execute(statement).all())
+
     def get(self, roadmap_id: UUID) -> ReadRoadmap:
         """Returns the tenant's roadmap, retired or not; it must exist."""
         statement = (

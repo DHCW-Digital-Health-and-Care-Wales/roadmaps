@@ -1,21 +1,20 @@
 # ADR-020: The editor and the API share one origin, behind edge rate limits and strict response headers; the public read has its own host
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling)
-- Date: 2026-11-21 (last amended 2026-12-29, STY-291)
+- Date: 2026-11-21 (last amended 2027-01-01, STY-318)
 
 ## Binding rules
 
-_Synced through: STY-291 amendments; sections below are authoritative on conflict._
+_Synced through: STY-318 amendments; sections below are authoritative on conflict._
 
 - **One editor/API origin, separate public host**: Editor and API share one origin, one
   image, and no editor CORS (local Vite `/api` proxy; one `run.app` service pre-domain;
   load balancer afterward, `run.app` disabled; `ADR-016` custom domain gates leaving
   GitHub Pages). `ROADMAPS_SERVE_MODE=editor` and `public` run as separate Cloud Run
-  services behind the load balancer too (no OAuth secrets or session routes on `public`;
+  services behind the load balancer (no OAuth secrets or session routes on `public`;
   dual-host routing deferred), with no default serving backend (unknown hosts hit a
-  dedicated `deny` backend service under an enforcing Cloud Armor `deny(404)` policy,
-  with the API's `Host` allow-list as defence in depth) (_Decision_, _STY-118_, _STY-120_,
-  _Consequences_).
+  dedicated `deny` backend under an enforcing Cloud Armor `deny(404)`, the API's `Host`
+  allow-list as defence in depth) (_Decision_, _STY-118_, _STY-120_, _Consequences_).
 - **`Host` allow-list and body limit**: Starlette middleware (`create_app`) holds the
   `Host` allow-list (`Host` only, never `X-Forwarded-Host`; no wildcards or `www.`
   redirects) and 1 MiB body limit, returning plain-text `400`/`413` (not ADR-017's
@@ -24,8 +23,8 @@ _Synced through: STY-291 amendments; sections below are authoritative on conflic
   afterward; streamed ones stay unread) (_Decision_, _STY-101_).
 - **Same-origin proof (CSRF)**: State-changing requests require
   `Sec-Fetch-Site: same-origin` (or matching `Origin` without Fetch Metadata) and
-  `application/json` bodies. Only the OIDC callback is a state-changing `GET` (ADR-018);
-  other `GET`s are read-only (tested). `SameSite=Strict` is secondary (_Decision_).
+  `application/json` bodies. Of `GET`s, only the OIDC callback changes state (ADR-018; tested).
+  `SameSite=Strict` is secondary (_Decision_).
 - **Baseline API headers, HSTS and OpenAPI**: Non-public API responses (redirects and
   refusals included) send `Cache-Control: no-store`, `nosniff`,
   `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`,
@@ -33,6 +32,9 @@ _Synced through: STY-291 amendments; sections below are authoritative on conflic
   `Strict-Transport-Security: max-age=31536000` when `Settings.sends_hsts` holds (except
   plain-HTTP loopback), without `includeSubDomains`/`preload` (`STY-120` D4). No `/docs`
   or live OpenAPI in production (_Decision_, _STY-118_, _STY-120_).
+- **Compression**: the API compresses only
+  `GET /api/v1/tenants/{tenantSlug}/items`'s `200`, and only while its writers may read
+  all of it; the load balancer compresses nothing (_STY-318_).
 - **Endpoint-identity header tiers**: `RequestContext` selects non-API tiers by
   `scope["endpoint"]` identity (never path prefixes or `scope["route"]`); other statuses
   (`404`/`405`/`206`) and `APIRoute`s use strict API headers:
@@ -47,35 +49,36 @@ _Synced through: STY-291 amendments; sections below are authoritative on conflic
     `Cross-Origin-Resource-Policy: cross-origin`, OGL v3 `Link`; no `Set-Cookie`,
     `Access-Control-Allow-Credentials`, `Vary: Origin`, `ETag` (`STY-120` D7). Cloud CDN
     (paused during temporary `pre-prod` IAP, `STY-291`) uses `USE_ORIGIN_HEADERS`,
-    `serve_while_stale = 0`, excludes query strings from cache keys, and runs no
-    runtime API invalidation (manual operator purge for emergency
-    redaction). Public `404`/`5xx` send `Access-Control-Allow-Origin: *` and `no-store`;
-    `OPTIONS` returns `405` (_STY-157_, _STY-120_).
+    `serve_while_stale = 0`, excludes query strings from cache keys, no runtime API
+    invalidation (manual emergency-redaction purge). Public `404`/`5xx` send
+    `Access-Control-Allow-Origin: *` and `no-store`; `OPTIONS` returns `405` (_STY-157_,
+    _STY-120_).
 - **Bounded 422s**: 422s use ADR-017's envelope without submitted input (`input`, `msg`,
-  `ctx`, `url`, forbidden key), keeping `{loc, type}`, trimming trailing `extra_forbidden`
-  keys, never walking private internals. `params.errors` caps at 25 (`"truncated": true`
-  only if exceeded); string `loc` segments (caller-chosen dict keys accepted on strict
-  JSON responses) truncate past 128 chars to 127 plus `"…"` (_Decision_, _CHO-053_,
-  _DEF-040_).
-- **Bounded request models**: `ApiRequestModel` bounds collections natively with concrete
-  builtins (nested args included; no `Sequence`/`Mapping`): `Field(max_length=…)` on
-  `list`, `FailFast()` with `Field(max_length=…)` on `dict`, `set`, `frozenset`, variadic
-  `tuple`, `StringConstraints(max_length=…)` on `dict` keys; no pre-parse depth walker or
-  undiscriminated recursive unions (add depth validation if recursive). One public-API
-  before-validator (`model_config`, `model_fields`) retains declared plus 26 unknown keys
-  per object and requires one string alias per field (no by-name, `AliasChoices`,
-  `AliasPath`) when forbidding extras; nested `list` items and JSON parsing stay within
-  the 1 MiB limit (_DEF-040_, _DEF-043_, _CHO-094_, _Consequences_).
+  `ctx`, `url`, forbidden key), keeping `{loc, type}`, trimming trailing
+  `extra_forbidden` keys, never walking private internals. `params.errors` caps at 25
+  (`"truncated": true` only if exceeded); string `loc` segments (caller-chosen dict keys
+  accepted on strict JSON responses) truncate past 128 chars to 127 plus `"…"`
+  (_Decision_, _CHO-053_, _DEF-040_).
+- **Bounded request models**: `ApiRequestModel` bounds collections natively with
+  concrete builtins (nested args included; no `Sequence`/`Mapping`):
+  `Field(max_length=…)` on `list`, `FailFast()` with `Field(max_length=…)` on `dict`,
+  `set`, `frozenset`, variadic `tuple`, `StringConstraints(max_length=…)` on `dict`
+  keys; no pre-parse depth walker or undiscriminated recursive unions (add depth
+  validation if recursive). One public-API before-validator (`model_config`,
+  `model_fields`) retains declared plus 26 unknown keys per object and requires one
+  string alias per field (no by-name, `AliasChoices`, `AliasPath`) when forbidding
+  extras; nested `list` items and JSON parsing stay within 1 MiB (_DEF-040_,
+  _DEF-043_, _CHO-094_, _Consequences_).
 - **Rate limits and invitation cap**: Edge Cloud Armor enforces decoded-path
   (`request.path.urlDecode()`) per-`IP` limits (`throttle` on editor routes for shared
-  NAT; origin limits on public CDN cache misses, accepted `STY-120` D15; no preconfigured
-  ModSecurity body WAF, OWASP ASVS/API Top 10/NCSC TLS mapped) alongside a public CDN,
-  restricted `europe-west2` LB + Cloud Run request-log isolation (`_Default` excluded)
-  and capped instances (`EPC-023`, `STY-120`); non-LB environments hold no real data;
+  NAT; origin limits on public CDN cache misses, accepted `STY-120` D15; no
+  preconfigured ModSecurity body WAF, OWASP ASVS/API Top 10/NCSC TLS mapped), restricted
+  `europe-west2` LB + Cloud Run request-log isolation (`_Default` excluded) and capped
+  instances (`EPC-023`, `STY-120`); non-LB environments hold no real data;
   unauthenticated failures write no PostgreSQL counters. Per-admin caps wait until
-  emailed; creates and expired `reissue` immediately cap valid pending invitations at 100
-  per tenant under `'access'` lock (`409 invitation.pending_limit_reached`), allowing
-  1-for-1 valid `reissue` at 100 (_Decision_, _STY-110_, _STY-120_).
+  emailed; creates and expired `reissue` cap valid pending invitations at 100 per tenant
+  under `'access'` lock (`409 invitation.pending_limit_reached`), allowing 1-for-1 valid
+  `reissue` at 100 (_Decision_, _STY-110_, _STY-120_).
 
 ## Context
 
@@ -337,6 +340,27 @@ serving backends behind IAP and pauses Cloud CDN on the public read because a
 backend cannot use both. The application headers, separate hosts, sign-in and
 Cloud Armor rules still apply. Resume anonymous reads and the `STY-120` CDN policy
 on retirement. Production is unchanged.
+
+### STY-318 amendments
+
+The owner's agreement to send one read compressed (2026-12-31, `STY-318` D6, in PR #946);
+the rest stands. `STY-318` D7 has the reasoning.
+
+- **Answers to signed-in people go uncompressed, by the API and the load balancer, except
+  one**: the `200` of `GET /api/v1/tenants/{tenantSlug}/items`, which holds every current
+  item of an organisation. The size of a compressed answer can leak text someone may not
+  read to anyone who can put text of their own beside it (BREACH). That can't happen here
+  while everyone who can write into the answer may read all of it, and it holds one
+  tenant's items and no token. If any of those changes, bring the exception back to the
+  owner.
+- **The API compresses it by endpoint identity** (`EndpointGZip`,
+  `apps/api/src/roadmaps_api/compression.py`), as `RequestContext` chooses headers. It keeps
+  the strict API headers, `no-store` included, and adds `Vary: Accept-Encoding`. That
+  endpoint's refusals, and every other answer, go uncompressed
+  (`apps/api/tests/integration/test_authorisation.py` checks every route).
+- **No load balancer backend compresses**, the public read's included
+  (`infra/modules/edge/tests/edge.tftest.hcl`): it could not tell this answer from the
+  others.
 
 ## Consequences
 

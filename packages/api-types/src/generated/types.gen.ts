@@ -1638,6 +1638,26 @@ export type RoadmapTagResponse = {
 };
 
 /**
+ * RoadmapWithItemsResponse
+ *
+ * A roadmap's id, beside what its own items read answers (STY-318 S1, S8).
+ */
+export type RoadmapWithItemsResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Items
+     */
+    items: Array<RoadmapItemResponse>;
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
  * RoadmapsResponse
  */
 export type RoadmapsResponse = {
@@ -2538,6 +2558,18 @@ export type TagsResponse = {
     tags: Array<RoadmapTagResponse>;
 };
 
+/**
+ * TenantItemsResponse
+ *
+ * Every active roadmap's items, those with none included (STY-318).
+ */
+export type TenantItemsResponse = {
+    /**
+     * Roadmaps
+     */
+    roadmaps: Array<RoadmapWithItemsResponse>;
+};
+
 export type TextLanguage = 'en' | 'cy';
 
 /**
@@ -3169,6 +3201,24 @@ export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokeP
 };
 
 export type RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponse = RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses[keyof RevokeInvitationApiV1TenantsTenantSlugInvitationsInvitationIdRevokePostResponses];
+
+export type ListTenantItemsApiV1TenantsTenantSlugItemsGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/items';
+};
+
+export type ListTenantItemsApiV1TenantsTenantSlugItemsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TenantItemsResponse;
+};
+
+export type ListTenantItemsApiV1TenantsTenantSlugItemsGetResponse = ListTenantItemsApiV1TenantsTenantSlugItemsGetResponses[keyof ListTenantItemsApiV1TenantsTenantSlugItemsGetResponses];
 
 export type ListMembersApiV1TenantsTenantSlugMembersGetData = {
     body?: never;

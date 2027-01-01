@@ -28,3 +28,18 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `roadmaps.navigation.filter`), so search names are free for the header's. `FilterField`
   (`components/filter-field.tsx`) has the filter's icon; the header's search box needs the
   magnifying glass.
+- **Every current item comes from `GET /api/v1/tenants/{tenantSlug}/items`** (`STY-318`), with no
+  parameters: `{ roadmaps: [{ id, revision, items }] }`, in the order of the roadmaps list. An entry
+  is what `GET …/roadmaps/{id}/items` answers, plus `id`, so the answer to that read replaces an
+  entry's `revision` and `items` together. Roadmaps with no items are there with `items: []`, and
+  retired ones are left out even for an admin. `@roadmaps/api-types` has `TenantItemsResponse` and its
+  schema, `zTenantItemsResponse`.
+- **An entry's `revision` is the roadmap's own**, which publishing raises without a save. Compare it
+  with the list's `latestSnapshot.revision` as the epic's _Freshness_ says: read a roadmap's items
+  again when the list's is higher.
+- **That read alone is compressed**, and the browser undoes it, so the editor does nothing for it.
+  Before its answer differs between members, holds a token or shows text its readers can't all
+  read, take ADR-020 _STY-318 amendments_ back to the owner. It is `no-store`: hold it in memory.
+- **The API builds four of these answers at once, lets sixteen more reads wait a few seconds, and
+  refuses the next `503` (`service.unavailable`)** (`STY-318`), as it does one person's fourth. Show that search is loading, and don't
+  ask again while one is under way. Leave a moment before S8's own retry after a refusal.

@@ -26,8 +26,8 @@ export interface RoadmapItemCardProps {
   struck?: boolean
   /**
    * Whether it is the item last moved (STY-071), or the one the page's address names
-   * (STY-315): the mark's edge round the card. Its label
-   * is with the pending tag at the foot (`actions`, STY-075 S1).
+   * (STY-315): the mark's edge round the card. Its label is with the pending tag at the
+   * foot (`actions`, STY-075 S1).
    */
   marked?: boolean
   /**

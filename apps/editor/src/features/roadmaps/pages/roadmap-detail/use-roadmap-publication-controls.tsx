@@ -57,6 +57,7 @@ export function useRoadmapPublicationControls({
   const snapshotsButtonRef = useRef<HTMLButtonElement>(null)
 
   const {
+    returning,
     recordTriggerVisit,
     recordReviewVisit,
     recordTransientVisit,
@@ -143,6 +144,7 @@ export function useRoadmapPublicationControls({
   }
 
   return {
+    returning,
     headerPublishedState: !draftMode
       ? sheetsPublishedState
       : roadmap.published

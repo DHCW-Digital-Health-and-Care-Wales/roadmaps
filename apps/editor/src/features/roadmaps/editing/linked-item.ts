@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
+import { MAIN_ID } from "@/components/layout/main-landmark"
 import { scrollBetweenBars } from "@/components/layout/scroll-between-bars"
 
 import type { PageItem } from "./page-items"
@@ -10,7 +11,10 @@ export interface LinkedItemOptions {
   itemId: string | undefined
   /** The page's items (`usePageItems`). */
   pageItems: readonly PageItem[]
-  /** The items are drawn, fresh and with the reader's private edits: where they will stay. */
+  /**
+   * The items are drawn where they will stay: read since the address was opened, with the
+   * reader's private edits.
+   */
   settled: boolean
   /** The last read of the items failed, so one that is missing may only be unread. */
   readFailed: boolean
@@ -37,11 +41,17 @@ export interface LinkedItem {
   readonly dismissMissing: () => void
 }
 
+/** The page's focus is where opening it left it, not on a control the reader has gone to. */
+function focusIsUntaken(): boolean {
+  const active = document.activeElement
+  return active === null || active === document.body || active.id === MAIN_ID
+}
+
 /**
  * Where the page's address leads on its roadmap (STY-315): the page scrolls to the item and
- * focuses it once, and marks it until an item is moved. A page that found the item missing
- * doesn't go to it later, when the reader may be elsewhere. For a page drawn afresh for each
- * address.
+ * focuses it once, and marks it until an item is moved; without the item, it goes to its top,
+ * where it says so. A reader already using the page stays where they are. A page that found
+ * the item missing doesn't go to it later. For a page drawn afresh for each address.
  */
 export function useLinkedItem({
   itemId,
@@ -72,11 +82,21 @@ export function useLinkedItem({
   useEffect(() => {
     const item = itemRef.current
     if (!arriving || !item) return
-    focusPageTarget(item)
-    stopRef.current = scrollBetweenBars(item, "start")
+    if (focusIsUntaken()) {
+      focusPageTarget(item)
+      stopRef.current = scrollBetweenBars(item, "start")
+    }
     setOutcome("reached")
   }, [arriving])
+  // Going back to this address restores the reader's old place, out of sight of the notice.
+  const absent = outcome === "missing"
+  useEffect(() => {
+    if (absent && focusIsUntaken()) {
+      window.scrollTo({ top: 0, behavior: "instant" })
+    }
+  }, [absent])
   const marked = key !== undefined && !moved && !replaced
+  // The scroll follows the pinned bars for a second, which must not outlive the mark.
   useEffect(
     () => () => {
       stopRef.current?.()
@@ -86,7 +106,7 @@ export function useLinkedItem({
 
   return {
     link: marked ? { key, itemRef, arriving } : null,
-    missing: outcome === "missing" && key === undefined,
+    missing: absent && key === undefined && !readFailed,
     dismissMissing: () => {
       setOutcome("dismissed")
     },

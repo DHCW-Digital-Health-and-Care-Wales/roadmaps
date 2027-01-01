@@ -1,3 +1,4 @@
+import { LinkIcon } from "lucide-react"
 import {
   type FocusEvent,
   type RefObject,
@@ -7,6 +8,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
+import { Badge } from "@/components/ui/badge"
 import { scrollBetweenBars } from "@/components/layout/scroll-between-bars"
 import { undoRemoval } from "@/domain/roadmap/item-removal"
 import { localise } from "@/domain/roadmap/localised-text"
@@ -30,7 +32,6 @@ import {
 import { useEditingHold } from "./editing-hold-context"
 import { travel } from "./item-travel"
 import type { ItemLink } from "./linked-item"
-import { LinkedLabel } from "./linked-label"
 import { MoveMenu } from "./move-menu"
 import { MovedLabel } from "./moved-label"
 import type { MarkMoved, MovedMark } from "./moved-mark"
@@ -213,9 +214,9 @@ function useEditableItemFocus({
  * moved last carries the moved mark (STY-071), and the page scrolls to it, once, as
  * focus comes to it after the move (S4); after a move from its Move menu it travels
  * there first, raised above the items it passes (STY-072). The item the page's address
- * names carries the same mark with its own label (`link`, STY-315). Nothing is written until the
- * roadmap is published. To a member who may not change the roadmap it is drawn with
- * none of these controls, what is pending still tagged (`canEdit`, STY-139 S2).
+ * names carries the same mark with its own label (`link`, STY-315). Nothing is written
+ * until the roadmap is published. To a member who may not change the roadmap it is drawn
+ * with none of these controls, what is pending still tagged (`canEdit`, STY-139 S2).
  */
 export function EditableItem({
   roadmapId,
@@ -328,7 +329,12 @@ export function EditableItem({
     mark ? (
       <MovedLabel move={mark.move} shortens={shortens} />
     ) : (
-      link && <LinkedLabel />
+      link && (
+        <Badge variant="success">
+          <LinkIcon data-icon="inline-start" aria-hidden="true" />
+          {t("roadmaps.items.linked.label")}
+        </Badge>
+      )
     )
   const target = link && {
     ref: link.itemRef,

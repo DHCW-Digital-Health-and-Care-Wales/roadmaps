@@ -18,17 +18,20 @@ export function isRoadmapGone(error: Error | null): boolean {
 
 /**
  * One roadmap's items, fetched only while connected, like the list. When the roadmap is
- * gone (`isRoadmapGone`), the list is read again so its page can say so.
+ * gone (`isRoadmapGone`), the list is read again so its page can say so. `afresh` reads
+ * them again for this caller however lately they were read (`isFetchedAfterMount` then says
+ * that it has), for a page that may be after an item saved since (STY-315).
  */
-export function useRoadmapItems(roadmapId: string) {
+export function useRoadmapItems(roadmapId: string, { afresh = false } = {}) {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
   const keys = useRoadmapKeys()
-  const query = useQuery(
-    useEnabledWhileConnected(
+  const query = useQuery({
+    ...useEnabledWhileConnected(
       roadmapItemsQueryOptions(repository, keys, roadmapId),
     ),
-  )
+    ...(afresh && { staleTime: 0 }),
+  })
 
   // Not while a read is in flight: a cached failure from an earlier visit is about to be
   // replaced, and the list need not be read again for it.

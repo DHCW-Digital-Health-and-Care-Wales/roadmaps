@@ -58,8 +58,8 @@ export interface CompactItemRowProps {
   reveal?: boolean
   /**
    * The moved mark's label, on the item last moved (STY-071), or the label of the item the
-   * page's address names (STY-315): beside the pending tag,
-   * before it, on one line, with the mark's edge round the row.
+   * page's address names (STY-315): beside the pending tag, before it, on one line, with
+   * the mark's edge round the row.
    */
   mark?: ReactNode
   /**

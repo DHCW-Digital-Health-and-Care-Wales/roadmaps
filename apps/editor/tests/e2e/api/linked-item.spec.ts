@@ -51,6 +51,9 @@ test("on a 320px phone in Cymraeg, without motion, shows the row open and clear 
   await expect(item.getByRole("button", { name: /^Cuddio/ })).toBeVisible()
   await expect.poll(() => inRoom(item)).toBe(true)
   await expect(item.getByText("O'ch dolen")).toBeVisible()
+  await expect(item).toHaveAccessibleName(
+    "Mynediad dirprwy i ofalwyr, o'ch dolen",
+  )
   expect(await scrollsSideways(page)).toBe(false)
 
   await page.goto(address(999))

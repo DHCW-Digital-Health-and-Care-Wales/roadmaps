@@ -89,19 +89,6 @@ function returnsTo(
   )
 }
 
-/** Whether the draft's page opens as a return from a saved version, decided as it mounts. */
-export function useReturning(
-  tenantSlug: string | null,
-  roadmapId: string,
-  itemId: string | undefined,
-): boolean {
-  const { draftSession } = useHeldState()
-  const [returning] = useState(() =>
-    returnsTo(itemId, draftSession.peekReturnState(tenantSlug, roadmapId)),
-  )
-  return returning
-}
-
 function isReturnTargetAvailable(element: HTMLElement | null): boolean {
   return element?.closest('[data-stuck="true"]') === null
 }
@@ -141,6 +128,10 @@ export function useDraftSnapshotReturn({
   const pinning = usePinning()
   const recordedReturnRef = useRef(false)
   const pendingScrollYRef = useRef<number | null>(null)
+  // Read as the page mounts: the effect below takes it.
+  const [returning] = useState(() =>
+    returnsTo(itemId, draftSession.peekReturnState(tenantSlug, roadmapId)),
+  )
 
   useEffect(() => {
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
@@ -285,6 +276,8 @@ export function useDraftSnapshotReturn({
   }
 
   return {
+    /** The page opened as a return, which puts the reader back where they were. */
+    returning,
     recordTriggerVisit,
     recordReviewVisit,
     recordHistoryVisit,

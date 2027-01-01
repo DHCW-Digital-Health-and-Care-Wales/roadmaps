@@ -45,7 +45,6 @@ import { useItemDialog } from "../editing/use-item-dialog"
 import { usePublishedState } from "../editing/use-published-state"
 import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
-import { useReturning } from "../editing/use-snapshot-return"
 import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
 import { hasGroupedItems } from "../group-roadmap-items"
 import {
@@ -77,9 +76,9 @@ export interface RoadmapDetailPageProps {
 }
 
 /**
- * `/roadmaps/$roadmapId`, or one of its items' addresses under it: the roadmap, found in the cached or freshly loaded list, with
- * its items. Handles not connected, loading, failure and unknown ids, for the list and
- * for the items.
+ * `/roadmaps/$roadmapId`, or one of its items' addresses under it: the roadmap, found in
+ * the cached or freshly loaded list, with its items. Handles not connected, loading,
+ * failure and unknown ids, for the list and for the items.
  */
 export function RoadmapDetailPage(props: RoadmapDetailPageProps) {
   return (
@@ -230,7 +229,7 @@ function RoadmapView({
   const tenantSlug = use(RoadmapScopeContext)
   const changes = useRoadmapChanges(roadmap.id)
   // The same queries the items area and the form read, for the page's Refresh.
-  const items = useRoadmapItems(roadmap.id)
+  const items = useRoadmapItems(roadmap.id, { afresh: itemId !== undefined })
   const organisations = useOrganisations()
   const lists = useRoadmapLists(hasChoiceChange(changes))
   const leads = useRoadmapLeads(roadmap, listFetching)
@@ -326,10 +325,11 @@ function RoadmapView({
     pageItems,
     settled:
       contentReady &&
+      items.isFetchedAfterMount &&
       !items.isFetching &&
-      scratchSync.editingHold.reason !== "loading",
+      scratchSync.opened,
     readFailed: items.isError,
-    returning: useReturning(tenantSlug, roadmap.id, itemId),
+    returning: publicationControls.returning,
     moved: movedMark.mark !== null,
   })
   const itemDialog = useItemDialog({

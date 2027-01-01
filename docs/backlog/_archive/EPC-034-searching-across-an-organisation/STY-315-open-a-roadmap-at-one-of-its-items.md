@@ -105,8 +105,10 @@ None. Choices the scenarios leave open:
 
 - **The mark is the moved mark's edge with its own label**, "From your link" (_O'ch dolen_), so a
   page has one look for the item it marks. It goes for good once any item is moved.
-- **The page goes to the item once it can stay there**: the items are read afresh and the reader's
-  private edits are in. If either read fails, it goes to the item as the page shows it.
+- **The page goes to the item once it can stay there**: the items have been read since the address
+  was opened, by a Viewer too, and the reader's private edits are in. If either read fails, it goes
+  to the item as the page shows it. A reader who has gone to a control by then keeps their place,
+  and the item is only marked.
 - **The item lands under the pinned header**, rather than at the foot of the screen, so the
   navigation names its placement.
 - **Each address draws the page afresh**, even on the same roadmap. Private edits and a save's note
@@ -114,7 +116,7 @@ None. Choices the scenarios leave open:
 - **Going back from a saved version returns the reader to where they were**, as `STY-229` S8 has it,
   not to the item.
 - **The notice can be dismissed**, and a page that showed it doesn't go to the item if a later read
-  finds it.
+  finds it. It stays through a Refresh, whose answer it awaits, and goes if that fails.
 
 ### Contract for dependents
 
@@ -130,5 +132,5 @@ See the epic's
 | S2 | `api-routing.test.tsx` (the path kept), `api/linked-item.spec.ts` (through sign-in) |
 | S3, S4, S5, S6 | `roadmap-detail-page-linked-item.test.tsx` |
 | S7 | `roadmap-detail-page-linked-item.test.tsx` (unknown roadmap); the page and `requireTenant` are the roadmap's own address's |
-| S8 | `roadmap-detail-page-linked-item.test.tsx` (Welsh), `api/linked-item.spec.ts` (320 px in Welsh, reduced motion) |
+| S8 | `api/linked-item.spec.ts` (320 px in Welsh, reduced motion) |
 | S9 | `api-routing.test.tsx` (no page in Sheets mode) |

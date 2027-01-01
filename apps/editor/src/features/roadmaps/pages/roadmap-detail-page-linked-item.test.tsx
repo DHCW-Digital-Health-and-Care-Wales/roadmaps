@@ -126,13 +126,14 @@ type Opened = Awaited<ReturnType<typeof openItem>>
 const openAddress = (
   { router }: Pick<Opened, "router">,
   itemId: RoadmapItem["id"],
+  roadmapId = "producta",
 ) =>
   act(() =>
     router.navigate({
       to: "/$tenantSlug/roadmaps/$roadmapId/items/$itemId",
       params: {
         tenantSlug: "dhcw",
-        roadmapId: "producta",
+        roadmapId,
         itemId: itemId ?? "",
       },
     }),
@@ -565,6 +566,55 @@ describe("An item that isn't there (S6)", () => {
     await main().findByText("Couldn't refresh this roadmap's items")
     expect(main().queryByText(NOTICE)).toBeNull()
   })
+})
+
+it("leaves private edits alone if the reader goes while it reads (S4)", async () => {
+  const opened = await openItem()
+  const { router, repository, scratch, answer } = opened
+  await atItem("Bravo")
+  opened.holdPrivateEdits()
+  repository.listRoadmapItems = () => deferred<never>().promise
+  const reads = scratch.reads.length
+
+  await openAddress(opened, GOLF.id)
+  await act(() =>
+    router.navigate({ to: "/$tenantSlug", params: { tenantSlug: "dhcw" } }),
+  )
+  // Any check made against the items held, which lack Golf, would drop its edit.
+  act(() => {
+    answer(editItem(NO_CHANGES, undefined, GOLF, 3, { placement: "later" }))
+  })
+  await waitFor(() => {
+    expect(opened.queryClient.isFetching()).toBe(0)
+  })
+
+  expect(scratch.reads).toHaveLength(reads)
+  expect(scratch.writes).toHaveLength(0)
+  expect(scratch.discards).toHaveLength(0)
+})
+
+it("finds a roadmap added since the list was last read, moments ago (S1)", async () => {
+  const { router, repository } = await openItem({ canEdit: false })
+  await atItem("Bravo")
+  repository.coLead((roadmaps) => {
+    roadmaps.push(createTestRoadmap("productb", "Product B"))
+  })
+  const listRoadmaps = repository.listRoadmaps.bind(repository)
+  const held = deferred<undefined>()
+  repository.listRoadmaps = async (...args) => {
+    await held.promise
+    return listRoadmaps(...args)
+  }
+
+  await openAddress({ router }, BRAVO.id, "productb")
+  expect(
+    main().queryByRole("heading", { name: "Roadmap not found" }),
+  ).toBeNull()
+  held.resolve(undefined)
+
+  expect(
+    await main().findByRole("heading", { level: 1, name: "Product B" }),
+  ).toBeInTheDocument()
 })
 
 it("shows a roadmap that isn't there as its own address does (S7)", async () => {

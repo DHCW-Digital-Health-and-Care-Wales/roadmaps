@@ -110,6 +110,11 @@ None. Choices the scenarios leave open:
   held, and starts over if the session ends meanwhile. If a read fails, it goes to the item as the
   page shows it, or waits for a **Retry**. A reader who has gone to a control by then keeps their
   place, and the item is only marked.
+- **A roadmap missing from the list the tab holds is looked for again** before an item's address says
+  "Roadmap not found"; its own address still says so at once.
+- **A Refresh the reader leaves before it has read the items no longer checks private edits against
+  the older ones**, which could delete an edit to a newer item. This holds for **Refresh** in
+  **Manage** too.
 - **The item lands under the pinned header**, rather than at the foot of the screen, so the
   navigation names its placement.
 - **Each address draws the page afresh**, even on the same roadmap. Private edits and a save's note
@@ -135,3 +140,9 @@ See the epic's
 | S7 | `roadmap-detail-page-linked-item.test.tsx` (unknown roadmap); the page and `requireTenant` are the roadmap's own address's |
 | S8 | `api/linked-item.spec.ts` (320 px in Welsh, reduced motion) |
 | S9 | `api-routing.test.tsx` (no page in Sheets mode) |
+
+### Observations
+
+- [experiment:timely-startup-checks] 2027-01-01 STY-315/four-launches counter | delivery agent, Claude Opus 5.6, high | bf6b5c55d | read each new worker's status three minutes after its launch | round 1's five, round 2's three, the final pass and its recheck were each read at about three minutes, with short local work in between | none, every worker had started | STY-315 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-01 STY-315/gate-held counter | delivery agent, Claude Opus 5.6, high | f112fb103 | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran during both rounds of fixes and the gate waited for the final pass | no gate was cancelled | STY-315 Delivery
+- [experiment:interaction-cases-before-review] 2027-01-01 STY-315/stale-reads support | delivery agent, Claude Opus 5.6, high | 7cd7da595 | work through what can change under the page before review | round 1's fixes covered the triggers reported, and round 2 found the same promise broken by a session ending mid-read, a Refresh after a failed read and access gained since; the final pass found a page left mid-read and a roadmap newer than the list | a second design of when the page decides, and two P1 fixes after it | STY-315 Delivery

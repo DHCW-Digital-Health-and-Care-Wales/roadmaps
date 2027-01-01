@@ -1,4 +1,4 @@
-import { type RefetchOptions, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
@@ -27,7 +27,7 @@ import { StatusPanel } from "../components/status-panel"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { EditableProductDetails } from "../editing/editable-product-details"
 import { EditingHoldContext } from "../editing/editing-hold-context"
-import { useLinkedItem } from "../editing/linked-item"
+import { useLinkedItem, useUnconfirmedAbsence } from "../editing/linked-item"
 import { useMovedMark } from "../editing/moved-mark"
 import { groupPageItems, usePageItems } from "../editing/page-items"
 import {
@@ -47,11 +47,7 @@ import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
 import { hasGroupedItems } from "../group-roadmap-items"
-import {
-  invalidateTags,
-  JOIN_READ,
-  type RefetchRoadmap,
-} from "../hooks/roadmap-queries"
+import { invalidateTags, JOIN_READ } from "../hooks/roadmap-queries"
 import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
 import { useItemsView } from "../hooks/use-items-view"
@@ -107,6 +103,11 @@ function RoadmapDetail({ roadmapId, itemId }: RoadmapDetailPageProps) {
   const retry = () => {
     void refetch()
   }
+  const unconfirmed = useUnconfirmedAbsence({
+    address: itemId && `${tenantSlug ?? ""}/${roadmapId}/${itemId}`,
+    absent: connected && roadmap === null && !removed,
+    readList: () => refetch(JOIN_READ),
+  })
 
   if (roadmap && !removed) {
     return (
@@ -127,7 +128,7 @@ function RoadmapDetail({ roadmapId, itemId }: RoadmapDetailPageProps) {
 
   // Missing from a list that is current, or found gone by a publish (even if the list
   // could not be read again after it): it really is gone.
-  if ((roadmap === null && !problem) || removed) {
+  if ((roadmap === null && !problem && !unconfirmed) || removed) {
     return (
       <StatusPanel
         icon={<MapPinOffIcon />}
@@ -194,7 +195,7 @@ interface RoadmapViewProps {
   /** Why the list the roadmap came from may be out of date, if it may. */
   listProblem: AppError | null
   listFetching: boolean
-  refetchList: (options?: RefetchOptions) => ReturnType<RefetchRoadmap>
+  refetchList: ReturnType<typeof useRoadmap>["refetch"]
 }
 
 /**

@@ -8,7 +8,7 @@ import { Empty, EmptyContent, EmptyDescription } from "@/components/ui/empty"
 import { Label } from "@/components/ui/label"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { findName, searchKey } from "@/features/roadmaps/find-name"
+import { findName } from "@/features/roadmaps/find-name"
 import {
   groupRoadmaps,
   namesFamilies,
@@ -17,6 +17,7 @@ import {
 import { useContent } from "@/features/roadmaps/hooks/use-content"
 import { useGroupName } from "@/features/roadmaps/hooks/use-group-name"
 import { narrowGroups } from "@/features/roadmaps/navigation/narrow-roadmaps"
+import { searchKey } from "@/features/roadmaps/searchable-text"
 import { useLanguage } from "@/i18n"
 
 /** From how many roadmaps the checklist filters and scrolls (STY-169 D9). */

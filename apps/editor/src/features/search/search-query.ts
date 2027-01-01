@@ -1,21 +1,25 @@
 import {
-  type SearchableText,
   type FoundPart,
   partFrom,
+  type SearchableText,
   searchKey,
 } from "@/features/roadmaps/searchable-text"
+
+import type { EntryText } from "./search-entry"
 
 /** A spelling to look for, folded, and whether it must start or end a word. */
 interface Spelling {
   key: string
   startsWord: boolean
   endsWord: boolean
+  /** Whether it is English alone, so not to be looked for in a Welsh text. */
+  english?: boolean
 }
 
 const IN_WORD = /[\p{L}\p{N}]/u
 
 /** A spelling of whole words: an edge of punctuation has no word to start or end. */
-function wholeWords(key: string, endsWord = true): Spelling {
+export function wholeWords(key: string, endsWord = true): Spelling {
   return {
     key,
     startsWord: IN_WORD.test(key[0] ?? ""),
@@ -26,6 +30,13 @@ function wholeWords(key: string, endsWord = true): Spelling {
 /** A word or phrase to look for, by any of its spellings. */
 export type SearchTerm = readonly Spelling[]
 
+/** A word as typed, where it starts in the search, and the term it is alone. */
+interface TypedWord {
+  word: string
+  at: number
+  term: SearchTerm
+}
+
 /** What was typed, as a search reads it (STY-325 S2, S3). */
 export interface SearchQuery {
   /** What a result must hold, every one. */
@@ -33,10 +44,10 @@ export interface SearchQuery {
   /** What no result may hold. */
   without: readonly SearchTerm[]
   /** All it looks for as one text, `withoutPunctuation`, to compare with a title so. */
-  whole: string
-  /** The search as typed, and where in it each word it looks for starts. */
+  whole: Spelling
+  /** The search as typed, and each word it looks for. */
   typed: string
-  typedWords: readonly { word: string; at: number }[]
+  typedWords: readonly TypedWord[]
 }
 
 /** A word of fewer letters is found only where a word starts: "art" is not in "chart". */
@@ -48,28 +59,30 @@ const OTHER_NUMBER: readonly (readonly [RegExp, string])[] = [
   [/'s$/u, ""],
   [/ies$/u, "y"],
   [/([^aeiou])y$/u, "$1ies"],
-  [/(ss|.us|x|z|ch|sh)es$/u, "$1"],
+  [/(..s|x|z|ch|sh)es$/u, "$1"],
 ]
 
-/** Words, English and Welsh, that are no plural but without their "s" are another word. */
-const NOT_PLURAL = new Set(
-  "agos bys dewis ers it's its llais lles maes mis news nos pwys".split(" "),
-)
+/** Words, some Welsh, that are no plural but without their "s" are an English word. */
+const NOT_PLURAL = new Set("agos bys his it's its news nos".split(" "))
 
-/** Folded text without the punctuation (or "+", "|"…) round each word or on its own. */
+/** The punctuation (or "+", "|"…) round a word or phrase. */
+const EDGES = /^[\p{P}\p{Sm}]+|[\p{P}\p{Sm}]+$/gu
+
+/** Folded text without the punctuation round each word or on its own. */
 export function withoutPunctuation(folded: string): string {
   return folded
     .split(" ")
-    .map((word) => word.replace(/^[\p{P}\p{Sm}]+|[\p{P}\p{Sm}]+$/gu, ""))
+    .map((word) => word.replace(EDGES, ""))
     .filter((word) => word !== "")
     .join(" ")
 }
 
 /**
  * A word, without the punctuation round it, or none where that is all there is. Its
- * singular or plural counts only as a whole word, so "news" doesn't find "newborn".
+ * singular or plural counts only as a whole word, so "teams" doesn't find "teamwork", and
+ * in English, since a Welsh word without its "s" is another: "PAS" doesn't find "pa".
  */
-export function wordTerm(typed: string): SearchTerm | null {
+function wordTerm(typed: string): SearchTerm | null {
   const key = withoutPunctuation(searchKey(typed))
   if (key === "") return null
   const others = NOT_PLURAL.has(key)
@@ -79,54 +92,66 @@ export function wordTerm(typed: string): SearchTerm | null {
     key.length < FOUND_INSIDE_FROM
       ? wholeWords(key, false)
       : { key, startsWord: false, endsWord: false },
-    ...others.map(([ending, other]) => wholeWords(key.replace(ending, other))),
+    ...others.map(([ending, other]) => ({
+      ...wholeWords(key.replace(ending, other)),
+      english: true,
+    })),
   ]
 }
 
 /** A phrase of whole words. One whose quote isn't closed may still be being typed. */
 function phraseTerm(typed: string, closed: boolean): SearchTerm | null {
-  const key = searchKey(typed)
+  const key = searchKey(typed).replace(EDGES, "").trim()
   return key === "" ? null : [wholeWords(key, closed)]
 }
 
 /**
  * A quoted phrase, its last quote perhaps missing and punctuation before it ignored, or a
- * word; either after a "-".
+ * word; either after a "-", which may itself be in brackets.
  */
-const TYPED_TERM = /(-?)(?:[\p{P}\p{Sm}]*?"([^"]*)("?)|(\S+))/gu
+const TYPED_TERM = /[([{]*(-?)(?:[\p{P}\p{Sm}]*?"([^"]*)("?)|(\S+))/gu
 
 /** Reads a search as typed: words, `"an exact phrase"` and `-word`. Nothing is an error. */
 export function parseSearch(typed: string): SearchQuery {
   const terms: SearchTerm[] = []
   const without: SearchTerm[] = []
+  const typedWords: TypedWord[] = []
   const wanted: string[] = []
-  const typedWords: { word: string; at: number }[] = []
+  let endsWord = false
   // A phone's keyboard types curly quotes.
   const straight = typed.replace(/[\u201c\u201d]/gu, '"')
   for (const match of straight.matchAll(TYPED_TERM)) {
-    const [whole, minus, phrase, closing, word = ""] = match
-    const term =
-      phrase === undefined ? wordTerm(word) : phraseTerm(phrase, closing !== "")
+    const [whole, minus, phrase, closing, bare = ""] = match
+    const closed = phrase !== undefined && closing !== ""
+    const termOf = (text: string) =>
+      phrase === undefined ? wordTerm(text) : phraseTerm(text, closed)
+    const term = termOf(phrase ?? bare)
     if (term) (minus ? without : terms).push(term)
     if (minus) continue
-    wanted.push(phrase ?? word)
-    for (const { 0: letters, index } of whole.matchAll(
-      /[\p{L}\p{M}\p{N}]+/gu,
-    )) {
-      typedWords.push({ word: letters, at: match.index + index })
+    wanted.push(phrase ?? bare)
+    if (term) endsWord = closed
+    for (const { 0: word, index } of whole.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+      typedWords.push({
+        word,
+        at: match.index + index,
+        term: termOf(word) ?? [],
+      })
     }
   }
   return {
     terms,
     without,
-    whole: withoutPunctuation(searchKey(wanted.join(" "))),
+    whole: wholeWords(
+      withoutPunctuation(searchKey(wanted.join(" "))),
+      endsWord,
+    ),
     typed,
     typedWords,
   }
 }
 
 /** Where `folded` next holds a spelling from `from`, or -1. */
-function nextAt(
+export function nextAt(
   folded: string,
   { key, startsWord, endsWord }: Spelling,
   from: number,
@@ -142,20 +167,28 @@ function nextAt(
   return at
 }
 
-export function holds(
-  { folded }: Pick<SearchableText, "folded">,
-  term: SearchTerm,
-): boolean {
-  return term.some((spelling) => nextAt(folded, spelling, 0) >= 0)
+/** A folded text to look in, and its language. */
+type ReadText = Pick<EntryText, "folded" | "language">
+
+function mayHold({ language }: ReadText, { english }: Spelling): boolean {
+  return !(english && language === "cy")
+}
+
+export function holds(text: ReadText, term: SearchTerm): boolean {
+  return term.some(
+    (spelling) =>
+      mayHold(text, spelling) && nextAt(text.folded, spelling, 0) >= 0,
+  )
 }
 
 /** Every part of `text` that any of `terms` finds, in order, overlapping ones as one. */
 export function partsIn(
-  text: SearchableText,
+  text: SearchableText & ReadText,
   terms: readonly SearchTerm[],
 ): FoundPart[] {
   const found: FoundPart[] = []
   for (const spelling of terms.flat()) {
+    if (!mayHold(text, spelling)) continue
     let start = nextAt(text.folded, spelling, 0)
     while (start >= 0) {
       found.push({ start, end: start + spelling.key.length })

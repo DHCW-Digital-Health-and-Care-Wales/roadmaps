@@ -136,7 +136,7 @@ describe("every word must match (S2)", () => {
     ["policies", "A policy"],
     ["policy", "Two policies"],
     ["processes", "A process"],
-    ["viruses", "A virus"],
+    ["aliases", "An alias"],
     ["patient's", "One patient"],
   ])("finds the singular or plural: %s in %s", (typed, title) => {
     expect(found([item(title)], typed)).toEqual([title])
@@ -144,9 +144,7 @@ describe("every word must match (S2)", () => {
 
   it.each([
     ["art", "Bed chart"],
-    ["news", "Newborn checks"],
     ["news", "New portal"],
-    ["maes", "Mae hyn"],
     ["teams", "Teamwork"],
     ["SMS", "Small changes"],
   ])(
@@ -155,6 +153,16 @@ describe("every word must match (S2)", () => {
       expect(found([item(title)], typed)).toEqual([])
     },
   )
+
+  it("takes no English plural for a Welsh word: PAS in pa", () => {
+    const items = [
+      item("Access log", {
+        description: { en: "Records", cy: "Gweld pa sefydliadau" },
+      }),
+    ]
+    expect(found(items, "PAS")).toEqual([])
+    expect(found(items, "access -PAS")).toEqual(["Access log"])
+  })
 
   it("finds a longer word inside another, and ignores punctuation round it", () => {
     const items = [item("Healthcare records")]
@@ -168,6 +176,7 @@ describe("phrases and words to leave out (S3)", () => {
   it("finds only the phrase, as whole words", () => {
     expect(found(items, '"care plan"')).toEqual(["Care plan viewer"])
     expect(found(items, "“Care  Plan”")).toEqual(["Care plan viewer"])
+    expect(found(items, '"care plan."')).toEqual(["Care plan viewer"])
     expect(found(items, '("care plan")')).toEqual(["Care plan viewer"])
     expect(found(items, '"plan"')).toEqual(["Plan care", "Care plan viewer"])
     // Its quote not closed, its last word may still be being typed.
@@ -180,6 +189,11 @@ describe("phrases and words to leave out (S3)", () => {
       "Care plan viewer",
       "Planning",
     ])
+  })
+
+  it("leaves out what follows a hyphen in brackets", () => {
+    expect(found(items, "plan (-viewer)")).toEqual(["Plan care", "Planning"])
+    expect(found(items, '(-"care plan")')).toEqual(["Plan care", "Planning"])
   })
 
   it("leaves out what is found in any field, tags included", () => {
@@ -229,6 +243,11 @@ describe("best first (S4)", () => {
         "New letters (beta)",
       ])
     }
+  })
+
+  it("counts a title as starting with a phrase only where its words are whole", () => {
+    const items = [item("Planning a care plan"), item("Plan a visit")]
+    expect(found(items, '"plan"')[0]).toBe("Plan a visit")
   })
 
   it("puts a person's whole name first", () => {

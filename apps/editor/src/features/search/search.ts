@@ -4,6 +4,7 @@ import type { FoundPart } from "@/features/roadmaps/searchable-text"
 import { type EntryText, isOnScreen, type SearchEntry } from "./search-entry"
 import {
   holds,
+  nextAt,
   partsIn,
   type SearchQuery,
   type SearchTerm,
@@ -35,8 +36,8 @@ function rankOf(
   if (text.field === "tags") rank = 4
   else if (text.field === "title" || text.field === "name") {
     const title = withoutPunctuation(text.folded)
-    if (title === whole) rank = 0
-    else rank = title.startsWith(whole) ? 1 : 2
+    if (title === whole.key) rank = 0
+    else rank = nextAt(title, whole, 0) === 0 ? 1 : 2
   }
   return rank * 2 + (isOnScreen(text, language) ? 0 : 1)
 }

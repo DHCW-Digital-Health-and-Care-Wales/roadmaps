@@ -45,6 +45,10 @@ describe("nearestWord (S6)", () => {
     expect(nearest("plax", "cy")?.word).toBe("plam")
   })
 
+  it("gives the whole word for part of one in a phrase, which finds whole words", () => {
+    expect(nearest('"prescribin"')?.word).toBe("prescribing")
+  })
+
   it("never gives back a word the search can't find, such as one after a number", () => {
     const texts = ["10min calls", "Men’s health"].map((title) =>
       itemEntry({ item: createTestRoadmapItem(title) }),
@@ -52,8 +56,15 @@ describe("nearestWord (S6)", () => {
     expect(nearestWord(texts, parseSearch("min"), "en")?.word).toBe("men")
   })
 
+  it("counts two letters swapped as one, so a word a letter away is no nearer", () => {
+    const texts = ["Plan", "Pan"].map((title) =>
+      itemEntry({ item: createTestRoadmapItem(title) }),
+    )
+    expect(nearestWord(texts, parseSearch("paln"), "en")?.word).toBe("plan")
+  })
+
   it("gives a word two letters away, but not for a word of three letters", () => {
-    expect(nearest("paln")?.word).toBe("plan")
+    expect(nearest("plxa")?.word).toBe("plan")
     expect(nearest("pln")?.word).toBe("plan")
     expect(nearest("pxx")).toBeNull()
   })

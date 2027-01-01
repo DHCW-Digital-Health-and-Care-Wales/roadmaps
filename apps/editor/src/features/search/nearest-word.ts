@@ -2,13 +2,7 @@ import type { ContentLanguage } from "@/domain/roadmap/localised-text"
 import { searchKey } from "@/features/roadmaps/searchable-text"
 
 import { type EntryText, isOnScreen, type SearchEntry } from "./search-entry"
-import {
-  holds,
-  parseSearch,
-  partsIn,
-  type SearchQuery,
-  wordTerm,
-} from "./search-query"
+import { holds, partsIn, type SearchQuery, wholeWords } from "./search-query"
 
 interface NearestWord {
   /** As the roadmaps spell it, in lower case. */
@@ -25,20 +19,27 @@ function reachOf(key: string): number {
   return key.length === 3 ? 1 : 2
 }
 
-/** How many letters must be added, dropped or changed to make `a` into `b`. */
+/**
+ * How many letters must be added, dropped, changed or swapped with the next to make `a`
+ * into `b`.
+ */
 function lettersApart(a: string, b: string): number {
+  let before: number[] = []
   let row = Array.from({ length: b.length + 1 }, (_, index) => index)
   for (let i = 1; i <= a.length; i += 1) {
     const next = [i]
     for (let j = 1; j <= b.length; j += 1) {
+      const swapped = a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]
       next.push(
         Math.min(
           (next[j - 1] ?? 0) + 1,
           (row[j] ?? 0) + 1,
           (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+          swapped ? (before[j - 2] ?? 0) + 1 : Infinity,
         ),
       )
     }
+    before = row
     row = next
   }
   return row[b.length] ?? 0
@@ -93,14 +94,16 @@ export function nearestWord(
   language: ContentLanguage,
 ): NearestWord | null {
   const words = wordsOf(entries, language)
-  const held = [...words.keys()].map((folded) => ({ folded }))
-  for (const { word: wrong, at } of typedWords) {
-    const term = wordTerm(wrong)
-    if (!term || held.some((word) => holds(word, term))) continue
+  const known = [...words].map(([folded, { language: lang }]) => ({
+    folded,
+    language: lang,
+  }))
+  for (const { word: wrong, at, term } of typedWords) {
+    if (known.some((word) => holds(word, term))) continue
     const nearest = nearestTo(searchKey(wrong), words, language)
     if (!nearest) continue
     const { text } = nearest
-    const part = partsIn(text, parseSearch(`"${nearest.word}"`).terms)[0]
+    const part = partsIn(text, [[wholeWords(nearest.word)]])[0]
     const word = text.text.slice(part?.start, part?.end).toLowerCase()
     const rest = typed.slice(at + wrong.length)
     return {

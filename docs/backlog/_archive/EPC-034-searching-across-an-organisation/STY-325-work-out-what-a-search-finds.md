@@ -102,14 +102,16 @@ Choices the scenarios leave open:
 - **A word of one to three letters is found only where a word starts**, as in the mock-up, so "art"
   doesn't find "chart". A longer one is found anywhere, so "care" finds "healthcare". The sidebar's
   box still finds letters anywhere in a name.
-- **The singular or plural of a word is found as a whole word**: "-s", "-es", "-ies" and "'s" in
-  English, so "policy" finds "policies" and "teams" doesn't find "teamwork". A short list holds words
-  that aren't plurals but without the "s" are another word, so "news" doesn't find "new", nor the
-  Welsh "maes" find "mae". Welsh plurals aren't handled.
+- **The singular or plural of a word is found as a whole word**: "-s", "-es", "-ies" and "'s", so
+  "policy" finds "policies" and "teams" doesn't find "teamwork". It is looked for in English text
+  alone, since many a Welsh word without its "s" is another: "PAS" would find "pa". A few English and
+  Welsh words, such as "news" and "nos", are kept from finding English ones ("new", "no") in the
+  same way. Welsh plurals aren't handled.
 - **A quoted phrase is whole words**, so `"care plan"` doesn't find "care planning". While its quote
   isn't closed, its last word may be part of one.
 - **`-word` leaves out just what the word would find.** On its own it finds everything else.
-- **Punctuation and signs such as "+" round a word are ignored**, in a title being ranked too.
+- **Punctuation and signs such as "+" round a word or phrase are ignored**, in a title being ranked
+  too, and a `-` counts after an opening bracket, as in `(-draft)`.
 - **Curly quotes and apostrophes, which phones type, count as straight ones.** For an apostrophe
   that holds in every box that finds a name.
 - **A result ranks by its weakest word** (S4). An item with "letters" in its title and "patient" only
@@ -122,7 +124,8 @@ Choices the scenarios leave open:
 - **Where a title off screen ranks higher but the one on screen holds the same words**, the result
   takes its place from the first and shows the second.
 - **The nearest word comes with its language**, to be marked, and the search with it put right (S6).
-  It stands in for the first typed word that nothing holds and that has a near one.
+  It stands in for the first typed word that nothing holds and that has a near one. Two letters
+  swapped count as one letter's difference, so "paln" gives "plan".
 
 ### How long a search takes (S7)
 
@@ -134,15 +137,16 @@ three kinds, with the nearest word where it finds nothing, over 30 runs.
 <!-- prettier-ignore -->
 | Search | Median | Slowest |
 | --- | --- | --- |
-| Two words ("patient letters", 446 results) | 11 ms | 19 ms |
-| One letter ("a", 3,124 results) | 24 ms | 32 ms |
-| Four single letters, each in nearly every item | 88 ms | 90 ms |
-| A misspelt word ("prescribng") | 24 ms | 25 ms |
-| Five words that nothing holds or is near | 25 ms | 26 ms |
+| Two words ("patient letters", 446 results) | 10 ms | 10 ms |
+| One letter ("a", 3,124 results) | 25 ms | 36 ms |
+| Four single letters, each in nearly every item | 89 ms | 93 ms |
+| A misspelt word ("prescribng") | 30 ms | 31 ms |
+| Five words that nothing holds or is near | 32 ms | 35 ms |
 
-The first search after loading took 18 ms. Before it, the texts are made ready once, which took about
-200 ms for all 3,000 items, or 2 ms for a roadmap. With 4.7 MB of text, the four single letters took
-105 ms, over the target, and every other search stayed under 45 ms.
+The first search after loading took 19 ms, or 78 ms where it found nothing. Before it, the texts are
+made ready once, which took about 200 ms for all 3,000 items, or 2 ms for a roadmap. With 4.7 MB of
+text, the four single letters took 104 ms, over the target, and every other search stayed under
+45 ms.
 
 ### Contract for dependents
 

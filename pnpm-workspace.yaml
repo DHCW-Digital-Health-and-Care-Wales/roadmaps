@@ -43,12 +43,12 @@ overrides:
   # @lhci/cli's proxy-agent, takes basic-ftp 5; get-uri 8.0.2 takes the fix. Lighthouse
   # never fetches an ftp: address. Drop when @lhci/cli's tree takes get-uri 8.0.2 or later.
   "get-uri>basic-ftp": ^6.2.4
-  # js-yaml below 4.3.2 has denials of service through crafted YAML
-  # (GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh). The parser under
-  # @hey-api/openapi-ts pins 4.2.0, and reads only the committed apps/api/openapi.json
-  # and openapi-public.json.
-  # Drop when @hey-api/openapi-ts's tree takes js-yaml 4.3.2 or later.
-  "@hey-api/json-schema-ref-parser>js-yaml": ^4.3.2
+  # js-yaml below 4.3.3 has denials of service through crafted YAML
+  # (GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh, GHSA-2xrw-5p2q-h55j).
+  # The parser under @hey-api/openapi-ts pins 4.2.0, and reads only the committed
+  # apps/api/openapi.json and openapi-public.json.
+  # Drop when @hey-api/openapi-ts's tree takes js-yaml 4.3.3 or later.
+  "@hey-api/json-schema-ref-parser>js-yaml": ^4.3.3
   # cross-spawn below 7.1.1 has Windows argument/command injection advisories
   # (GHSA-ghv9-86vm-4v8m and GHSA-m6qr-m48x-3xhh fixed in 7.1.0; GHSA-w3gc-668g-rf8f
   # fixed in 7.1.1). @hey-api/shared 0.5.0, under @hey-api/openapi-ts, pins 7.0.6 exact;

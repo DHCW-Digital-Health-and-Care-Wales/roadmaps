@@ -267,8 +267,8 @@ describe("What the filters leave (STY-322)", () => {
   it("offers an organisation by its full name or abbreviation, after those it is short for", () => {
     expect(find("cavuhb", both, items).offered).toEqual([["for", "cavuhb", 1]])
     expect(find("university", both, items).offered).toEqual([
-      ["for", "cavuhb", 1],
       ["for", "sbuhb", 1],
+      ["for", "cavuhb", 1],
     ])
     expect(find("wales", both, items).offered).toEqual([["for", "national", 2]])
   })

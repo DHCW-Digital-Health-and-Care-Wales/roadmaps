@@ -143,19 +143,17 @@ export function findResults(
   }
 
   // A filter takes the place of the words that named it, so it counts without them.
-  const offers =
-    query.terms.length > 0
-      ? offersFor(
-          query,
-          names,
-          narrow(
-            matching(itemEntries, { ...query, terms: [] }),
-            valuesOfItem,
-            filters,
-          ).leaves,
-          filters,
-        )
-      : []
+  const offers = offersFor(
+    query,
+    names,
+    filters,
+    () =>
+      narrow(
+        matching(itemEntries, { ...query, terms: [] }),
+        valuesOfItem,
+        filters,
+      ).leaves,
+  )
   const noWordsFound =
     hasWords &&
     foundRoadmaps.length + foundItems.length + foundPeople.length === 0

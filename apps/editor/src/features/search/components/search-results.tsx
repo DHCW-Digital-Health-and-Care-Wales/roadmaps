@@ -321,7 +321,8 @@ function NothingFound({
   const { t } = useTranslation()
   const writtenIn = useWritten()
   return (
-    <Empty>
+    // No taller than it needs to be beside a panel longer than it.
+    <Empty className="flex-none">
       <EmptyHeader>
         <h2 className="text-heading-m wrap-anywhere">
           {useNoneTitle(from.words, filtered)}

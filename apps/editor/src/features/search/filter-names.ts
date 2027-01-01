@@ -12,7 +12,7 @@ import type { Lead } from "@/domain/assignments/roadmap-assignments"
 import { searchableText } from "@/features/roadmaps/searchable-text"
 import { textOrder } from "@/features/roadmaps/title-order"
 
-import type { FilterKey, Filters } from "./filters"
+import { type FilterKey, type Filters, isChosen } from "./filters"
 import type { Counts } from "./narrow"
 import { holds, type SearchQuery } from "./search-query"
 
@@ -193,32 +193,37 @@ function textsOf({ en, cy }: LocalisedText) {
 }
 
 /**
- * The choices whose name, in either language, holds every word typed, so that one can stand
- * for them all: an organisation that only its full name or abbreviation finds comes last,
- * and those with the most items first. One that would leave nothing isn't offered, nor one
- * chosen already.
+ * The choices not chosen yet whose name, in either language, holds every word typed, so
+ * that one can stand for them all. One that `leaves` has no item for isn't offered. It is
+ * asked only where a name does, as working it out takes as long as a search. An
+ * organisation that only its full name or abbreviation finds comes last, and those with the
+ * most items first.
  */
 export function offersFor(
   { terms }: SearchQuery,
   names: FilterNames,
-  leaves: Counts,
   filters: Filters,
+  leaves: () => Counts,
 ): FilterOffer[] {
   if (terms.length === 0) return []
   const allIn = (texts: readonly LocalisedText[]) => {
     const read = texts.flatMap(textsOf)
     return terms.every((term) => read.some((text) => holds(text, term)))
   }
-  return OFFERED_KEYS.flatMap((key) =>
-    [...leaves[key]].flatMap(([id, count]) => {
-      const name = names[key].get(id)
-      if (!name || filters[key]?.includes(id)) return []
-      if (allIn([name.name])) return [{ key, id, name, count, rank: 0 }]
-      return name.others.length > 0 && allIn([name.name, ...name.others])
-        ? [{ key, id, name, count, rank: 1 }]
+  const named = OFFERED_KEYS.flatMap((key) =>
+    [...names[key]].flatMap(([id, name]) => {
+      const short = allIn([name.name])
+      const found = short || allIn([name.name, ...name.others])
+      return found && !isChosen(filters, key, id)
+        ? [{ key, id, name, rank: short ? 0 : 1 }]
         : []
     }),
   )
+  if (named.length === 0) return []
+  const counts = leaves()
+  return named
+    .map((each) => ({ ...each, count: counts[each.key].get(each.id) ?? 0 }))
+    .filter(({ count }) => count > 0)
     .sort((a, b) => a.rank - b.rank || b.count - a.count)
     .map(({ key, id, name, count }) => ({ key, id, name, count }))
 }

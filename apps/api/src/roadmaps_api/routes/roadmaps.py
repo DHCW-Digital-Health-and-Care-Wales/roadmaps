@@ -8,6 +8,7 @@ unpublishing one (STY-141), keeping the caller's scratch of one (STY-153) and sa
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date, datetime
+from threading import BoundedSemaphore
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -381,14 +382,30 @@ def list_roadmap_items(
     return RoadmapItemsResponse(revision=read.revision, items=[_item(item) for item in read.items])
 
 
-# How many answers holding a whole organisation the process builds and sends at once. Each
-# takes memory and processor time from every other request, long after its database
-# connection is back in the pool; the rest wait, holding neither a connection nor a thread.
+# How many answers holding a whole organisation the process builds at once. Each takes
+# memory and processor time from every other request, after its database connection is back
+# in the pool; the rest wait, holding neither a connection nor a thread. One handed to the
+# server but not yet read by a slow caller is outside the limit.
 MAX_TENANT_ITEMS_READS: Final = 4
+# How many may be building or waiting before the next is refused: a caller who gives up
+# waiting leaves a read that is still built, so an endless queue would feed itself.
+MAX_TENANT_ITEMS_HELD: Final = 20
+
+_tenant_items_places: Final = BoundedSemaphore(MAX_TENANT_ITEMS_HELD)
+
+
+def _tenant_items_place() -> Generator[None]:
+    """Holds a place, building or waiting, or refuses as when no database connection is free."""
+    if not _tenant_items_places.acquire(blocking=False):
+        raise ApiError(ErrorCode.SERVICE_UNAVAILABLE)
+    try:
+        yield
+    finally:
+        _tenant_items_places.release()
 
 
 def _tenant_items_turn() -> Generator[None]:
-    """Holds one of the turns until the answer is sent."""
+    """Holds one of the turns until the answer is built and handed to the server."""
     yield
 
 
@@ -398,6 +415,7 @@ def _tenant_items_turn() -> Generator[None]:
     "/items",
     dependencies=[
         tenant_member(),
+        Depends(_tenant_items_place),
         Depends(_tenant_items_turn, max_concurrency=MAX_TENANT_ITEMS_READS),
     ],
 )

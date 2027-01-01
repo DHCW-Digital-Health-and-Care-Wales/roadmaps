@@ -133,9 +133,11 @@ None. Choices the scenarios leave open:
 - **It is compressed with gzip, whatever its size**, and sent whole to a caller that doesn't name
   gzip or refuses it (`gzip;q=0`). `EndpointGZip` (`apps/api/src/roadmaps_api/compression.py`) is given the one endpoint to
   compress, so no other route can be compressed by a setting or a path.
-- **Four are answered at once in each process**, and the rest wait, holding neither a database
-  connection nor a thread (`MAX_TENANT_ITEMS_READS`). Security's review asked what bounded the
-  memory of many at once, and nothing did (_Measured_). Since a wait can last seconds, the read checks
+- **Four are built at once in each process**, up to sixteen more wait, holding neither a database
+  connection nor a thread, and the next is refused `503`, as when no connection is free
+  (`MAX_TENANT_ITEMS_READS`, `MAX_TENANT_ITEMS_HELD`). Security's review asked what bounded the
+  memory of many at once, and nothing did (_Measured_). Answers a slow caller has yet to take are
+  outside the limit. Since a wait can last seconds, the read checks
   the caller's membership again in the snapshot it reads, and answers `404` if it has ended.
 - **The load balancer's configuration is unchanged.** Google compresses nothing unless asked, and
   the infrastructure test now fails if any backend asks.
@@ -153,8 +155,8 @@ items, in both languages, and the answer averages 1.18 KB an item.
 - **Many readers at once** (D5 weighs only who can add items): 60 reads arriving at 8 a second, with
   the process held to one processor as a hosted instance is. Unlimited, it reached 661 MB, past the
   512 MB an instance has, and refused eight reads and one of seven saves made meanwhile, the slowest
-  of which took 16 s. Four at a time, it reached 290 MB and refused nothing, and the slowest save
-  took 1.1 s. The last reads waited up to 15 s.
+  of which took 16 s. With both limits, it reached 290 MB, refused 23 reads and no save, and the
+  slowest save took 0.9 s and the slowest read 7.9 s. At 4 a second, it refused nothing.
 
 ### Contract for dependents
 

@@ -13,7 +13,7 @@ matrix also holds that only the read of every item is compressed, and only its `
 import random
 import threading
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
@@ -34,7 +34,7 @@ from roadmaps_api.models import (
     RoadmapItem,
     Tag,
 )
-from roadmaps_api.routes.roadmaps import MAX_TENANT_ITEMS_READS
+from roadmaps_api.routes.roadmaps import MAX_TENANT_ITEMS_HELD, MAX_TENANT_ITEMS_READS
 from roadmaps_api.services.roadmaps import RoadmapItems, RoadmapsService
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
@@ -439,7 +439,7 @@ def test_three_thousand_items_take_no_more_queries_and_under_a_megabyte(
     assert sent < 1_000_000
 
 
-def test_more_reads_of_every_item_than_the_limit_wait_and_hold_up_no_other_route(
+def test_reads_of_every_item_past_the_limit_wait_then_are_refused_and_hold_up_no_other_route(
     app: FastAPI,
     client: TestClient,
     items_env: ItemsFixture,
@@ -454,13 +454,14 @@ def test_more_reads_of_every_item_than_the_limit_wait_and_hold_up_no_other_route
         return {}
 
     monkeypatch.setattr(RoadmapsService, "list_tenant_items", held)
-    with ThreadPoolExecutor() as pool:
+    with ThreadPoolExecutor(MAX_TENANT_ITEMS_HELD + 1) as pool:
         reads = [
             pool.submit(_get_all, app, client, items_env.viewer)
-            for _ in range(2 * MAX_TENANT_ITEMS_READS)
+            for _ in range(MAX_TENANT_ITEMS_HELD + 1)
         ]
         try:
             assert all(entered.acquire(timeout=10) for _ in range(MAX_TENANT_ITEMS_READS))
+            refused = wait(reads, timeout=10, return_when=FIRST_COMPLETED).done
             other = _get(app, client, items_env.viewer, items_env.active)
             one_more = entered.acquire(timeout=0.2)
         finally:
@@ -468,7 +469,11 @@ def test_more_reads_of_every_item_than_the_limit_wait_and_hold_up_no_other_route
 
     assert other.status_code == 200
     assert not one_more
-    assert [read.result().status_code for read in reads] == [200] * len(reads)
+    assert [read.result().json()["code"] for read in refused] == ["service.unavailable"]
+    assert sorted(read.result().status_code for read in reads) == [
+        *[200] * MAX_TENANT_ITEMS_HELD,
+        503,
+    ]
 
 
 def test_a_member_whose_access_ends_as_they_wait_their_turn_reads_nothing(

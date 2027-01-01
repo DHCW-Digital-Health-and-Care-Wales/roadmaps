@@ -1,4 +1,10 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
 import { MAIN_ID } from "@/components/layout/main-landmark"
@@ -11,11 +17,12 @@ export interface LinkedItemOptions {
   itemId: string | undefined
   /** The page's items (`usePageItems`). */
   pageItems: readonly PageItem[]
-  /**
-   * The items are drawn where they will stay: read since the address was opened, with the
-   * reader's private edits.
-   */
-  settled: boolean
+  /** The items are drawn. */
+  drawn: boolean
+  /** The reader is signed in, so that the page can read. */
+  connected: boolean
+  /** Reads the roadmap, its items and then the reader's private edits, as Refresh does. */
+  readAfresh: () => Promise<void>
   /** The last read of the items failed, so one that is missing may only be unread. */
   readFailed: boolean
   /** The reader is back from a saved version, which puts them back where they were. */
@@ -51,12 +58,18 @@ function focusIsUntaken(): boolean {
  * Where the page's address leads on its roadmap (STY-315): the page scrolls to the item and
  * focuses it once, and marks it until an item is moved; without the item, it goes to its top,
  * where it says so. A reader already using the page stays where they are. A page that found
- * the item missing doesn't go to it later. For a page drawn afresh for each address.
+ * the item missing doesn't go to it later.
+ *
+ * What the page holds may be older than the address: it decides only once it has read the
+ * roadmap again, starting over if the session ends meanwhile, or once items that couldn't be
+ * read can be. For a page drawn afresh for each address.
  */
 export function useLinkedItem({
   itemId,
   pageItems,
-  settled,
+  drawn,
+  connected,
+  readAfresh,
   readFailed,
   returning,
   moved,
@@ -65,6 +78,8 @@ export function useLinkedItem({
     "pending" | "reached" | "missing" | "dismissed"
   >(returning ? "reached" : "pending")
   const [replaced, setReplaced] = useState(false)
+  const [answered, setAnswered] = useState(false)
+  const [unread, setUnread] = useState(false)
   const itemRef = useRef<HTMLLIElement>(null)
   const stopRef = useRef<(() => void) | null>(null)
 
@@ -72,11 +87,28 @@ export function useLinkedItem({
     itemId === undefined
       ? undefined
       : pageItems.find(({ item }) => item.id === itemId)?.key
-  const deciding = itemId !== undefined && settled && outcome === "pending"
+  const seeking = itemId !== undefined && outcome === "pending"
+  const deciding = seeking && connected && answered && drawn
   const arriving = deciding && key !== undefined
   // Adjusting state while rendering, as React documents for state that follows props.
   if (moved && !replaced) setReplaced(true)
   if (deciding && !arriving && !readFailed) setOutcome("missing")
+  // Set once the page's own read has failed to find it, until a later read succeeds.
+  const unreadNow = readFailed && key === undefined && (answered || unread)
+  if (unread !== unreadNow) setUnread(unreadNow)
+
+  const read = useEffectEvent(readAfresh)
+  useEffect(() => {
+    if (!seeking || !connected || unread) return
+    let current = true
+    void read().then(() => {
+      if (current) setAnswered(true)
+    })
+    return () => {
+      current = false
+      setAnswered(false)
+    }
+  }, [seeking, connected, unread])
 
   // Not a layout effect: the shell moves focus to a new page in an effect, unless claimed.
   useEffect(() => {

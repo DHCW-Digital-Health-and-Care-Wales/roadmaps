@@ -28,11 +28,6 @@ export interface RoadmapScratchSync {
   readonly controller: ScratchSyncController | null
   readonly snapshot: ScratchSyncSnapshot | null
   readonly editingHold: EditingHold
-  /**
-   * The check this view makes of the reader's private edits as it opens has answered, or
-   * can't be made because a read it needs failed: items stay where they are drawn.
-   */
-  readonly opened: boolean
   /** Single source of truth for whether scratch sync holds Publish / Save / Publish roadmap. */
   readonly publishHeld: boolean
   /** Single source of truth for whether scratch sync holds ordinary Discard. */
@@ -153,7 +148,6 @@ export function useRoadmapScratchSync({
     () => items !== undefined,
   )
   const [freshReadFailed, setFreshReadFailed] = useState(false)
-  const [firstSyncDone, setFirstSyncDone] = useState(false)
 
   const mountedRef = useRef(true)
   const connectedRef = useRef(connected)
@@ -176,12 +170,6 @@ export function useRoadmapScratchSync({
 
   const readFailed = listError || itemsError || freshReadFailed
 
-  const sync = (...args: Parameters<typeof syncWithController>) => {
-    void syncWithController(...args).then(() => {
-      setFirstSyncDone(true)
-    })
-  }
-
   const ensureFreshAndSync = useEffectEvent(
     (target: ScratchSyncController, step: "hydrate" | "access") => {
       if (freshReadControllerRef.current === target) return
@@ -202,7 +190,7 @@ export function useRoadmapScratchSync({
           startedRef.current = true
           setFreshReadFailed(false)
           setNeedsFreshRead(false)
-          sync(target, fresh.roadmap, fresh.items, step)
+          void syncWithController(target, fresh.roadmap, fresh.items, step)
         })
         .finally(() => {
           if (freshReadControllerRef.current === target) {
@@ -222,7 +210,7 @@ export function useRoadmapScratchSync({
         if (listFetching) return
         startedRef.current = true
         prevCanEditRef.current = false
-        sync(target, currentRoadmap, currentItems, "access")
+        void target.syncAccess(currentRoadmap, currentItems)
         return
       }
       if (needsFreshRead) {
@@ -234,7 +222,7 @@ export function useRoadmapScratchSync({
       if (listFetching || itemsFetching || readFailed) return
       startedRef.current = true
       prevCanEditRef.current = currentRoadmap.canEdit
-      sync(target, currentRoadmap, currentItems, "hydrate")
+      void syncWithController(target, currentRoadmap, currentItems, "hydrate")
     },
   )
 
@@ -384,10 +372,6 @@ export function useRoadmapScratchSync({
     controller,
     snapshot,
     editingHold,
-    opened:
-      controller === null ||
-      firstSyncDone ||
-      (readFailed && !listFetching && !itemsFetching),
     publishHeld: holdsPublish(snapshot, editingHold.held),
     discardHeld: holdsDiscard(snapshot, editingHold.held),
     refreshing,

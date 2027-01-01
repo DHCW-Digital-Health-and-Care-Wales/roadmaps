@@ -8,7 +8,7 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **`useLinkedItem` (`editing/linked-item.ts`) decides what an item's address does**: when the page
   goes to the item, its mark, and the "isn't on this roadmap" notice, which `STY-319` extends from
   its `missing`. It counts on `RoadmapView` being drawn afresh for each address, by its `key`, and
-  decides only after reads made since then, so a cached list of items never makes one "missing".
+  decides only after a Refresh of its own, so what the page already held never decides it.
 - **The page goes to the item only if focus is on `<main>` or nowhere** when its reads are in, so as
   not to take it from a reader already using the page. A search panel or drawer that puts focus back
   on its own button after a result is chosen stops the page going to the item.

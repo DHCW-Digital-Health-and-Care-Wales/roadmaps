@@ -47,6 +47,9 @@ const idOf = (at: number) => `0190f1c2-0000-7000-8000-0000000000a${String(at)}`
 const item = (title: string, at: number, placement: RoadmapPlacement = "now") =>
   createTestRoadmapItem(title, { id: idOf(at), placement })
 
+const PRODUCT_A = createTestRoadmap("producta", "Product A", {
+  itemsLocation: "0190f1c2-0000-7000-8000-000000000010",
+})
 const ALPHA = item("Alpha", 1)
 const BRAVO = item("Bravo", 2)
 const ECHO = item("Echo", 3, "next")
@@ -73,13 +76,15 @@ async function openItem({
 }: OpenOptions = {}) {
   const scratch = createControlledScratchRepository()
   const readScratch = scratch.repository.readScratch.bind(scratch.repository)
-  let held = privateEdits === "held"
+  let kept = privateEdits
   scratch.repository.readScratch = (...args) => {
     const read = readScratch(...args)
-    if (!held && privateEdits !== "held") answer(privateEdits)
+    if (kept !== "held") answer(kept)
     return read
   }
+  /** Answers the read under way, and those after it. */
   const answer = (changes: RoadmapChanges) => {
+    kept = changes
     const first = scratch.reads.length === 1
     scratch.reads.at(-1)?.control.resolve(
       changes === NO_CHANGES
@@ -91,18 +96,11 @@ async function openItem({
           }),
     )
   }
-  /** Leaves the next reads of their private edits unanswered too. */
   const holdPrivateEdits = () => {
-    held = true
+    kept = "held"
   }
   const repository = createInMemoryRoadmapRepository(
-    [
-      createTestRoadmap("producta", "Product A", {
-        itemsLocation: "0190f1c2-0000-7000-8000-000000000010",
-        canEdit,
-        canPublish: canEdit,
-      }),
-    ],
+    [{ ...PRODUCT_A, canEdit, canPublish: canEdit }],
     { producta: ITEMS },
   )
   const rendered = await renderWithProviders({
@@ -151,6 +149,27 @@ const openSavedVersion = ({ router }: Pick<Opened, "router">) =>
       },
     }),
   )
+
+/** Opens an item's address when the roadmap's items can't be read, until `readAgain`. */
+async function openUnread(itemId: RoadmapItem["id"]) {
+  const opened = await openItem()
+  const { router, repository, queryClient } = opened
+  await atItem("Bravo")
+  const listItems = repository.listRoadmapItems.bind(repository)
+  repository.listRoadmapItems = () => Promise.reject(new AppError("network"))
+  await act(() =>
+    router.navigate({ to: "/$tenantSlug", params: { tenantSlug: "dhcw" } }),
+  )
+  queryClient.removeQueries({
+    predicate: ({ queryKey }) => queryKey.includes("items"),
+  })
+  await openAddress(opened, itemId)
+  await main().findByRole("button", { name: "Retry" })
+  const readAgain = () => {
+    repository.listRoadmapItems = listItems
+  }
+  return { ...opened, readAgain }
+}
 
 const saveGolf = ({ repository }: Pick<Opened, "repository">) => {
   repository.coLead((_list, itemsOf) => {
@@ -221,6 +240,24 @@ describe("The reader's private edits (S4)", () => {
     await atItem("Bravo")
     expect(titlesUnder("Next")).toEqual(["Echo", "Bravo"])
     expect(linked()).toEqual(["Bravo"])
+  })
+
+  it("waits for them after a Retry too", async () => {
+    const opened = await openUnread(ECHO.id)
+    opened.holdPrivateEdits()
+    opened.readAgain()
+
+    await opened.user.click(main().getByRole("button", { name: "Retry" }))
+    await main().findByRole("heading", { level: 3, name: "Echo" })
+    expect(card("Echo")).not.toHaveFocus()
+    act(() => {
+      opened.answer(
+        editItem(NO_CHANGES, undefined, ECHO, 2, { placement: "later" }),
+      )
+    })
+
+    await atItem("Echo")
+    expect(titlesUnder("Later")).toEqual(["Echo"])
   })
 
   it("goes to an item they removed, struck through and tagged Removed", async () => {
@@ -378,6 +415,83 @@ describe("Another address on the same roadmap (S5)", () => {
     await atItem("Golf")
   })
 
+  it.each(["items", "private edits"] as const)(
+    "starts over for a session that ends as it reads the %s (S2)",
+    async (ending) => {
+      const opened = await openItem()
+      const { repository, scratch, answer, authClient } = opened
+      await atItem("Bravo")
+      opened.holdPrivateEdits()
+      const ended = new AppError("unauthenticated", { status: 401 })
+      const listItems = repository.listRoadmapItems.bind(repository)
+      if (ending === "items") {
+        repository.listRoadmapItems = () => Promise.reject(ended)
+      }
+      const reads = scratch.reads.length
+
+      await openAddress(opened, ECHO.id)
+      if (ending === "private edits") {
+        await waitFor(() => {
+          expect(scratch.reads.length).toBeGreaterThan(reads)
+        })
+        act(() => {
+          scratch.reads.at(-1)?.control.reject(ended)
+        })
+      }
+      await waitFor(() => {
+        expect(authClient.getSnapshot().status).toBe("expired")
+      })
+      await main().findByText("Your session has expired")
+      expect(card("Echo")).not.toHaveFocus()
+
+      repository.listRoadmapItems = listItems
+      const before = scratch.reads.length
+      act(() => {
+        authClient.setState(apiConnected(createTestApiSession()))
+      })
+      await waitFor(() => {
+        expect(scratch.reads.length).toBeGreaterThan(before)
+      })
+      expect(card("Echo")).not.toHaveFocus()
+      act(() => {
+        answer(editItem(NO_CHANGES, undefined, ECHO, 2, { placement: "later" }))
+      })
+
+      await atItem("Echo")
+      expect(titlesUnder("Later")).toEqual(["Echo"])
+    },
+  )
+
+  it("finds the private edits of a Viewer made a lead since (S4)", async () => {
+    const { router, repository, scratch } = await openItem({
+      canEdit: false,
+      privateEdits: editItem(NO_CHANGES, undefined, ECHO, 2, {
+        placement: "later",
+      }),
+    })
+    await atItem("Bravo")
+    expect(scratch.reads).toHaveLength(0)
+    repository.coLead((roadmaps) => {
+      roadmaps.splice(0, 1, { ...PRODUCT_A, canEdit: true, canPublish: true })
+    })
+
+    await openAddress({ router }, ECHO.id)
+
+    await atItem("Echo")
+    expect(titlesUnder("Later")).toEqual(["Echo"])
+  })
+
+  it("goes to it as the page shows it if the items can't be read again", async () => {
+    const { router, repository } = await openItem()
+    await atItem("Bravo")
+    repository.listRoadmapItems = () =>
+      Promise.reject(new AppError("forbidden", { status: 403 }))
+
+    await openAddress({ router }, ECHO.id)
+
+    await atItem("Echo")
+  })
+
   it("only marks it for a reader who has gone to a control by then", async () => {
     const { router, repository, user } = await openItem({ canEdit: false })
     await atItem("Bravo")
@@ -412,6 +526,15 @@ describe("An item that isn't there (S6)", () => {
       }),
     )
     expect(main().queryByText(NOTICE)).toBeNull()
+  })
+
+  it("says so once a Refresh reads items that couldn't be read at first", async () => {
+    const { user, readAgain } = await openUnread(MISSING_ID)
+    expect(main().queryByText(NOTICE)).toBeNull()
+    readAgain()
+    await refreshRoadmap(user)
+
+    await main().findByText(NOTICE)
   })
 
   it("takes it back if the items can't be read again", async () => {

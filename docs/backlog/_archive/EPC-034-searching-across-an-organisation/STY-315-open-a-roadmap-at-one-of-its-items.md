@@ -105,10 +105,11 @@ None. Choices the scenarios leave open:
 
 - **The mark is the moved mark's edge with its own label**, "From your link" (_O'ch dolen_), so a
   page has one look for the item it marks. It goes for good once any item is moved.
-- **The page goes to the item once it can stay there**: the items have been read since the address
-  was opened, by a Viewer too, and the reader's private edits are in. If either read fails, it goes
-  to the item as the page shows it. A reader who has gone to a control by then keeps their place,
-  and the item is only marked.
+- **The page goes to the item once it can stay there**: opening an address reads the roadmap, its
+  items and then the reader's private edits again, as **Refresh** does, whatever the page already
+  held, and starts over if the session ends meanwhile. If a read fails, it goes to the item as the
+  page shows it, or waits for a **Retry**. A reader who has gone to a control by then keeps their
+  place, and the item is only marked.
 - **The item lands under the pinned header**, rather than at the foot of the screen, so the
   navigation names its placement.
 - **Each address draws the page afresh**, even on the same roadmap. Private edits and a save's note
@@ -129,7 +130,7 @@ See the epic's
 | Scenario | Held by |
 | --- | --- |
 | S1 | `roadmap-detail-page-linked-item.test.tsx` (both views, a Viewer), `api/linked-item.spec.ts` (the scroll clear of the pinned header) |
-| S2 | `api-routing.test.tsx` (the path kept), `api/linked-item.spec.ts` (through sign-in) |
+| S2 | `api-routing.test.tsx` (the path kept), `roadmap-detail-page-linked-item.test.tsx` (an expired session, and one that ends as the page reads), `api/linked-item.spec.ts` (through sign-in) |
 | S3, S4, S5, S6 | `roadmap-detail-page-linked-item.test.tsx` |
 | S7 | `roadmap-detail-page-linked-item.test.tsx` (unknown roadmap); the page and `requireTenant` are the roadmap's own address's |
 | S8 | `api/linked-item.spec.ts` (320 px in Welsh, reduced motion) |

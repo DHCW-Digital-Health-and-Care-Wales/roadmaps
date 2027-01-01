@@ -229,7 +229,7 @@ function RoadmapView({
   const tenantSlug = use(RoadmapScopeContext)
   const changes = useRoadmapChanges(roadmap.id)
   // The same queries the items area and the form read, for the page's Refresh.
-  const items = useRoadmapItems(roadmap.id, { afresh: itemId !== undefined })
+  const items = useRoadmapItems(roadmap.id)
   const organisations = useOrganisations()
   const lists = useRoadmapLists(hasChoiceChange(changes))
   const leads = useRoadmapLeads(roadmap, listFetching)
@@ -281,8 +281,8 @@ function RoadmapView({
   }
 
   const leadsPanel = useLeadsPanel(leads.canManageLeads)
-  // Says the person unassigned themselves, until dismissed: this roadmap's page only, as
-  // the view is keyed by tenant and roadmap (D7).
+  // Says the person unassigned themselves, until dismissed: on this page only, as the view
+  // is keyed by its address (D7).
   const [left, setLeft] = useState<{ discarded: boolean } | null>(null)
   // EPC-028: Google Sheets-mode published-state toggle (retires with Sheets mode).
   const publishedState = usePublishedState(roadmap, items.data, {
@@ -323,11 +323,9 @@ function RoadmapView({
   const linkedItem = useLinkedItem({
     itemId,
     pageItems,
-    settled:
-      contentReady &&
-      items.isFetchedAfterMount &&
-      !items.isFetching &&
-      scratchSync.opened,
+    drawn: contentReady,
+    connected: authState.status === "connected",
+    readAfresh: scratchSync.refresh,
     readFailed: items.isError,
     returning: publicationControls.returning,
     moved: movedMark.mark !== null,

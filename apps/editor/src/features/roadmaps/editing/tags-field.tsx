@@ -29,13 +29,13 @@ import {
   type TagNote,
 } from "./item-tags"
 import { OpeningField, OpeningFieldStatus } from "./opening-field"
-import { WhichTag } from "./which-tag"
 import { TagList } from "./tag-list"
 import { TagOffers } from "./tag-offers"
 import { RowButton, RowProbe } from "./tag-row-buttons"
 import { notesText, type TagsMessage, tagsMessageText } from "./tags-messages"
 import { useRowIcons } from "./use-row-icons"
 import { type TagsDraftState, useTagsDraft } from "./use-tags-draft"
+import { WhichTag } from "./which-tag"
 
 export interface TagsFieldProps {
   label: ReactNode
@@ -51,6 +51,8 @@ export interface TagsFieldProps {
   onChange: (tags: readonly string[]) => void
   /** What is wrong with the tags, as an instruction (STY-155 S2). */
   error?: string | undefined
+  /** The name `error` asks about, where it is the Welsh name of several (STY-317 D3). */
+  refusedName?: string | undefined
   /** The field's button, which the form focuses when the tags keep it open. */
   ref?: Ref<HTMLButtonElement> | undefined
 }
@@ -70,6 +72,7 @@ export function TagsField({
   choices,
   onChange,
   error,
+  refusedName,
   ref,
 }: TagsFieldProps) {
   const { t } = useTranslation()
@@ -78,13 +81,13 @@ export function TagsField({
   const state = useTagsDraft(initial, choices, onChange)
   const { tags, fieldNotes, sharing } = state
   const notes = notesText(fieldNotes.notes, choices.scope, t)
-  const toChoose = tags
-    .filter((tag) => sharing(tag).length > 0)
-    .map((typed) => t("roadmaps.edit.tags.shared", { typed }))
-  // The form's error says one of these itself.
-  const hint = [...notes, ...toChoose.filter((each) => each !== error)].join(
-    " ",
-  )
+  const toChoose = tags.filter((tag) => sharing(tag).length > 0)
+  const chooseText = (typed: string) =>
+    t("roadmaps.edit.tags.shared", { typed })
+  const hint = [
+    ...notes,
+    ...toChoose.filter((name) => name !== refusedName).map(chooseText),
+  ].join(" ")
 
   return (
     <>
@@ -96,7 +99,10 @@ export function TagsField({
         summary={
           tags.length > 0 ? (
             <TagList
-              tags={tags.map((name) => ({ ...written(name, "en"), name }))}
+              tags={tags.map((name) => ({
+                ...written(name, languageOf(name, sharing)),
+                name,
+              }))}
             />
           ) : null
         }
@@ -119,7 +125,10 @@ export function TagsField({
       choosing, so the hint alone goes unheard. Neither happens in Google Sheets mode. */}
       {choices.scope === "tenant" && (
         <p role="status" className="sr-only">
-          {[...(fieldNotes.late ? notes : []), ...toChoose].join(" ")}
+          {[
+            ...(fieldNotes.late ? notes : []),
+            ...toChoose.map(chooseText),
+          ].join(" ")}
         </p>
       )}
     </>
@@ -210,8 +219,8 @@ function TagsEditor({
   /** The tags with a name still being changed kept, as every control first does. */
   const renamed = () =>
     draft.renaming
-      ? renameTag(tags, draft.renaming.index, draft.renaming.name, choices).tags
-      : tags
+      ? renameTag(tags, draft.renaming.index, draft.renaming.name, choices)
+      : { tags, notes: [] }
   const sayChange = (
     notes: readonly TagNote[],
     added: readonly string[] = [],
@@ -221,24 +230,25 @@ function TagsEditor({
   }
 
   const add = (text: string) => {
-    const result = addTags(renamed(), text, choices)
+    const kept = renamed()
+    const result = addTags(kept.tags, text, choices)
     apply(result.tags, NO_DRAFT)
-    sayChange(result.notes, result.added)
+    sayChange([...kept.notes, ...result.notes], result.added)
   }
   const remove = (tag: string) => {
     const kept = renamed()
-    const index = kept.indexOf(tag)
+    const index = kept.tags.indexOf(tag)
     if (index < 0) return
     apply(
-      kept.filter((_, at) => at !== index),
+      kept.tags.filter((_, at) => at !== index),
       { ...draft, renaming: null },
     )
-    say({ kind: "removed", tag, index })
+    say({ kind: "removed", tag, index, notes: kept.notes })
     focusControl(rowsRef, "remove", index)
   }
   const undoRemove = (tag: string, index: number) => {
     // The tenant's tags, read since, can have made another tag this one (STY-317 S8).
-    const has = tags.findIndex((other) => sameTag(other, tag))
+    const has = tags.indexOf(tag)
     const at = has < 0 ? Math.min(index, tags.length) : has
     apply(
       has < 0 ? [...tags.slice(0, at), tag, ...tags.slice(at)] : tags,
@@ -249,11 +259,11 @@ function TagsEditor({
   }
   const startRename = (tag: string) => {
     const kept = renamed()
-    const index = kept.indexOf(tag)
+    const index = kept.tags.indexOf(tag)
     if (index < 0) return
-    apply(kept, { ...draft, renaming: { index, name: tag } })
-    // An Undo would put a tag back among tags that have changed since.
-    say(null)
+    apply(kept.tags, { ...draft, renaming: { index, name: tag } })
+    // In place of any Undo, which would put a tag back among tags that have changed since.
+    sayChange(kept.notes)
     focusNextRef.current = () => {
       renameFieldRef.current?.focus()
       renameFieldRef.current?.select()
@@ -274,10 +284,10 @@ function TagsEditor({
   /** Takes the tag `name` as `tag`, one of those it may mean (STY-317 D3). */
   const resolve = (name: string, tag: string) => {
     const kept = renamed()
-    const index = kept.findIndex((other) => sameTag(other, name))
-    const result = renameTag(kept, index, tag, choices)
+    const index = kept.tags.findIndex((other) => sameTag(other, name))
+    const result = renameTag(kept.tags, index, tag, choices)
     apply(result.tags, { ...draft, renaming: null })
-    sayChange(result.notes)
+    sayChange([...kept.notes, ...result.notes])
     focusRow(index)
   }
 
@@ -384,7 +394,7 @@ function TagsEditor({
                 ) : (
                   <>
                     <Badge
-                      lang={written(tag, "en").lang}
+                      lang={written(tag, languageOf(tag, sharing)).lang}
                       className="min-w-0 shrink justify-start text-left"
                     >
                       {tag}
@@ -518,6 +528,10 @@ function TagsEditor({
     </div>
   )
 }
+
+/** The language of a tag's name: English, but for one that is the Welsh name of several. */
+const languageOf = (name: string, sharing: TagsDraftState["sharing"]) =>
+  sharing(name).length > 0 ? "cy" : "en"
 
 /** `input`'s text with `pasted` where the browser would put it: over the selection, at the caret. */
 function withPasted(input: HTMLInputElement, pasted: string): string {

@@ -14,9 +14,10 @@ export interface NavigationFilterBoxProps {
 }
 
 /**
- * "Filter roadmaps", at the start of the navigation's top row (STY-061, STY-317 S6): a box that narrows the roadmaps as the Product Lead
- * types, and folded to a rail a button that opens the navigation with focus in it (S9,
- * D4). Nothing until the roadmaps are read (S11, D6).
+ * "Filter roadmaps", at the start of the navigation's top row (STY-061, STY-317 S6): a
+ * box that narrows the roadmaps as the Product Lead types, and folded to a rail a button
+ * that opens the navigation with focus in it (S9, D4). Nothing until the roadmaps are
+ * read (S11, D6).
  */
 export function NavigationFilterBox({
   form,

@@ -1963,7 +1963,7 @@ export const en = {
         shared:
           "More than one tag has the Welsh name “{{typed}}”. Choose the one you mean.",
         /** Beside that tag, over a button for each that has the name. */
-        which: "Which tag do you mean by “{{typed}}”?",
+        which: "Which tag do you mean by “<typed />”?",
         /** Under the tags of an item that has Welsh tags, in place of the button (S20). */
         welshLocked:
           "These tags have Welsh versions, so they can't be changed here yet.",

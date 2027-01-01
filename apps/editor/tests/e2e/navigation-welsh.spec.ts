@@ -10,7 +10,7 @@ import { connect, expect, test } from "./fixtures/test"
 /**
  * The shell's navigation in Cymraeg, whose copy is the longest, with its widest content
  * (STY-061 S12, STY-062 S8, STY-063 S8, STY-055 D4): a family shut, three roadmaps with
- * unpublished changes and the count shown, and a search.
+ * unpublished changes and the count shown, and a filter.
  * One test per width where the navigation changes shape: beside the page at the narrowest
  * desktop, and in the phone's drawer. Each fits with no sideways scroll. What each state
  * says, and every English run of it, is held by the unit tests
@@ -33,7 +33,7 @@ const COPY = {
   other: "Rhestrau dyletswydd",
   single: "Cofnod Sengl",
   families: "Teuluoedd, categorïau a sefydliadau",
-  search: "Hidlo mapiau trywydd",
+  filter: "Hidlo mapiau trywydd",
   last: "Cyfeiriadur staff",
 } as const
 
@@ -52,8 +52,8 @@ function family(page: Page): Locator {
   })
 }
 
-function searchBox(page: Page): Locator {
-  return navigation(page).getByRole("searchbox", { name: COPY.search })
+function filterBox(page: Page): Locator {
+  return navigation(page).getByRole("searchbox", { name: COPY.filter })
 }
 
 /** A roadmap's link in the navigation, by its title, with or without a dot's words. */
@@ -86,7 +86,7 @@ async function openChangedWorld(page: Page, sheets: FakeSheets) {
   await page.goto("./#/families")
 }
 
-test("at the narrowest desktop, a Welsh family shut, the count pressed and a search fit with no sideways scroll (STY-063 S8)", async ({
+test("at the narrowest desktop, a Welsh family shut, the count pressed and a filter fit with no sideways scroll (STY-063 S8)", async ({
   page,
   sheets,
 }) => {
@@ -103,11 +103,11 @@ test("at the narrowest desktop, a Welsh family shut, the count pressed and a sea
   expect(await scrollsSideways(page)).toBe(false)
 
   // A Welsh title found in the shut family, the placeholder cut short to fit.
-  await expect(searchBox(page)).toHaveAttribute(
+  await expect(filterBox(page)).toHaveAttribute(
     "placeholder",
     "Hidlo mapiau trywydd",
   )
-  await searchBox(page).fill("gofal")
+  await filterBox(page).fill("gofal")
   await expect(count(page)).toHaveAttribute("aria-pressed", "false")
   await expect(roadmap(page, COPY.plans)).toBeVisible()
   await expect(roadmap(page, COPY.carers)).toBeVisible()
@@ -115,7 +115,7 @@ test("at the narrowest desktop, a Welsh family shut, the count pressed and a sea
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("on a phone, the Welsh menu button, a family shut, the count and a search fit in the drawer with no sideways scroll (STY-063 S8, STY-055 D4)", async ({
+test("on a phone, the Welsh menu button, a family shut, the count and a filter fit in the drawer with no sideways scroll (STY-063 S8, STY-055 D4)", async ({
   page,
   sheets,
 }) => {
@@ -137,7 +137,7 @@ test("on a phone, the Welsh menu button, a family shut, the count and a search f
   expect(countBox.right).toBeLessThanOrEqual(drawerBox.right)
   await family(page).click()
   await expect(family(page)).toHaveAttribute("aria-expanded", "false")
-  await searchBox(page).fill("gofal")
+  await filterBox(page).fill("gofal")
   await expect(roadmap(page, COPY.plans)).toBeVisible()
 
   // The longest link, and a title found, fit inside the drawer.

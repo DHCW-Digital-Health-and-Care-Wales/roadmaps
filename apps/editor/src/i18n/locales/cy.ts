@@ -1847,7 +1847,7 @@ export const cy = {
         },
         shared:
           "Mae gan fwy nag un tag yr enw Cymraeg “{{typed}}”. Dewiswch yr un rydych chi'n ei olygu.",
-        which: "Pa dag rydych chi'n ei olygu wrth “{{typed}}”?",
+        which: "Pa dag rydych chi'n ei olygu wrth “<typed />”?",
         welshLocked:
           "Mae fersiynau Cymraeg o'r tagiau hyn, felly does dim modd eu newid yma eto.",
       },

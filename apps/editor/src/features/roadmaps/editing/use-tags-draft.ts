@@ -56,12 +56,16 @@ export function useTagsDraft(
     const late = matchLateTags(settled.tags, opened, choices)
     return { tags: late.tags, notes: [...settled.notes, ...late.notes] }
   }
-  // Adjusting state while rendering, as React documents for state that follows props. A
-  // name being changed holds its tag's place, so the tags wait for it.
-  const late =
-    draft.renaming === null ? matchLateTags(tags, opened, choices) : null
-  if (late && late.notes.length > 0) {
+  // Adjusting state while rendering, as React documents for state that follows props.
+  const { renaming } = draft
+  const held = renaming ? tags[renaming.index] : undefined
+  const late = matchLateTags(tags, opened, choices, held)
+  if (late.notes.length > 0) {
     setTags(late.tags)
+    if (renaming && held !== undefined) {
+      const index = late.tags.indexOf(held)
+      setDraft({ ...draft, renaming: { ...renaming, index } })
+    }
     setFieldNotes({ notes: late.notes, late: true })
   }
   // What is half done is kept in the spelling in use (S21), which another item's tags,
@@ -80,8 +84,7 @@ export function useTagsDraft(
     tags,
     draft,
     fieldNotes,
-    sharing: (name) =>
-      opened.includes(name) ? [] : tagsSharing(name, choices),
+    sharing: (name) => tagsSharing(name, opened, choices),
     apply: (nextTags, nextDraft) => {
       setTags(nextTags)
       setDraft(nextDraft)

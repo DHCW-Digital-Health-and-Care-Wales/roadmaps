@@ -84,18 +84,34 @@ function lengthError<F extends string>(
   return tooLong(value, max) ? { kind: "tooLong", max } : null
 }
 
-/** What is wrong with the tags of `value` the field did not open with: one that is the Welsh
- * name of more than one of `choices` first, then length. */
+/** The first tag of `value` that is the Welsh name of more than one of `choices`. */
+function sharedNameError(
+  choices: TagChoices,
+  value: string,
+  opened: string,
+): FieldError | null {
+  const kept = tagsOf(opened)
+  const typed = tagsOf(value).find(
+    (tag) => tagsSharing(tag, kept, choices).length > 0,
+  )
+  return typed === undefined ? null : { kind: "tags.shared", typed }
+}
+
+/**
+ * What is wrong with the tags of `value` the field did not open with: a name more than one
+ * of `choices` has in Welsh first, then length.
+ */
 function tagsError(
   choices: TagChoices,
   value: string,
   opened: string,
 ): FieldError | null {
+  const shared = sharedNameError(choices, value, opened)
+  if (shared) return shared
   const kept = new Set(tagsOf(opened))
-  const typed = tagsOf(value).filter((tag) => !kept.has(tag))
-  const shared = typed.find((tag) => tagsSharing(tag, choices).length > 0)
-  if (shared !== undefined) return { kind: "tags.shared", typed: shared }
-  const problems = typed.map(tagNameProblem)
+  const problems = tagsOf(value)
+    .filter((tag) => !kept.has(tag))
+    .map(tagNameProblem)
   if (problems.includes("too-long")) {
     return { kind: "tagTooLong", max: TAG_MAX_LENGTH }
   }
@@ -120,12 +136,13 @@ function dateError(
 
 /**
  * What keeps `field` from being confirmed with `value`, trimmed: a required field with
- * nothing in it, text changed from `opened` to more than its `maxLength`, a tag the
- * field did not open with that is too long, holds a character that cannot be seen
- * (CHO-080) or is the Welsh name of more than one tag (STY-317 D3), a date the browser
- * couldn't read (a half-typed one reads as none), or a date changed from `opened` to one after today. A value left as it opened is no edit, so one
- * already too long, or a date already after today, never holds up the other fields; a form
- * that adds opens on nothing held, so gives `opened` as `""`.
+ * nothing in it, text changed from `opened` to more than its `maxLength`, a tag the field
+ * did not open with that is too long, holds a character that cannot be seen (CHO-080) or
+ * is the Welsh name of more than one tag (STY-317 D3), a date the browser couldn't read
+ * (a half-typed one reads as none), or a date changed from `opened` to one after today. A
+ * value left as it opened is no edit, so one already too long, or a date already after
+ * today, never holds up the other fields; a form that adds opens on nothing held, so
+ * gives `opened` as `""`.
  */
 function fieldError<F extends string>(
   field: EditFormField<F>,
@@ -140,6 +157,29 @@ function fieldError<F extends string>(
   const length = lengthError(field, value, opened)
   if (length) return length
   return field.date ? dateError(field.date, value, opened, badInput) : null
+}
+
+/** The Welsh name `error` asks about, where it is that more than one tag has it. */
+const sharedNameOf = (error: FieldError | null) =>
+  error && typeof error === "object" && error.kind === "tags.shared"
+    ? error.typed
+    : undefined
+
+/**
+ * The error `field` still shows with `value`. Every other error waits for the form to be
+ * confirmed again; a Welsh name that more than one tag has is answered by choosing one, which
+ * leaves nothing to choose (STY-317 D3).
+ */
+function errorShown<F extends string>(
+  field: EditFormField<F>,
+  error: FieldError | undefined,
+  value: string,
+  opened: string,
+): FieldError | null {
+  if (!error) return null
+  return field.tags && sharedNameOf(error) !== undefined
+    ? sharedNameError(field.tags.choices, value, opened)
+    : error
 }
 
 function errorText(error: FieldError, t: TFunction): string {
@@ -240,8 +280,13 @@ export function EditForm<F extends string>({
     <DialogForm aria-labelledby={labelledBy} noValidate onSubmit={submit}>
       <DialogBody>
         {fields.map((field) => {
-          const error: FieldError | undefined = errors[field.name]
-          const errorMessage = error && errorText(error, t)
+          const error = errorShown(
+            field,
+            errors[field.name],
+            values[field.name],
+            opened[field.name],
+          )
+          const errorMessage = error ? errorText(error, t) : undefined
           return (
             <EditFormFieldRow
               key={field.name}
@@ -250,6 +295,7 @@ export function EditForm<F extends string>({
               value={values[field.name]}
               isInitial={values[field.name] === opened[field.name]}
               errorMessage={errorMessage}
+              sharedName={sharedNameOf(error)}
               onControlRef={(control) => {
                 registerControl(field.name, control)
               }}

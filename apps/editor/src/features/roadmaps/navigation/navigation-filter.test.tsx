@@ -12,9 +12,9 @@ import { renderWithProviders } from "@/test/render-with-providers"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import { recordSayings } from "../testing/record-sayings"
 
-// STY-061: the search at the top of the shell's navigation, narrowing the roadmaps as
+// STY-061: the filter at the top of the shell's navigation, narrowing the roadmaps as
 // the Product Lead types, on a desktop unless a test says otherwise. What the navigation
-// lists unsearched is held in `roadmap-navigation.test.tsx`.
+// lists unfiltered is held in `roadmap-navigation.test.tsx`.
 
 const citizen = { en: "Citizen Services", cy: "Gwasanaethau Dinasyddion" }
 const medicines = {
@@ -51,10 +51,10 @@ afterEach(() => {
 })
 
 const navigation = () => screen.getByRole("navigation", { name: "Roadmaps" })
-const searchBox = () =>
+const filterBox = () =>
   within(navigation()).getByRole("searchbox", { name: "Filter roadmaps" })
 
-async function renderSearch(
+async function renderFilter(
   options: Parameters<typeof renderWithProviders>[0] = {},
 ) {
   matchMediaQueries(DESKTOP_WIDTH)
@@ -74,14 +74,14 @@ function linkNames() {
     .map((link) => link.textContent)
 }
 
-describe("the navigation's search", () => {
-  // What a search finds, without case or accents and by a family's name, is
+describe("the navigation's filter", () => {
+  // What a filter finds, without case or accents and by a family's name, is
   // `narrow-roadmaps.test.ts`'s; this wires it, typed in capitals, through the navigation.
   it("narrows the list as the Product Lead types, whatever the case, the part found underlined (S1, S2)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
+    await renderFilter()
 
-    await user.type(searchBox(), "PRESCRI")
+    await user.type(filterBox(), "PRESCRI")
 
     expect(linkNames()).toEqual([
       "All roadmaps",
@@ -110,9 +110,9 @@ describe("the navigation's search", () => {
 
   it("shows a title found in the other language alone under its own, marked and underlined (STY-317 S1, S2)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
+    await renderFilter()
 
-    await user.type(searchBox(), "GOFAL")
+    await user.type(filterBox(), "GOFAL")
 
     const link = within(navigation()).getByRole("link", {
       name: "Shared care plans Cynlluniau gofal a rennir",
@@ -123,8 +123,8 @@ describe("the navigation's search", () => {
     expect(linkNames()).toHaveLength(3)
 
     // Its title on screen holds this, so the other goes.
-    await user.clear(searchBox())
-    await user.type(searchBox(), "care pl")
+    await user.clear(filterBox())
+    await user.type(filterBox(), "care pl")
     expect(
       within(navigation()).getByRole("link", { name: "Shared care plans" }),
     ).toBeInTheDocument()
@@ -132,9 +132,9 @@ describe("the navigation's search", () => {
 
   it("shows a family found in the other language alone under its own, leaving the list's name as it was (STY-317 S2)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
+    await renderFilter()
 
-    await user.type(searchBox(), "sengl")
+    await user.type(filterBox(), "sengl")
 
     const nav = within(navigation())
     expect(
@@ -152,9 +152,9 @@ describe("the navigation's search", () => {
 
   it("says when no roadmap matches, and shows no family (S4)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
+    await renderFilter()
 
-    await user.type(searchBox(), "xyz")
+    await user.type(filterBox(), "xyz")
 
     const nav = within(navigation())
     expect(
@@ -167,33 +167,33 @@ describe("the navigation's search", () => {
     ])
   })
 
-  it("empties on Escape, showing every roadmap with focus in the search (S5)", async () => {
+  it("empties on Escape, showing every roadmap with focus in the filter (S5)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
-    await user.type(searchBox(), "care")
+    await renderFilter()
+    await user.type(filterBox(), "care")
     const said = recordSayings()
 
     await user.keyboard("{Escape}")
 
-    expect(searchBox()).toHaveValue("")
-    expect(searchBox()).toHaveFocus()
+    expect(filterBox()).toHaveValue("")
+    expect(filterBox()).toHaveFocus()
     expect(linkNames()).toEqual(EVERY_LINK)
     await waitFor(() => {
       expect(said).toEqual(["Filter cleared. Showing all roadmaps."])
     })
   })
 
-  it("empties from its clear button, moving focus to the search (S5)", async () => {
+  it("empties from its clear button, moving focus to the filter (S5)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
-    await user.type(searchBox(), "care")
+    await renderFilter()
+    await user.type(filterBox(), "care")
 
     await user.click(
       within(navigation()).getByRole("button", { name: "Clear filter" }),
     )
 
-    expect(searchBox()).toHaveValue("")
-    expect(searchBox()).toHaveFocus()
+    expect(filterBox()).toHaveValue("")
+    expect(filterBox()).toHaveFocus()
     expect(linkNames()).toEqual(EVERY_LINK)
     expect(
       within(navigation()).queryByRole("button", { name: "Clear filter" }),
@@ -202,10 +202,10 @@ describe("the navigation's search", () => {
 
   it("tells a screen reader how many match once, after typing pauses (S6)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
+    await renderFilter()
     const said = recordSayings()
 
-    await user.type(searchBox(), "care")
+    await user.type(filterBox(), "care")
 
     // Nothing as each key is typed.
     expect(said).toEqual([])
@@ -216,8 +216,8 @@ describe("the navigation's search", () => {
 
   it("lasts while moving between pages (S7)", async () => {
     const user = userEvent.setup()
-    const { router } = await renderSearch()
-    await user.type(searchBox(), "care")
+    const { router } = await renderFilter()
+    await user.type(filterBox(), "care")
 
     await user.click(
       within(navigation()).getByRole("link", { name: "Shared care plans" }),
@@ -227,7 +227,7 @@ describe("the navigation's search", () => {
     await waitFor(() => {
       expect(screen.getByRole("main")).toHaveFocus()
     })
-    expect(searchBox()).toHaveValue("care")
+    expect(filterBox()).toHaveValue("care")
     expect(linkNames()).toEqual([
       "All roadmaps",
       "Care record viewer",
@@ -239,9 +239,9 @@ describe("the navigation's search", () => {
 
   it("leads the top row inside the landmark, the fold button after it (S8)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
+    await renderFilter()
 
-    searchBox().focus()
+    filterBox().focus()
     await user.tab()
 
     expect(
@@ -252,10 +252,10 @@ describe("the navigation's search", () => {
   })
 
   describe("folded to a rail (S9, D4)", () => {
-    it("shows a filter button above the button that opens it, and every roadmap whatever the search", async () => {
+    it("shows a filter button above the button that opens it, and every roadmap whatever the filter", async () => {
       const user = userEvent.setup()
-      await renderSearch()
-      await user.type(searchBox(), "care")
+      await renderFilter()
+      await user.type(filterBox(), "care")
 
       await user.click(
         within(navigation()).getByRole("button", {
@@ -273,7 +273,7 @@ describe("the navigation's search", () => {
       )
     })
 
-    it("opens the navigation from its filter button, remembered, with focus in the search", async () => {
+    it("opens the navigation from its filter button, remembered, with focus in the filter", async () => {
       const user = userEvent.setup()
       localStorage.setItem("roadmaps.navigation", "folded")
       matchMediaQueries(DESKTOP_WIDTH)
@@ -285,7 +285,7 @@ describe("the navigation's search", () => {
         }),
       )
 
-      await expectOpeningFocus(() => searchBox())
+      await expectOpeningFocus(() => filterBox())
       // Remembered as open: the fold is forgotten.
       expect(localStorage.getItem("roadmaps.navigation")).toBeNull()
     })
@@ -312,8 +312,8 @@ describe("the navigation's search", () => {
 
   it("narrows nothing once the roadmaps are no longer read, as after Disconnect (S11)", async () => {
     const user = userEvent.setup()
-    await renderSearch()
-    await user.type(searchBox(), "care")
+    await renderFilter()
+    await user.type(filterBox(), "care")
 
     await disconnectFromHeader(user)
 
@@ -393,11 +393,11 @@ describe("in the phone's drawer (S10, D5, D7)", () => {
     const user = userEvent.setup()
     await renderWithProviders({ authState: connected, roadmaps: ROADMAPS })
     await openDrawer(user)
-    await user.type(searchBox(), "care")
+    await user.type(filterBox(), "care")
 
     await user.keyboard("{Escape}")
 
-    expect(searchBox()).toHaveValue("")
+    expect(filterBox()).toHaveValue("")
     expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument()
 
     await user.keyboard("{Escape}")
@@ -407,11 +407,11 @@ describe("in the phone's drawer (S10, D5, D7)", () => {
     })
   })
 
-  it("closes on a choice, and holds the search when it opens again", async () => {
+  it("closes on a choice, and holds the filter when it opens again", async () => {
     const user = userEvent.setup()
     await renderWithProviders({ authState: connected, roadmaps: ROADMAPS })
     await openDrawer(user)
-    await user.type(searchBox(), "care")
+    await user.type(filterBox(), "care")
 
     await user.click(
       within(navigation()).getByRole("link", { name: "Shared care plans" }),
@@ -422,7 +422,7 @@ describe("in the phone's drawer (S10, D5, D7)", () => {
     await user.click(menuButton())
     await screen.findByRole("dialog", { name: "Menu" })
 
-    expect(searchBox()).toHaveValue("care")
+    expect(filterBox()).toHaveValue("care")
     expect(
       within(navigation()).queryByRole("link", {
         name: "Ffôn Iechyd helpline",

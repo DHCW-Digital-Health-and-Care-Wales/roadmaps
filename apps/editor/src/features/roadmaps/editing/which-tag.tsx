@@ -1,5 +1,5 @@
 import { useId } from "react"
-import { useTranslation } from "react-i18next"
+import { Trans } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 
@@ -18,7 +18,6 @@ export interface WhichTagProps {
  * a button each, a `[data-tag-control="choice"]`. Nothing for any other name.
  */
 export function WhichTag({ typed, sharing, onChoose }: WhichTagProps) {
-  const { t } = useTranslation()
   const questionId = useId()
   const tags = sharing(typed)
   if (tags.length === 0) return null
@@ -29,7 +28,10 @@ export function WhichTag({ typed, sharing, onChoose }: WhichTagProps) {
       className="flex flex-col gap-1.5"
     >
       <p id={questionId} className="text-body-xs">
-        {t("roadmaps.edit.tags.which", { typed })}
+        <Trans
+          i18nKey="roadmaps.edit.tags.which"
+          components={{ typed: <WrittenText written="cy" text={typed} /> }}
+        />
       </p>
       <div className="flex flex-wrap gap-2">
         {tags.map((tag) => (

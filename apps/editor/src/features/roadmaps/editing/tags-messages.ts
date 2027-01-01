@@ -11,7 +11,13 @@ export type TagsMessage =
       readonly added: readonly string[]
     }
   | { readonly kind: "added"; readonly tags: readonly string[] }
-  | { readonly kind: "removed"; readonly tag: string; readonly index: number }
+  | {
+      readonly kind: "removed"
+      readonly tag: string
+      readonly index: number
+      /** Of a name still being changed, kept first. */
+      readonly notes: readonly TagNote[]
+    }
   | { readonly kind: "putBack"; readonly tag: string }
 
 /** The copy for each note where a spelling can only be another item's on the roadmap. */
@@ -59,7 +65,10 @@ export function tagsMessageText(
     case "added":
       return t("roadmaps.edit.tags.added", { tags: message.tags.join(", ") })
     case "removed":
-      return t("roadmaps.edit.tags.removed", { tag: message.tag })
+      return [
+        ...notesText(message.notes, scope, t),
+        t("roadmaps.edit.tags.removed", { tag: message.tag }),
+      ].join(" ")
     case "putBack":
       return t("roadmaps.edit.tags.putBack", { tag: message.tag })
   }

@@ -25,6 +25,8 @@ interface EditFormFieldRowProps<F extends string> {
   /** Whether `value` still matches what the form opened with (for `DetailsField.asListed`). */
   isInitial: boolean
   errorMessage: string | undefined
+  /** The Welsh name the error asks about, more than one tag having it (STY-317 D3). */
+  sharedName: string | undefined
   onControlRef: (control: FieldControl | null) => void
   onChange: (next: string | ((current: string) => string)) => void
 }
@@ -36,6 +38,7 @@ export function EditFormFieldRow<F extends string>({
   value,
   isInitial,
   errorMessage,
+  sharedName,
   onControlRef,
   onChange,
 }: EditFormFieldRowProps<F>) {
@@ -64,6 +67,7 @@ export function EditFormFieldRow<F extends string>({
         ref={onControlRef}
         label={name}
         error={errorMessage}
+        refusedName={sharedName}
         // What the form holds, so a field drawn again shows what Done keeps.
         initial={tagsOf(value)}
         choices={field.tags.choices}

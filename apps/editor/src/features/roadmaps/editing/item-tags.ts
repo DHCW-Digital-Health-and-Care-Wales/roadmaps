@@ -342,13 +342,16 @@ function tagNamed(
 
 /**
  * The tags to choose between for `name`: those that share it as their Welsh name, where it
- * is no tag's English one (STY-317 D3). None for any other name.
+ * is no tag's English one (STY-317 D3). None for any other name, nor for a tag the field
+ * `opened` with, which is kept as it is.
  */
 export function tagsSharing(
   name: string,
+  opened: readonly string[],
   choices: TagChoices,
 ): readonly string[] {
   return choices.scope === "tenant" &&
+    !opened.includes(name) &&
     tagNamed(name, [], choices).by === "shared"
     ? (choices.tenant.byWelsh.get(keyOf(name)) ?? [])
     : []
@@ -430,18 +433,21 @@ export function renameTag(
 /**
  * `tags` with each typed since the field `opened`, before the tenant's tags were read, as
  * the tag that has it for its Welsh name, if one does, dropping one the item then has twice
- * (STY-317 S8). `notes` says which, and is empty where `tags` stay as they are.
+ * (STY-317 S8). `notes` says which, and is empty where `tags` stay as they are. The tag
+ * `renaming`, whose name is being changed, stays, and so does one that would become it.
  */
 export function matchLateTags(
   tags: readonly string[],
   opened: readonly string[],
   choices: TagChoices,
+  renaming?: string,
 ): { tags: readonly string[]; notes: TagNote[] } {
   let next = tags
   const notes: TagNote[] = []
   for (const typed of tags) {
     const { tag, by } = tagNamed(typed, [], choices)
     if (by !== "welsh" || opened.includes(typed)) continue
+    if (renaming === typed || renaming === tag) continue
     const renamed = renameTag(next, next.indexOf(typed), tag, choices)
     next = renamed.tags
     notes.push(

@@ -43,7 +43,7 @@ afterEach(() => {
 
 /**
  * Fakes the clock from here on, still running in real time so typing goes on, for
- * `pastTypingPause` to move it past the search's pause at once.
+ * `pastTypingPause` to move it past the filter's pause at once.
  */
 function fakeTypingClock() {
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -58,7 +58,7 @@ const navigation = () =>
   screen.getByRole("navigation", { name: "Roadmaps", hidden: true })
 const count = () =>
   within(navigation()).getByRole("button", { name: CHANGED_TEXT })
-const searchBox = () =>
+const filterBox = () =>
   within(navigation()).getByRole("searchbox", { name: "Filter roadmaps" })
 /** A name, with or without what a dot adds to it, or a rail's initials. */
 const named = (name: string) =>
@@ -93,17 +93,17 @@ async function renderChanged() {
 }
 
 describe("the count on a desktop", () => {
-  it("shows only the roadmaps with changes, empties the search and keeps focus, saying so (S1)", async () => {
+  it("shows only the roadmaps with changes, empties the filter and keeps focus, saying so (S1)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const { user } = await renderChanged()
-    await user.type(searchBox(), "product")
+    await user.type(filterBox(), "product")
     expect(hasLink("Product C roadmap")).toBe(true)
     const said = recordSayings()
     expect(count()).toHaveAttribute("aria-pressed", "false")
 
     await user.click(count())
 
-    expect(searchBox()).toHaveValue("")
+    expect(filterBox()).toHaveValue("")
     expect(hasLink("Product A roadmap")).toBe(true)
     expect(hasLink("Product B roadmap")).toBe(true)
     expect(hasLink("Product C roadmap")).toBe(false)
@@ -122,7 +122,7 @@ describe("the count on a desktop", () => {
     ])
   })
 
-  it("shows every roadmap again when pressed again, with the search still empty (S2)", async () => {
+  it("shows every roadmap again when pressed again, with the filter still empty (S2)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const { user } = await renderChanged()
     await user.click(count())
@@ -132,7 +132,7 @@ describe("the count on a desktop", () => {
 
     expect(count()).toHaveAttribute("aria-pressed", "false")
     expect(count()).toHaveFocus()
-    expect(searchBox()).toHaveValue("")
+    expect(filterBox()).toHaveValue("")
     expect(hasLink("Product C roadmap")).toBe(true)
     expect(hasLink("Carers' register")).toBe(true)
     expect(spoken(said)).toEqual(["Showing all roadmaps"])
@@ -155,12 +155,12 @@ describe("the count on a desktop", () => {
     ).toHaveAttribute("aria-expanded", "false")
   })
 
-  it("lets go as the Product Lead types, and the search narrows the list (S3)", async () => {
+  it("lets go as the Product Lead types, and the filter narrows the list (S3)", async () => {
     matchMediaQueries(DESKTOP_WIDTH)
     const { user } = await renderChanged()
     await user.click(count())
 
-    await user.type(searchBox(), "carers")
+    await user.type(filterBox(), "carers")
 
     expect(count()).toHaveAttribute("aria-pressed", "false")
     expect(hasLink("Carers' register")).toBe(true)
@@ -173,7 +173,7 @@ describe("the count on a desktop", () => {
     await user.click(count())
     fakeTypingClock()
 
-    await user.type(searchBox(), "  ")
+    await user.type(filterBox(), "  ")
     await pastTypingPause()
 
     expect(count()).toHaveAttribute("aria-pressed", "true")
@@ -201,7 +201,7 @@ describe("the count on a desktop", () => {
     observer.observe(document.body, { childList: true, subtree: true })
 
     fakeTypingClock()
-    await user.type(searchBox(), "  ")
+    await user.type(filterBox(), "  ")
     await user.click(count())
     await pastTypingPause()
     observer.disconnect()

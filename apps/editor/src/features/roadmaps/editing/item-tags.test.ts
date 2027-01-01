@@ -504,18 +504,19 @@ describe("a tenant's tags by their Welsh names (STY-317)", () => {
       tags: ["diogelwch"],
       notes: [],
     })
-    expect(tagsSharing("diogelwch", shared)).toEqual(["Safety", "Security"])
+    expect(tagsSharing("diogelwch", [], shared)).toEqual(["Safety", "Security"])
   })
 
-  it("has nothing to choose for a tag's English name, or one tag's Welsh (D3)", () => {
+  it("has nothing to choose for a tag's English name, one tag's Welsh or a name the field opened with (D3)", () => {
     const choices = withWelsh([
       ["Safety", "Diogelwch"],
       ["Security", "Diogelwch"],
       ["Diogelwch", ""],
     ])
 
-    expect(tagsSharing("Diogelwch", choices)).toEqual([])
-    expect(tagsSharing(SAFETY_CY, safety)).toEqual([])
+    expect(tagsSharing("Diogelwch", [], choices)).toEqual([])
+    expect(tagsSharing(SAFETY_CY, [], safety)).toEqual([])
+    expect(tagsSharing("Diogelwch", ["Diogelwch"], shared)).toEqual([])
   })
 
   describe("matchLateTags (S8)", () => {
@@ -533,6 +534,13 @@ describe("a tenant's tags by their Welsh names (STY-317)", () => {
         tags: [SAFETY],
         notes: [{ kind: "merged", typed: SAFETY_CY, tag: SAFETY }],
       })
+    })
+
+    it("leaves the tag being renamed, and one that would become it", () => {
+      const tags = [SAFETY_CY, "Video"]
+      expect(matchLateTags(tags, [], safety, SAFETY_CY).tags).toBe(tags)
+      const both = [SAFETY_CY, SAFETY]
+      expect(matchLateTags(both, [], safety, SAFETY).tags).toBe(both)
     })
 
     it("leaves the tags the field opened with, and a shared name, as they are", () => {

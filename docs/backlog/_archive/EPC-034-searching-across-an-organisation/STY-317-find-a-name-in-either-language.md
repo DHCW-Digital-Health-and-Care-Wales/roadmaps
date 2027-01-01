@@ -123,7 +123,8 @@ None. Choices the scenarios leave open:
 - **A Welsh name two tags share asks which tag it means** (D3), however it came to be there: added,
   pasted, renamed to, typed as the field was shut, or added before the tags loaded. Its row asks,
   with a button for each tag that has the name, those already on the item among them, and the field
-  says so, open or shut. **Done** keeps the form open until one is chosen. Otherwise it would
+  says so, open or shut. **Done** keeps the form open until one is chosen, and asks beside **Add a
+  tag** of a name typed there but not added. Otherwise it would
   create a third tag, which nobody can yet rename or retire (`IDA-005`).
 - **A tag's whole name comes first in both groups of offers**, and the rest of **Used elsewhere in
   this roadmap** stays in order of use.

@@ -197,6 +197,11 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     expect(said()).toContain(
       `${CHOOSE} ${CHOOSE.replace("Diogelwch", "Cymorth")}`,
     )
+    expect(
+      within(screen.getByRole("group", { name: /by “Diogelwch”/ })).getByText(
+        "Diogelwch",
+      ),
+    ).toHaveAttribute("lang", "cy")
     await user.click(choose("Diogelwch", "Security"))
     expect(
       screen.getByRole("button", { name: "Rename Security" }),
@@ -229,21 +234,6 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     expect(said()).toContain(
       "“Safety” is already on this item, so “Diogelwch” was removed.",
     )
-  })
-
-  it("asks it of a rename left for another control (D3)", async () => {
-    const { user, onChange } = await openField({
-      initial: ["Patients", "Video"],
-      tenant: SHARED,
-    })
-
-    await user.click(screen.getByRole("button", { name: "Rename Patients" }))
-    await user.clear(screen.getByRole("textbox", { name: "Rename Patients" }))
-    await user.keyboard("Diogelwch")
-    await user.click(screen.getByRole("button", { name: "Remove Video" }))
-    await user.click(choose("Diogelwch", "Safety"))
-
-    expect(onChange).toHaveBeenLastCalledWith(["Safety"])
   })
 
   it("asks it of a name typed as the field was shut, or before the tags were read (D3, S8)", async () => {
@@ -345,6 +335,69 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     expect(rows()).toEqual(["Rename Patients", "Rename Patient safety"])
   })
 
+  it("changes the other tags while a name is being changed, which a later removal keeps to (S8)", async () => {
+    const { user, onChange, read } = await openField({
+      initial: ["Patient safety", "Patients"],
+    })
+    await user.type(addField(), "Diogelwch cleifion{Enter}")
+    await user.click(screen.getByRole("button", { name: "Rename Patients" }))
+    await user.clear(screen.getByRole("textbox", { name: "Rename Patients" }))
+    await user.keyboard("Doctors")
+
+    read([SAFETY])
+
+    expect(
+      screen.getByRole("textbox", { name: "Rename Patients" }),
+    ).toHaveFocus()
+    expect(
+      screen.queryByRole("button", { name: "Remove Diogelwch cleifion" }),
+    ).toBeNull()
+    await user.click(
+      screen.getByRole("button", { name: "Remove Patient safety" }),
+    )
+    expect(rows()).toEqual(["Rename Doctors"])
+    expect(onChange).toHaveBeenLastCalledWith(["Doctors"])
+  })
+
+  it("keeps to the tag being renamed as one above it goes (S8)", async () => {
+    const { user, onChange, read } = await openField({ initial: ["Video"] })
+    await user.type(
+      addField(),
+      "Diogelwch cleifion, Patient safety, Patients{Enter}",
+    )
+    await user.click(screen.getByRole("button", { name: "Rename Patients" }))
+
+    read([SAFETY])
+    await user.clear(screen.getByRole("textbox", { name: "Rename Patients" }))
+    await user.keyboard("Doctors{Enter}")
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      "Video",
+      "Patient safety",
+      "Doctors",
+    ])
+  })
+
+  it.each([
+    ["Add Carers", `Added Carers. ${USED}`],
+    ["Remove Video", `${USED} Removed “Video”.`],
+  ])(
+    "says which tag a rename took when it is left for %s (S5)",
+    async (button, words) => {
+      const { user } = await openField({
+        initial: ["Patients", "Video"],
+        tenant: [SAFETY, "Carers"],
+      })
+      await user.click(screen.getByRole("button", { name: "Rename Patients" }))
+      await user.clear(screen.getByRole("textbox", { name: "Rename Patients" }))
+      await user.keyboard("Diogelwch cleifion")
+
+      await user.click(screen.getByRole("button", { name: button }))
+
+      expect(said()).toContain(words)
+    },
+  )
+
   it("puts back no second of a tag another became once the tags were read (S8)", async () => {
     const { user, onChange, read } = await openField({
       initial: ["Patient safety", "Video"],
@@ -361,16 +414,13 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     expect(onChange).toHaveBeenLastCalledWith(["Video", "Patient safety"])
   })
 
-  it("changes a removed tag put back since the tags were read (S8)", async () => {
-    const { user, read } = await openField()
-    await user.type(addField(), "Diogelwch cleifion{Enter}")
-    await user.click(
-      screen.getByRole("button", { name: "Remove Diogelwch cleifion" }),
-    )
-    read([SAFETY])
+  it("puts back a tag the item also has in other capitals (STY-037 D6)", async () => {
+    const initial = ["Patients", "patients"]
+    const { user, onChange } = await openField({ initial })
+    await user.click(screen.getByRole("button", { name: "Remove Patients" }))
 
     await user.click(screen.getByRole("button", { name: /^Undo/ }))
 
-    expect(rows()).toEqual(["Rename Patients", "Rename Patient safety"])
+    expect(onChange).toHaveBeenLastCalledWith(initial)
   })
 })

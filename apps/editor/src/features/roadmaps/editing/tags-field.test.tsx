@@ -13,31 +13,56 @@ import { TagsField } from "./tags-field"
 // organisation's tags is in `roadmap-detail-page-tenant-tags.test.tsx`, and Google Sheets
 // mode's field in `roadmap-detail-page-tags.test.tsx`.
 
-/** The field of an item tagged Patients, open, offering `inUse` and then `tenant`. */
+const choicesOf = (
+  tenant: readonly (string | RoadmapTag)[] | null,
+  inUse: string[] = [],
+) =>
+  tenantTagChoices(tagsInUse([inUse]), {
+    tenant: indexTenantTags(
+      tenant?.map((tag) =>
+        typeof tag === "string" ? { id: tag, en: tag, cy: "" } : tag,
+      ) ?? null,
+    ),
+    settled: tenant !== null,
+  })
+
+/**
+ * The field of an item tagged `initial`, open, offering `inUse` and then `tenant`, `null`
+ * until `read`.
+ */
 async function openField({
+  initial = ["Patients"],
   inUse = [],
-  tenant,
+  tenant = null,
   language,
+  error,
 }: {
+  initial?: string[]
   inUse?: string[]
-  tenant: string[]
+  tenant?: readonly (string | RoadmapTag)[] | null
   language?: Language
-}) {
+  error?: string
+} = {}) {
   const user = userEvent.setup()
-  renderWithI18n(
+  const onChange = vi.fn<(tags: readonly string[]) => void>()
+  const field = (tenant: readonly (string | RoadmapTag)[] | null) => (
     <TagsField
       label="Tags"
-      initial={["Patients"]}
-      choices={tenantTagChoices(tagsInUse([inUse]), {
-        tenant: indexTenantTags(tenant.map((en) => ({ id: en, en, cy: "" }))),
-        settled: true,
-      })}
-      onChange={vi.fn()}
-    />,
-    { language },
+      initial={initial}
+      choices={choicesOf(tenant, inUse)}
+      onChange={onChange}
+      error={error}
+    />
   )
+  const { rerender } = renderWithI18n(field(tenant), { language })
   await user.click(screen.getByRole("button", { name: /tags$|tagiau$/ }))
-  return user
+  return {
+    user,
+    onChange,
+    read: (read: readonly RoadmapTag[]) => {
+      rerender(field(read))
+    },
+  }
 }
 
 const numbered = (length: number) =>
@@ -52,7 +77,7 @@ const others = () =>
 
 describe("the tags a Tags field offers in API mode (STY-253)", () => {
   it("shows ten others and how many more there are, until typing leaves fewer (D4)", async () => {
-    const user = await openField({ tenant: numbered(12) })
+    const { user } = await openField({ tenant: numbered(12) })
 
     expect(others()).toHaveLength(10)
     expect(screen.getByText("2 more. Type to narrow the list.")).toBeVisible()
@@ -63,7 +88,7 @@ describe("the tags a Tags field offers in API mode (STY-253)", () => {
   })
 
   it("offers nothing, and says nothing, where there is no other tag", async () => {
-    const user = await openField({ tenant: ["Patients"] })
+    const { user } = await openField({ tenant: ["Patients"] })
     await user.type(addField(), "zzz")
 
     expect(screen.queryByText("Used elsewhere in this roadmap")).toBeNull()
@@ -72,7 +97,7 @@ describe("the tags a Tags field offers in API mode (STY-253)", () => {
   })
 
   it("moves focus to the next offer across both groups, but back to Add a tag from narrowed ones (D6)", async () => {
-    const user = await openField({
+    const { user } = await openField({
       inUse: ["Clinic staff"],
       tenant: ["Waiting lists", "Carers"],
     })
@@ -108,38 +133,19 @@ describe("the tags a Tags field offers in API mode (STY-253)", () => {
 
 describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
   const SAFETY = { id: "1", en: "Patient safety", cy: "Diogelwch cleifion" }
+  /** Two Welsh names, each of two tags. */
   const SHARED = [
     { id: "2", en: "Safety", cy: "Diogelwch" },
     { id: "3", en: "Security", cy: "Diogelwch" },
+    { id: "4", en: "Help", cy: "Cymorth" },
+    { id: "5", en: "Support", cy: "Cymorth" },
   ]
-  const choicesOf = (tags: RoadmapTag[] | null) =>
-    tenantTagChoices([], {
-      tenant: indexTenantTags(tags),
-      settled: tags !== null,
-    })
-
-  /** The field of an item tagged Patients, open, before the tenant's tags are read. */
-  async function renderField(tags: RoadmapTag[] | null = null) {
-    const user = userEvent.setup()
-    const onChange = vi.fn<(tags: readonly string[]) => void>()
-    const field = (tags: RoadmapTag[] | null) => (
-      <TagsField
-        label="Tags"
-        initial={["Patients"]}
-        choices={choicesOf(tags)}
-        onChange={onChange}
-      />
-    )
-    const { rerender } = renderWithI18n(field(tags))
-    await user.click(screen.getByRole("button", { name: "Change tags" }))
-    return {
-      user,
-      onChange,
-      read: (read: RoadmapTag[]) => {
-        rerender(field(read))
-      },
-    }
-  }
+  const choose = (typed: string, tag: string) =>
+    within(
+      screen.getByRole("group", {
+        name: `Which tag do you mean by “${typed}”?`,
+      }),
+    ).getByRole("button", { name: tag })
   const rows = () =>
     within(screen.getByRole("list", { name: "Tags on this item" }))
       .getAllByRole("button", { name: /^Rename / })
@@ -152,7 +158,7 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     screen.getAllByRole("status").map((status) => status.textContent)
 
   it("offers the tag with its Welsh name, marked as Welsh (S4)", async () => {
-    const { user } = await renderField([SAFETY])
+    const { user } = await openField({ tenant: [SAFETY] })
 
     await user.type(addField(), "diogelwch")
 
@@ -167,7 +173,7 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
   })
 
   it("adds the tag of the whole Welsh name, and says which (S5)", async () => {
-    const { user, onChange } = await renderField([SAFETY])
+    const { user, onChange } = await openField({ tenant: [SAFETY] })
 
     await user.type(addField(), "Diogelwch cleifion{Enter}")
 
@@ -176,43 +182,106 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     expect(onChange).toHaveBeenLastCalledWith(["Patients", "Patient safety"])
   })
 
-  it("keeps a shared Welsh name typed, offering both tags, until one is chosen (D3)", async () => {
-    const { user, onChange } = await renderField(SHARED)
+  it("asks which tag each shared Welsh name means, losing none of a paste (D3)", async () => {
+    const { user, onChange } = await openField({ tenant: SHARED })
 
-    await user.type(addField(), "Diogelwch{Enter}")
+    await user.click(addField())
+    await user.paste("Diogelwch, Cymorth, Doctors")
 
-    expect(addField()).toHaveValue("Diogelwch")
-    expect(said()).toContain(CHOOSE)
-    expect(others()).toEqual([
-      "Add Safety (Diogelwch)",
-      "Add Security (Diogelwch)",
+    expect(rows()).toEqual([
+      "Rename Patients",
+      "Rename Diogelwch",
+      "Rename Cymorth",
+      "Rename Doctors",
     ])
-    await user.click(
-      screen.getByRole("button", { name: "Add Security (Diogelwch)" }),
+    expect(said()).toContain(
+      `${CHOOSE} ${CHOOSE.replace("Diogelwch", "Cymorth")}`,
     )
-    expect(onChange).toHaveBeenLastCalledWith(["Patients", "Security"])
-    expect(addField()).toHaveValue("")
+    await user.click(choose("Diogelwch", "Security"))
+    expect(
+      screen.getByRole("button", { name: "Rename Security" }),
+    ).toHaveFocus()
+    await user.click(choose("Cymorth", "Help"))
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      "Patients",
+      "Security",
+      "Help",
+      "Doctors",
+    ])
+    expect(screen.queryByText(/Which tag/)).toBeNull()
+    expect(said().join("")).not.toContain("More than one tag")
   })
 
-  it("offers both tags for a rename to a shared Welsh name, which takes the one chosen (D3)", async () => {
-    const { user, onChange } = await renderField(SHARED)
+  it("asks it of a rename, leaving that tag once where the item has the one chosen (D3)", async () => {
+    const { user, onChange } = await openField({
+      initial: ["Patients", "Safety", "Security"],
+      tenant: SHARED,
+    })
 
     await user.click(screen.getByRole("button", { name: "Rename Patients" }))
-    const name = screen.getByRole("textbox", { name: "Rename Patients" })
-    await user.clear(name)
-    await user.type(name, "Diogelwch{Enter}")
-    expect(name).toHaveValue("Diogelwch")
-    expect(said()).toContain(CHOOSE)
-    await user.click(
-      screen.getByRole("button", { name: "Add Safety (Diogelwch)" }),
-    )
+    await user.clear(screen.getByRole("textbox", { name: "Rename Patients" }))
+    await user.keyboard("Diogelwch{Enter}")
+    expect(choose("Diogelwch", "Safety")).toHaveFocus()
+    await user.keyboard("{Enter}")
 
-    expect(rows()).toEqual(["Rename Safety"])
+    expect(onChange).toHaveBeenLastCalledWith(["Safety", "Security"])
+    expect(said()).toContain(
+      "“Safety” is already on this item, so “Diogelwch” was removed.",
+    )
+  })
+
+  it("asks it of a rename left for another control (D3)", async () => {
+    const { user, onChange } = await openField({
+      initial: ["Patients", "Video"],
+      tenant: SHARED,
+    })
+
+    await user.click(screen.getByRole("button", { name: "Rename Patients" }))
+    await user.clear(screen.getByRole("textbox", { name: "Rename Patients" }))
+    await user.keyboard("Diogelwch")
+    await user.click(screen.getByRole("button", { name: "Remove Video" }))
+    await user.click(choose("Diogelwch", "Safety"))
+
     expect(onChange).toHaveBeenLastCalledWith(["Safety"])
   })
 
+  it("asks it of a name typed as the field was shut, or before the tags were read (D3, S8)", async () => {
+    const { user, onChange, read } = await openField()
+    await user.type(addField(), "Cymorth{Enter}")
+    await user.type(addField(), "Diogelwch")
+    const button = screen.getByRole("button", { name: "Close tags" })
+    await user.click(button)
+    expect(said().join("")).not.toContain("More than one tag")
+
+    read(SHARED)
+
+    const both = `${CHOOSE.replace("Diogelwch", "Cymorth")} ${CHOOSE}`
+    expect(said()).toContain(both)
+    expect(button).toHaveAccessibleDescription(both)
+    await user.click(button)
+    await user.click(choose("Cymorth", "Support"))
+    await user.click(choose("Diogelwch", "Safety"))
+    expect(onChange).toHaveBeenLastCalledWith(["Patients", "Support", "Safety"])
+  })
+
+  it("asks it of a name typed but not added once the form is refused (D3)", async () => {
+    const { user, onChange } = await openField({
+      initial: ["Safety", "Security"],
+      tenant: SHARED,
+      error: CHOOSE,
+    })
+
+    await user.type(addField(), "Diogelwch")
+    await user.click(choose("Diogelwch", "Safety"))
+
+    expect(addField()).toHaveValue("")
+    expect(addField()).toHaveFocus()
+    expect(onChange).toHaveBeenLastCalledWith(["Safety", "Security"])
+  })
+
   it("changes a tag added before the tags were read, says so while more is typed, and keeps focus (S8)", async () => {
-    const { user, onChange, read } = await renderField()
+    const { user, onChange, read } = await openField()
     await user.type(addField(), "Diogelwch cleifion{Enter}")
     expect(rows()).toEqual(["Rename Patients", "Rename Diogelwch cleifion"])
     await user.type(addField(), "Car")
@@ -232,7 +301,7 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
   })
 
   it("moves focus to Add a tag when the change takes the control that held it (S8)", async () => {
-    const { user, read } = await renderField()
+    const { user, read } = await openField()
     await user.type(addField(), "Diogelwch cleifion{Enter}")
     screen.getByRole("button", { name: "Remove Diogelwch cleifion" }).focus()
 
@@ -244,7 +313,7 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
   })
 
   it("says so of a field shut before the tags were read (S8)", async () => {
-    const { user, onChange, read } = await renderField()
+    const { user, onChange, read } = await openField()
     await user.type(addField(), "Diogelwch cleifion")
     const button = screen.getByRole("button", { name: "Close tags" })
     await user.click(button)
@@ -258,7 +327,7 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
   })
 
   it("waits for a name being changed, then changes what it is left as (S8)", async () => {
-    const { user, onChange, read } = await renderField()
+    const { user, onChange, read } = await openField()
     await user.type(addField(), "Diogelwch cleifion{Enter}")
     await user.click(
       screen.getByRole("button", { name: "Rename Diogelwch cleifion" }),
@@ -276,8 +345,24 @@ describe("a tag's Welsh name typed in a Tags field (STY-317)", () => {
     expect(rows()).toEqual(["Rename Patients", "Rename Patient safety"])
   })
 
+  it("puts back no second of a tag another became once the tags were read (S8)", async () => {
+    const { user, onChange, read } = await openField({
+      initial: ["Patient safety", "Video"],
+    })
+    await user.type(addField(), "Diogelwch cleifion{Enter}")
+    await user.click(
+      screen.getByRole("button", { name: "Remove Patient safety" }),
+    )
+    read([SAFETY])
+
+    await user.click(screen.getByRole("button", { name: /^Undo/ }))
+
+    expect(rows()).toEqual(["Rename Video", "Rename Patient safety"])
+    expect(onChange).toHaveBeenLastCalledWith(["Video", "Patient safety"])
+  })
+
   it("changes a removed tag put back since the tags were read (S8)", async () => {
-    const { user, read } = await renderField()
+    const { user, read } = await openField()
     await user.type(addField(), "Diogelwch cleifion{Enter}")
     await user.click(
       screen.getByRole("button", { name: "Remove Diogelwch cleifion" }),

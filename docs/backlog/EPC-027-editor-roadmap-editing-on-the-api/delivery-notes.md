@@ -196,10 +196,10 @@ What agents delivering or reviewing this epic's stories need, beside
   `changeCueKind` / `combineRoadmapChangeCues` (`domain/roadmap/roadmap-change-cues.ts`), and
   `CHANGE_CUE_DEFINITIONS` / `NAVIGATION_CHANGE_CUE_DEFINITIONS` (`features/roadmaps/components/change-cue-definitions.ts`),
   staying separate from `STY-198`'s `atRiskSource` and `useChangedRoadmapCount` (`STY-189` D15).
-  `NavigationSearchProvider` (`features/roadmaps/navigation/navigation-search-provider.tsx`, mounted in
+  `NavigationFilterProvider` (`features/roadmaps/navigation/navigation-filter-provider.tsx`, mounted in
   `routes/__root.tsx`) owns the single `NavigationChangeSummary` (`NavigationChangeSummaryContext`)
   fed to `RoadmapNavigation`, `ChangeCountAnnouncement` and both phone `NavigationMenuButton`s,
-  resetting search, narrowing and spoken totals on person/organisation scope changes (`STY-219` D6–D7).
+  resetting filter, narrowing and spoken totals on person/organisation scope changes (`STY-219` D6–D7).
   Confirmed scratch reads/writes patch cached `hasScratch` via `scratchPresence` ->
   `patchCachedScratchPresence` (`roadmap-queries.ts`), while Save/publication replace whole cached
   roadmaps and `useLeadWrite.withdrawEditing` clears `hasScratch` on self-unassignment. See archived

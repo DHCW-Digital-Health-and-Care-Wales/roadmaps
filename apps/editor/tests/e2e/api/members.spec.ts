@@ -410,7 +410,7 @@ for (const theme of THEMES) {
     await expectNoAxeViolations(page, theme)
     await checklist.getByRole("searchbox").fill("Dental")
     await expect(
-      checklist.getByText("No roadmaps match “Dental”"),
+      checklist.getByText("No roadmaps match the filter “Dental”"),
     ).toBeVisible()
     await expectNoAxeViolations(page, theme)
     await checklist

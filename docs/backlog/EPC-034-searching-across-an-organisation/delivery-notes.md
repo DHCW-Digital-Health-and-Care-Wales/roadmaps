@@ -24,6 +24,7 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   whether the name on screen holds it or only its other language does, with that name and its
   `lang`. `FoundText` (`navigation/found-text.tsx`) underlines the part. It finds the whole text
   typed as one run, so matching word by word (`STY-325`) builds on `findIn`.
-- **In code the sidebar's Filter roadmaps is still `NavigationSearch…`**, though its copy is under
-  `roadmaps.navigation.filter`. `FilterField` (`components/filter-field.tsx`) has the filter's icon;
-  the header's search box needs the magnifying glass.
+- **The sidebar's box is a filter in code too** (`NavigationFilter…`, with its copy under
+  `roadmaps.navigation.filter`), so search names are free for the header's. `FilterField`
+  (`components/filter-field.tsx`) has the filter's icon; the header's search box needs the
+  magnifying glass.

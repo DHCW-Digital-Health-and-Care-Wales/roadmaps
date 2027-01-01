@@ -15,7 +15,7 @@ import { connect, expect, test } from "./fixtures/test"
  * desktop, and in the phone's drawer. Each fits with no sideways scroll. What each state
  * says, and every English run of it, is held by the unit tests
  * (`changed-roadmaps-only.test.tsx`, `unpublished-changes.test.tsx`,
- * `navigation-families.test.tsx`, `navigation-search.test.tsx`).
+ * `navigation-families.test.tsx`, `navigation-filter.test.tsx`).
  */
 
 const NARROWEST_DESKTOP = { width: 1024, height: 768 }

@@ -417,12 +417,14 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
     const filter = panel.getByRole("searchbox", { name: "Filter roadmaps" })
     await user.clear(filter)
     await user.type(filter, "dental")
-    expect(panel.getByText("No roadmaps match “dental”")).toBeVisible()
+    expect(
+      panel.getByText("No roadmaps match the filter “dental”"),
+    ).toBeVisible()
     expect(panel.getByRole("status")).toHaveTextContent(
       "Showing 0 of 8 roadmaps",
     )
     const emptyState = panel
-      .getByText("No roadmaps match “dental”")
+      .getByText("No roadmaps match the filter “dental”")
       .closest("[data-slot=empty]")
     expect(emptyState).not.toBeNull()
     await user.click(
@@ -498,7 +500,7 @@ describe("Manage member's roadmaps (STY-169 S2)", () => {
 
     await user.type(filter, "dental")
     const emptyState = panel
-      .getByText("No roadmaps match “dental”")
+      .getByText("No roadmaps match the filter “dental”")
       .closest("[data-slot=empty]")
     expect(emptyState).not.toBeNull()
     await user.click(

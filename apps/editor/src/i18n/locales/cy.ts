@@ -683,7 +683,7 @@ export const cy = {
         count_other: "{{count, number}} o fapiau trywydd gweithredol",
         filter: "Hidlo mapiau trywydd",
         showing: "Yn dangos {{shown, number}} o {{total, number}} map trywydd",
-        noMatch: "Does dim mapiau trywydd yn cyfateb i “{{query}}”",
+        noMatch: "Does dim mapiau trywydd yn cyfateb i'r hidlydd “{{query}}”",
         clearFilter: "Clirio'r hidlydd",
         none: "Does dim mapiau trywydd i'w neilltuo eto.",
         admin:
@@ -1844,9 +1844,10 @@ export const cy = {
             "Mae “{{tag}}” eisoes ar yr eitem hon, felly tynnwyd “{{typed}}”.",
           welsh:
             "“{{typed}}” yw enw Cymraeg y tag “{{tag}}”, felly defnyddiwyd y tag hwnnw.",
-          shared:
-            "Mae gan fwy nag un tag yr enw Cymraeg “{{typed}}”. Dewiswch yr un rydych chi'n ei olygu.",
         },
+        shared:
+          "Mae gan fwy nag un tag yr enw Cymraeg “{{typed}}”. Dewiswch yr un rydych chi'n ei olygu.",
+        which: "Pa dag rydych chi'n ei olygu wrth “{{typed}}”?",
         welshLocked:
           "Mae fersiynau Cymraeg o'r tagiau hyn, felly does dim modd eu newid yma eto.",
       },

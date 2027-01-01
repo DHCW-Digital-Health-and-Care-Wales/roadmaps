@@ -22,9 +22,12 @@ export interface TagInUse {
 /** A tag with its names as a search compares them, worked out once for a list, not per key. */
 interface SearchedTag {
   readonly tag: string
+  /** Its `keyOf`, by which it is the tag typed. */
+  readonly key: string
   readonly search: string
   /** Its Welsh name, `""` for none. */
   readonly welsh: string
+  readonly welshKey: string
   readonly searchWelsh: string
 }
 
@@ -90,11 +93,9 @@ export interface TagNote {
    * `respeltRename`: `typed` was added, or a tag renamed to it, as `tag`, the spelling
    * already in use (S21). `merged`: the tag `typed` was renamed to `tag`, which the item has,
    * so it went (S6). `welsh`: `typed` was taken as `tag`, the one tag with that Welsh name
-   * (STY-317 S5). `shared`: `typed` is the Welsh name of more than one tag, so none was
-   * chosen (STY-317 D3).
+   * (STY-317 S5).
    */
-  readonly kind:
-    "repeat" | "respelt" | "respeltRename" | "merged" | "welsh" | "shared"
+  readonly kind: "repeat" | "respelt" | "respeltRename" | "merged" | "welsh"
   readonly typed: string
   readonly tag: string
 }
@@ -111,6 +112,9 @@ export const NO_DRAFT: TagsDraft = { adding: "", renaming: null }
 
 /** Tags that differ only in capitals are one tag (D6, D15). */
 const keyOf = (tag: string) => tag.toLocaleLowerCase("en-GB")
+
+/** Whether `a` and `b` are one tag. */
+export const sameTag = (a: string, b: string) => keyOf(a) === keyOf(b)
 
 /** Whether `text` holds more than the one tag being typed: a comma or a line break (S7). */
 export function endsATag(text: string): boolean {
@@ -189,8 +193,10 @@ export function offeredTags(
 
 const searched = (tag: string, welsh = ""): SearchedTag => ({
   tag,
+  key: keyOf(tag),
   search: searchKey(tag),
   welsh,
+  welshKey: keyOf(welsh),
   searchWelsh: searchKey(welsh),
 })
 
@@ -232,28 +238,30 @@ export function tenantTagChoices(
 }
 
 /**
- * How well `query` finds a tag, 0 the best, and its Welsh name where it is found by that;
+ * How well `text` finds a tag, 0 the best, and its Welsh name where it is found by that;
  * `null` where neither of its names holds it.
  */
 function match(
-  { search, welsh, searchWelsh }: SearchedTag,
-  query: string,
+  { key, search, welsh, welshKey, searchWelsh }: SearchedTag,
+  text: { readonly key: string; readonly search: string },
 ): { rank: 0 | 1 | 2 | 3; welsh?: string } | null {
-  // First the tag of that name, then every one of that Welsh name, so that those sharing
-  // it are all offered (STY-317 S5, D3).
-  if (search === query) return { rank: 0 }
-  if (query !== "" && searchWelsh === query) return { rank: 1, welsh }
-  const inEnglish = search.includes(query)
-  if (!inEnglish && !searchWelsh.includes(query)) return null
-  const starts = search.startsWith(query) || searchWelsh.startsWith(query)
+  // First the tag `tagNamed` takes the text for, then every one of that Welsh name, so
+  // that those sharing it are all offered (STY-317 S5, D3).
+  if (key === text.key) return { rank: 0 }
+  if (text.key !== "" && welshKey === text.key) return { rank: 1, welsh }
+  const inEnglish = search.includes(text.search)
+  if (!inEnglish && !searchWelsh.includes(text.search)) return null
+  const starts =
+    search.startsWith(text.search) || searchWelsh.startsWith(text.search)
   return { rank: starts ? 2 : 3, ...(inEnglish ? {} : { welsh }) }
 }
 
 /**
- * What of `choices` to offer an item with `tags` for the text typed. From the tenant's,
- * leaving out those `choices.inUse` holds, the names that start with the text come before
- * those that hold it further in, whatever the capitals or accents (STY-253 D4), in English
- * or Welsh alike, and a whole name before either (STY-317 S4, S5).
+ * What of `choices` to offer an item with `tags` for the text typed. In API mode a tag's
+ * whole name comes first in either group (STY-317 S5). From the tenant's, leaving out those
+ * `choices.inUse` holds, the names that start with the text then come before those that hold
+ * it further in, whatever the capitals or accents (STY-253 D4), in English or Welsh alike
+ * (STY-317 S4).
  */
 export function tagOffers(
   choices: TagChoices,
@@ -271,28 +279,31 @@ export function tagOffers(
         offeredTags(choices.inUse, tags, "").length > 0,
     }
   }
-  const query = searchKey(text)
-  const passed = new Set(tags.map(keyOf))
-  const free = choices.inUse.filter(({ tag }) => !passed.has(keyOf(tag)))
-  for (const { tag } of free) passed.add(keyOf(tag))
-  const elsewhere = free.flatMap((tag) => {
-    const found = match(tag, query)
-    return found ? [{ tag: tag.tag, count: tag.count, welsh: found.welsh }] : []
-  })
-  const byRank: [OfferedTag[], OfferedTag[], OfferedTag[], OfferedTag[]] = [
-    [],
-    [],
-    [],
-    [],
-  ]
-  let anyOther = false
-  for (const [key, tag] of choices.tenant.byName) {
-    if (passed.has(key)) continue
-    anyOther = true
-    const found = match(tag, query)
-    if (found) byRank[found.rank].push({ tag: tag.tag, welsh: found.welsh })
+  const typed = {
+    key: keyOf(collapseWhiteSpace(text)),
+    search: searchKey(text),
   }
-  const others = byRank.flat()
+  const passed = new Set(tags.map(keyOf))
+  const free = choices.inUse.filter(({ key }) => !passed.has(key))
+  for (const { key } of free) passed.add(key)
+  const elsewhere = free
+    .flatMap((tag) => {
+      const found = match(tag, typed)
+      return found ? [{ ...found, tag: tag.tag, count: tag.count }] : []
+    })
+    // Otherwise the most used first, as the roadmap's are (STY-037 S3).
+    .sort((a, b) => Math.min(a.rank, 2) - Math.min(b.rank, 2))
+    .map(({ tag, count, welsh }) => ({ tag, count, welsh }))
+  const unused = [...choices.tenant.byName.values()].filter(
+    ({ key }) => !passed.has(key),
+  )
+  const others = unused
+    .flatMap((tag) => {
+      const found = match(tag, typed)
+      return found ? [{ ...found, tag: tag.tag }] : []
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ tag, welsh }) => ({ tag, welsh }))
   return {
     elsewhere,
     others: others.slice(0, OTHER_TAGS_SHOWN),
@@ -300,21 +311,21 @@ export function tagOffers(
     noMatch:
       choices.settled &&
       elsewhere.length + others.length === 0 &&
-      (free.length > 0 || anyOther),
+      free.length + unused.length > 0,
   }
 }
 
 /**
  * The tag `typed` names: one whose English name it is, whatever the capitals, among the
  * item's own `tags`, the tenant's, then `choices.inUse` (S21); else, in API mode, the
- * tenant's one tag with that Welsh name, `welsh`, or none of those that share it,
- * `shared` (STY-317 S5, D3); else a new one, as typed.
+ * tenant's one tag with that Welsh name (STY-317 S5); else, as typed, a name more than one
+ * of them shares in Welsh, `shared` (STY-317 D3), or a new tag.
  */
 function tagNamed(
   typed: string,
   tags: readonly string[],
   choices: TagChoices,
-): { tag: string; by: "english" | "welsh" | "shared" } {
+): { tag: string; by: "english" | "welsh" | "shared" | "new" } {
   const key = keyOf(typed)
   const tenant = choices.scope === "tenant" ? choices.tenant : NO_TENANT_TAGS
   const english =
@@ -323,27 +334,31 @@ function tagNamed(
     choices.inUse.find(({ tag }) => keyOf(tag) === key)?.tag
   if (english !== undefined) return { tag: english, by: "english" }
   const [welsh, ...sharing] = tenant.byWelsh.get(key) ?? []
-  if (welsh === undefined) return { tag: typed, by: "english" }
+  if (welsh === undefined) return { tag: typed, by: "new" }
   return sharing.length > 0
     ? { tag: typed, by: "shared" }
     : { tag: welsh, by: "welsh" }
 }
 
-/** The Welsh names of `notes` for which no tag was chosen, as typed (STY-317 D3). */
-export function sharedNames(notes: readonly TagNote[]): string[] {
-  return notes.flatMap(({ kind, typed }) => (kind === "shared" ? [typed] : []))
-}
-
-/** Whether `name` is no tag's English name and more than one tag's Welsh (STY-317 D3). */
-export function sharesWelshName(name: string, choices: TagChoices): boolean {
-  return tagNamed(collapseWhiteSpace(name), [], choices).by === "shared"
+/**
+ * The tags to choose between for `name`: those that share it as their Welsh name, where it
+ * is no tag's English one (STY-317 D3). None for any other name.
+ */
+export function tagsSharing(
+  name: string,
+  choices: TagChoices,
+): readonly string[] {
+  return choices.scope === "tenant" &&
+    tagNamed(name, [], choices).by === "shared"
+    ? (choices.tenant.byWelsh.get(keyOf(name)) ?? [])
+    : []
 }
 
 /**
  * `tags` with each tag of `text` added at the end: a comma or a line break ends a tag
  * (S7), a tag the item has, whatever its capitals, is not added again (S4), and a typed
  * tag is the one `choices` have for it (S21, STY-317 S5). A Welsh name more than one tag
- * shares is left out, and noted (STY-317 D3).
+ * shares is added as typed, for one of them to be chosen (`tagsSharing`).
  */
 export function addTags(
   tags: readonly string[],
@@ -356,10 +371,6 @@ export function addTags(
   for (const typed of text.split(TAG_SEPARATOR).map(collapseWhiteSpace)) {
     if (typed === "") continue
     const { tag, by } = tagNamed(typed, next, choices)
-    if (by === "shared") {
-      notes.push({ kind: "shared", typed, tag })
-      continue
-    }
     const existing = next.find((other) => keyOf(other) === keyOf(tag))
     if (existing !== undefined) {
       notes.push({ kind: "repeat", typed, tag: existing })
@@ -395,7 +406,7 @@ export function renameTag(
   const others = tags.filter((_, at) => at !== index)
   const { tag, by } = tagNamed(typed, others, choices)
   const notes: TagNote[] =
-    by !== "english"
+    by === "welsh"
       ? [{ kind: by, typed, tag }]
       : tag === typed
         ? []
@@ -445,8 +456,7 @@ export function matchLateTags(
 /**
  * `tags` with what `draft` holds kept, as confirming the form or shutting the field
  * does: the name still being changed (S15), then the text typed but not yet added (S8),
- * with what was not kept as typed. A Welsh name more than one tag shares stays as typed,
- * and keeps the form open (STY-317 D3).
+ * with what was not kept as typed.
  */
 export function settleTags(
   tags: readonly string[],
@@ -459,7 +469,7 @@ export function settleTags(
   if (collapseWhiteSpace(adding) === "") return renamed
   const added = addTags(renamed.tags, adding, choices)
   return {
-    tags: [...added.tags, ...sharedNames(added.notes)],
+    tags: added.tags,
     notes: [...renamed.notes, ...added.notes],
   }
 }

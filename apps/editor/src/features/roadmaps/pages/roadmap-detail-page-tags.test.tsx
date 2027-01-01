@@ -105,7 +105,9 @@ function rowsOf(field: Within) {
   return list
     ? within(list)
         .getAllByRole("listitem")
-        .map((row) => row.firstElementChild?.textContent ?? "")
+        .map(
+          (row) => row.querySelector('[data-slot="badge"]')?.textContent ?? "",
+        )
     : []
 }
 

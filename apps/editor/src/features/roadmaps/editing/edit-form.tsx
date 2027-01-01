@@ -33,7 +33,7 @@ import type {
 } from "./edit-form-fields"
 import { EditingHoldAlert } from "./editing-hold-alert"
 import { useEditingHold } from "./editing-hold-context"
-import { sharesWelshName, type TagChoices } from "./item-tags"
+import { type TagChoices, tagsSharing } from "./item-tags"
 
 export type { EditFormField } from "./edit-form-fields"
 
@@ -93,8 +93,8 @@ function tagsError(
 ): FieldError | null {
   const kept = new Set(tagsOf(opened))
   const typed = tagsOf(value).filter((tag) => !kept.has(tag))
-  const shared = typed.find((tag) => sharesWelshName(tag, choices))
-  if (shared !== undefined) return { kind: "tags.notes.shared", typed: shared }
+  const shared = typed.find((tag) => tagsSharing(tag, choices).length > 0)
+  if (shared !== undefined) return { kind: "tags.shared", typed: shared }
   const problems = typed.map(tagNameProblem)
   if (problems.includes("too-long")) {
     return { kind: "tagTooLong", max: TAG_MAX_LENGTH }
@@ -122,8 +122,8 @@ function dateError(
  * What keeps `field` from being confirmed with `value`, trimmed: a required field with
  * nothing in it, text changed from `opened` to more than its `maxLength`, a tag the
  * field did not open with that is too long, holds a character that cannot be seen
- * (CHO-080) or is the Welsh name of more than one tag (STY-317 D3), a date the browser couldn't read (a half-typed one reads as none), or a date
- * changed from `opened` to one after today. A value left as it opened is no edit, so one
+ * (CHO-080) or is the Welsh name of more than one tag (STY-317 D3), a date the browser
+ * couldn't read (a half-typed one reads as none), or a date changed from `opened` to one after today. A value left as it opened is no edit, so one
  * already too long, or a date already after today, never holds up the other fields; a form
  * that adds opens on nothing held, so gives `opened` as `""`.
  */
@@ -144,7 +144,7 @@ function fieldError<F extends string>(
 
 function errorText(error: FieldError, t: TFunction): string {
   if (typeof error === "string") return t(`roadmaps.edit.${error}`)
-  return error.kind === "tags.notes.shared"
+  return error.kind === "tags.shared"
     ? t(`roadmaps.edit.${error.kind}`, { typed: error.typed })
     : t(`roadmaps.edit.${error.kind}`, { max: error.max })
 }

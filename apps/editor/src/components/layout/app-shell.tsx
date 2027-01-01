@@ -47,10 +47,10 @@ export interface AppShellProps {
    */
   navigation: (form: NavigationForm, openNavigation: () => void) => ReactNode
   /**
-   * The navigation's search in `form`, at the start of its top row, composed by the root
+   * The navigation's filter in `form`, at the start of its top row, composed by the root
    * route (STY-061); `openNavigation` opens a rail, remembered as open, for its filter button.
    */
-  navigationSearch: (
+  navigationFilter: (
     form: NavigationForm,
     openNavigation: () => void,
   ) => ReactNode
@@ -116,7 +116,7 @@ function useNavigationWidth(
 export function AppShell({
   headerActions,
   navigation,
-  navigationSearch,
+  navigationFilter,
   navigationHead,
   changeSummary,
   children,
@@ -153,7 +153,7 @@ export function AppShell({
               width={width}
               onResize={setWidth}
               onResizeEnd={storeNavigationWidth}
-              search={navigationSearch(form, openNavigation)}
+              filter={navigationFilter(form, openNavigation)}
               head={navigationHead?.(form)}
             >
               {navigation(form, openNavigation)}
@@ -162,7 +162,7 @@ export function AppShell({
             <NavigationDrawer
               handle={drawer}
               page={mainRef}
-              search={navigationSearch("full", openNavigation)}
+              filter={navigationFilter("full", openNavigation)}
               head={navigationHead?.("full")}
             >
               {navigation("full", openNavigation)}

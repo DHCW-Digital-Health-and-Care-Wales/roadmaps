@@ -11,7 +11,7 @@ import { connect, expect, test } from "./fixtures/test"
  * stays in view as the list scrolls, the rail scrolls with no scrollbar, its filter button
  * still in reach, and on a phone it shares the drawer's top row with Close menu. What it
  * finds as the Product Lead types, word by word, what it tells a screen reader and what
- * is remembered are held in `navigation-search.test.tsx`.
+ * is remembered are held in `navigation-filter.test.tsx`.
  */
 
 const DESKTOP = { width: 1280, height: 800 }

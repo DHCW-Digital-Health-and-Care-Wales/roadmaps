@@ -85,7 +85,7 @@ export type FieldError =
   | "dateInvalid"
   | "tagInvisibleCharacter"
   | { kind: "tooLong" | "tagTooLong"; max: number }
-  | { kind: "tags.notes.shared"; typed: string }
+  | { kind: "tags.shared"; typed: string }
 
 /** Why a field that must hold a value keeps the form open while it holds none. */
 type RequiredError = Extract<

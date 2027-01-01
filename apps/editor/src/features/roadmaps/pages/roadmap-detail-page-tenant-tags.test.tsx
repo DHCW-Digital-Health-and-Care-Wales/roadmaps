@@ -300,9 +300,7 @@ describe("A tag's Welsh name typed before the organisation's tags are read (STY-
     expect(button).toHaveAccessibleDescription(
       `Error: More than one tag has the Welsh name “${WELSH}”. Choose the one you mean.`,
     )
-    await user.click(
-      field.getByRole("button", { name: `Add Patient safety (${WELSH})` }),
-    )
+    await user.click(field.getByRole("button", { name: "Patient safety" }))
     await user.click(form.getByRole("button", { name: "Done" }))
     expect(await main().findByText(/Patient safety/)).toBeVisible()
   })

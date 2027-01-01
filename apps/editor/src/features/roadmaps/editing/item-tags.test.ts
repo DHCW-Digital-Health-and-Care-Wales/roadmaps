@@ -8,10 +8,10 @@ import {
   OTHER_TAGS_SHOWN,
   renameTag,
   settleTags,
-  sharesWelshName,
   type TagChoices,
   tagOffers,
   tagsInUse,
+  tagsSharing,
   tenantTagChoices,
 } from "./item-tags"
 
@@ -407,23 +407,46 @@ describe("a tenant's tags by their Welsh names (STY-317)", () => {
     expect(tagOffers(safety, [], "safety").others).toEqual([{ tag: SAFETY }])
   })
 
-  it("offers the tag of that English name first, then those of that Welsh name, however many others start with it (S5, D3)", () => {
-    const names = Array.from(
+  it("offers the tag of that English name first, then those of that Welsh name, in either group (S5, D3)", () => {
+    const starts = Array.from(
       { length: OTHER_TAGS_SHOWN },
-      (_, at) => [`Data ${String(at)}`, ""] as const,
+      (_, at) => `Data ${String(at)}`,
     )
-    const choices = withWelsh([
-      ...names,
+    const named = [
       ["Open data", "Data"],
       ["Statistics", "Data"],
       ["Data", "Gwybodaeth"],
-    ])
-
-    expect(tagOffers(choices, [], "data").others.slice(0, 4)).toEqual([
+    ] as const
+    const first = [
       { tag: "Data" },
       { tag: "Open data", welsh: "Data" },
       { tag: "Statistics", welsh: "Data" },
       { tag: "Data 0" },
+    ]
+    const others = withWelsh([
+      ...starts.map((name) => [name, ""] as const),
+      ...named,
+    ])
+    // The least used last, but for the whole name.
+    const elsewhere = withWelsh(named, [
+      ["Data 0", "Open data", "Statistics", "Data"],
+      ["Data 0", "Open data", "Statistics"],
+      ["Data 0"],
+    ])
+
+    expect(tagOffers(others, [], "data").others.slice(0, 4)).toEqual(first)
+    expect(tagOffers(elsewhere, [], " data").elsewhere).toMatchObject(first)
+  })
+
+  it("puts the tag typed before one that differs by an accent (S5)", () => {
+    const choices = withWelsh([
+      ["Tŷ", ""],
+      ["Ty", ""],
+    ])
+
+    expect(tagOffers(choices, [], "ty").others).toEqual([
+      { tag: "Ty" },
+      { tag: "Tŷ" },
     ])
   })
 
@@ -471,19 +494,28 @@ describe("a tenant's tags by their Welsh names (STY-317)", () => {
     },
   )
 
-  it("chooses neither of two tags that share a Welsh name (D3)", () => {
-    const note = { kind: "shared", typed: "diogelwch", tag: "diogelwch" }
-
-    expect(sharesWelshName("diogelwch", shared)).toBe(true)
+  it("keeps a Welsh name two tags share as typed, to choose between them (D3)", () => {
     expect(addTags(["Carers"], "diogelwch", shared)).toEqual({
-      tags: ["Carers"],
-      added: [],
-      notes: [note],
+      tags: ["Carers", "diogelwch"],
+      added: ["diogelwch"],
+      notes: [],
     })
-    // Kept as typed for the form to hold open, so that nothing typed is lost.
-    expect(
-      settleTags(["Carers"], { adding: "diogelwch", renaming: null }, shared),
-    ).toEqual({ tags: ["Carers", "diogelwch"], notes: [note] })
+    expect(renameTag(["Carers"], 0, "diogelwch", shared)).toEqual({
+      tags: ["diogelwch"],
+      notes: [],
+    })
+    expect(tagsSharing("diogelwch", shared)).toEqual(["Safety", "Security"])
+  })
+
+  it("has nothing to choose for a tag's English name, or one tag's Welsh (D3)", () => {
+    const choices = withWelsh([
+      ["Safety", "Diogelwch"],
+      ["Security", "Diogelwch"],
+      ["Diogelwch", ""],
+    ])
+
+    expect(tagsSharing("Diogelwch", choices)).toEqual([])
+    expect(tagsSharing(SAFETY_CY, safety)).toEqual([])
   })
 
   describe("matchLateTags (S8)", () => {

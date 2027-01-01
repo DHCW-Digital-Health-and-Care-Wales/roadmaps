@@ -111,6 +111,8 @@ None. Choices the scenarios leave open:
   screen not. The checklist underlines nothing, as before.
 - **The other language's name shows only where it alone matched.** It is a line under the name on
   screen, and is never in the interface's language.
+- **The code says filter too**: `NavigationSearch…` is now `NavigationFilter…`, before `STY-320` adds a
+  search beside it. The checklist's words for no match are now the sidebar's.
 - **The filter's icon replaces the magnifying glass** in the sidebar's box and narrowed button, and
   in the checklist's box, which is the same component. The box shows its whole name, **Filter
   roadmaps**, while it is empty.
@@ -118,10 +120,13 @@ None. Choices the scenarios leave open:
   accents. Without its accents the tag is still offered.
 - **An English name in use wins even where it is only typed so far**: on the item, or on another
   item of the roadmap with an unsaved edit.
-- **A Welsh name two tags share is never added** (D3). **Add** and **Update** leave it typed, say
-  so, and offer both tags first in the list. Choosing one finishes the rename. **Done** keeps the
-  form open with the same words. Otherwise it would create a third tag, which nobody can yet
-  rename or retire (`IDA-005`).
+- **A Welsh name two tags share asks which tag it means** (D3), however it came to be there: added,
+  pasted, renamed to, typed as the field was shut, or added before the tags loaded. Its row asks,
+  with a button for each tag that has the name, those already on the item among them, and the field
+  says so, open or shut. **Done** keeps the form open until one is chosen. Otherwise it would
+  create a third tag, which nobody can yet rename or retire (`IDA-005`).
+- **A tag's whole name comes first in both groups of offers**, and the rest of **Used elsewhere in
+  this roadmap** stays in order of use.
 - **Only tags typed since the form opened are changed once the tags load** (S8), so an item opened
   with one kept as typed still has it. A tag being renamed waits until that ends. If the change
   takes the control that held focus, focus goes to **Add a tag**.
@@ -138,10 +143,10 @@ Paths are from `apps/editor/src/features/`, but for the browser's.
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `roadmaps/find-name.test.ts`, `roadmaps/navigation/narrow-roadmaps.test.ts`, `roadmaps/navigation/navigation-search.test.tsx` (both interface languages) |
-| S2 | `roadmaps/navigation/navigation-search.test.tsx` (a title, a family), `roadmaps/navigation/navigation-change-cues.test.tsx` (read after the cues), `members/pages/members-page-assignments.test.tsx` |
+| S1 | `roadmaps/find-name.test.ts`, `roadmaps/navigation/narrow-roadmaps.test.ts`, `roadmaps/navigation/navigation-filter.test.tsx` (both interface languages) |
+| S2 | `roadmaps/navigation/navigation-filter.test.tsx` (a title, a family), `roadmaps/navigation/navigation-change-cues.test.tsx` (read after the cues), `members/pages/members-page-assignments.test.tsx` |
 | S3 | `members/pages/members-page-assignments.test.tsx` |
 | S4, S5 | `roadmaps/editing/item-tags.test.ts`, `roadmaps/editing/tags-field.test.tsx`, `roadmaps/pages/roadmap-detail-page-tenant-tags.test.tsx` (**Done** held open), `tests/e2e/api/accessibility.spec.ts` (a phone in Welsh) |
-| S6 | `roadmaps/navigation/navigation-search.test.tsx`, `tests/e2e/structure.spec.ts`, `tests/e2e/navigation-welsh.spec.ts` |
-| S7 | `roadmaps/navigation/navigation-search.test.tsx` (that mode), `roadmaps/pages/roadmap-detail-page-tags.test.tsx` (unchanged) |
+| S6 | `roadmaps/navigation/navigation-filter.test.tsx`, `tests/e2e/structure.spec.ts`, `tests/e2e/navigation-welsh.spec.ts` |
+| S7 | `roadmaps/navigation/navigation-filter.test.tsx` (that mode), `roadmaps/pages/roadmap-detail-page-tags.test.tsx` (unchanged) |
 | S8 | `roadmaps/editing/tags-field.test.tsx` (open, shut, focus, a rename under way), `roadmaps/pages/roadmap-detail-page-tenant-tags.test.tsx` (**Done** before and after) |

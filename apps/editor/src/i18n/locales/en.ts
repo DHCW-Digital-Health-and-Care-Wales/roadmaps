@@ -692,7 +692,7 @@ export const en = {
         filter: "Filter roadmaps",
         /** Read out while a filter narrows the list. */
         showing: "Showing {{shown, number}} of {{total, number}} roadmaps",
-        noMatch: "No roadmaps match “{{query}}”",
+        noMatch: "No roadmaps match the filter “{{query}}”",
         clearFilter: "Clear filter",
         none: "There are no roadmaps to assign yet.",
         /** In place of the checklist, by the role chosen. */
@@ -1958,10 +1958,12 @@ export const en = {
           /** API mode: a tag's Welsh name typed in place of its English (STY-317 S5, S8). */
           welsh:
             "“{{typed}}” is the Welsh name of “{{tag}}”, so that tag was used.",
-          /** Also keeps the form open, where one was not chosen (STY-317 D3). */
-          shared:
-            "More than one tag has the Welsh name “{{typed}}”. Choose the one you mean.",
         },
+        /** API mode: said of the field, and keeps the form open, until one is chosen (STY-317 D3). */
+        shared:
+          "More than one tag has the Welsh name “{{typed}}”. Choose the one you mean.",
+        /** Beside that tag, over a button for each that has the name. */
+        which: "Which tag do you mean by “{{typed}}”?",
         /** Under the tags of an item that has Welsh tags, in place of the button (S20). */
         welshLocked:
           "These tags have Welsh versions, so they can't be changed here yet.",

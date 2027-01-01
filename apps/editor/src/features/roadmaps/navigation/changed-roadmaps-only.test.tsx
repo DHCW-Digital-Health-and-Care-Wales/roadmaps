@@ -13,7 +13,7 @@ import { renderWithProviders } from "@/test/render-with-providers"
 import { change } from "../testing/change-roadmap"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import { recordSayings } from "../testing/record-sayings"
-import { TYPING_PAUSE_MS } from "./navigation-search-provider"
+import { TYPING_PAUSE_MS } from "./navigation-filter-provider"
 
 // STY-063: with two or more roadmaps changed, the navigation's count is a button that
 // shows only those roadmaps, and every roadmap again once pressed again; on a desktop

@@ -25,7 +25,7 @@ def _accepts_gzip(scope: Scope) -> bool:
     """
     accepted = ",".join(Headers(scope=scope).getlist("Accept-Encoding")).lower()
     for coding in accepted.split(","):
-        name, _, weight = coding.replace(" ", "").partition(";")
+        name, _, weight = "".join(coding.split()).partition(";")
         if name == "gzip":
             return _REFUSED.fullmatch(weight) is None
     return False

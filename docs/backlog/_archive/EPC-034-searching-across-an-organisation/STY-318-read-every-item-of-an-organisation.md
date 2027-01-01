@@ -149,7 +149,8 @@ items, in both languages, and the answer averages 1.18 KB an item.
 - **Many readers at once** (D5 weighs only who can add items): 20 reads together took the process
   from 149 MB to 359 MB, the slowest answered in 5.4 s. Of 40, 17 were refused `503` for want of a
   database connection, and the process reached 375 MB, within the 512 MB a hosted instance has.
-  The pool of 15 connections is what bounds it, beside the load balancer's limit for each address.
+  The pool of 15 connections limits the reads under way, but not the answers being written out after
+  them, so the peak is what was seen and not a ceiling. The load balancer also limits each address.
 
 ### Contract for dependents
 

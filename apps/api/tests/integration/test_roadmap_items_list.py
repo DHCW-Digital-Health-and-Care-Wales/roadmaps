@@ -361,8 +361,8 @@ def test_the_read_of_every_item_is_compressed_for_who_accepts_it(
     def read(accept_encoding: str) -> httpx2.Response:
         return _get_all(app, client, items_env.viewer, accept_encoding=accept_encoding)
 
-    compressed = [read(sent) for sent in ("gzip, deflate, br, zstd", "br;q=1.0, GZip;q=0.5")]
-    plain = [read(sent) for sent in ("identity", "br", "identity, gzip;q=0", "gzip; q=0.0, br")]
+    compressed = [read(sent) for sent in ("gzip, deflate, br, zstd", "br;q=1.0,\tGZip;q=0.5")]
+    plain = [read(sent) for sent in ("identity", "br", "identity, gzip;q=0", "gzip;\tq=0.0, br")]
 
     assert [each.headers.get("content-encoding") for each in compressed] == ["gzip", "gzip"]
     assert not [each for each in plain if "content-encoding" in each.headers]

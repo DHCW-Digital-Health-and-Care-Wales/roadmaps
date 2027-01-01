@@ -220,7 +220,8 @@ export function useSearchReads(
   // One about to be read again isn't all there is, though that read has yet to start.
   const listState = (list: "tags" | "organisations"): ReadState => {
     const state = stateOf(filters.reads[list])
-    return state === "read" && filters.due[list] ? "checking" : state
+    if (state !== "read" || !filters.due[list]) return state
+    return connected ? "checking" : "missing"
   }
   const listStates = {
     tags: listState("tags"),

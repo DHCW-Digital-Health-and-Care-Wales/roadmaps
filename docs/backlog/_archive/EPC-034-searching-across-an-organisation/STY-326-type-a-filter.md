@@ -149,3 +149,10 @@ See the epic's
 | S5 | `typed-filters.test.ts`, `search-page-typed-filters.test.tsx` (what is said, and not while a list is loading, old or missing) |
 | S6 | `typed-filters.test.ts`, `search-page-typed-filters.test.tsx` (both languages), `api/search.spec.ts` (320 px in Welsh), `api/accessibility.spec.ts` (both themes) |
 | S7 | `api/search.spec.ts` (no request holds one). Neither `STY-321` nor `STY-323` is delivered |
+
+### Observations
+
+<!-- prettier-ignore -->
+- [experiment:interaction-cases-before-review] 2027-01-01 STY-326/names-still-being-read support | delivery agent, Claude Opus 5.6, high | f94e3f0d7 | work through what can change under the page, and how controls may be pressed, before review | the brief's eight groups of cases were worked through and tested first, yet round 1 found a stale list, a press on the panel and an edited box each settling a typed filter wrongly, and results that went during a check; round 2 found Enter, a removal and an offered link doing the same; the final pass found a list of tags read a second time and Back taken for the page's own replacing, and its recheck the same of organisations | four rounds of fixes to when a typed filter goes into the address, which one function decides since round 2 | STY-326 Delivery
+- [experiment:timely-startup-checks] 2027-01-01 STY-326/four-launches counter | delivery agent, Claude Opus 5.6, high | f94e3f0d7 | read each new worker's status three minutes after its launch | round 1's five, round 2's five, the final pass's one and its recheck's were each read at about three minutes, round 1's beside a compaction | none, every worker had started | STY-326 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-01 STY-326/gate-held counter | delivery agent, Claude Opus 5.6, high | f94e3f0d7 | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran after each round of fixes and the gate waited for the final recheck | no gate was cancelled | STY-326 Delivery

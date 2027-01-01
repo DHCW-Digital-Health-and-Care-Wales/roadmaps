@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import type { ItemsAtRevision } from "@/domain/roadmap/organisation-items-repository"
+import type { Organisation } from "@/domain/roadmap/organisation"
 import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { assignmentsOf } from "@/features/assignments/testing/test-assignments"
 import { recordSayings } from "@/features/roadmaps/testing/record-sayings"
@@ -389,30 +390,85 @@ describe("While the names are read", () => {
     expect(box()).toHaveValue("")
   })
 
-  it("waits for a list read again for what the items have (S4)", async () => {
+  const named = (id: string, en: string, cy: string): Organisation => ({
+    id,
+    abbreviation: null,
+    name: { en, cy },
+    shortName: { en, cy },
+    national: false,
+    retiredAt: null,
+  })
+  const PHW = named("phw", "Public Health", "Iechyd")
+  const HEIW = named("heiw", "Health Education", "Iechyd")
+
+  it.each([
+    {
+      list: "listTags" as const,
+      typed: "tag:seiber",
+      lists: { tags: [CYBER] },
+      found: "Remove Tag: Cyber security",
+      late: { tags: [SKILLS] },
+      now: [CYBER, SKILLS],
+      address: { tag: "skills,cyber" },
+    },
+    {
+      list: "listOrganisations" as const,
+      typed: "for:iechyd",
+      lists: { organisations: [PHW] },
+      found: "Remove Who it's for: Public Health",
+      late: { organisationIds: ["heiw"] },
+      now: [PHW, HEIW],
+      address: { for: "phw,heiw" },
+    },
+  ])(
+    "waits for $list, read again for what the items have (S4)",
+    async ({ list, typed, lists: first, found, late, now, address: then }) => {
+      const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
+      const { address, repository } = await open(`?q=${typed}`, {
+        listAllItems: () => answer.promise,
+        lists: first,
+      })
+      await main().findByRole("button", { name: found })
+      const again = deferred<never>()
+      repository[list] = () => again.promise
+      await act(async () => {
+        answer.resolve(answerOf([item("Late", 4, late)]))
+        await answer.promise
+      })
+      expect(address().search).toEqual({ q: typed })
+
+      await act(async () => {
+        again.resolve(now as never)
+        await again.promise
+      })
+      await waitFor(() => {
+        expect(address().search).toEqual(then)
+      })
+      expect(results()).toContain("Late")
+    },
+  )
+
+  it("doesn't go on loading a list whose second read the session's end stopped", async () => {
     const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
-    const { address, repository } = await open("?q=tag:seiber", {
+    const { repository, authClient } = await open("?q=tag:seiber+unheard", {
       listAllItems: () => answer.promise,
       lists: { tags: [CYBER] },
     })
     await main().findByRole("button", { name: "Remove Tag: Cyber security" })
-    const again = deferred<RoadmapTag[]>()
-    repository.listTags = () => again.promise
+    repository.listTags = () => new Promise(() => undefined)
     await act(async () => {
-      answer.resolve(
-        answerOf([...items.app, item("Old", 4, { tags: oldLetters.tags })]),
-      )
+      answer.resolve(answerOf([item("Late", 4, { tags: [SKILLS] })]))
       await answer.promise
     })
-    await itemsFound(3)
-    expect(address().search).toEqual({ q: "tag:seiber" })
+    await main().findByText("Loading filters…")
 
-    await act(async () => {
-      again.resolve([CYBER, SKILLS, { id: "third", en: "Third", cy: "Seiber" }])
-      await again.promise
+    act(() => {
+      authClient.reportUnauthenticated()
     })
+
+    await main().findByText("Your session has expired")
     await waitFor(() => {
-      expect(address().search).toEqual({ tag: "cyber,skills,third" })
+      expect(main().queryByText("Loading filters…")).not.toBeInTheDocument()
     })
   })
 

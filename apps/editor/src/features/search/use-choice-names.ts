@@ -87,7 +87,8 @@ const NAMED_BY = {
   is: [],
   missing: [],
   tag: ["roadmaps", "items", "tags"],
-  for: ["organisations"],
+  // An item may have one added since the list was read, which then is read again.
+  for: ["roadmaps", "items", "organisations"],
   family: ["roadmaps", "families"],
   category: ["roadmaps", "categories"],
   lead: ["roadmaps", "people", "leads"],

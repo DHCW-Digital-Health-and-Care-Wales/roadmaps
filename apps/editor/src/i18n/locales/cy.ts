@@ -1670,6 +1670,11 @@ export const cy = {
       refreshFailed: "Doedd dim modd adnewyddu eitemau'r map trywydd hwn",
       invalidData:
         "Dydy eitemau'r map trywydd hwn ddim yn y fformat disgwyliedig yn y daenlen. Gofynnwch i berchennog y daenlen eu gwirio.",
+      linked: {
+        label: "O'ch dolen",
+        name: "{{item}}, o'ch dolen",
+        missing: "Dydy'r eitem hon ddim ar y map trywydd hwn",
+      },
       empty: {
         title: "Dim eitemau eto",
         description:

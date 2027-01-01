@@ -3,7 +3,13 @@ import {
   type RouteIds,
   useRouter,
 } from "@tanstack/react-router"
-import { type MouseEvent, type RefObject, useEffect, useRef } from "react"
+import {
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 
 import { focusPageTarget } from "@/components/layout/main-focus"
 import { usePinning } from "@/components/layout/pinning"
@@ -15,7 +21,11 @@ import { useHeldState } from "./held-state-context"
 type AppRouter = ReturnType<typeof useRouter>
 type AppRouteId = RouteIds<RegisteredRouter["routeTree"]>
 
-const DRAFT_ROUTE_ID = "/$tenantSlug/roadmaps/$roadmapId" satisfies AppRouteId
+/** The shared draft's page, at the roadmap's own address or one of its items' (STY-315). */
+const DRAFT_ROUTE_IDS = [
+  "/$tenantSlug/roadmaps/$roadmapId",
+  "/$tenantSlug/roadmaps/$roadmapId_/items/$itemId",
+] satisfies AppRouteId[]
 /** The pages of a roadmap's saved versions, one at a time or two compared (STY-278, STY-286). */
 const SAVED_VERSION_ROUTE_IDS = [
   "/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId",
@@ -46,7 +56,7 @@ function isOnRoadmapRoute(
 ): boolean {
   return matchesDestination(
     router,
-    [DRAFT_ROUTE_ID, ...SAVED_VERSION_ROUTE_IDS],
+    [...DRAFT_ROUTE_IDS, ...SAVED_VERSION_ROUTE_IDS],
     tenantSlug,
     roadmapId,
   )
@@ -55,6 +65,8 @@ function isOnRoadmapRoute(
 export interface DraftSnapshotReturnOptions {
   readonly tenantSlug: string | null
   readonly roadmapId: string
+  /** The item the page's address names, if it does (STY-315). */
+  readonly itemId: string | undefined
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
@@ -62,6 +74,19 @@ export interface DraftSnapshotReturnOptions {
   readonly snapshotsTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly saveTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly headingRef: RefObject<HTMLHeadingElement | null>
+}
+
+/**
+ * Whether `returned` is for the draft's page at `itemId`'s address: an item's address opened
+ * from a saved version goes to its item, unless the reader left it for that version.
+ */
+function returnsTo(
+  itemId: string | undefined,
+  returned: { readonly itemId?: string | undefined } | null,
+): boolean {
+  return (
+    returned !== null && (itemId === undefined || returned.itemId === itemId)
+  )
 }
 
 function isReturnTargetAvailable(element: HTMLElement | null): boolean {
@@ -90,6 +115,7 @@ function historyWillPin(button: Element, pinning: boolean): boolean {
 export function useDraftSnapshotReturn({
   tenantSlug,
   roadmapId,
+  itemId,
   contentReady,
   triggerRef,
   reviewTriggerRef,
@@ -102,10 +128,14 @@ export function useDraftSnapshotReturn({
   const pinning = usePinning()
   const recordedReturnRef = useRef(false)
   const pendingScrollYRef = useRef<number | null>(null)
+  // Read as the page mounts: the effect below takes it.
+  const [returning] = useState(() =>
+    returnsTo(itemId, draftSession.peekReturnState(tenantSlug, roadmapId)),
+  )
 
   useEffect(() => {
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
-    if (!returned) return
+    if (!returned || !returnsTo(itemId, returned)) return
     const trigger = (() => {
       switch (returned.focusTarget) {
         case "view-published-version":
@@ -132,6 +162,7 @@ export function useDraftSnapshotReturn({
   }, [
     draftSession,
     headingRef,
+    itemId,
     roadmapId,
     saveTriggerRef,
     reviewTriggerRef,
@@ -198,6 +229,7 @@ export function useDraftSnapshotReturn({
       ) {
         if (!recordedReturnRef.current) {
           draftSession.saveReturnState(tenantSlug, roadmapId, {
+            itemId,
             scrollY: window.scrollY,
             focusTarget: "heading",
           })
@@ -205,18 +237,19 @@ export function useDraftSnapshotReturn({
         return
       }
       // Stay quiet if still on this draft route (e.g. React StrictMode effect re-run).
-      if (matchesDestination(router, [DRAFT_ROUTE_ID], tenantSlug, roadmapId)) {
+      if (matchesDestination(router, DRAFT_ROUTE_IDS, tenantSlug, roadmapId)) {
         return
       }
       draftSession.forgetRoadmap(tenantSlug, roadmapId)
     },
-    [draftSession, roadmapId, router, tenantSlug],
+    [draftSession, itemId, roadmapId, router, tenantSlug],
   )
 
   const saveTarget = (focusTarget: DraftReturnFocusTarget) => {
     if (tenantSlug === null) return
     recordedReturnRef.current = true
     draftSession.saveReturnState(tenantSlug, roadmapId, {
+      itemId,
       scrollY: focusTarget === "heading" ? 0 : window.scrollY,
       focusTarget,
     })
@@ -243,6 +276,8 @@ export function useDraftSnapshotReturn({
   }
 
   return {
+    /** The page opened as a return, which puts the reader back where they were. */
+    returning,
     recordTriggerVisit,
     recordReviewVisit,
     recordHistoryVisit,

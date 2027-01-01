@@ -24,6 +24,8 @@ export type DraftReturnFocusTarget =
  * Held in memory only and discarded on sign-out, person-mismatch, or tenant removal.
  */
 interface DraftReturnState {
+  /** The item the page's address named, if it did: another item's is no return (STY-315). */
+  readonly itemId?: string | undefined
   readonly scrollY: number
   readonly focusTarget: DraftReturnFocusTarget
 }
@@ -48,6 +50,10 @@ export interface DraftSessionStore {
     roadmapId: string,
     state: DraftReturnState,
   ) => void
+  readonly peekReturnState: (
+    tenantSlug: string | null,
+    roadmapId: string,
+  ) => DraftReturnState | null
   readonly takeReturnState: (
     tenantSlug: string | null,
     roadmapId: string,
@@ -129,6 +135,16 @@ export function createDraftSessionStore(): DraftSessionStore {
     EntryKey & { readonly scrollTop: number }
   >()
 
+  const peekReturnState: DraftSessionStore["peekReturnState"] = (
+    tenantSlug,
+    roadmapId,
+  ) => {
+    const stored = returnStates.get(keyOf(tenantSlug, roadmapId))
+    if (!stored) return null
+    const { itemId, scrollY, focusTarget } = stored
+    return { itemId, scrollY, focusTarget }
+  }
+
   return {
     readSaveInputs(tenantSlug, roadmapId, stamp) {
       const key = keyOf(tenantSlug, roadmapId)
@@ -162,12 +178,11 @@ export function createDraftSessionStore(): DraftSessionStore {
         ...state,
       })
     },
+    peekReturnState,
     takeReturnState(tenantSlug, roadmapId) {
-      const key = keyOf(tenantSlug, roadmapId)
-      const stored = returnStates.get(key)
-      if (!stored) return null
-      returnStates.delete(key)
-      return { scrollY: stored.scrollY, focusTarget: stored.focusTarget }
+      const stored = peekReturnState(tenantSlug, roadmapId)
+      returnStates.delete(keyOf(tenantSlug, roadmapId))
+      return stored
     },
     readHistoryFilter(tenantSlug, roadmapId) {
       return historyFilters.get(keyOf(tenantSlug, roadmapId))?.filter ?? "all"

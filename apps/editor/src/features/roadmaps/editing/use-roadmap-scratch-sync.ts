@@ -279,6 +279,10 @@ export function useRoadmapScratchSync({
   const refresh = async () => {
     setFreshReadFailed(false)
     const fresh = await readFreshRoadmap(refetchList, refetchItems)
+    // As the page closes, a cancelled read resolves with the cache it restored, and the
+    // list's with the roadmap opened next. Checked against those older items, a private
+    // edit to a newer one would be deleted.
+    if (!mountedRef.current) return
     if (controller === null || fresh === null) {
       if (needsFreshRead) setFreshReadFailed(true)
       return

@@ -15,6 +15,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { ItemDialog } from "../dialogs/item-dialog"
 import { EditableItem, type ItemControl } from "../editing/editable-item"
 import { travelNames } from "../editing/item-travel"
+import type { ItemLink } from "../editing/linked-item"
 import type { MarkMoved, MovedMark, PageMovedMark } from "../editing/moved-mark"
 import {
   groupPageItemsWith,
@@ -64,6 +65,8 @@ export interface RoadmapItemsProps {
   itemDialog: PageItemDialog
   /** The page's moved mark (`useMovedMark`, STY-071). */
   movedMark: PageMovedMark
+  /** The item marked as the one the page's address names, if any (STY-315). */
+  itemLink: ItemLink | null
   /** Whether the roadmap's changes are published or saved, as Remove's question says. */
   action: PublishAction
   /** A new item was removed, its card or row with it: focus needs somewhere to go (S6). */
@@ -113,6 +116,7 @@ export function RoadmapItems({
   canEdit,
   itemDialog,
   movedMark,
+  itemLink,
   action,
   onItemRemoved,
   viewSwitch,
@@ -192,6 +196,7 @@ export function RoadmapItems({
       focus={focus}
       cardHandlers={cardHandlers}
       mark={movedMark.mark}
+      itemLink={itemLink}
       travelNames={names}
       onMovedByMenu={movedByMenu}
       onEdit={itemDialog.edit}
@@ -333,6 +338,7 @@ interface ItemListProps {
   }
   /** The item moved last, if one is marked. */
   mark: MovedMark | null
+  itemLink: ItemLink | null
   /** Each item's view transition name, by card key (`travelNames`, STY-072). */
   travelNames: ReadonlyMap<string, string>
   onMovedByMenu: MarkMoved
@@ -358,6 +364,7 @@ function ItemList({
   focus,
   cardHandlers,
   mark,
+  itemLink,
   travelNames,
   onMovedByMenu,
   onEdit,
@@ -385,6 +392,7 @@ function ItemList({
           order={orderOf(ordered, stopAt.get(position), stops.length)}
           onAnnounce={cardHandlers.announce}
           mark={mark?.key === pageItem.key ? mark : undefined}
+          link={itemLink?.key === pageItem.key ? itemLink : undefined}
           travelName={travelNames.get(pageItem.key)}
           onMovedByMenu={onMovedByMenu}
           focusRequest={

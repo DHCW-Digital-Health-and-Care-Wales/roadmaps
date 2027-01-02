@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import {
+  appendFileSync,
   chmodSync,
   copyFileSync,
   mkdirSync,
@@ -133,6 +134,8 @@ const invocation = (args: string[], env: Record<string, string>) =>
       env: {
         ...ENV,
         PATH: `${join(repo, ".bin")}:${process.env.PATH ?? ""}`,
+        // Removed with the repository, whatever a killed gate leaves in it.
+        TMPDIR: repo,
         ...env,
       },
     },
@@ -581,14 +584,21 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).toMatch(/^ {2}infra: passed/m)
   })
 
-  it("stops the stages running under --parallel, and the servers they started, when it is stopped", async () => {
-    const loaded = { timeout: 20_000 }
-    const [command, argv, options] = invocation(["--parallel"], {
-      SERVES: "pnpm format:check",
-    })
+  /** A wait for processes, which a busy host can hold up for seconds. */
+  const loaded = { timeout: 20_000 }
+  /** Whether any process of this test's gate is running. */
+  const isRunning = () => spawnSync("pgrep", ["-f", repo]).status === 0
+  const start = (env: Record<string, string>) => {
+    const [command, argv, options] = invocation(["--parallel"], env)
     const child = spawn(command, argv, options)
-    const exited = new Promise((resolve) => child.on("exit", resolve))
-    const isRunning = () => spawnSync("pgrep", ["-f", repo]).status === 0
+    return {
+      child,
+      exited: new Promise((resolve) => child.on("exit", resolve)),
+    }
+  }
+
+  it("stops the stages running under --parallel, and the servers they started, when it is stopped", async () => {
+    const { child, exited } = start({ SERVES: "pnpm format:check" })
     try {
       await expect.poll(loggedCalls, loaded).toContain("serving")
       expect(isRunning()).toBe(true)
@@ -598,6 +608,22 @@ describe("verify-gate.sh", () => {
 
     expect(await exited).toBe(143)
     await expect.poll(isRunning, loaded).toBe(false)
+    expect(loggedCalls()).not.toContain("pnpm repo:typecheck")
+  }, 60_000)
+
+  it("starts no more of a stage's commands under --parallel once the gate is killed", async () => {
+    const { child, exited } = start({ HOLD: "pnpm format:check", UNTIL: "go" })
+    try {
+      await expect.poll(loggedCalls, loaded).toContain("pnpm format:check")
+    } finally {
+      child.kill("SIGKILL")
+    }
+    await exited
+
+    appendFileSync(calls, "go\n")
+
+    await expect.poll(isRunning, loaded).toBe(false)
+    expect(loggedCalls()).toContain("released")
     expect(loggedCalls()).not.toContain("pnpm repo:typecheck")
   }, 60_000)
 })

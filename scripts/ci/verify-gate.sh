@@ -315,6 +315,8 @@ run_stage() {
   local command outcome=passed started=$SECONDS
   echo "== ${stages[$1]}"
   while IFS= read -r command; do
+    # A stage in the background outlives a gate killed outright: start nothing more.
+    kill -0 $$ 2> /dev/null || exit 1
     if ! run "$command"; then
       outcome="failed: $command"
       break

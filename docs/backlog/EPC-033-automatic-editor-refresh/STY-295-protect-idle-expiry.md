@@ -296,6 +296,14 @@ still uses its own renewal flow.
   `createKeptSearch`'s `follow` (`features/search/kept-search.ts`, `STY-321`),
   which then drops a search kept through signing in, the ID of the person last
   signed in and whose results pages the tab has had open.
+- **D20** (agent, 2027-01-02, from `STY-296` D7): when a person turns
+  **Update automatically** off, no periodic data, session or access checks
+  run (arrival, return, reconnect, **Check now**, actions needing the server,
+  deadline checks, activity reports and private-sync retries continue). S13’s
+  discovery rule therefore also allows an unattended visible paused tab to
+  show already-loaded content after remote sign-out or disablement until the
+  next of those checks (bounded online by the remaining idle time); include
+  this accepted trade-off in the STY-295 threat-model review.
 
 ## Starting point
 

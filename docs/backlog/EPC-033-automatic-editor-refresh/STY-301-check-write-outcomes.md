@@ -29,3 +29,6 @@ _Not acceptance criteria._
   dialog. Allow reading wherever safe, explain blocked actions and restore
   them automatically once safe. Keep known success distinct from an
   uncertain result. Private sync recovery follows STY-299 D2.
+- **D2** (agent, 2027-01-02, from STY-296 D4, D7): automatic read-back
+  checks for write holds and uncertain writes ignore **Update
+  automatically** being turned off.

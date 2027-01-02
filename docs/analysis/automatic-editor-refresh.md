@@ -6,36 +6,37 @@
 
 ## Settled design
 
-In API mode, aim for updates within about a minute on visible screens. Recheck
-on return and reconnect. Verify consequential actions immediately. Keep
-the reader’s place. Warn once after five minutes without confirmation or
-immediately when blocked. Clear on recovery. Only deliberate interaction
-extends idle time across tabs. See STY-295 for warnings and recovery.
+In API mode, while **Update automatically** is on (the default), aim for
+updates within about a minute on visible screens, recheck on arrival, return
+and reconnect, verify consequential actions immediately, and warn once after
+five minutes without confirmation (with a ~10-second catch-up grace after
+absence) or immediately when blocked. Staff can turn **Update automatically**
+off editor-wide in the Account menu, stopping periodic checks and showing a
+quiet paused line with **Check now** and **Turn on**; access loss applies
+once learned. Keep the reader’s place and silence routine background count
+speech. Only deliberate interaction extends idle time across tabs (STY-295).
 
-In API mode **Save to shared draft** stands alone. No split button or
-**Save and publish** prompt. A publisher can follow **Review the version
-you saved** in the confirmation banner to review that exact save.
-Publishing is a separate choice.
+In API mode **Save to shared draft** stands alone (no split button or **Save
+and publish**). A publisher can follow **Review the version you saved** in
+the confirmation banner to review that exact save; publishing is separate.
 
-When Rhys saves a shared draft, Carys sees the change quietly while browsing.
-During publication review she sees a dismissible pinned footer identifying
-the latest save and its author when available. Make all intervening saves
-and authors accessible. A dismissed footer stays dismissed for the review.
-Keep a link and the confirmation up to date. **Review latest draft** starts
-a new review from the top. She can instead publish exactly the version she
-reviewed, even if the newer save arrives during confirmation. Make the chosen
-save and exclusion of later changes clear before she confirms. Discovering
-a later save on submission alone requires no second click. A change to what is public still
-requires checking what she would replace.
+When Rhys saves a shared draft, Carys sees it quietly while browsing. During
+publication review she sees a dismissible pinned footer naming the latest
+save and author when available, with intervening saves and authors
+accessible. Dismissing it silences it for this review while keeping a link
+and confirmation current. **Review latest draft** starts a fresh review from
+the top, or she can publish the exact reviewed save even if a newer save
+arrives during confirmation (clearly excluding later work; no second click
+if first discovered on submission). A changed public version still requires
+fresh review.
 
-While Carys types, protect her words. Combine independent private edits across
-tabs. Ask about clashes at **Done** or when syncing detects them, and about
-co-lead conflicts at shared save. If Rhys removed the item, let her recover
-her wording when she next acts on it or saves. If a private copy was saved
-or discarded elsewhere, keep only work unique to this tab and explain once.
-Ask about changes that cannot stand alone. Keep an unavailable selection
-visible and flag it on the next interaction with it or when editing ends.
-Require a replacement only where necessary. Preserve access controls.
+While Carys types, protect her words. Combine independent private edits
+across tabs; ask about clashes at **Done** or on sync, and co-lead conflicts
+at shared save. If Rhys removed the item, let her recover her wording when
+she next acts or saves. If a private copy was saved or discarded elsewhere,
+keep work unique to this tab and explain once; ask about changes that cannot
+stand alone. Keep an unavailable selection visible and flag it on next
+interaction or when editing ends, requiring replacement only where necessary.
 
 Retry private sync automatically when safe. For uncertain shared actions,
 check outcomes automatically, maintain write restrictions and allow safe
@@ -289,10 +290,12 @@ Three traps for delivery:
 **Accessibility.** Preserve focus, scroll anchors, expanded panels, keyboard
 selection and text composition. Announce a meaningful problem once, close to
 the affected work. For visible time-driven changes alongside other content,
-assess [WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html).
-Where applicable, provide pause, stop, hide or frequency control. A reading
-pause can defer display changes while checks continue. Never postpone access
-revocation. Test in English and Welsh at narrow widths and with assistive technology.
+meet [WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)
+through the editor-wide **Update automatically** setting (STY-296 D4, D6–D8):
+turning it off stops periodic checks and offers a quiet paused line with
+**Check now** and **Turn on**, and access loss applies as soon as the editor
+learns of it (arrival, return, reconnect, action or STY-295 deadline check).
+Test in English and Welsh at narrow widths and with assistive technology.
 
 ### 4. Measure before adding infrastructure
 
@@ -337,7 +340,6 @@ The epic-level choices are settled. Shape the details with each story.
 
 | Story               | Detail to settle                                                               |
 | ------------------- | ------------------------------------------------------------------------------ |
-| STY-296             | The first Roadmaps data check after sleep.                                     |
 | STY-297 and STY-298 | Access changes and dependent choices in open forms.                            |
 | STY-191 and STY-299 | Recovering wording that depends on a removed item.                             |
 | STY-300             | Presenting multiple authors and the reviewed version label.                    |
@@ -401,3 +403,20 @@ On 2 January 2027 the owner settled STY-311 in two rounds (D3–D4).
   changes, updating the sentence accurately and dropping the link only
   when the saved version is no longer latest and a different version has
   been published since.
+
+On 2 January 2027 the owner settled STY-296 in three rounds (D3–D8).
+
+- D3 adds a ~10-second catch-up grace window on return, wake-up (including
+  brief offline wake-ups) and arrival when cached data is over five minutes
+  old.
+- D4, D6 and D8 add an editor-wide **Update automatically** checkbox in the
+  Account menu (WCAG 2.2.2 Level A); while off, opted-in pages show a quiet
+  paused status line with **Check now** and a lighter **Turn on** button.
+- D5 silences `ChangeCountAnnouncement` on background and return checks,
+  speaking count changes only after the person's own edits, saves or
+  discards (refining STY-219 D6).
+- D7 stops periodic data, session and access checks while **Update
+  automatically** is off (keeping arrival, return, reconnect, action,
+  STY-295 deadline and private-sync checks), amending ADR-018 and accepting
+  that an unattended visible paused tab discovers remote sign-out or
+  disablement at the next check.

@@ -77,8 +77,10 @@ Where one of the reads fails, search shows what loaded and names what did not.
 
 ### Freshness
 
-The reader's own save shows in search at once. There is no **Refresh**, since EPC-033 removes it
-from API mode. For a colleague's, search checks the roadmaps list, which names each roadmap's
+The reader's own save shows in search at once. There is no **Refresh** while **Update
+automatically** is on, since EPC-033 removes it from API mode; when someone turns **Update
+automatically** off, the quiet paused line offers **Check now** and **Turn on** (`STY-296` D4,
+D6, D8). For a colleague's save, search checks the roadmaps list, which names each roadmap's
 latest save. **Only a roadmap with a new latest save, or one just added, has its items read again,
 through that roadmap's own read, and one that has gone is dropped. No items are read on a timer.**
 The items are held in the tab's memory alone, never in the browser's storage.
@@ -88,10 +90,11 @@ read at. A plain difference won't do: publishing raises a roadmap's revision wit
 renamed tag, which nothing offers yet (`IDA-005`), would need a sign of its own.
 
 - **With EPC-033's automatic check**, that happens within about a minute while results are on
-  screen. `STY-296` brings the check to the Roadmaps page alone, and other pages opt in.
-  Whichever of `STY-296` and `STY-320` is delivered second opts the results page in.
-- **Before then**, the list is checked when someone searches, or returns to the results, more than
-  a minute after the last check.
+  screen and **Update automatically** is on (`STY-296`, which opts Search results in now that
+  `STY-320` is delivered). While **Update automatically** is off, search checks on arrival,
+  return, reconnect, a new search or **Check now**.
+- **Before `STY-296` delivers**, the list is checked when someone searches, or returns to the
+  results, more than a minute after the last check.
 
 ### Measuring use
 

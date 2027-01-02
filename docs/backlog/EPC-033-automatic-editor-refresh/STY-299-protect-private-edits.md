@@ -40,3 +40,5 @@ _Not acceptance criteria._
   when local work is affected, without guessing which action occurred.
   Ask only if the remaining work cannot stand alone. Never recreate the
   entire cleared copy or silently drop an unresolved edit.
+- **D4** (agent, 2027-01-02, from STY-296 D4, D7): private sync and its
+  automatic retries ignore **Update automatically** being turned off.

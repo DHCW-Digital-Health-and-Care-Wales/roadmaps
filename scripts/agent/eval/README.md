@@ -247,7 +247,8 @@ Only decisions are cached in the private run's `judges/language-<model>.json`
 and CLI version. A cached unknown stays unscored. Keep private material out of
 the repository.
 
-The [owner calibration](../../../docs/analysis/agent-experiments/runs/2026-12-30-human.md)
+The [owner calibration](../../../docs/analysis/agent-experiments/runs/2026-12-30-human.md),
+[repeated on Antigravity 1.6.7](../../../docs/analysis/agent-experiments/runs/2027-01-02-human-1-6-7.md),
 used short synthetic messages. Context and message length differ on delivery
 runs. Compare against independent human labels on real recordings before
 retiring the scripts.
@@ -327,7 +328,8 @@ is compatible. For an earlier format use the checkout that recorded it. Bump `ev
   soon replaces its own. A machine that never had it can take that file from one that did. Then record the driver's
   test sessions afresh, with
   `AGENT_EVAL_RECORD=1 node_modules/.bin/vitest run scripts/agent/eval/clis.test.ts`, read what changed in them, and
-  run the smoke set.
+  run the smoke set. A new Antigravity version also fails `language.test.ts` until the owner approves asking the judge
+  their 32 labels again, about $0.43.
 - **T3** uses [the baseline](t3/baseline/pin.json) from the public MIT-licensed T3 Code source.
   The private eval workspace is needed only during regeneration. Its Claude top-level template and
   flags produce the instructions and definitions. Only names in [the supported list](t3/supported.json)

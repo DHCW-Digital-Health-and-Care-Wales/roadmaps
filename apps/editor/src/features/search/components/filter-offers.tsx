@@ -30,7 +30,7 @@ export function SearchLink({
   tenantSlug,
   asked,
   words,
-  filters = asked.filters,
+  filters,
   lang,
   children,
 }: OfferedFrom & {
@@ -38,7 +38,7 @@ export function SearchLink({
   lang?: string | undefined
   children?: ReactNode
 }) {
-  const to = toAddress(asked, words, filters)
+  const to = toAddress(asked, words, filters ?? asked.filters)
   return (
     <Link
       {...tenantLinks(tenantSlug).search(to.text, filterAddress(to.filters))}

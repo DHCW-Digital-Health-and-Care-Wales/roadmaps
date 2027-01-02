@@ -13,9 +13,9 @@ immediately when blocked. Clear on recovery. Only deliberate interaction
 extends idle time across tabs. See STY-295 for warnings and recovery.
 
 In API mode **Save to shared draft** stands alone. No split button or
-**Save and publish** prompt. A publisher can follow **Review changes** in
-the confirmation banner to review that save, or **Review draft** if the
-roadmap has no publication. Publishing is a separate choice.
+**Save and publish** prompt. A publisher can follow **Review the version
+you saved** in the confirmation banner to review that exact save.
+Publishing is a separate choice.
 
 When Rhys saves a shared draft, Carys sees the change quietly while browsing.
 During publication review she sees a dismissible pinned footer identifying
@@ -335,13 +335,13 @@ assumption that the browser will cache authenticated responses under ADR-020.
 
 The epic-level choices are settled. Shape the details with each story.
 
-| Story               | Detail to settle                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| STY-296             | The first Roadmaps data check after sleep.                                                        |
-| STY-297 and STY-298 | Access changes and dependent choices in open forms.                                               |
-| STY-191 and STY-299 | Recovering wording that depends on a removed item.                                                |
-| STY-300 and STY-311 | Presenting multiple authors, the reviewed version label and the banner when another save arrives. |
-| STY-301 and STY-302 | What staff can do when a result cannot be established or reads cannot recover.                    |
+| Story               | Detail to settle                                                               |
+| ------------------- | ------------------------------------------------------------------------------ |
+| STY-296             | The first Roadmaps data check after sleep.                                     |
+| STY-297 and STY-298 | Access changes and dependent choices in open forms.                            |
+| STY-191 and STY-299 | Recovering wording that depends on a removed item.                             |
+| STY-300             | Presenting multiple authors and the reviewed version label.                    |
+| STY-301 and STY-302 | What staff can do when a result cannot be established or reads cannot recover. |
 
 ## Outcome
 
@@ -391,3 +391,13 @@ In STY-295 round two the owner settled expiry and remote sign-out.
 - D13 (Q3) hides the workspace as soon as the editor learns of remote
   sign-out or account disablement. An offline device may still show
   loaded content until it reconnects.
+
+On 2 January 2027 the owner settled STY-311 in two rounds (D3–D4).
+
+- D3 labels the post-save banner link **Review the version you saved**
+  (`Adolygu'r fersiwn a gadwoch chi`) across published and unpublished
+  states and keeps the banner quiet when a co-lead saves a newer draft.
+- D4 keeps the **Saved to shared draft** confirmation when what is public
+  changes, updating the sentence accurately and dropping the link only
+  when the saved version is no longer latest and a different version has
+  been published since.

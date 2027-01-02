@@ -734,6 +734,33 @@ describe("RoadmapSnapshotPage (STY-229 S2, S6, S8)", () => {
     expect(main().getByText("18 Tachwedd 2026, 14:20")).toBeInTheDocument()
   })
 
+  it("renders feminine soft mutation for an earlier saved version in Welsh (DEF-094 S1)", async () => {
+    const earlierId = "019b0000-0000-7000-8000-000000001000"
+    await renderWithProviders({
+      path: `/dhcw/roadmaps/${ROADMAP.id}/snapshots/${earlierId}`,
+      authMode: "api",
+      authState: apiConnected(createTestApiSession()),
+      roadmaps: [ROADMAP],
+      language: "cy",
+      snapshotsRepositoryFor: () =>
+        makeSnapshotsRepo(() =>
+          Promise.resolve({
+            status: "loaded",
+            snapshot: makeSnapshotDetail({
+              id: earlierId,
+              revision: 1,
+              isPublished: false,
+              isLatestDraft: false,
+            }),
+          }),
+        ),
+    })
+
+    expect(
+      await main().findByRole("region", { name: "Fersiwn gynharach" }),
+    ).toBeInTheDocument()
+  })
+
   it("waits for deferred draft items and organisations before restoring scroll position after returning from a snapshot", async () => {
     const user = userEvent.setup()
     const scrollToSpy = vi

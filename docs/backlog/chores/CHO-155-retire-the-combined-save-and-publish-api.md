@@ -21,6 +21,7 @@ _Not acceptance criteria._
 
 - Remove `POST …/save-and-publish`, its generated contract and the remaining publication branches in the save service. Never reinterpret a combined request as an ordinary save. Preserve replay compatibility for draft saves.
 - Update the API decisions, permission matrix, OpenAPI, generated types and tests together. Prove ordinary saves leave publication unchanged and standalone publication still checks rights and the expected public version.
+- Plan a non-destructive retirement for older open tabs before deleting the route: a missing route returns FastAPI's `404 request.not_found`, which pre-STY-311 tabs read as "roadmap gone" and discard edits, and the 10-hour session limit does not retire open tabs because staff sign in again in a new tab. Consider a transitional `403` stub (which older tabs handle while keeping edits) or an explicit client-retirement gate.
 
 ## Decisions
 

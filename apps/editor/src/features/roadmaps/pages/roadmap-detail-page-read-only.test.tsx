@@ -455,6 +455,8 @@ describe("API-mode 3A draft and publication status cue for read-only members (ST
         "Refresh",
         "Jump to",
         "Compact view",
+        "More for First now",
+        "More for Online booking",
       ])
       expect(
         page.querySelector("[disabled], [aria-disabled='true']"),

@@ -39,7 +39,8 @@ export interface CompactItemRowProps {
   /**
    * The controls at the row's end, in words on a desktop's line (`wide`), as icons on a
    * phone's (D12): Move and Edit on the shared draft, none for a member who may not
-   * change it (STY-139 S2), and **History** on a saved version, for everyone (STY-282 S7).
+   * change it (STY-139 S2), its menu in API mode, for everyone (STY-316), and **History**
+   * on a saved version, for everyone (STY-282 S7).
    */
   actions?: ((wide: boolean) => ReactNode) | undefined
   /**

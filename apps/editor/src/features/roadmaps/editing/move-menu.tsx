@@ -30,9 +30,7 @@ interface MenuPosition {
   held: boolean
 }
 
-export interface MoveMenuProps {
-  /** What is moved, for assistive technology: "Move First item". */
-  subject: string
+export interface MoveChoicesProps {
   /** Where the item is shown now; `null` while unplaced. */
   placement: RoadmapPlacement | null
   /**
@@ -40,13 +38,20 @@ export interface MoveMenuProps {
    * (STY-050 S1).
    */
   position?: MenuPosition | undefined
+  onMove: (placement: RoadmapPlacement) => void
+  onReorder: (to: OrderMove) => void
+}
+
+export interface MoveMenuProps extends MoveChoicesProps {
+  /** What is moved, for assistive technology: "Move First item". */
+  subject: string
   button: RefObject<HTMLButtonElement | null>
   /** Held shut, though focusable: the item can't be moved for now. */
   disabled?: boolean
   /** Its icon alone, still named "Move", as on a phone's compact row (STY-067 S5). */
   iconOnly?: boolean
-  onMove: (placement: RoadmapPlacement) => void
-  onReorder: (to: OrderMove) => void
+  /** The open menu, which is drawn outside what holds its button. */
+  popupRef?: RefObject<HTMLDivElement | null> | undefined
 }
 
 /** Each choice of position with its copy, in the order the menu lists them. */
@@ -58,25 +63,77 @@ const ORDER_MOVES = [
 ] as const satisfies readonly (readonly [OrderMove, string])[]
 
 /**
- * "Move", a menu of every other placement by its heading, in page order (STY-031 S2):
- * an unplaced item is offered all six, and no choice unplaces one. Above them, for an
+ * The choices of a menu that moves an item: every other placement by its heading, in page
+ * order (STY-031 S2): an unplaced item is offered all six, and no choice unplaces one. Above them, for an
  * item with a `position`, its position in its placement, in numerals (D7), and where
  * it can go there: "To the top" and "Up one" unless it is first, "Down one" and "To
  * the bottom" unless it is last (STY-050 S1).
  */
-export function MoveMenu({
-  subject,
+export function MoveChoices({
   placement,
   position,
-  button,
-  disabled = false,
-  iconOnly = false,
   onMove,
   onReorder,
-}: MoveMenuProps) {
+}: MoveChoicesProps) {
   const { t } = useTranslation()
   const first = position?.at === 0
   const last = position?.at === (position?.count ?? 0) - 1
+  return (
+    <>
+      {position && placement && (
+        <>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>
+              {t("roadmaps.edit.order.position", {
+                placement: t(`roadmaps.items.placements.${placement}`),
+                position: position.at + 1,
+                count: position.count,
+              })}
+            </DropdownMenuLabel>
+            {ORDER_MOVES.filter(([to]) =>
+              to === "top" || to === "up" ? !first : !last,
+            ).map(([to, label]) => (
+              <DropdownMenuItem
+                key={to}
+                disabled={position.held}
+                onClick={() => {
+                  onReorder(to)
+                }}
+              >
+                {t(label)}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+        </>
+      )}
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>{t("roadmaps.edit.moveTo")}</DropdownMenuLabel>
+        {ROADMAP_PLACEMENTS.filter((each) => each !== placement).map((each) => (
+          <DropdownMenuItem
+            key={each}
+            onClick={() => {
+              onMove(each)
+            }}
+          >
+            {t(`roadmaps.items.placements.${each}`)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuGroup>
+    </>
+  )
+}
+
+/** "Move", which opens a menu of where the item can go (`MoveChoices`). */
+export function MoveMenu({
+  subject,
+  button,
+  disabled = false,
+  iconOnly = false,
+  popupRef,
+  ...choices
+}: MoveMenuProps) {
+  const { t } = useTranslation()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -96,49 +153,8 @@ export function MoveMenu({
         </span>{" "}
         <span className="sr-only">{subject}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
-        {position && placement && (
-          <>
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>
-                {t("roadmaps.edit.order.position", {
-                  placement: t(`roadmaps.items.placements.${placement}`),
-                  position: position.at + 1,
-                  count: position.count,
-                })}
-              </DropdownMenuLabel>
-              {ORDER_MOVES.filter(([to]) =>
-                to === "top" || to === "up" ? !first : !last,
-              ).map(([to, label]) => (
-                <DropdownMenuItem
-                  key={to}
-                  disabled={position.held}
-                  onClick={() => {
-                    onReorder(to)
-                  }}
-                >
-                  {t(label)}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t("roadmaps.edit.moveTo")}</DropdownMenuLabel>
-          {ROADMAP_PLACEMENTS.filter((each) => each !== placement).map(
-            (each) => (
-              <DropdownMenuItem
-                key={each}
-                onClick={() => {
-                  onMove(each)
-                }}
-              >
-                {t(`roadmaps.items.placements.${each}`)}
-              </DropdownMenuItem>
-            ),
-          )}
-        </DropdownMenuGroup>
+      <DropdownMenuContent ref={popupRef} align="end" className="w-auto">
+        <MoveChoices {...choices} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

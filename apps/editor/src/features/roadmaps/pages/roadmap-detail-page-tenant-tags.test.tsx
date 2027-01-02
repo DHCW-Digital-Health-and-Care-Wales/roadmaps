@@ -310,7 +310,7 @@ describe("A tag's Welsh name typed before the organisation's tags are read (STY-
 describe("A removed item's tags (STY-253 D6)", () => {
   it("are not the roadmap's in API mode", async () => {
     const { user } = await renderPage({ tags: tagsOf("Clinic staff") })
-    await confirmRemoval(user, "Reminders")
+    await confirmRemoval(user, "Reminders", { fromMenu: true })
     const { field } = await openTags(user)
 
     await waitFor(() => {

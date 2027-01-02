@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import { animationsDone } from "./layout"
 
@@ -17,4 +17,22 @@ export async function openMenu(trigger: Locator): Promise<Locator> {
   await expect(menu).toBeFocused()
   await animationsDone(trigger.page())
   return menu
+}
+
+/** The **…** of the item titled `title` on a roadmap's page, in API mode (STY-316). */
+export function itemMenuButton(page: Page, title: string): Locator {
+  return page
+    .getByRole("main")
+    .getByRole("button", { name: `More for ${title}`, exact: true })
+}
+
+/** Opens the menu of the item titled `title` and chooses `choice`. */
+export async function chooseFromItemMenu(
+  page: Page,
+  title: string,
+  choice: string,
+): Promise<void> {
+  const menu = await openMenu(itemMenuButton(page, title))
+  await menu.getByRole("menuitem", { name: choice, exact: true }).click()
+  await expect(menu).toBeHidden()
 }

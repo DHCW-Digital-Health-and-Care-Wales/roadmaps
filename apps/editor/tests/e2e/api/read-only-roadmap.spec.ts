@@ -72,7 +72,7 @@ for (const [width, navigation] of [
   })
 }
 
-// Beside History, which only API mode has, and "Add an item", whose Welsh is the longest.
+// Beside "Add an item", whose Welsh is the longest.
 test("shows a lead the word Rheoli at 320px, at the top and once stuck, with every control on screen (STY-306 S1)", async ({
   page,
   api,
@@ -96,9 +96,10 @@ test("shows a lead the word Rheoli at 320px, at the top and once stuck, with eve
   await page.evaluate(() => {
     window.scrollTo(0, document.documentElement.scrollHeight)
   })
-  // The menu button, History, Add an item, Manage, Jump to and Compact view.
+  // The menu button, Add an item, Manage, which holds History (STY-316 S13), Jump to and
+  // Compact view.
   const shown = await shownInStuckRow(page)
-  expect(shown).toHaveLength(6)
+  expect(shown).toHaveLength(5)
   for (const control of shown) {
     await expect(control).toBeInViewport({ ratio: 1 })
   }

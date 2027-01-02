@@ -4,6 +4,7 @@ import {
   openEditRoadmapDialog,
 } from "../fixtures/form-dialogs"
 import { fieldOf, itemOf } from "../fixtures/item-locators"
+import { chooseFromItemMenu } from "../fixtures/menus"
 import { openProductDetails } from "../fixtures/product-details"
 import {
   main,
@@ -113,9 +114,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   await expect(edit).toBeHidden()
   await move(page, board, "Next")
   await move(page, alerts, "To the top")
-  await main(page)
-    .getByRole("button", { name: `Remove ${forms}`, exact: true })
-    .click()
+  await chooseFromItemMenu(page, forms, "Remove")
   const removal = page.getByRole("dialog", { name: `Remove “${forms}”?` })
   await removal.getByRole("button", { name: "Remove", exact: true }).click()
   await expect(removal).toBeHidden()

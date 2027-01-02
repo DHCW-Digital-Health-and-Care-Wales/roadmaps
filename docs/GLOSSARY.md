@@ -428,14 +428,15 @@ _Avoid_: Backup, copy
 
 **Version history**:
 The panel opened by a page's own **History**, beside a roadmap's or saved snapshot's title in
-API mode, listing saved versions under **All versions** (by save order) and **Published
+API mode, or in a roadmap's **Manage** on a phone (STY-316), listing saved versions under **All versions** (by save order) and **Published
 versions** (by most recent publication) (STY-188, STY-251).
 _Avoid_: Snapshots (in interface copy)
 
 **Item history** / **Product details history**:
-The panel opened by **History** on one item, or on the product details, of a saved snapshot
-or a comparison, listing the saves that changed it, each with what changed, and marking the
-versions on the page, even one that left it alone (STY-282, STY-289).
+The panel opened by **History** on one item, or on the product details, of a roadmap's own
+page, a saved snapshot or a comparison, listing the saves that changed it, each with what
+changed, and marking the versions on the page, even one that left it alone (STY-282, STY-289,
+STY-316). On a roadmap's own page it says where the reader has private edits it doesn't list.
 _Avoid_: Audit log, change log
 
 **Publication**:

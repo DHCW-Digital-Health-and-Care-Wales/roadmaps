@@ -1264,6 +1264,12 @@ export const en = {
       refreshFailed: "Couldn't refresh this history",
       expired: "Sign in again to load this history.",
       unavailable: "This history isn't available.",
+      /** Above the saves, to a reader with private edits to what it is of (STY-316 S14). */
+      privateEdits: {
+        item: "Your private edits to this item aren't listed until you save them to the shared draft.",
+        product:
+          "Your private edits to the product details aren't listed until you save them to the shared draft.",
+      },
     },
     review: {
       title: "Review changes",
@@ -1793,6 +1799,24 @@ export const en = {
       row: {
         show: "Show the rest of {{item}}",
         hide: "Hide the rest of {{item}}",
+      },
+      /** The menu of what an item can do, on a card or a row (STY-316). */
+      menu: {
+        /** The name of its button, which shows an icon only, for assistive technology. */
+        name: "More for <item />",
+        /** The button's tooltip. */
+        more: "More",
+        /** From Move's choices to the rest of the menu. */
+        back: "Back",
+        /** Said, and shown beside the button, once the item's link is copied. */
+        linkCopied: "Link copied",
+        /** The browser refused to copy the link. */
+        copyRefused: {
+          title: "Couldn't copy the link",
+          description: "Copy this address instead.",
+          /** Names the field that holds the address, for assistive technology. */
+          address: "Address of this item",
+        },
       },
       /**
        * A field of a card that runs past three lines is cut, with a button that shows the

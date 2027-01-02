@@ -14,7 +14,11 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { ReadSnapshotOutcome } from "@/domain/roadmap/roadmap-snapshots-repository"
 import { AppError } from "@/lib/errors"
-import { REDUCED_MOTION, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
+import {
+  REDUCED_MOTION,
+  TABLET_WIDTH,
+  WIDER_THAN_A_PHONE,
+} from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { giveRoom } from "@/test/stub-layout"
@@ -108,6 +112,7 @@ describe("Review changes on the shared draft (STY-278 S11, S7)", () => {
       } as Roadmap,
     },
   ])("isn't offered where the roadmap $label", async ({ roadmap }) => {
+    matchMediaQueries(TABLET_WIDTH)
     await renderPage({ path: DRAFT_PATH, roadmap })
     expect(
       await main().findByRole("button", { name: "History" }),

@@ -16,12 +16,16 @@ import type { HistorySubject, OpenHistory } from "./use-history-panel"
 export function HistoryButton({
   subject,
   onOpen,
+  size,
 }: {
   subject: HistorySubject
   onOpen: OpenHistory
+  /** The size to show it in words in at every width, where a phone has the room. */
+  size?: "default" | "sm"
 }) {
   const { t } = useTranslation()
-  const wide = useMediaQuery(TABLET_WIDTH)
+  const tablet = useMediaQuery(TABLET_WIDTH)
+  const wide = tablet || size !== undefined
   return (
     <Button
       type="button"
@@ -31,7 +35,7 @@ export function HistoryButton({
           : "history-product"
       }
       variant="ghost"
-      size={wide ? "sm" : "icon-sm"}
+      size={size ?? (wide ? "sm" : "icon-sm")}
       aria-haspopup="dialog"
       onClick={(event) => {
         onOpen(subject, event.currentTarget)

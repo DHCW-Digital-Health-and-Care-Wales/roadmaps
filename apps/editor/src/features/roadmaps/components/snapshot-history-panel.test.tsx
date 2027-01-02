@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   apiConnected,
@@ -20,7 +20,9 @@ import type {
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
+import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { connected } from "@/test/connected-state"
+import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import {
@@ -143,6 +145,11 @@ afterEach(() => {
 })
 
 describe("SnapshotHistoryPanel wiring (STY-188 S1, S6–S8)", () => {
+  // Where the header has its own History button; a phone's is in Manage (STY-316 S13).
+  beforeEach(() => {
+    matchMediaQueries(TABLET_WIDTH)
+  })
+
   it("opens from the draft header, paginates with keyset cursors, navigates to a snapshot and returns focus to History", async () => {
     const user = userEvent.setup()
     const calls: ListSnapshotsOptions[] = []

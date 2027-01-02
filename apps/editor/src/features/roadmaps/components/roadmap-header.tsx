@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode, RefObject } from "react"
+import { type ReactElement, type ReactNode, type RefObject, useId } from "react"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"
@@ -27,9 +27,10 @@ import { PublicationStatus } from "./publication-status"
 import { RefreshButton } from "./refresh-button"
 import {
   type AssignedLeadsEntry,
+  type RoadmapHistoryOpener,
   RoadmapManageMenu,
 } from "./roadmap-manage-menu"
-import { SnapshotsButton, type SnapshotsButtonProps } from "./snapshots-button"
+import { SnapshotsButton } from "./snapshots-button"
 
 export interface RoadmapHeaderProps {
   /** The roadmap as read, with what the member may do with it (STY-139). */
@@ -52,7 +53,8 @@ export interface RoadmapHeaderProps {
   hasPrivateEdits?: boolean | undefined
   publicationActions?: ReactNode
   reviewDraftMenuLink?: ReactElement | undefined
-  history?: SnapshotsButtonProps | undefined
+  /** Opens the roadmap's history; none in Google Sheets mode. */
+  history?: RoadmapHistoryOpener | undefined
   /**
    * Manage's "Assigned leads", for a member who may manage the roadmap's leads (STY-168
    * D9); none for anyone else. It brings Manage, even to a member who may neither change
@@ -88,10 +90,10 @@ export interface RoadmapHeaderProps {
 /**
  * Where each part of the block sits, by layout: `stuck`, slimmed at the top of the
  * screen; `tablet`, in the page from 768px; `narrow`, in the page below that, where the
- * controls' wrapper gives way so each control takes a place in the block, History and
- * Manage beside the title and the rest under the details. A part whose basis leaves no
- * room for its neighbour sends it to a line of its own, so no row passes the screen's
- * edge, down to 320px.
+ * controls' wrapper gives way so each control takes a place in the block, Manage, or
+ * History and Refresh, beside the title and the rest under the details. A part whose basis
+ * leaves no room for its neighbour sends it to a line of its own, so no row passes the
+ * screen's edge, down to 320px.
  */
 const LAYOUT_CLASSES = {
   stuck: {
@@ -101,8 +103,8 @@ const LAYOUT_CLASSES = {
     // Out of sight but still reachable (`LEFT_OUT`).
     details: "sr-only",
     controls: "flex min-w-0 items-start gap-2 max-md:basis-full sm:gap-3",
-    // On a phone the icons end the title's row, History last, as the row below has no
-    // room for them beside Manage and "Jump to".
+    // On a phone an icon ends the title's row, as the row below has no room for it beside
+    // Manage or Refresh and "Jump to".
     addItem: "max-sm:absolute max-sm:top-0 max-sm:right-0",
     tools: "",
     history: "max-md:absolute max-md:top-0 max-md:right-0",
@@ -162,9 +164,9 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  *
  * It sticks at the top of the screen once the page has scrolled past it (STY-052 S1,
  * D5), slimmed to the title and the controls (STY-060 S3, S4): narrower than a tablet
- * it has two rows. History sits beside the title and menu button, and on a phone Add an
- * item too, so "Jump to" can fill the space between Manage and "Compact view" in the
- * controls below (STY-306 S1). On a phone the title has two lines and Add an item is an
+ * it has two rows. On a phone Add an item sits beside the title and menu button, so "Jump
+ * to" can fill the space between Manage and "Compact view" in the controls below (STY-306
+ * S1). On a phone the title has two lines and Add an item is an
  * icon (D2). From a tablet the tools sit to the right of the title, with the links
  * underneath.
  * Its full title stays its name. Stuck, the details and the notice are visually
@@ -177,22 +179,29 @@ function headerLayoutMode(stuck: boolean, tablet: boolean): HeaderLayoutMode {
  * button, so the navigation is one press away (STY-054 D8).
  *
  * The controls come before the details in the page's order from a tablet's width, as
- * they are drawn, and after them narrower, where History and Manage are drawn
+ * they are drawn, and after them narrower, where Manage, or History, is drawn
  * out of that order (STY-065 D8).
  *
  * A member who may not change the roadmap (`roadmap.canEdit`) has no "Add an item" and
  * no "Edit product details", and `access`, under the facts, says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
  * "Unpublish roadmap", and the Not published notice has no action. In API mode
- * History sits with the tools for every member (STY-294). A member with neither
- * permission, who may not manage the roadmap's leads either, has nothing to manage, so
- * Refresh stands in Manage's place (STY-139 S2, S3), with the switch between the items'
- * views beside it where Manage would hold the choice (STY-306 S2).
+ * History sits with the tools for every member (STY-294), or narrower than a tablet in
+ * Manage, and beside the title for a member with no Manage (STY-316 S13). A member with
+ * neither permission, who may not manage the roadmap's leads either, has nothing to
+ * manage, so Refresh stands in Manage's place (STY-139 S2, S3), with the switch between
+ * the items' views beside it where Manage would hold the choice (STY-306 S2).
  */
 export function RoadmapHeader(props: RoadmapHeaderProps) {
   const { roadmap, title, titleChanged, heading, navigation } = props
   const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
+  const manages =
+    roadmap.canEdit || roadmap.canPublish || props.assignedLeads !== undefined
+  const historyId = useId()
+  const history = props.history && { ...props.history, id: historyId }
+  // Narrower than a tablet Manage holds it, for a member who has Manage (STY-316 S13).
+  const historyButton = tablet || !manages ? history : undefined
   const publication = publicationState(roadmap)
   const publishInNotice = publication?.kind === "not-published"
   const statusAction =
@@ -214,6 +223,9 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
             compactAdd={stuck && phone}
             tablet={tablet}
             header={props}
+            manages={manages}
+            historyButton={historyButton}
+            historyInManage={historyButton ? undefined : history}
             publishInNotice={publishInNotice}
           />
         )
@@ -244,13 +256,11 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
               focusable
               className={cn(
                 layoutClasses.title,
-                // On narrow sticky headers History shares this row, and on a phone Add
-                // an item too, leaving Jump to its width. Reserve each icon button and
-                // the gap beside it.
-                stuck && props.history && "max-md:pr-13",
-                stuck &&
-                  roadmap.canEdit &&
-                  (props.history ? "max-sm:pr-25" : "max-sm:pr-13"),
+                // On narrow sticky headers this row has one icon button, leaving Jump to
+                // its width: History, where Manage doesn't hold it, or on a phone Add an
+                // item. Reserve it and the gap beside it.
+                stuck && historyButton && "max-md:pr-13",
+                stuck && roadmap.canEdit && "max-sm:pr-13",
               )}
               after={
                 <>
@@ -276,17 +286,22 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
 }
 
 /**
- * The action strip of `RoadmapHeader` holds "Add an item" and History (once stuck, drawn
- * beside the title: "Add an item" on a phone, History below a tablet's width), Manage
+ * The action strip of `RoadmapHeader` holds "Add an item" and, where Manage doesn't hold it,
+ * History (once stuck, drawn beside the title: "Add an item" on a phone, History below a
+ * tablet's width), Manage
  * (or Refresh, with the switch between the items' views where Manage would hold it, for
- * a member with nothing to manage), and below a tablet's width the "Jump to" and view-switch controls. Stays mounted under one
- * key across stuck and breakpoint transitions so focused controls keep focus
+ * a member with nothing to manage), and below a tablet's width the "Jump to" and
+ * view-switch controls. Stays mounted under one key across stuck and breakpoint
+ * transitions so focused controls keep focus
  * (`StickyHeader`, STY-065 D8). Focus on one that goes as the member's access changes
- * moves to Manage or Refresh, and on a view as the header lets go, to the same view in
- * the page's switch (`useFocusHandOff`, STY-306 S2, S3).
+ * or the page narrows moves to Manage or Refresh, and on a view as the header lets go, to
+ * the same view in the page's switch (`useFocusHandOff`, STY-306 S2, S3).
  */
 function RoadmapHeaderControls({
   header,
+  manages,
+  historyButton,
+  historyInManage,
   layoutClasses,
   stuck,
   compactAdd,
@@ -294,6 +309,11 @@ function RoadmapHeaderControls({
   publishInNotice,
 }: {
   header: RoadmapHeaderProps
+  /** The member has something to manage, so has Manage. */
+  manages: boolean
+  /** The header's own History button, where Manage doesn't hold it. */
+  historyButton: RoadmapHistoryOpener | undefined
+  historyInManage: RoadmapHistoryOpener | undefined
   layoutClasses: (typeof LAYOUT_CLASSES)[HeaderLayoutMode]
   stuck: boolean
   compactAdd: boolean
@@ -321,7 +341,6 @@ function RoadmapHeaderControls({
   // From a tablet's width, once stuck, the choice of view is here while the items show
   // under their headings: the page's switch is beside the first.
   const offersView = stuck && tablet && navigation !== undefined
-  const manages = canEdit || canPublish || assignedLeads !== undefined
 
   return (
     <div className={layoutClasses.controls}>
@@ -332,20 +351,17 @@ function RoadmapHeaderControls({
             compact={compactAdd}
             disabled={!canAddItem}
             onAdd={onAddItem}
-            className={cn(
-              layoutClasses.addItem,
-              stuck && header.history && "max-sm:right-12",
-            )}
+            className={layoutClasses.addItem}
           />
         </span>
       )}
       <div
         className={cn("flex items-start gap-2 sm:gap-3", layoutClasses.tools)}
       >
-        {header.history && (
-          <div className={layoutClasses.history}>
+        {historyButton && (
+          <div ref={holderRef} className={layoutClasses.history}>
             <SnapshotsButton
-              {...header.history}
+              {...historyButton}
               size={tablet ? "default" : "icon"}
             />
           </div>
@@ -361,6 +377,7 @@ function RoadmapHeaderControls({
                 fetching={fetching}
                 onRefresh={onRefresh}
                 onEdit={canEdit ? onEditRoadmap : undefined}
+                history={historyInManage}
                 reviewDraftMenuLink={
                   stuck ? header.reviewDraftMenuLink : undefined
                 }

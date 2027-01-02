@@ -141,7 +141,7 @@ async function expectChangeable(page: Page, item: string, leads: string) {
   await expect(
     main(page).getByRole("button", { name: "Add an item", exact: true }),
   ).toBeVisible()
-  for (const control of ["Edit", "Move", "Remove"]) {
+  for (const control of ["Edit", "Move", "More for"]) {
     await expect(
       main(page).getByRole("button", {
         name: `${control} ${item}`,

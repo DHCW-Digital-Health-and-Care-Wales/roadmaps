@@ -520,11 +520,11 @@ test("filters Published versions against the real API, reconciles co-lead republ
   await welshSheet.getByRole("button", { name: "Wedi gorffen" }).click()
   await expect(welshSheet).toBeHidden()
 
-  // Return to shared draft restores keyboard focus to the draft header's History trigger.
+  // Return to shared draft restores keyboard focus to Manage, which holds History on a phone.
   await switchLanguage(page, "en")
   await main(page).getByRole("link", { name: "Back to shared draft" }).click()
   await expect(page).toHaveURL(new RegExp(`#/cwm-aur/roadmaps/${slug}$`))
   await expect(
-    main(page).getByRole("button", { name: "History", exact: true }),
+    main(page).getByRole("button", { name: "Manage", exact: true }),
   ).toBeFocused()
 })

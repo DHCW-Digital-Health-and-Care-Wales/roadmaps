@@ -1,4 +1,5 @@
 import type { LinkOptions } from "@tanstack/react-router"
+import { InfoIcon } from "lucide-react"
 import { type MouseEvent, useId, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -46,6 +47,8 @@ interface HistoryPanelProps {
   subject: HistorySubject
   /** The versions the page behind shows, each marked as which it is (S3). */
   shown: readonly ShownVersion[]
+  /** The reader has private edits to what it is of, which a history of saves lacks (STY-316). */
+  privateEdits?: boolean
   onClose: () => void
   /** A version was chosen, so the page behind is about to change. */
   onNavigateAway: () => void
@@ -63,6 +66,7 @@ export function HistoryPanel({
   roadmapTitle,
   subject,
   shown,
+  privateEdits = false,
   onClose,
   onNavigateAway,
   finalFocus,
@@ -130,6 +134,12 @@ export function HistoryPanel({
         <p role="status" className="sr-only">
           {announcement}
         </p>
+        {privateEdits && (
+          <p className="flex items-start gap-2 text-body-xs text-muted-foreground">
+            <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {t(`roadmaps.history.privateEdits.${subject.kind}`)}
+          </p>
+        )}
         {state.refreshError && problem !== null && (
           <RoadmapsErrorState
             variant="alert"

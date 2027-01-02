@@ -4,6 +4,7 @@ import { addItem, openEditItemDialog } from "../fixtures/form-dialogs"
 import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { scrollsSideways } from "../fixtures/layout"
 import { switchLanguage } from "../fixtures/look"
+import { chooseFromItemMenu } from "../fixtures/menus"
 import {
   editStatus,
   main,
@@ -45,9 +46,7 @@ test("syncs private edits live, hydrates dormant edits and private tags across r
   await editDialog.getByRole("button", { name: "Done" }).click()
   await expect(editDialog).toBeHidden()
 
-  await main(page)
-    .getByRole("button", { name: `Remove ${editedTitle}`, exact: true })
-    .click()
+  await chooseFromItemMenu(page, editedTitle, "Remove")
   const removal = page.getByRole("dialog", {
     name: `Remove “${editedTitle}”?`,
   })

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -15,6 +15,7 @@ import { useAuth } from "@/features/auth/use-auth"
 import type { AppError } from "@/lib/errors"
 import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
+import { canonicalSnapshotUrl } from "../canonical-snapshot-url"
 import { AddedRoadmapNotice } from "../components/added-roadmap-notice"
 import { AssignedLeads } from "../components/assigned-leads"
 import { AssignedLeadsPanel } from "../components/assigned-leads-panel"
@@ -33,6 +34,7 @@ import { useMovedMark } from "../editing/moved-mark"
 import { groupPageItems, usePageItems } from "../editing/page-items"
 import {
   applyRoadmapChanges,
+  changedRoadmapFields,
   countChanges,
   hasChoiceChange,
 } from "../editing/pending-changes"
@@ -48,6 +50,8 @@ import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
 import { hasGroupedItems } from "../group-roadmap-items"
+import { HistoryPanel } from "../history/history-panel"
+import { useHistoryPanel } from "../history/use-history-panel"
 import { invalidateTags, JOIN_READ } from "../hooks/roadmap-queries"
 import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
 import { useAddedRoadmapNotice } from "../hooks/use-added-roadmap"
@@ -60,7 +64,7 @@ import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { useAddressVisit } from "../navigation/address-visit"
-import { useWorkspaceLinks } from "../navigation/workspace-links"
+import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
 import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
@@ -230,7 +234,9 @@ interface RoadmapViewProps {
  * the items show under their headings, and a view chosen keeps the placement the page
  * was in at the top of the screen (STY-067 S3, S11). It holds the moved mark too, which
  * any move sets, the dialog's included (STY-071), and, at an item's address, goes to the
- * item and marks it, or says that the roadmap doesn't have it (STY-315).
+ * item and marks it, or says that the roadmap doesn't have it (STY-315). In API mode it opens
+ * the history of an item or of the product details, and gives each item's address to share
+ * (STY-316).
  */
 function RoadmapView({
   roadmap,
@@ -242,6 +248,7 @@ function RoadmapView({
   refetchList,
 }: RoadmapViewProps) {
   const { t } = useTranslation()
+  const router = useRouter()
   const queryClient = useQueryClient()
   const keys = useRoadmapKeys()
   const { state: authState } = useAuth()
@@ -300,6 +307,13 @@ function RoadmapView({
     leads.refetch(JOIN_READ)
   }
 
+  const contentHistory = useHistoryPanel()
+  const historySubject = contentHistory.subject
+  /** The item whose history shows, as the page shows it now, while it is there. */
+  const historyItem =
+    historySubject?.kind === "item"
+      ? pageItems.find(({ item }) => item.id === historySubject.id)
+      : undefined
   const leadsPanel = useLeadsPanel(leads.canManageLeads)
   // Says the person unassigned themselves, until dismissed: on this page only, as the view
   // is keyed by its address (D7).
@@ -420,6 +434,9 @@ function RoadmapView({
                 roadmap={roadmap}
                 shown={shown}
                 onEdit={roadmapEdit.open}
+                onOpenHistory={
+                  tenantSlug === null ? undefined : contentHistory.open
+                }
               />
             }
             access={<AssignedLeads roadmap={roadmap} leads={leads} />}
@@ -497,6 +514,30 @@ function RoadmapView({
               finalFocus={publicationControls.historyPanel.finalFocus}
             />
           )}
+          {historySubject && tenantSlug !== null && (
+            <HistoryPanel
+              tenantSlug={tenantSlug}
+              roadmap={roadmap}
+              roadmapUpdatedAt={listUpdatedAt}
+              roadmapTitle={shown.title}
+              subject={
+                historySubject.kind === "item" && historyItem
+                  ? { ...historySubject, title: historyItem.shown.title }
+                  : historySubject
+              }
+              // The live page is no saved version, so none is marked as on it.
+              shown={[]}
+              privateEdits={
+                draftMode &&
+                (historySubject.kind === "item"
+                  ? Boolean(historyItem?.entry ?? historyItem?.removal)
+                  : changedRoadmapFields(changes).length > 0)
+              }
+              onClose={contentHistory.close}
+              onNavigateAway={contentHistory.navigateAway}
+              finalFocus={contentHistory.finalFocus}
+            />
+          )}
           {/* A write, so only for a member who may change the roadmap (STY-139). */}
           {roadmap.canEdit && <MatchListsAction roadmap={roadmap} />}
           {addedNotice.shown && (
@@ -516,6 +557,19 @@ function RoadmapView({
           itemDialog={itemDialog}
           movedMark={movedMark}
           itemLink={linkedItem.link}
+          savedItems={
+            tenantSlug === null
+              ? undefined
+              : {
+                  openHistory: contentHistory.open,
+                  addressOf: (id) =>
+                    canonicalSnapshotUrl(
+                      router.buildLocation(
+                        tenantLinks(tenantSlug).item(roadmap.id, id),
+                      ).pathname,
+                    ),
+                }
+          }
           action={action}
           onItemRemoved={focusAddItem}
           // While the items show under their headings, as the header's choice once stuck;

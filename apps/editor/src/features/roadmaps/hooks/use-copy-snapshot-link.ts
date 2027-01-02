@@ -2,14 +2,14 @@ import { useLocation } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { COPIED_SHOWN_MS, copyText } from "@/lib/copy-text"
+
 import { canonicalSnapshotUrl } from "../canonical-snapshot-url"
 
 export interface CopyLinkFeedback {
   readonly serial: number
   readonly kind: "copied" | "failed"
 }
-
-const COPIED_RESET_MS = 4000
 
 /**
  * Copies the canonical shareable URL of the current snapshot route (`ADR-004`,
@@ -27,7 +27,7 @@ export function useCopySnapshotLink(copyPath?: string) {
       setFeedback((current) =>
         current?.serial === feedback.serial ? null : current,
       )
-    }, COPIED_RESET_MS)
+    }, COPIED_SHOWN_MS)
     return () => {
       window.clearTimeout(timer)
     }
@@ -35,29 +35,12 @@ export function useCopySnapshotLink(copyPath?: string) {
 
   const copy = () => {
     const url = canonicalSnapshotUrl(copyPath ?? pathname)
-    const clipboard = navigator.clipboard as
-      Pick<Clipboard, "writeText"> | undefined
-    if (typeof clipboard?.writeText !== "function") {
+    void copyText(url).then((copied) => {
       setFeedback((prev) => ({
         serial: (prev?.serial ?? 0) + 1,
-        kind: "failed",
+        kind: copied ? "copied" : "failed",
       }))
-      return
-    }
-    void clipboard.writeText(url).then(
-      () => {
-        setFeedback((prev) => ({
-          serial: (prev?.serial ?? 0) + 1,
-          kind: "copied",
-        }))
-      },
-      () => {
-        setFeedback((prev) => ({
-          serial: (prev?.serial ?? 0) + 1,
-          kind: "failed",
-        }))
-      },
-    )
+    })
   }
 
   const message =

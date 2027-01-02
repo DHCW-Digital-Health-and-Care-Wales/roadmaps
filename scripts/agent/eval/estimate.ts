@@ -36,8 +36,10 @@ function attemptsOf(file: string) {
 }
 
 const UNKNOWN = "at a cost not known"
-const bill = (tokens: number, price: number) =>
-  `${(tokens / 1e6).toFixed(1)}M tokens and $${price.toFixed()} at list price`
+function bill(tokens: number, price: number) {
+  const dollars = price < 0.01 ? "less than $0.01" : `$${price.toFixed(2)}`
+  return `${(tokens / 1e6).toFixed(1)}M tokens and ${dollars} at list price`
+}
 
 /** `runs` is the folder that every run's own is in. An attempt's minutes are those it was under way, so they hold no wait. */
 export function estimate(
@@ -59,8 +61,10 @@ export function estimate(
     longest = Math.max(longest, each)
     all.minutes += each * length
     const minutes = `${label}: ${(each * length).toFixed()} trial minutes`
-    // One that broke before its bill came was not free.
-    const costed = like.filter(({ tokens }) => tokens > 0)
+    // Claude can report tokens without a bill. Its driver records a missing price as zero.
+    const costed = like.filter(
+      ({ tokens, price }) => tokens > 0 && Number.isFinite(price) && price > 0,
+    )
     if (costed.length === 0) return `${minutes}, ${UNKNOWN}`
     const tokens = mean(costed.map((one) => one.tokens)) * length
     const price = mean(costed.map((one) => one.price)) * length

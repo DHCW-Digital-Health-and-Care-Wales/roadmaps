@@ -166,6 +166,7 @@ it("estimates each model and size from its own past attempts, and adds them up",
     [
       ...[attempt("main", 2), attempt("main", 4), attempt("main@neon", 12)],
       attempt("main", 6, unbilled),
+      attempt("main", 4, { tokens: 100_000, price: 0 }),
       attempt("main", 600, { case: "since-removed" }),
     ].join("\n"),
   )
@@ -180,10 +181,10 @@ it("estimates each model and size from its own past attempts, and adds them up",
     command("run", ...asked, ...only, "--parallel", "2", "--yes"),
   ).rejects.toThrow("Reached live trials")
   for (const line of [
-    "4 opus, size M: 16 trial minutes, 4.0M tokens and $8 at list price",
-    "4 neon, size M: 48 trial minutes, 4.0M tokens and $8 at list price",
+    "4 opus, size M: 16 trial minutes, 4.0M tokens and $8.00 at list price",
+    "4 neon, size M: 48 trial minutes, 4.0M tokens and $8.00 at list price",
     "4 opus, size L: no past attempts to go by",
-    "In all 64 trial minutes, 8.0M tokens and $16 at list price. About 32 minutes with up to 2 at once",
+    "In all 64 trial minutes, 8.0M tokens and $16.00 at list price. About 32 minutes with up to 2 at once",
     "the time of 8 trial(s), the cost of 8 trial(s)",
   ])
     expect(printed()).toContain(line)
@@ -206,10 +207,36 @@ it("estimates only what a resumed run still owes, and no shorter than its longes
   expect(printed()).toContain("About 10 minutes with up to 6 at once")
 })
 
-it("does not take past attempts that were never billed for free ones", async () => {
+it.each([
+  [0.43, "$0.43"],
+  [0.004, "less than $0.01"],
+] as const)(
+  "shows a small bill of %s in both the breakdown and total",
+  async (price, expected) => {
+    const arms = [{ name: "main", model: "opus" }]
+    write(join(folder, "runs/past/run.json"), JSON.stringify({ arms }))
+    write(
+      join(folder, "runs/past/attempts.jsonl"),
+      attempt("main", 1.5, { tokens: 100_000, price }),
+    )
+    const only = ["--only", "stuck-worker/stuck", "--trials", "1", "--yes"]
+    await expect(command("run", "--arm", "none", ...only)).rejects.toThrow(
+      "Reached live trials",
+    )
+    const bill = `0.1M tokens and ${expected} at list price`
+    expect(printed()).toContain(`1 opus, size M: 2 trial minutes, ${bill}`)
+    expect(printed()).toContain(`In all 2 trial minutes, ${bill}`)
+  },
+)
+
+it.each([
+  unbilled,
+  { tokens: 100_000, price: 0 },
+  { tokens: 100_000, price: undefined },
+])("does not treat a missing bill as free (%j)", async (past) => {
   const arms = [{ name: "main", model: "opus" }]
   write(join(folder, "runs/past/run.json"), JSON.stringify({ arms }))
-  write(join(folder, "runs/past/attempts.jsonl"), attempt("main", 20, unbilled))
+  write(join(folder, "runs/past/attempts.jsonl"), attempt("main", 20, past))
   const only = ["--only", "stuck-worker/stuck", "--yes"]
   await expect(command("run", "--arm", "none", ...only)).rejects.toThrow(
     "Reached live trials",

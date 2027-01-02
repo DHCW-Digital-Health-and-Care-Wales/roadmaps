@@ -11,9 +11,9 @@ real work_ in `docs/analysis/agent-experiments/README.md`.
 Show me the comparison you chose, what you can't recover and the likely cost. Start
 each step only with spend I've authorised.
 
-Later answers, remote history and live side effects must be out of the fresh agent's
-reach, not just ruled out in its brief. If you can't arrange that, stop and tell me
-what it could reach.
+Run each replay with a fresh T3 agent. Later answers, remote history and live side
+effects must be out of its reach, not just ruled out in its brief. If you can't
+arrange that, stop and tell me what it could reach.
 
 Then tell me what changed, the limits, the cost when known and whether you'd adopt,
 revise, drop or test the change further. Keep the thread, prompts and transcripts

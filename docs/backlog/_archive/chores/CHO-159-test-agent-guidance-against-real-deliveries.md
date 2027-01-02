@@ -168,8 +168,8 @@ commissioning any further specialist runner beyond those already authorised.
 
 - The [experiments README](../../../analysis/agent-experiments/README.md) holds the workflow. It covers observations,
   run totals, reversible proposals, the choice of comparison, replays and later checks. Skills point to it.
-- `guidance-replay-slim` runs only when the owner invokes it. It asks before each step that spends and stops if the
-  fresh agent could reach later work or cause a live effect.
+- `guidance-replay-slim` runs only when the owner invokes it. It starts each step only with spend the owner has
+  authorised and stops if the fresh agent could reach later work or cause a live effect.
 - `pnpm agent:eval coverage`, `rules.txt` and `coverage.ts` are gone. The last copies are at `386ae6e1b`. Plans and
   candidates written before then still say to refresh `rules.txt`. The
   [runner README](../../../../scripts/agent/eval/README.md#which-rules-have-evidence) says to ignore that step.
@@ -224,7 +224,7 @@ item, or if a total and its incidents are both counted.
 | --- | --- |
 | S1 | Experiments README, _Record a delivery observation_ and _Summarise routine outcomes_. The run template. |
 | S2 | `retro-slim`, `retro-review-slim`, `authoring-agent-instructions-slim.md` and _Propose a reversible change_. |
-| S3 | `guidance-replay-slim` and _Replay real work_. `build/agent-guides.test.ts` checks that it runs only on request. |
+| S3 | `guidance-replay-slim` and _Replay real work_. Its `SKILL.md` and `agents/openai.yaml` both turn off automatic use, and `build/agent-guides.test.ts` checks that they agree. |
 | S4 | _Choose a comparison_ and _Hand a plan to the runner_. |
 | S5 | `scripts/agent/eval/catalogue.test.ts`, `scenarios.test.ts` and the retained framework tests. |
 | S6 | _Check whether a change helped_ and `retro-slim`. |

@@ -95,7 +95,7 @@ overlaps. Show the owner:
 
 A proposal starts no trial.
 
-### Check what outstanding trials depend on
+## Check what outstanding trials depend on
 
 Before editing any guidance or the runner, check the plans in `runs/` and open PRs for
 trials still to run or report and the files they pin. Leave active checkouts on
@@ -127,7 +127,8 @@ work, so prefer a replay. Repeat only for material uncertainty or risk.
 - **Recreate** the starting revision, diff, opening brief, tools, role, provider,
   model and effort. Use the original thread to find these and to diagnose the miss.
   Report whatever is missing or has changed and limit the conclusion to match.
-- **Isolate** the fresh agent. Export the starting revision to a new repository
+- **Isolate** each replay in a fresh T3 agent with its own checkout, so comparing two
+  wordings on two tasks takes four. Export the starting revision to a new repository
   with one commit and no remote or shared objects. Add back only the history the
   task needed. Keep later findings, the owner's interventions, the original thread,
   other checkouts and agent memory out of reach. Remove the sign-ins and network

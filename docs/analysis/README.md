@@ -55,8 +55,8 @@ A folder beside a UX analysis holds its mock-ups or prototype.
 ## Agent experiments
 
 [Agent experiments](agent-experiments/README.md) connects delivery observations to
-testable proposals and covers run totals, choosing a comparison and checking whether a
-change helped. Use `pnpm experiments` for the current list.
+testable proposals. It covers run totals, what outstanding trials depend on, choosing a
+comparison and checking whether a change helped. Use `pnpm experiments` for the current list.
 
 ## Delivery runs
 

@@ -16,8 +16,8 @@ recurring or consequential decision, follow Agent experiments in
 edit is credible. If the session tested an earlier change, recommend keeping,
 revising or reverting it.
 
-For one item of a queue, send your findings to its coordinator for a single
-retrospective. Otherwise leave the delivery intact and use one separate, validated,
-independently reviewed PR from the default branch. Leave it open. Show me the
+Leave the delivery intact. For an item in a live queue, send its coordinator your
+findings for a single retrospective. Otherwise use one separate, validated,
+independently reviewed PR from the default branch and leave it open. Show me the
 evidence, uncertainties and how to test or reverse each proposal. Adoption,
 priorities, experiment status and trials are mine. Skip a retrospective on that PR.

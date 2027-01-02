@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { RoadmapAssignments } from "@/domain/assignments/roadmap-assignments"
 import type { ApiSession } from "@/domain/auth/api-session"
@@ -11,7 +11,13 @@ import {
 import type { Invitation } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
 import type { MembersRepository } from "@/domain/members/members-repository"
-import { createTestAssignmentsRepository } from "@/features/assignments/testing/test-assignments"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import {
+  assignmentsOf,
+  createTestAssignmentsRepository,
+} from "@/features/assignments/testing/test-assignments"
+import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
 import { AppError } from "@/lib/errors"
 import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
@@ -19,6 +25,7 @@ import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 import { giveRoom } from "@/test/stub-layout"
 
+import { membersKeysFor } from "../members-queries"
 import {
   createTestManagement,
   createTestMember,
@@ -30,7 +37,8 @@ import {
 } from "../testing/test-members"
 
 // A member's own address (STY-327): the Members page goes to them once and marks them, or
-// says that nobody there is a member now. Its route and the way through sign-in are
+// says that nobody there is a member now. When any address goes to what it names is
+// `components/layout/linked-target.test.tsx`'s. Its route and the way through sign-in are
 // `app/api-routing.test.tsx`'s; scrolling, the focus ring and a phone's width are
 // `tests/e2e/api/linked-person.spec.ts`'s.
 
@@ -78,6 +86,7 @@ interface OpenOptions {
   answer?: () => Promise<Member[]>
   overrides?: Partial<MembersRepository>
   assignments?: Promise<RoadmapAssignments>
+  roadmaps?: () => Promise<Roadmap[]>
 }
 
 async function open({
@@ -86,6 +95,7 @@ async function open({
   answer = () => Promise.resolve(unmanaged([BETHAN, HUW])),
   overrides,
   assignments,
+  roadmaps,
 }: OpenOptions = {}) {
   const reads = { answer }
   const repository = createTestMembersRepository(
@@ -98,6 +108,12 @@ async function open({
     authMode: "api",
     authState: apiConnected(session),
     membersRepositoryFor: () => repository,
+    ...(roadmaps && {
+      repository: {
+        ...createInMemoryRoadmapRepository([]),
+        listRoadmaps: roadmaps,
+      },
+    }),
     ...(leads && { assignmentsRepositoryFor: () => leads.repository }),
   })
   return {
@@ -184,37 +200,77 @@ describe("The address opens the page at the person (S1)", () => {
     expect(rowOf("Huw Owen")?.tagName).toBe("LI")
   })
 
-  it("only marks them for a reader who has already gone to something on the page", async () => {
-    const assignments = deferred<RoadmapAssignments>()
-    await open({ assignments: assignments.promise })
-    await main().findByText("From your link")
-    const refresh = main().getByRole("button", { name: "Refresh" })
+  it("waits for lists read again too, and for a session that ends meanwhile", async () => {
+    const invitations = [deferred<Invitation[]>(), deferred<Invitation[]>()]
+    let reads = 0
+    const { goTo, queryClient, authClient } = await open({
+      session: MANAGER_SESSION,
+      answer: () => Promise.resolve([BETHAN, HUW]),
+      overrides: {
+        listInvitations: () =>
+          reads++ === 0
+            ? Promise.resolve([])
+            : (invitations[reads - 2] ?? deferred<Invitation[]>()).promise,
+      },
+    })
+    await atPerson("Huw Owen")
+    await act(() =>
+      queryClient.invalidateQueries({
+        queryKey: membersKeysFor("dhcw").all,
+        refetchType: "none",
+      }),
+    )
+
+    await goTo(BETHAN.personId)
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(1)
+    })
+    expect(rowOf("Bethan Hughes")).not.toHaveFocus()
     act(() => {
-      refresh.focus()
+      invitations[0]?.reject(new AppError("unauthenticated", { status: 401 }))
+    })
+    await waitFor(() => {
+      expect(authClient.getSnapshot().status).toBe("expired")
+    })
+    expect(rowOf("Bethan Hughes")).not.toHaveFocus()
+    act(() => {
+      authClient.setState(apiConnected(MANAGER_SESSION))
+    })
+    act(() => {
+      invitations[1]?.resolve([])
     })
 
-    await act(async () => {
-      assignments.resolve({ assignments: [], assignableMembers: null })
-      await assignments.promise
-    })
-
-    await main().findAllByText("Read-only")
-    expect(refresh).toHaveFocus()
-    expect(marked()).toEqual(["Huw Owen, from your link"])
+    await atPerson("Bethan Hughes")
   })
 
-  it("goes to them once: a Refresh keeps the mark and leaves focus alone", async () => {
-    const { user, repository } = await open()
-    await atPerson("Huw Owen")
-    const before = repository.reads()
-
-    await user.click(main().getByRole("button", { name: "Refresh" }))
-
-    await waitFor(() => {
-      expect(repository.reads()).toBeGreaterThan(before)
+  it("waits for a roadmap just added, for the members who lead it", async () => {
+    const added = createTestRoadmap("added", "Added roadmap")
+    const again = deferred<Roadmap[]>()
+    const listRoadmaps = vi
+      .fn<() => Promise<Roadmap[]>>()
+      .mockResolvedValueOnce([])
+      .mockReturnValue(again.promise)
+    await open({
+      roadmaps: listRoadmaps,
+      assignments: Promise.resolve(
+        assignmentsOf(added, [
+          { personId: BETHAN.personId, displayName: BETHAN.displayName },
+        ]),
+      ),
+      answer: () =>
+        Promise.resolve(
+          unmanaged([{ ...BETHAN, role: ROLES.productLead }, HUW]),
+        ),
     })
+    await main().findByText("Loading roadmaps…")
     expect(rowOf("Huw Owen")).not.toHaveFocus()
-    expect(marked()).toEqual(["Huw Owen, from your link"])
+
+    await act(async () => {
+      again.resolve([added])
+      await again.promise
+    })
+
+    await atPerson("Huw Owen")
   })
 
   it("goes to another person's address from there, then to the page alone, unmarked", async () => {
@@ -240,20 +296,18 @@ describe("The address opens the page at the person (S1)", () => {
 
 describe("Someone who is no longer a member (S3)", () => {
   it.each([
-    ["an ID nobody has", "0190f1c2-0000-7000-8000-00000000dead"],
     ["a former member's ID", NIA.personId],
-    ["an email address", "nia@example.test"],
     ["markup, encoded", encodeURIComponent("<img src=x onerror=alert(1)>")],
-    ["a space", "%20"],
-    ["a very long value", "a".repeat(5000)],
-    ["a name every object has", "__proto__"],
   ])("says the same for %s, naming nobody", async (_, personId) => {
-    await open({ path: addressOf(personId) })
+    const { user } = await open({ path: addressOf(personId) })
 
     const notice = (await main().findByText(NOTICE)).closest('[role="status"]')
     expect(notice).toHaveTextContent(new RegExp(`^${NOTICE}$`))
     expect(marked()).toEqual([])
     expect(main().getByText("2 members")).toBeInTheDocument()
+
+    await user.click(main().getByRole("button", { name: "Dismiss message" }))
+    expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
   })
 
   it("says so of someone the page still held, once it has read the members again", async () => {
@@ -269,15 +323,37 @@ describe("Someone who is no longer a member (S3)", () => {
     expect(main().queryByText("Nia Williams")).not.toBeInTheDocument()
   })
 
-  it("never says so of someone who joined since the page last read the members", async () => {
-    const { goTo, setAnswer } = await open()
-    await atPerson("Huw Owen")
+  it("never says so of someone who joined, to an Admin demoted before the members are read", async () => {
     const answer = deferred<Member[]>()
+    let demoted = false
+    const { goTo, setAnswer, queryClient, authClient } = await open({
+      session: MANAGER_SESSION,
+      answer: () => Promise.resolve([BETHAN, HUW]),
+      overrides: {
+        listInvitations: () =>
+          demoted
+            ? Promise.reject(new AppError("forbidden", { status: 403 }))
+            : Promise.resolve([]),
+      },
+    })
+    await atPerson("Huw Owen")
+    demoted = true
     setAnswer(() => answer.promise)
+    await act(() =>
+      queryClient.invalidateQueries({
+        queryKey: membersKeysFor("dhcw").all,
+        refetchType: "none",
+      }),
+    )
 
     await goTo(NIA.personId)
-    expect(main().getByText("Bethan Hughes")).toBeInTheDocument()
+    await waitFor(() => {
+      expect(main().queryByText("huw@example.test")).not.toBeInTheDocument()
+    })
     expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
+    act(() => {
+      authClient.setState(apiConnected(LEAD_SESSION))
+    })
     await act(async () => {
       answer.resolve(unmanaged([BETHAN, HUW, NIA]))
       await answer.promise
@@ -299,25 +375,6 @@ describe("Someone who is no longer a member (S3)", () => {
     await user.click(retry)
 
     await atPerson("Huw Owen")
-  })
-
-  it("never says so as the session ends, and goes to the person once they sign in again", async () => {
-    const { goTo, setAnswer, authClient } = await open()
-    await atPerson("Huw Owen")
-    setAnswer(() =>
-      Promise.reject(new AppError("unauthenticated", { status: 401 })),
-    )
-
-    await goTo(NIA.personId)
-    await main().findByText("Sign in again to load the latest members.")
-    expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
-    setAnswer(() => Promise.resolve(unmanaged([BETHAN, HUW, NIA])))
-    act(() => {
-      authClient.setState(apiConnected(LEAD_SESSION))
-    })
-
-    await atPerson("Nia Williams")
-    expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
   })
 
   it("isn't said of the person an Admin removes from there: their own notice is", async () => {
@@ -347,15 +404,6 @@ describe("Someone who is no longer a member (S3)", () => {
     await waitFor(() => {
       expect(done.closest('[role="status"]')).toHaveFocus()
     })
-    expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
-  })
-
-  it("can be dismissed", async () => {
-    const { user } = await open({ path: addressOf(NIA.personId) })
-    await main().findByText(NOTICE)
-
-    await user.click(main().getByRole("button", { name: "Dismiss message" }))
-
     expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
   })
 })

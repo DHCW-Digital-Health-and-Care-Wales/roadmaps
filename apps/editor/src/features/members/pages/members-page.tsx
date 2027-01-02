@@ -41,8 +41,8 @@ export interface MembersPageProps {
  * emails, last sign-in and any disabled account (ADR-019 Option 9). Handles loading,
  * failure and an expired session, as the families page does, with Refresh once
  * something has been read, which reads the members, assignments and roadmaps again. At a
- * person's address under it, it goes to them and marks them, or says alike of a former
- * member and of an ID nobody has that nobody there is a member now (STY-327).
+ * person's address under it, it goes to them and marks them, or shows one notice for a former
+ * member and for an ID nobody has (STY-327).
  */
 export function MembersPage({ personId }: MembersPageProps) {
   const tenant = useWorkspaceTenant()
@@ -103,13 +103,19 @@ function MemberDirectory({
     named: linkedPersonId !== undefined,
     key: members.data?.find(({ personId }) => personId === linkedPersonId)
       ?.personId,
-    // What loads above the person, or in the rows before them, would move them.
+    // What is read above the person, or in the rows before them, may move them.
     drawn:
       members.data !== undefined &&
-      !memberRoadmaps.loading &&
-      lists.invitations?.isLoading !== true,
+      !memberRoadmaps.fetching &&
+      lists.invitations?.isFetching !== true,
     connected,
-    readAfresh: () => members.refetch(),
+    readAfresh: async () => {
+      await members.refetch()
+      // A refused Admin list cancels this read, which then answers with what was held.
+      if (client.getQueryState(keys.list())?.isInvalidated) {
+        await members.refetch()
+      }
+    },
     readFailed: members.isError,
   })
   // The claim supplies the subtitle during loading. A denial overrides it.

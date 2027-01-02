@@ -5,6 +5,7 @@ import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import { useLinkedTarget } from "@/components/layout/linked-target"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Skeleton } from "@/components/ui/skeleton"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
@@ -27,7 +28,7 @@ import { StatusPanel } from "../components/status-panel"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { EditableProductDetails } from "../editing/editable-product-details"
 import { EditingHoldContext } from "../editing/editing-hold-context"
-import { useLinkedItem, useUnconfirmedAbsence } from "../editing/linked-item"
+import { useUnconfirmedAbsence } from "../editing/linked-item"
 import { useMovedMark } from "../editing/moved-mark"
 import { groupPageItems, usePageItems } from "../editing/page-items"
 import {
@@ -339,15 +340,16 @@ function RoadmapView({
     pageItems,
     groups,
   })
-  const linkedItem = useLinkedItem({
-    itemId,
-    pageItems,
+  const linkedItem = useLinkedTarget({
+    named: itemId !== undefined,
+    key: pageItems.find(({ item }) => item.id === itemId)?.key,
     drawn: contentReady,
     connected: authState.status === "connected",
     readAfresh: scratchSync.refresh,
     readFailed: items.isError,
     returning: publicationControls.returning,
-    moved: movedMark.mark !== null,
+    // The moved mark takes its place.
+    displaced: movedMark.mark !== null,
   })
   const itemDialog = useItemDialog({
     roadmap,

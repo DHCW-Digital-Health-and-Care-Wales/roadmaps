@@ -8,20 +8,22 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **`useLinkedTarget` (`components/layout/linked-target.ts`) decides what the address of an item or a
   person does** (`STY-315`, `STY-327`): when the page goes there, its mark, and when it is `missing`.
   It counts on the page being drawn afresh for each visit, by its `key`, and decides only after a read
-  of its own, so what the page already held never decides it. `useLinkedItem`
-  (`editing/linked-item.ts`) is an item's, whose "isn't on this roadmap" notice `STY-319` extends.
+  of its own, so what the page already held never decides it. Put every read that can move the target
+  in `drawn`, a repeated one too. The item's "isn't on this roadmap" notice is its page's own, which
+  `STY-319` extends.
 - **A person's address** is `/$tenantSlug/members/$personId` (`STY-327`), API mode only, through
   `member(personId)` in `tenantLinks`. It names them by ID alone. Its notice is the same for a former
   member and an ID nobody has, and names nobody: keep it so if more is ever said there.
-- **The page goes to the item only if focus is on `<main>` or nowhere** when its reads are in, so as
-  not to take it from a reader already using the page. A search panel or drawer that puts focus back
-  on its own button after a result is chosen stops the page going to the item.
-- **Following a link to the address already open does nothing**, since the page goes to its item
-  once. So does one to an item from a saved version the reader opened at that same item's address: it
-  counts as going back, which returns them to where they were. Give a link that can be followed over
-  the roadmap's own page `state: freshVisit` (`navigation/address-visit.ts`), and `replace` where
-  the address is the same, as `use-result-rows.tsx` does (`STY-323`). `useAddressVisit` then tells one
-  visit from another, in `RoadmapView`'s `key` and in what `use-snapshot-return.ts` returns to.
+- **The page goes to the item or person only if focus is on `<main>` or nowhere** when its reads are
+  in, so as not to take it from a reader already using the page. A search panel or drawer that puts
+  focus back on its own button after a result is chosen stops the page going there.
+- **Following a link to the address already open does nothing**, since the page goes to what it
+  names once. So does one to an item from a saved version the reader opened at that same item's
+  address: it counts as going back, which returns them to where they were. Give a link that can be
+  followed over the page it leads to `state: freshVisit` (`navigation/address-visit.ts`), and
+  `replace` where the address is the same, as `use-result-rows.tsx` does (`STY-323`).
+  `useAddressVisit` then tells one visit from another, in the `key` of `RoadmapView` and of
+  `MemberDirectory`, and in what `use-snapshot-return.ts` returns to.
 - **The shared draft's page has two routes.** Code that asks whether the reader is on it lists both
   route IDs, as `DRAFT_ROUTE_IDS` in `use-snapshot-return.ts` does; the item's has an underscore its
   address doesn't (`$roadmapId_`).

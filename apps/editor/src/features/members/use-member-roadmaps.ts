@@ -33,7 +33,7 @@ export interface MemberRoadmaps {
   readonly problem: AppError | null
   /** Reads both again, joining a read under way. */
   readonly retry: () => void
-  /** Either is being read. */
+  /** Either is being read, or the roadmaps are to be again, for one the assignments name. */
   readonly fetching: boolean
   /** The tenant's assignments, as last read. */
   readonly assignments: RoadmapAssignments | undefined
@@ -131,7 +131,7 @@ export function useMemberRoadmaps(tenantSlug: string): MemberRoadmaps {
     of: (member) => assignedRoadmapsOf(member, reads),
     problem: problem ?? null,
     retry,
-    fetching: assignments.isFetching || roadmaps.isFetching,
+    fetching: assignments.isFetching || roadmaps.isFetching || healing,
     assignments: assignments.data,
     roadmaps: roadmaps.data,
     loading: reads.loading,

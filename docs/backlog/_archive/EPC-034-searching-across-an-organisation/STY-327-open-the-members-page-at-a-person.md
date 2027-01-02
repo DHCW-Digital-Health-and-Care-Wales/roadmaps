@@ -67,13 +67,13 @@ None. Choices the scenarios leave open:
 - **The mark and the way the page goes to the person are an item's** (`STY-315`): the same label,
   "From your link" (_O'ch dolen_), and one hook for both. The mark takes the place of the edge that
   tells an Admin that someone leads no roadmap, which the row still says in words.
-- **The page goes to the person once what loads above them is in**: the invitations an Admin sees,
-  and the roadmaps each member leads. A reader who has gone to a control by then keeps their place,
+- **The page goes to the person once what is read above them is in**, read again or for the first
+  time: the invitations an Admin sees, and the roadmaps each member leads. A reader who has gone to a control by then keeps their place,
   and the person is only marked.
 - **S3's notice says _This link doesn't lead to anyone who is a member now_**, over the story's
   "address", which this page also uses for an email address.
-- **The notice waits for a read made since the address was opened**, and never shows for a failed
-  read or an ended session. It can be dismissed.
+- **The notice waits for a read made since the address was opened**, and never shows for a failed or
+  cancelled read or an ended session. It can be dismissed.
 - **Someone who leaves while the page is open at them isn't the notice's**: the row goes, and the
   Admin who removed them reads that they did.
 - **An address that isn't well formed**, such as one with a broken `%` escape, shows the page not
@@ -90,7 +90,7 @@ See the epic's
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `members-page-linked-person.test.tsx` (a Product Lead, a Viewer and an Admin, a table and cards), `search-page.test.tsx` and `search-box.test.tsx` (each result's link), `header-search.test.tsx` (the same person chosen again), `api/linked-person.spec.ts` (the scroll and the focus ring) |
+| S1 | `members-page-linked-person.test.tsx` (a Product Lead, a Viewer and an Admin, a table and cards, lists read again), `linked-target.test.tsx` (when the page goes there), `search-page.test.tsx` and `search-box.test.tsx` (each result's link), `header-search.test.tsx` (the same person chosen again), `api/linked-person.spec.ts` (the scroll and the focus ring) |
 | S2 | `api-routing.test.tsx` (the path kept, and an organisation the reader isn't in), `api/linked-person.spec.ts` (through sign-in) |
-| S3 | `members-page-linked-person.test.tsx` (an ID nobody has, a former member's, text that is no ID, a list out of date, a failed read, a session that ends) |
+| S3 | `members-page-linked-person.test.tsx` (a former member's ID, text that is no ID, a list out of date, a failed read, a cancelled one), `linked-target.test.tsx` (a session that ends) |
 | S4 | `api/linked-person.spec.ts` (320 px in Welsh, from the search over the page), `api/accessibility.spec.ts` (the mark in both themes) |

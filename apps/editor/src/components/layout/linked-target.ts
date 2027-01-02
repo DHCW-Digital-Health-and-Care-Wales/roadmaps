@@ -58,7 +58,8 @@ function focusIsUntaken(): boolean {
 /**
  * Where a page's address leads on it, such as an item (STY-315) or a person (STY-327): the
  * page scrolls there and focuses it once, and marks it; without it, the page goes to its top,
- * where it says so. A reader already using the page stays where they are. A page that found it
+ * where it says so. Focus follows it to another row or card drawn in its place. A reader
+ * already using the page stays where they are. A page that found it
  * missing doesn't go to it later.
  *
  * What the page holds may be older than the address: it decides only once it has read again,
@@ -82,6 +83,7 @@ export function useLinkedTarget({
   const [answered, setAnswered] = useState(false)
   const [unread, setUnread] = useState(false)
   const targetRef = useRef<HTMLElement>(null)
+  const heldFocusRef = useRef(false)
   const stopRef = useRef<(() => void) | null>(null)
 
   const seeking = named && outcome === "pending"
@@ -133,6 +135,16 @@ export function useLinkedTarget({
     [marked],
   )
   const ref = (element: HTMLElement | null) => {
+    if (!element) {
+      heldFocusRef.current = targetRef.current === document.activeElement
+    } else if (heldFocusRef.current) {
+      heldFocusRef.current = false
+      // A table gave way to cards, say, and the row that had focus went with it.
+      if (focusIsUntaken()) {
+        stopRef.current?.()
+        element.focus()
+      }
+    }
     targetRef.current = element
   }
 

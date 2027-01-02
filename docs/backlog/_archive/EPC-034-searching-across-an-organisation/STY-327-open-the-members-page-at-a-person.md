@@ -68,8 +68,10 @@ None. Choices the scenarios leave open:
   "From your link" (_O'ch dolen_), and one hook for both. The mark takes the place of the edge that
   tells an Admin that someone leads no roadmap, which the row still says in words.
 - **The page goes to the person once what is read above them is in**, read again or for the first
-  time: the invitations an Admin sees, and the roadmaps each member leads. A reader who has gone to a control by then keeps their place,
-  and the person is only marked.
+  time: the invitations an Admin sees, with their roles, and the roadmaps each member leads. A
+  reader who has gone to a control by then keeps their place, and the person is only marked. Focus
+  on the person's row stays with them if it gives way to a card, as it can when the reader's role
+  changes or the window does.
 - **S3's notice says _This link doesn't lead to anyone who is a member now_**, over the story's
   "address", which this page also uses for an email address.
 - **The notice waits for a read made since the address was opened**, and never shows for a failed or

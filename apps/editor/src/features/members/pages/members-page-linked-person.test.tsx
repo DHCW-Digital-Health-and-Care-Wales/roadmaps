@@ -263,6 +263,24 @@ describe("The address opens the page at the person (S1)", () => {
     await atPerson("Bethan Hughes")
   })
 
+  it("stays at a person whose row gives way to a card, for a reader just made an Admin", async () => {
+    matchMediaQueries(TABLET_WIDTH)
+    giveRoom(700)
+    const { authClient } = await open({
+      answer: () => Promise.resolve([BETHAN, HUW]),
+    })
+    await atPerson("Huw Owen")
+    expect(rowOf("Huw Owen")?.tagName).toBe("TR")
+
+    act(() => {
+      authClient.setState(apiConnected(MANAGER_SESSION))
+    })
+
+    await main().findByText("huw@example.test")
+    expect(rowOf("Huw Owen")?.tagName).toBe("LI")
+    await atPerson("Huw Owen")
+  })
+
   it("waits for a roadmap just added, for the members who lead it", async () => {
     const added = createTestRoadmap("added", "Added roadmap")
     const again = deferred<Roadmap[]>()

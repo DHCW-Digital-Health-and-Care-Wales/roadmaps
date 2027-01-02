@@ -11,6 +11,8 @@ import { type LinkedTargetOptions, useLinkedTarget } from "./linked-target"
 type PageProps = Partial<Omit<LinkedTargetOptions, "readAfresh" | "key">> & {
   /** The page has what the address names. */
   held?: boolean
+  /** What the page draws it as. */
+  as?: "div" | "section"
 }
 
 /** Each read the page has begun, oldest first, for a test to settle. */
@@ -20,7 +22,7 @@ beforeEach(() => {
   reads = []
 })
 
-function Page({ held = true, ...props }: PageProps) {
+function Page({ held = true, as: Target = "div", ...props }: PageProps) {
   const { link, missing, dismissMissing } = useLinkedTarget({
     named: true,
     key: held ? "huw" : undefined,
@@ -42,9 +44,9 @@ function Page({ held = true, ...props }: PageProps) {
           Nobody there
         </button>
       )}
-      <div ref={link?.ref} tabIndex={-1} data-testid="target">
+      <Target ref={link?.ref} tabIndex={-1} data-testid="target">
         {link && "From your link"}
-      </div>
+      </Target>
     </>
   )
 }
@@ -104,6 +106,22 @@ describe("Going to what the address names", () => {
 
     expect(refresh).toHaveFocus()
     expect(target()).toHaveTextContent("From your link")
+  })
+
+  it("keeps focus on it when it is drawn as something else, unless the reader has moved on", async () => {
+    const { update } = open()
+    await settle()
+    update({ as: "section" })
+    expect(target().tagName).toBe("SECTION")
+    expect(target()).toHaveFocus()
+
+    const refresh = screen.getByRole("button", { name: "Refresh" })
+    act(() => {
+      refresh.focus()
+    })
+    update({ as: "div" })
+
+    expect(refresh).toHaveFocus()
   })
 
   it("starts over when the session ends as it reads, dropping that read's answer", async () => {

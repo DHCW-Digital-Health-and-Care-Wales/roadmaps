@@ -113,7 +113,9 @@ page, filling a phone's screen.
 
 ### Departures
 
-One, from S5: recent searches outlast a sign-out made elsewhere (_Known and left_ below). Choices the scenarios leave open:
+One, from S5: recent searches outlast a sign-out made elsewhere (_Known and left_ below).
+
+Choices the scenarios leave open:
 
 - **How many are listed**: three roadmaps, two offered filters, five items and two people, in the
   results page's order of kinds. **See all** stays in view at the list's foot.
@@ -163,14 +165,21 @@ See the epic's
 | Scenario | Held by |
 | --- | --- |
 | S1 | `search-box.test.tsx` (order, numbers, why each was found, **See all**), `search-page-typed-filters.test.tsx` (**See all** by names just checked) |
-| S2 | `header-search.test.tsx` (Enter, focus on the page, an item already open and from a saved version), `search-box.test.tsx` (arrows, Escape, a click outside), `api/search.spec.ts` (in a browser) |
+| S2 | `header-search.test.tsx` (Enter, focus on the page, an item already open and from a saved version), `search-box.test.tsx` (arrows, Escape, a click outside, the last of many rows), `api/search.spec.ts` (in a browser) |
 | S3 | `search-shortcut.test.tsx`, `api/search.spec.ts` (a real dialog) |
 | S4 | `search-box.test.tsx` (the groups, a Viewer's, and a page's name in either language), `recent-searches.test.ts` (the last three) |
 | S5 | `recent-searches.test.ts`, `composition.test.ts` (sign-out), `header-search.test.tsx` (organisation), `search-box.test.tsx` (person, with the list open), `api/search.spec.ts` (nothing sent) |
 | S6 | `search-box.test.tsx`, `api/search.spec.ts` (no items read before a letter) |
 | S7 | `search-box.test.tsx` (loading, missing and an ended session) |
-| S8 | `search-box.test.tsx` |
+| S8 | `search-box.test.tsx` (the offers, and what is said where only they are found) |
 | S9 | `search-box.test.tsx` (what is said), `header-search.test.tsx` (a phone's keyboard, Back), `api/search.spec.ts` (320 px in Welsh, and the list scrolled by keyboard), `api/accessibility.spec.ts` (both themes) |
 | `STY-326` S7 | `search-box.test.tsx` (the list), `search-page-typed-filters.test.tsx` (both boxes and **See all**) |
 
 A phone's own keyboard was simulated, not tried on a phone. Nobody has tried it with a screen reader.
+
+### Observations
+
+<!-- prettier-ignore -->
+- [experiment:interaction-cases-before-review] 2027-01-02 STY-323/listed-cases-first support | delivery agent, Claude Opus 5.6, high | fc9b1149d | work through focus, layout and overlap cases before the first review | tested the cases its brief listed, yet round 1 found a phone's keyboard over the list, Back leaving the box open and results nobody announced; round 2 found that the fix for Back closed the box by itself, and the repeat runs after the last review found rows that Enter could not open | P1s on interactions in three of the four review passes, and two fixes no reviewer saw | STY-323 Delivery
+- [experiment:timely-startup-checks] 2027-01-02 STY-323/five-lane-reviews counter | delivery agent, Claude Opus 5.6, high | fc9b1149d | read each new worker's status three minutes after its launch | round 1's five, round 2's four, the final two and their two rechecks were each launched together and read, or had reported, at about three minutes | none, every worker had started | STY-323 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-02 STY-323/one-gate counter | delivery agent, Claude Opus 5.6, high | fc9b1149d | one final gate on the revision to be submitted | ran focused tests during the reviews and the whole gate once, after the recheck's fixes were committed and rebased | no run wasted, 14 minutes | STY-323 Delivery

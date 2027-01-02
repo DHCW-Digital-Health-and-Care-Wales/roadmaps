@@ -1,110 +1,98 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { SearchIcon } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { useTranslation } from "react-i18next"
 
-import { MAIN_ID } from "@/components/layout/main-landmark"
-import { Button } from "@/components/ui/button"
-import { useAuth } from "@/features/auth/use-auth"
-import { useWorkspaceTenant } from "@/features/roadmaps/navigation/workspace-links"
-import { heldApiSessionOf } from "@/domain/auth/auth-client"
-import { cn } from "@/lib/utils"
+import { focusMain } from "@/components/layout/main-focus"
+import { useMediaQuery, WIDE_DESKTOP_WIDTH } from "@/lib/use-media-query"
 
 import { keepOnlySearchesOf } from "../organisation-items"
+import {
+  keepOnlyRecentSearchesOf,
+  rememberSearch,
+  type SearchOwner,
+} from "../recent-searches"
 import { useOpenSearch } from "../search-address"
-import { SearchField } from "./search-field"
+import { useSearchShortcut } from "../search-shortcut"
+import { useSearchOwner } from "../use-search-owner"
+import type { BoxRow } from "./box-rows"
+import { SearchBox, type SearchBoxProps } from "./search-box"
+import { SearchDialog } from "./search-dialog"
 
 /**
  * The header's search of the organisation in view (STY-320 S1), in API mode alone: a box
- * from 1,280 px, and on a narrower window a button that opens the box under the header.
- * What was typed goes with a change of person or organisation (S11).
+ * from 1,280 px, and on a narrower window a button that opens the box over the page. Either
+ * lists, under the box, somewhere to go and then what is typed finds (STY-323). What was
+ * typed goes with a change of person or organisation (S11).
  */
 export function HeaderSearch() {
-  const tenantSlug = useWorkspaceTenant()?.tenantSlug
-  const personId = heldApiSessionOf(useAuth().state)?.personId
+  const owner = useSearchOwner()
   return (
-    tenantSlug !== undefined && (
+    owner && (
       <TenantSearch
-        key={JSON.stringify([tenantSlug, personId])}
-        tenantSlug={tenantSlug}
+        key={JSON.stringify([owner.tenantSlug, owner.personId])}
+        {...owner}
       />
     )
   )
 }
 
-function TenantSearch({ tenantSlug }: { tenantSlug: string }) {
-  const { t } = useTranslation()
-  const openSearch = useOpenSearch(tenantSlug)
+function TenantSearch({ tenantSlug, personId }: SearchOwner) {
+  const owner = { tenantSlug, personId }
   const client = useQueryClient()
+  const openSearch = useOpenSearch(tenantSlug)
+  const wide = useMediaQuery(WIDE_DESKTOP_WIDTH)
   const [typed, setTyped] = useState("")
   const [open, setOpen] = useState(false)
-  const boxId = useId()
-  const buttonRef = useRef<HTMLButtonElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     keepOnlySearchesOf(client, [tenantSlug])
-  }, [client, tenantSlug])
+    keepOnlyRecentSearchesOf({ tenantSlug, personId })
+  }, [client, tenantSlug, personId])
 
-  return (
-    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- It only hears what its button and box don't take.
-    <div
-      className="contents"
-      onKeyDown={(event) => {
-        // The box takes the first Escape to empty itself.
-        if (!open || event.key !== "Escape" || event.defaultPrevented) return
-        setOpen(false)
-        buttonRef.current?.focus()
-      }}
-      onBlur={({ currentTarget, relatedTarget }) => {
-        // Open, it lies over the page, where it would hide what has focus. Leaving the
-        // window moves focus nowhere, and leaves the box as it is.
-        if (relatedTarget && !currentTarget.contains(relatedTarget)) {
-          setOpen(false)
-        }
-      }}
-    >
-      <Button
-        ref={buttonRef}
-        variant="header"
-        size="icon"
-        phone="compact"
-        aria-expanded={open}
-        aria-controls={boxId}
-        className="xl:hidden"
-        onClick={() => {
-          // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- A phone opens its keyboard only for a box focused within the press.
-          flushSync(() => {
-            setOpen(!open)
-          })
-          if (!open) inputRef.current?.focus()
-        }}
-      >
-        <SearchIcon aria-hidden="true" />
-        <span className="sr-only">{t("search.title")}</span>
-      </Button>
-      <form
-        id={boxId}
-        role="search"
-        aria-label={t("search.label")}
-        onSubmit={(event) => {
-          event.preventDefault()
-          openSearch(typed)
-          setTyped("")
-          setOpen(false)
-          // To the results, as the box may close, and may be over the page they open on.
-          document.getElementById(MAIN_ID)?.focus({ preventScroll: true })
-        }}
-        className={cn(
-          "xl:static xl:order-none xl:block xl:w-80 xl:p-0",
-          open
-            ? "absolute inset-x-0 top-full z-40 bg-header px-4 pb-3 md:px-10"
-            : "hidden",
-        )}
-      >
-        <SearchField ref={inputRef} value={typed} onValueChange={setTyped} />
-      </form>
-    </div>
+  const show = () => {
+    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- A phone opens its keyboard only for a box focused within the press.
+    flushSync(() => {
+      setOpen(true)
+    })
+    inputRef.current?.focus()
+  }
+  useSearchShortcut(show)
+
+  // Open as the window crosses that width, it stays open, and focus goes with it.
+  const followFocus = useEffectEvent(() => {
+    if (open) inputRef.current?.focus()
+  })
+  useEffect(() => {
+    followFocus()
+  }, [wide])
+
+  const leave = (searched: string | undefined) => {
+    if (searched !== undefined) rememberSearch(owner, searched)
+    setTyped("")
+    setOpen(false)
+    // To the page that opens: the box may close, and may be over it.
+    focusMain()
+  }
+  const box: SearchBoxProps = {
+    owner,
+    typed,
+    onTypedChange: setTyped,
+    open,
+    onOpenChange: setOpen,
+    onSearch: () => {
+      openSearch(typed)
+      leave(typed)
+    },
+    onChoose: ({ searched }: BoxRow) => {
+      leave(searched)
+    },
+    ref: inputRef,
+  }
+
+  return wide ? (
+    <SearchBox {...box} className="w-80 2xl:w-96" />
+  ) : (
+    <SearchDialog {...box} onPress={show} />
   )
 }

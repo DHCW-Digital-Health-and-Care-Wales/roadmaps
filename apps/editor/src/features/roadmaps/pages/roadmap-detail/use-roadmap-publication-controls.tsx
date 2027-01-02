@@ -19,8 +19,8 @@ const publicationLinkClasses = cn(
 
 interface RoadmapPublicationControlsOptions {
   readonly roadmap: Roadmap
-  /** The item the page's address names, if it does (STY-315). */
-  readonly itemId: string | undefined
+  /** Which visit to an item's address this is, if it is one (`useItemVisit`). */
+  readonly itemVisit: string | undefined
   readonly tenantSlug: string | null
   readonly draftMode: boolean
   readonly contentReady: boolean
@@ -34,7 +34,7 @@ interface RoadmapPublicationControlsOptions {
 /** Keeps the roadmap tools and notice links on the same routes and return-focus policy. */
 export function useRoadmapPublicationControls({
   roadmap,
-  itemId,
+  itemVisit,
   tenantSlug,
   draftMode,
   contentReady,
@@ -65,7 +65,7 @@ export function useRoadmapPublicationControls({
   } = useDraftSnapshotReturn({
     tenantSlug,
     roadmapId: roadmap.id,
-    itemId,
+    itemVisit,
     contentReady,
     triggerRef: viewPublishedLinkRef,
     reviewTriggerRef: reviewLinkRef,

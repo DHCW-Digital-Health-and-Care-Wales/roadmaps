@@ -7,13 +7,14 @@ import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { assignmentsOf } from "@/features/assignments/testing/test-assignments"
 import { recordSayings } from "@/features/roadmaps/testing/record-sayings"
 import { AppError } from "@/lib/errors"
-import { DESKTOP_WIDTH } from "@/lib/use-media-query"
+import { DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 
 import {
   APP,
   BOOKING,
+  headerBox,
   item,
   main,
   marked,
@@ -51,8 +52,6 @@ const open = (path: string, rest: Parameters<typeof openSearch>[0] = {}) =>
   openSearch({ path: `/dhcw/search${path}`, items, lists, ...rest })
 
 const box = () => main().getByRole("searchbox")
-const headerBox = () =>
-  within(screen.getByRole("banner")).getByRole("searchbox")
 const chosen = (name = "Chosen filters") => {
   const list = main().queryByRole("list", { name })
   return list
@@ -313,6 +312,7 @@ describe("A value that nothing has (S5)", () => {
 
 describe("While the names are read", () => {
   it("waits for them from the header's box, and keeps what is typed meanwhile and one step back", async () => {
+    matchMediaQueries(WIDE_DESKTOP_WIDTH)
     const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
     const { user, address, router } = await openSearch({
       path: "/dhcw/families",
@@ -367,7 +367,7 @@ describe("While the names are read", () => {
   })
 
   it("shows the words of a search gone back to, though its filters are those typed since", async () => {
-    matchMediaQueries(DESKTOP_WIDTH)
+    matchMediaQueries(DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH)
     const answer = deferred<ReadonlyMap<string, ItemsAtRevision>>()
     const { user, address, router } = await open("?tag=cyber", {
       listAllItems: () => answer.promise,
@@ -587,7 +587,7 @@ describe("While the names are read", () => {
     "waits for an old list to be checked, which may name another, from the %s box (S4)",
     async (from) => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      matchMediaQueries(DESKTOP_WIDTH)
+      matchMediaQueries(DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH)
       const { user, address, setListed, reads } = await open("?q=letters")
       await itemsFound(2)
       const typed = 'roadmap:"nhs wales app"'
@@ -621,7 +621,7 @@ describe("While the names are read", () => {
 
   it("keeps what may name more in a search the page offers meanwhile (S4)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    matchMediaQueries(DESKTOP_WIDTH)
+    matchMediaQueries(DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH)
     const { user, address, reads } = await open("?q=letters")
     await itemsFound(2)
     await act(() => vi.advanceTimersByTimeAsync(61_000))
@@ -671,7 +671,7 @@ describe("While the names are read", () => {
   })
 
   it("names nothing once the session has ended, held or not", async () => {
-    matchMediaQueries(DESKTOP_WIDTH)
+    matchMediaQueries(DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH)
     const { user, address, authClient } = await open("?q=letters")
     await itemsFound(2)
     act(() => {

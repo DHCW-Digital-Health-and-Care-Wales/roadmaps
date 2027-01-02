@@ -3206,6 +3206,26 @@ export const en = {
     },
     /** A field's name before its text, or before the words that matched in it. */
     field: "{{name}}:",
+    /** Under the header's box, as someone types there and before (STY-323). */
+    box: {
+      /** Names the list, for a screen reader. */
+      list: "Search suggestions",
+      /** The keys that go to the box, shown in it. */
+      shortcut: { apple: "⌘K", other: "Ctrl+K" },
+      /** Before anything is typed, over each group of places to go. */
+      recent: "Recent searches",
+      assigned: "Roadmaps assigned to you",
+      pages: "Go to",
+      /** The last row, which opens the results page; counted once that is known. */
+      seeAll: "See all results",
+      seeAllCounted: "See all results ({{total, number}})",
+      /** `names` is what couldn't be loaded, such as "Items, People". */
+      missing:
+        "Couldn't load: {{names}}. Some results may be missing or out of date.",
+      expired: "Your session has expired. Sign in again to search.",
+      /** For a screen reader, after the number of results, if any. */
+      pagesFound: "Pages to go to: {{total, number}}.",
+    },
     /** The results page's filters (STY-322). */
     filters: {
       /** The panel's heading, and the button that opens it on a phone. */

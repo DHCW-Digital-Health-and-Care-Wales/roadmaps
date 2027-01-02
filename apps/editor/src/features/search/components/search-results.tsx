@@ -1,5 +1,4 @@
 import { TriangleAlertIcon } from "lucide-react"
-import { useEffect, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
@@ -17,14 +16,16 @@ import { useWritten } from "@/features/roadmaps/hooks/use-content"
 import type { ChoiceNames } from "../choice-names"
 import { type Filters, toggled, without } from "../filters"
 import type { FoundResults } from "../find-results"
+import { READ_KEYS } from "../read-names"
 import { addressOf } from "../search-address"
 import type { ReadSearch, UnknownFilter } from "../typed-filters"
 import {
   missingIn,
-  type SearchProgress,
   SUPPORTING_READS,
   useFoundResults,
 } from "../use-found-results"
+import { useMayShow } from "../use-may-show"
+import { useNoneTitle, useSaying } from "../use-saying"
 import type { SearchReads } from "../use-search-reads"
 import { ChosenFilters } from "./chosen-filters"
 import type { Naming } from "./choice-label"
@@ -37,18 +38,7 @@ import {
 } from "./filter-offers"
 import { FilterPanel } from "./filter-panel"
 import { ResultLists } from "./result-lists"
-
-/** How long a search stays as it is before a screen reader is told what it found. */
-export const SETTLING_MS = 600
-
-/** What is read, as it is named where it couldn't be. */
-const READ_KEYS = {
-  roadmaps: "search.roadmaps",
-  items: "search.items",
-  people: "search.people",
-  leads: "roadmaps.assignedLeads.group",
-  filters: "search.filters.title",
-} as const
+import { Saying } from "./saying"
 
 /** The reads the panel's numbers are of, which have no results to say so for while blank. */
 const COUNTED_READS = ["roadmaps", "items"] as const
@@ -77,16 +67,13 @@ export function SearchResults(props: SearchResultsProps) {
   const connected = useAuth().state.status === "connected"
   // The same once its typed filters are under their own keys in the address.
   const asked = addressOf(search.text, search.filters)
-  // The tab may be a disabled account's, or one signed out of elsewhere: the API answers
-  // those as it does an expired session, so what is held is no longer there to search.
-  const [run, setRun] = useState<string | null>(null)
-  if (connected && run !== asked) setRun(asked)
+  const mayShow = useMayShow(asked)
   const expired = (
     <ExpiredSessionAlert>
       {t("roadmaps.expired.descriptionApi")}
     </ExpiredSessionAlert>
   )
-  if (!connected && run !== asked) return expired
+  if (!mayShow) return expired
   const missing = missingIn(reads.states)
   return (
     <div className="flex flex-col gap-6">
@@ -222,43 +209,6 @@ function unnamedIn(states: SearchReads["states"]): Naming["unnamed"] {
   return all.includes("missing") ? "missing" : "unknown"
 }
 
-/** What to tell a screen reader of a search, once it settles. */
-function useSaying(
-  { settled, checking, nothing, complete }: SearchProgress,
-  { total: count, blank, filtered }: FoundResults,
-  words: string,
-  noneCalled: readonly string[],
-): string {
-  const { t } = useTranslation()
-  const noneTitle = useNoneTitle(words, filtered)
-  // Nothing is said of a page opened blank, but it is of one that the last filter or word
-  // has just gone from.
-  const [hadSearch, setHadSearch] = useState(!blank)
-  if (!blank && !hadSearch) setHadSearch(true)
-  // What is being checked is shown as it is, but said once, when that is over.
-  if (!settled || checking) return ""
-  if (blank) return hadSearch ? t("search.filters.found", { count: 0 }) : ""
-  if (nothing) return [...noneCalled, noneTitle].join(" ")
-  const found =
-    words === ""
-      ? t("search.filters.found", { count })
-      : t("search.found", { count, query: words })
-  return [
-    ...noneCalled,
-    ...(count > 0 ? [found] : []),
-    ...(complete ? [] : [t("search.missing.said")]),
-  ].join(" ")
-}
-
-/** That nothing matches what was asked for. */
-function useNoneTitle(words: string, filtered: boolean): string {
-  const { t } = useTranslation()
-  if (!filtered) return t("search.none.title", { query: words })
-  return words === ""
-    ? t("search.filters.none.title")
-    : t("search.filters.none.titleWords", { query: words })
-}
-
 /** Names what couldn't be read, which is tried again by itself and by a new search (S8). */
 function MissingReads({
   missing,
@@ -332,23 +282,5 @@ function NothingFound({
         </p>
       )}
     </Empty>
-  )
-}
-
-/** Tells a screen reader `text` a moment after it settles, so that only the last is said. */
-function Saying({ text }: { text: string }) {
-  const [said, setSaid] = useState("")
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSaid(text)
-    }, SETTLING_MS)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [text])
-  return (
-    <div aria-live="polite" aria-atomic="true" className="sr-only">
-      {said}
-    </div>
   )
 }

@@ -36,6 +36,11 @@ function consumeClaimedFocus(): boolean {
   return false
 }
 
+/** Moves focus to the shell's `<main>`, for a page being opened from outside it. */
+export function focusMain(): void {
+  document.getElementById(MAIN_ID)?.focus({ preventScroll: true })
+}
+
 /**
  * After an in-app navigation, moves focus to the new page's content, as a page load
  * would; otherwise focus is lost with the link that was clicked.
@@ -192,6 +197,6 @@ export function useFocusOnFrameChange(frame: string) {
     if (previousRef.current === frame) return
     previousRef.current = frame
     if (consumeClaimedFocus()) return
-    document.getElementById(MAIN_ID)?.focus({ preventScroll: true })
+    focusMain()
   }, [frame])
 }

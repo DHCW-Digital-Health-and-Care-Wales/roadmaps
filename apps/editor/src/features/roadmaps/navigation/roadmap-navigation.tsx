@@ -4,10 +4,7 @@ import {
   ChevronRightIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
-  GlobeIcon,
-  LayoutGridIcon,
   SearchIcon,
-  UsersIcon,
 } from "lucide-react"
 import { type ReactNode, type Ref, useId, useRef } from "react"
 import { useTranslation } from "react-i18next"
@@ -28,7 +25,10 @@ import {
   type RoadmapChangeCues,
 } from "@/domain/roadmap/roadmap-change-cues"
 import { useAuth } from "@/features/auth/use-auth"
+import { rememberSearch } from "@/features/search/recent-searches"
+import { useSearchOwner } from "@/features/search/use-search-owner"
 import { useLanguage } from "@/i18n"
+import { isPlainClick } from "@/lib/plain-click"
 import { cn } from "@/lib/utils"
 
 import { findName } from "../find-name"
@@ -46,6 +46,9 @@ import {
 import { useNavigationFilter } from "./navigation-filter-context"
 import { roadmapInitials } from "./roadmap-initials"
 import { useWorkspaceLinks } from "./workspace-links"
+import { WORKSPACE_PAGES } from "./workspace-pages"
+
+const { home, families, members } = WORKSPACE_PAGES
 
 export interface RoadmapNavigationProps {
   form: NavigationForm
@@ -101,6 +104,7 @@ export function RoadmapNavigation({
   const isApiMode = mode === "api"
   const links = useWorkspaceLinks()
   const filter = useNavigationFilter()
+  const searchOwner = useSearchOwner()
   const groups = filter.groups ?? []
   const rail = form === "rail"
   const named = namesFamilies(groups)
@@ -151,8 +155,8 @@ export function RoadmapNavigation({
             // The router marks home current only there already: this says so.
             activeOptions={{ exact: true }}
             rail={rail}
-            name={t("roadmaps.navigation.all")}
-            mark={{ icon: <LayoutGridIcon aria-hidden="true" /> }}
+            name={t(home.nameKey)}
+            mark={{ icon: <home.icon aria-hidden="true" /> }}
           />
         </ul>
         <ChangeTotal
@@ -178,6 +182,11 @@ export function RoadmapNavigation({
             <ul>
               <NavigationLink
                 {...links.search(filter.query.trim())}
+                onClick={(event) => {
+                  if (searchOwner && isPlainClick(event)) {
+                    rememberSearch(searchOwner, filter.query)
+                  }
+                }}
                 rail={false}
                 name={t("roadmaps.navigation.filter.searchAll", {
                   query: filter.query.trim(),
@@ -219,16 +228,16 @@ export function RoadmapNavigation({
         <NavigationLink
           {...links.families}
           rail={rail}
-          name={t("roadmaps.familiesLink")}
-          mark={{ icon: <GlobeIcon aria-hidden="true" /> }}
+          name={t(families.nameKey)}
+          mark={{ icon: <families.icon aria-hidden="true" /> }}
         />
         {/* A tenant's members, beneath the families (STY-113 D3): API mode alone. */}
         {"members" in links && (
           <NavigationLink
             {...links.members}
             rail={rail}
-            name={t("members.link")}
-            mark={{ icon: <UsersIcon aria-hidden="true" /> }}
+            name={t(members.nameKey)}
+            mark={{ icon: <members.icon aria-hidden="true" /> }}
           />
         )}
       </ul>

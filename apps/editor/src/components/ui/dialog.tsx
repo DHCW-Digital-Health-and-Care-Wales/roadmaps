@@ -29,6 +29,11 @@
 // second component: the forms, the pinned parts and the close button serve both. Under
 // `sm` it is the dialog's bottom sheet either way, so a phone is unchanged. Features open
 // it as `SidePanel` (components/layout/side-panel.tsx), which sets how it closes.
+//
+// `position="top"` (STY-323) is for a box with a list under it that grows: it fills a
+// phone's screen, and from `sm` hangs from the top, so that the box stays where it is. Its
+// one child lays itself out to the edges and scrolls what it needs to, and it opens and
+// closes at once, as a menu's list does.
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "@/lib/utils"
@@ -84,6 +89,7 @@ const POSITION_CLASSES = {
     "sm:inset-x-4 sm:top-1/2 sm:bottom-auto sm:max-w-lg sm:-translate-y-1/2 sm:rounded-lg sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95",
   right:
     "sm:inset-y-0 sm:right-0 sm:left-auto sm:mx-0 sm:h-full sm:max-h-none sm:w-full sm:max-w-lg sm:rounded-none sm:border-y-0 sm:border-r-0 sm:data-open:slide-in-from-right-10 sm:data-closed:slide-out-to-right-10",
+  top: "top-0 max-h-none gap-0 overflow-hidden rounded-none border-0 p-0 data-open:animate-none data-closed:animate-none sm:inset-x-4 sm:top-4 sm:bottom-auto sm:max-h-[calc(100dvh-2rem)] sm:max-w-2xl sm:rounded-lg sm:border",
 } as const
 
 type DialogPosition = keyof typeof POSITION_CLASSES
@@ -103,7 +109,7 @@ function DialogContent({
   closeDisabled?: boolean
   /** Upstream's switch. Off, `DialogTitle` still keeps its `pe-10` clear of the corner. */
   showCloseButton?: boolean
-  /** Where it sits from `sm` up: in the middle of the screen, or along its right edge. */
+  /** Where it sits from `sm` up: in the middle of the screen, along its right edge, or at its top. */
   position?: DialogPosition
 }) {
   return (

@@ -65,8 +65,8 @@ function isOnRoadmapRoute(
 export interface DraftSnapshotReturnOptions {
   readonly tenantSlug: string | null
   readonly roadmapId: string
-  /** The item the page's address names, if it does (STY-315). */
-  readonly itemId: string | undefined
+  /** Which visit to an item's address this is, if it is one (`useItemVisit`, STY-315). */
+  readonly itemVisit: string | undefined
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
@@ -77,15 +77,16 @@ export interface DraftSnapshotReturnOptions {
 }
 
 /**
- * Whether `returned` is for the draft's page at `itemId`'s address: an item's address opened
- * from a saved version goes to its item, unless the reader left it for that version.
+ * Whether `returned` is for this visit to the draft's page: an item's address opened from a
+ * saved version goes to its item, unless the reader left that visit for the version.
  */
 function returnsTo(
-  itemId: string | undefined,
-  returned: { readonly itemId?: string | undefined } | null,
+  itemVisit: string | undefined,
+  returned: { readonly itemVisit?: string | undefined } | null,
 ): boolean {
   return (
-    returned !== null && (itemId === undefined || returned.itemId === itemId)
+    returned !== null &&
+    (itemVisit === undefined || returned.itemVisit === itemVisit)
   )
 }
 
@@ -115,7 +116,7 @@ function historyWillPin(button: Element, pinning: boolean): boolean {
 export function useDraftSnapshotReturn({
   tenantSlug,
   roadmapId,
-  itemId,
+  itemVisit,
   contentReady,
   triggerRef,
   reviewTriggerRef,
@@ -130,12 +131,12 @@ export function useDraftSnapshotReturn({
   const pendingScrollYRef = useRef<number | null>(null)
   // Read as the page mounts: the effect below takes it.
   const [returning] = useState(() =>
-    returnsTo(itemId, draftSession.peekReturnState(tenantSlug, roadmapId)),
+    returnsTo(itemVisit, draftSession.peekReturnState(tenantSlug, roadmapId)),
   )
 
   useEffect(() => {
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
-    if (!returned || !returnsTo(itemId, returned)) return
+    if (!returned || !returnsTo(itemVisit, returned)) return
     const trigger = (() => {
       switch (returned.focusTarget) {
         case "view-published-version":
@@ -162,7 +163,7 @@ export function useDraftSnapshotReturn({
   }, [
     draftSession,
     headingRef,
-    itemId,
+    itemVisit,
     roadmapId,
     saveTriggerRef,
     reviewTriggerRef,
@@ -229,7 +230,7 @@ export function useDraftSnapshotReturn({
       ) {
         if (!recordedReturnRef.current) {
           draftSession.saveReturnState(tenantSlug, roadmapId, {
-            itemId,
+            itemVisit,
             scrollY: window.scrollY,
             focusTarget: "heading",
           })
@@ -242,14 +243,14 @@ export function useDraftSnapshotReturn({
       }
       draftSession.forgetRoadmap(tenantSlug, roadmapId)
     },
-    [draftSession, itemId, roadmapId, router, tenantSlug],
+    [draftSession, itemVisit, roadmapId, router, tenantSlug],
   )
 
   const saveTarget = (focusTarget: DraftReturnFocusTarget) => {
     if (tenantSlug === null) return
     recordedReturnRef.current = true
     draftSession.saveReturnState(tenantSlug, roadmapId, {
-      itemId,
+      itemVisit,
       scrollY: focusTarget === "heading" ? 0 : window.scrollY,
       focusTarget,
     })

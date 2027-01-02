@@ -4,9 +4,10 @@ import { useLanguage } from "../fixtures/look"
 import { CARDIFF_AND_VALE, NHS_WALES_APP } from "./fixtures/fake-api/seed"
 import { expect, test } from "./fixtures/test"
 
-// Searching an organisation (STY-320), its filters (STY-322) and typed ones (STY-326). What jsdom cannot see:
-// which of the header's box and its button a width shows, a phone's width, where going back
-// leaves the page, and what the browser really sends. What is found and said is held by the
+// Searching an organisation (STY-320), its filters (STY-322), typed ones (STY-326) and the
+// list under the header's box (STY-323). What jsdom cannot see: which of the header's box and
+// its button a width shows, a phone's width, how the list scrolls, where going back leaves
+// the page, and what the browser really sends. What is found and said is held by the
 // page tests.
 
 const SEARCH = "Search roadmaps, items and people"
@@ -36,7 +37,7 @@ test("from the header, opens a result at its item and goes back to the same plac
   expect(await scrollsSideways(page)).toBe(false)
 
   // A word that nothing but the search would send.
-  await banner.getByRole("searchbox", { name: SEARCH }).fill("consultations")
+  await banner.getByRole("combobox", { name: SEARCH }).fill("consultations")
   await page.keyboard.press("Enter")
   const result = page
     .getByRole("main")
@@ -60,7 +61,92 @@ test("from the header, opens a result at its item and goes back to the same plac
   expect(sent.filter((each) => each.includes("/dhcw/items"))).toHaveLength(2)
 })
 
-test("on a 320px phone in Cymraeg, opens its box from a button, and nothing scrolls sideways (S1, S13)", async ({
+test("goes straight to an item by keyboard from the list under the box, and offers the search again, reading items at the first letter and sending none (STY-323 S1–S6, S9)", async ({
+  page,
+  api,
+}) => {
+  const sent: string[] = []
+  page.on("request", (request) => {
+    sent.push(
+      `${request.url()} ${JSON.stringify(request.headers())} ${request.postData() ?? ""}`,
+    )
+  })
+  const itemReads = () => sent.filter((each) => each.includes("/dhcw/items"))
+  api.signIn()
+  // Too short for the list, which scrolls.
+  await page.setViewportSize({ width: 1280, height: 320 })
+  await page.goto("./#/dhcw/")
+  const box = page.getByRole("banner").getByRole("combobox", { name: SEARCH })
+  const options = page.getByRole("listbox").getByRole("option")
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "NHS Wales App" }),
+  ).toBeVisible()
+
+  await page.keyboard.press("Control+k")
+  await expect(box).toBeFocused()
+  await expect(options.last()).toHaveText("Members")
+  await page.keyboard.press("Escape")
+  await expect(options).toHaveCount(0)
+  expect(itemReads()).toHaveLength(0)
+
+  await page.keyboard.type("app")
+  const all = options.filter({ hasText: /^See all results \(/ })
+  await expect(all).toBeInViewport({ ratio: 1 })
+  expect(await scrollsSideways(page)).toBe(false)
+  const last = options.nth(-2)
+  await expect(last).not.toBeInViewport({ ratio: 1 })
+  // Past the row for all the results, which stays in view, to the one above it.
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.press("ArrowUp")
+  await expect(last).toHaveAttribute("data-highlighted", "")
+  await expect(last).toBeInViewport({ ratio: 1 })
+  const [chosen, foot] = await boxesOf(last, all)
+  expect(chosen.bottom).toBeLessThanOrEqual(foot.y)
+
+  await page.keyboard.press("Enter")
+  await expect(itemOf(page, "Video consultations in the app")).toBeFocused()
+  await expect(options).toHaveCount(0)
+
+  await page.reload()
+  await box.click()
+  await expect(options.first()).toHaveText("app")
+  expect(itemReads()).toHaveLength(1)
+  expect(sent.filter((each) => /[?&/"]app["&]|recent/i.test(each))).toEqual([])
+})
+
+test("keeps the box open, its words and focus as the window is narrowed, and leaves the shortcut alone in a dialog (STY-323 S2, S3)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await page.goto("./#/dhcw/")
+  const box = page.getByRole("combobox", { name: SEARCH })
+  const screen = page.getByRole("dialog", { name: "Search" })
+  await expect(box).toBeVisible()
+  await page.keyboard.press("Control+k")
+  await page.keyboard.type("app")
+
+  await page.setViewportSize({ width: 1279, height: 700 })
+  await expect(screen).toBeVisible()
+  await expect(box).toBeFocused()
+  await page.keyboard.type("o")
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await expect(screen).toBeHidden()
+  await expect(box).toBeFocused()
+  await expect(box).toHaveValue("appo")
+  await expect(page.getByRole("listbox")).toBeVisible()
+
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Add a roadmap" }).click()
+  const dialog = page.getByRole("dialog", { name: "Add a roadmap" })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press("Control+k")
+  await expect(dialog.locator(":focus")).toBeVisible()
+  await expect(page.getByRole("listbox")).toHaveCount(0)
+})
+
+test("on a 320px phone in Cymraeg, fills the screen with its box and list, and nothing scrolls sideways (S1, S13, STY-323 S9)", async ({
   page,
   api,
 }) => {
@@ -68,23 +154,44 @@ test("on a 320px phone in Cymraeg, opens its box from a button, and nothing scro
   await useLanguage(page, "cy")
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto("./#/dhcw/")
-  const banner = page.getByRole("banner")
-  const button = banner.getByRole("button", { name: "Chwilio", exact: true })
-  const box = banner.getByRole("searchbox")
-  await expect(box).toBeHidden()
+  const button = page
+    .getByRole("banner")
+    .getByRole("button", { name: "Chwilio", exact: true })
+  const screen = page.getByRole("dialog", { name: "Chwilio" })
+  const box = screen.getByRole("combobox")
+  const options = screen.getByRole("option")
   expect(await scrollsSideways(page)).toBe(false)
 
   await button.click()
   await expect(box).toBeFocused()
+  expect(await boxOf(screen)).toMatchObject({
+    x: 0,
+    y: 0,
+    width: 320,
+    bottom: 640,
+  })
   await expect(box).toBeInViewport({ ratio: 1 })
+  const close = screen.getByRole("button", { name: "Cau" })
+  await expect(close).toBeInViewport({ ratio: 1 })
+  await expect(options.last()).toHaveText("Aelodau")
   expect(await scrollsSideways(page)).toBe(false)
+  await close.click()
+  await expect(screen).toBeHidden()
+  await expect(button).toBeFocused()
 
+  await button.click()
+  await box.fill("ap")
+  await options.filter({ hasText: "Ymgynghoriadau fideo" }).click()
+  await expect(screen).toBeHidden()
+  await expect(itemOf(page, "Ymgynghoriadau fideo yn yr ap")).toBeFocused()
+
+  await button.click()
   await box.fill("ap")
   await page.keyboard.press("Enter")
   await expect(
     page.getByRole("main").getByRole("heading", { name: /^Eitemau \(/ }),
   ).toBeVisible()
-  await expect(box).toBeHidden()
+  await expect(screen).toBeHidden()
   await expect(page.getByRole("main")).toBeFocused()
   expect(await scrollsSideways(page)).toBe(false)
 })
@@ -104,7 +211,7 @@ test("filters without words, from an empty box, and sends no filter in any reque
   await page.goto("./#/dhcw/")
   await page
     .getByRole("banner")
-    .getByRole("searchbox", { name: SEARCH })
+    .getByRole("combobox", { name: SEARCH })
     .press("Enter")
 
   const main = page.getByRole("main")
@@ -226,7 +333,7 @@ test("sends no filter typed in either box, or its name, in any request (STY-326 
   await page.goto("./#/dhcw/")
   await page
     .getByRole("banner")
-    .getByRole("searchbox", { name: SEARCH })
+    .getByRole("combobox", { name: SEARCH })
     .fill(
       'title:consultations roadmap:"nhs wales app" -tag:hygyrchedd -in:now tag:unheard',
     )

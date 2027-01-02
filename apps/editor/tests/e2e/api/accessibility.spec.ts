@@ -89,6 +89,32 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { menuOpen: true })
     })
 
+    test("the header's search, its list open before and after typing, and over a narrow page (STY-323)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.goto("./#/dhcw/")
+      const box = page.getByRole("combobox")
+      const list = page.getByRole("listbox")
+      await box.click()
+      await expect(list.getByRole("option").first()).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await box.fill("app")
+      await expect(list.getByText(/^See all results \(/)).toBeVisible()
+      await page.keyboard.press("ArrowDown")
+      await expectNoAxeViolations(page, theme)
+
+      // Short enough to scroll, which the arrow keys do.
+      await page.setViewportSize({ width: 640, height: 320 })
+      await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible()
+      await expect(list.getByText(/^See all results \(/)).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+      await box.fill("nowhere")
+      await expect(page.getByText("Nothing matches “nowhere”")).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
     test("a search's results, one that finds nothing, and its filters, on a phone too (STY-320, STY-322, STY-326)", async ({
       page,
       api,

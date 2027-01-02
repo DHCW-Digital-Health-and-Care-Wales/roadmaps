@@ -9,6 +9,7 @@ import { useAuth } from "@/features/auth/use-auth"
 import { SearchField } from "../components/search-field"
 import { SearchResults } from "../components/search-results"
 import type { Filters } from "../filters"
+import { rememberSearch } from "../recent-searches"
 import {
   addressOf,
   hasTypedFilters,
@@ -21,6 +22,7 @@ import {
 } from "../search-address"
 import { wordsIn } from "../search-query"
 import { useReadSearch } from "../use-choice-names"
+import { useSearchOwner } from "../use-search-owner"
 import {
   areReadsDue,
   checkSearchReads,
@@ -56,6 +58,7 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const openSearch = useOpenSearch(tenantSlug)
+  const owner = useSearchOwner()
   const [typed, setTyped] = useState(words)
   const [searches, setSearches] = useState(1)
   const reads = useSearchReads(tenantSlug, searches)
@@ -116,6 +119,7 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
           const { text, filters: chosen } = areReadsDue(client, tenantSlug)
             ? raw
             : sent
+          if (owner) rememberSearch(owner, typed)
           openSearch(text, chosen)
         }}
         onBlur={({ currentTarget, relatedTarget }) => {

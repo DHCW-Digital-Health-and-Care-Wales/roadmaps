@@ -30,6 +30,18 @@ import { renderWithProviders } from "@/test/render-with-providers"
 // An organisation to search, in API mode (test code only).
 
 export const main = () => within(screen.getByRole("main"))
+export const banner = () => within(screen.getByRole("banner"))
+
+/** The header's box, or the one its button opens. */
+export const headerBox = () =>
+  screen.getByRole("combobox", { name: "Search roadmaps, items and people" })
+
+/** The list under that box: what each row says. */
+export const rows = () =>
+  screen.queryAllByRole("option").map(({ textContent }) => textContent)
+
+/** One of those rows, by what its name holds. */
+export const row = (name: RegExp) => screen.findByRole("option", { name })
 
 export const item = (
   title: string,

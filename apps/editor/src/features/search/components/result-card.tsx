@@ -14,7 +14,7 @@ import { UNPUBLISHED_DRAFT_CUE } from "@/features/roadmaps/components/change-cue
 import { ContentText } from "@/features/roadmaps/components/content-text"
 import { NotPublishedBadge } from "@/features/roadmaps/components/not-published-badge"
 import { RoadmapSwatch } from "@/features/roadmaps/components/roadmap-swatch"
-import { useContent, useWritten } from "@/features/roadmaps/hooks/use-content"
+import { useContent } from "@/features/roadmaps/hooks/use-content"
 import type { CardLeads } from "@/features/roadmaps/hooks/use-roadmaps-with-leads"
 import { leadNames } from "@/features/roadmaps/lead-names"
 import { FoundText } from "@/features/roadmaps/navigation/found-text"
@@ -22,9 +22,10 @@ import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 import { searchableText } from "@/features/roadmaps/searchable-text"
 import { useLanguage } from "@/i18n"
 
-import { excerptOf } from "../excerpt"
 import type { ItemResult, PersonResult, RoadmapResult } from "../find-results"
-import { partsIn, type SearchQuery, type SearchTerm } from "../search-query"
+import { matchesBesideTitle, type SearchMatch } from "../search"
+import { partsIn, type SearchQuery } from "../search-query"
+import { FoundContent, MatchText, type MatchTextProps } from "./found-content"
 
 /** The most leads a result names, as a roadmap's card does; the rest are counted. */
 const NAMED_LEADS = { max: 2 }
@@ -34,22 +35,6 @@ type ResultLink =
   | ReturnType<ReturnType<typeof tenantLinks>["roadmap"]>
   | ReturnType<ReturnType<typeof tenantLinks>["item"]>
   | ReturnType<typeof tenantLinks>["members"]
-
-/** Each field but a title or a name, as the editor names it elsewhere. */
-const FIELD_KEYS = {
-  shortName: "roadmaps.add.shortName",
-  family: "roadmaps.productDetails.fields.family",
-  vision: "roadmaps.productDetails.fields.vision",
-  serviceDescription: "roadmaps.productDetails.fields.serviceDescription",
-  productLead: "roadmaps.edit.roadmapFields.productLead",
-  description: "roadmaps.items.fields.description",
-  expectedOutcome: "roadmaps.items.fields.expectedOutcome",
-  details: "roadmaps.items.fields.details",
-  phase: "roadmaps.items.fields.phase",
-  tags: "roadmaps.items.fields.tags",
-} as const
-
-type Matches = RoadmapResult["matches"]
 
 /** A result: its mark, its title as a heading and a link, and what is under it. */
 function ResultCard({
@@ -78,27 +63,6 @@ function ResultCard({
   )
 }
 
-/** A text in the interface's language, with each of `terms` in it marked. */
-function FoundContent({
-  value,
-  terms,
-}: {
-  value: LocalisedText
-  terms: readonly SearchTerm[]
-}) {
-  const { text, language } = resolve(value, useLanguage())
-  const { lang } = useWritten()(text, language)
-  return (
-    <span lang={lang}>
-      <FoundText
-        text={text}
-        parts={partsIn({ ...searchableText(text), language }, terms)}
-        mark="highlight"
-      />
-    </span>
-  )
-}
-
 /**
  * Why a result was found, where its title on screen doesn't say: each text that matched,
  * by its field's name, with the words around the match, in its own language (S3, S4).
@@ -108,37 +72,16 @@ function MatchLines({
   title,
   of,
 }: {
-  matches: Matches
+  matches: readonly SearchMatch[]
   title: LocalisedText
-  of: "item" | "product"
+  of: MatchTextProps["of"]
 }) {
-  const { t } = useTranslation()
-  const writtenIn = useWritten()
-  const shownTitle = resolve(title, useLanguage())
-  return matches
-    .filter(
-      ({ field, language }) =>
-        field !== "title" || language !== shownTitle.language,
-    )
-    .map(({ field, language, text, parts }) => {
-      const excerpt = excerptOf(text, parts)
-      const name =
-        field === "title" || field === "name"
-          ? t(`roadmaps.comparison.fields.title.${of}`)
-          : t(FIELD_KEYS[field])
-      return (
-        <p key={`${field} ${language ?? ""} ${text}`}>
-          <strong>{t("search.field", { name })}</strong>{" "}
-          <span lang={writtenIn(text, language).lang}>
-            <FoundText
-              text={excerpt.text}
-              parts={excerpt.parts}
-              mark="highlight"
-            />
-          </span>
-        </p>
-      )
-    })
+  const shownIn = resolve(title, useLanguage()).language
+  return matchesBesideTitle(matches, shownIn).map((match) => (
+    <p key={`${match.field} ${match.language ?? ""} ${match.text}`}>
+      <MatchText match={match} of={of} />
+    </p>
+  ))
 }
 
 /** That a result isn't public yet, as its roadmap's card says so (S5). */

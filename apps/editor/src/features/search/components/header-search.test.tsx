@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import userEvent, { type UserEvent } from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -7,30 +7,41 @@ import {
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
-import { DESKTOP_WIDTH } from "@/lib/use-media-query"
+import { DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { connected } from "@/test/connected-state"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { item, LETTERS, main, openSearch } from "../testing/open-search"
+import {
+  banner,
+  headerBox as box,
+  item,
+  LETTERS,
+  main,
+  openSearch,
+  row,
+} from "../testing/open-search"
 
-// The header's search (STY-320 S1, S2, S11, S12, S14). jsdom lays nothing out, so the box
-// and the button that opens it are both here whatever the width; which of them shows is
-// `tests/e2e/api/search.spec.ts`'s.
+// The header's search (STY-320 S1, S2, S11, S12, S14). jsdom lays nothing out: where the box
+// and its list show is `tests/e2e/api/search.spec.ts`'s. What the list holds is
+// `search-box.test.tsx`'s.
 
-const header = () => within(screen.getByRole("banner"))
-const box = () =>
-  header().getByRole("searchbox", { name: "Search roadmaps, items and people" })
-const opener = () => header().getByRole("button", { name: "Search" })
+const opener = () => banner().getByRole("button", { name: "Search" })
+
+const openWide = (options: Parameters<typeof openSearch>[0] = {}) => {
+  matchMediaQueries(DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH)
+  return openSearch(options)
+}
 
 afterEach(() => {
   vi.useRealTimers()
   localStorage.clear()
+  sessionStorage.clear()
 })
 
 describe("Searching from the header (S2)", () => {
   it("opens the results on Enter, empties the box, and leaves focus on the page", async () => {
-    const { user, address } = await openSearch({ path: "/dhcw/families" })
+    const { user, address } = await openWide({ path: "/dhcw/families" })
 
     await user.type(box(), "  letters {Enter}")
 
@@ -44,20 +55,20 @@ describe("Searching from the header (S2)", () => {
   })
 
   it("opens the page to filter, with no results, for nothing typed (STY-322 S1)", async () => {
-    const { user, address } = await openSearch({ path: "/dhcw/families" })
+    const { user, address } = await openWide({ path: "/dhcw/families" })
 
     await user.type(box(), "{Enter}")
 
     expect(
-      await main().findByRole("button", { name: "Filters" }),
+      await main().findByRole("heading", { name: "Filters" }),
     ).toBeInTheDocument()
     expect(address()).toMatchObject({ pathname: "/dhcw/search", search: {} })
-    expect(main().queryByRole("heading", { level: 2 })).toBeNull()
+    expect(main().queryByText(/result/)).toBeNull()
     expect(screen.getByRole("main")).toHaveFocus()
   })
 
   it("starts afresh, without the filters of the search on screen", async () => {
-    const { user, address } = await openSearch({
+    const { user, address } = await openWide({
       path: "/dhcw/search?q=letters&in=later",
     })
     await main().findByRole("heading", { name: "Items (1)" })
@@ -70,7 +81,7 @@ describe("Searching from the header (S2)", () => {
 
   it("checks the reads again, and shows its words in the page's box, as the search on screen is asked for again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const { user, reads } = await openSearch()
+    const { user, reads } = await openWide()
     await main().findByRole("heading", { name: "Items (2)" })
     expect(reads.roadmaps).toHaveBeenCalledOnce()
 
@@ -88,7 +99,7 @@ describe("Searching from the header (S2)", () => {
   })
 
   it("shows the last of several searches, and each again on going back", async () => {
-    const { user, router } = await openSearch({ path: "/dhcw" })
+    const { user, router } = await openWide({ path: "/dhcw" })
     await user.type(box(), "letters{Enter}")
     await user.type(box(), "text{Enter}")
     await main().findByRole("heading", { name: "Items (1)" })
@@ -102,50 +113,71 @@ describe("Searching from the header (S2)", () => {
   })
 })
 
-describe("The button that opens the box (S1)", () => {
-  it("opens it with focus in it, and Escape empties it, then closes it back to the button", async () => {
+describe("The button that opens the box (S1, STY-323 S9)", () => {
+  it("opens it with focus in it, and Escape closes it back to the button, keeping the words", async () => {
     const { user } = await openSearch({ path: "/dhcw/families" })
-    expect(opener()).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
 
     await user.click(opener())
-    expect(opener()).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument()
     expect(box()).toHaveFocus()
 
     await user.keyboard("letters{Escape}")
-    expect(box()).toHaveValue("")
-    expect(opener()).toHaveAttribute("aria-expanded", "true")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(opener()).toHaveFocus()
 
-    await user.keyboard("{Escape}")
-    expect(opener()).toHaveAttribute("aria-expanded", "false")
+    await user.keyboard("{Enter}")
+    expect(box()).toHaveValue("letters")
+    await user.click(screen.getByRole("button", { name: "Close" }))
     expect(opener()).toHaveFocus()
   })
 
-  it("closes, keeping what was typed, as focus moves on into the page, and takes none back", async () => {
-    const { user } = await openSearch({ path: "/dhcw/families" })
+  it.each([
+    ["the results", "{Enter}", "/dhcw/search"],
+    ["a row chosen", "{ArrowDown}{Enter}", "/dhcw/roadmaps/booking"],
+  ])("closes onto %s, with focus on the page", async (_, keys, pathname) => {
+    const { user, address } = await openSearch({ path: "/dhcw/families" })
     await user.click(opener())
-    await user.keyboard("letters")
+    await user.keyboard("book")
+    await row(/^Outpatient booking/)
 
-    act(() => {
-      screen.getByRole("main").focus()
+    await user.keyboard(keys)
+
+    await waitFor(() => {
+      expect(address().pathname).toBe(pathname)
     })
-
-    expect(opener()).toHaveAttribute("aria-expanded", "false")
-    expect(screen.getByRole("main")).toHaveFocus()
-    await user.click(opener())
-    expect(box()).toHaveValue("letters")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole("main")).toHaveFocus()
+    })
   })
 })
 
-describe("A result for what is already on screen (S6)", () => {
+describe("A result for what is already on screen (S6, STY-323 S2)", () => {
   const card = () =>
     main()
       .getByRole("heading", { level: 3, name: "Hospital letters" })
       .closest("li")
+  const fromResults = async (user: UserEvent) => {
+    await user.type(box(), "hospital{Enter}")
+    await user.click(
+      await main().findByRole("link", { name: "Hospital letters" }),
+    )
+  }
+  const fromTheBox = async (user: UserEvent) => {
+    await user.type(box(), "hospital")
+    await user.click(await row(/^Hospital letters/))
+  }
 
-  it.each(["its own page", "a saved version opened from there"])(
-    "goes to the item its page opened at again, chosen on %s",
-    async (from) => {
-      const { user, router, address } = await openSearch({
+  it.each([
+    ["the results", "its own page", fromResults],
+    ["the results", "a saved version opened from there", fromResults],
+    ["the box", "its own page", fromTheBox],
+    ["the box", "a saved version opened from there", fromTheBox],
+  ])(
+    "goes to the item its page opened at again, chosen in %s on %s",
+    async (_, from, choose) => {
+      const { user, router, address } = await openWide({
         path: `/dhcw/roadmaps/app/items/${LETTERS.id ?? ""}`,
       })
       await waitFor(() => {
@@ -165,10 +197,7 @@ describe("A result for what is already on screen (S6)", () => {
         )
       }
 
-      await user.type(box(), "hospital{Enter}")
-      await user.click(
-        await main().findByRole("link", { name: "Hospital letters" }),
-      )
+      await choose(user)
 
       await waitFor(() => {
         expect(address().href).toBe(opened)
@@ -178,6 +207,54 @@ describe("A result for what is already on screen (S6)", () => {
       })
     },
   )
+
+  it("goes to it each time it is chosen, with one step back to where the reader was", async () => {
+    const { user, router, address } = await openWide({ path: "/dhcw/families" })
+    await fromTheBox(user)
+    await waitFor(() => {
+      expect(card()).toHaveFocus()
+    })
+
+    await fromTheBox(user)
+    await waitFor(() => {
+      expect(card()).toHaveFocus()
+    })
+
+    act(() => {
+      router.history.back()
+    })
+    await waitFor(() => {
+      expect(address().pathname).toBe("/dhcw/families")
+    })
+  })
+
+  it("goes back from a saved version to where the reader was, not to the item again", async () => {
+    const { user, router } = await openWide({ path: "/dhcw/families" })
+    await fromTheBox(user)
+    await waitFor(() => {
+      expect(card()).toHaveFocus()
+    })
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId",
+        params: {
+          tenantSlug: "dhcw",
+          roadmapId: "app",
+          snapshotId: "019b0000-0000-7000-8000-000000001001",
+        },
+      }),
+    )
+
+    act(() => {
+      router.history.back()
+    })
+
+    await waitFor(() => {
+      expect(
+        main().getByRole("heading", { level: 1, name: "NHS Wales App" }),
+      ).toHaveFocus()
+    })
+  })
 })
 
 describe("Another organisation or person (S11)", () => {
@@ -199,7 +276,7 @@ describe("Another organisation or person (S11)", () => {
   }
 
   it("drops what was typed and every item held, on any page of the other organisation", async () => {
-    const { user, router, queryClient } = await openSearch({
+    const { user, router, queryClient } = await openWide({
       render: { authState: apiConnected(twoTenants()) },
     })
     await main().findByRole("heading", { name: "Items (2)" })
@@ -224,7 +301,7 @@ describe("Another organisation or person (S11)", () => {
   })
 
   it("drops what was typed as another person signs in", async () => {
-    const { user, authClient } = await openSearch({ path: "/dhcw/families" })
+    const { user, authClient } = await openWide({ path: "/dhcw/families" })
     await user.type(box(), "half typed")
 
     act(() => {
@@ -285,9 +362,9 @@ describe("Google Sheets mode (S14)", () => {
       roadmaps: [createTestRoadmap("producta", "Product A")],
     })
 
-    expect(header().queryByRole("searchbox")).not.toBeInTheDocument()
+    expect(banner().queryByRole("combobox")).not.toBeInTheDocument()
     expect(
-      header().queryByRole("button", { name: "Search" }),
+      banner().queryByRole("button", { name: "Search" }),
     ).not.toBeInTheDocument()
 
     await user.type(

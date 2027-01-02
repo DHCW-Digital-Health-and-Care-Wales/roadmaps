@@ -13,7 +13,6 @@ import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 
-import { SETTLING_MS } from "../components/search-results"
 import {
   APP,
   BOOKING,
@@ -22,6 +21,7 @@ import {
   openSearch,
   results,
 } from "../testing/open-search"
+import { SETTLING_MS } from "../use-saying"
 
 // The filters on the results page (STY-322). What they leave, count and offer is
 // `find-results.test.ts`'s and what they are called, `choice-names.test.ts`'s. The phone's

@@ -82,5 +82,5 @@ _Not acceptance criteria._
 - **D11** (agent, 2027-01-02, from STY-296 D4, D6, D8): reuse the
   editor-wide **Update automatically** setting, paused status line,
   **Check now** and **Turn on**; while automatic updates are off, a newer
-  shared draft is discovered on return, **Check now** or the final
-  pre-publication check rather than on a timer.
+  shared draft is discovered on arrival, return, reconnect, **Check now** or
+  the final pre-publication check rather than on a timer.

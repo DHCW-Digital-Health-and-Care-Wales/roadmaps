@@ -25,5 +25,6 @@ _Not acceptance criteria._
 ## Decisions
 
 - **D1** (agent, 2027-01-02, from STY-296 D6, D8): except **Check now**
-  (and **Turn on**) on the quiet paused line shown only while **Update
+  (and **Turn on**) on the quiet paused line (both the timestamped line and
+  its no-timestamp initial-error variant) shown only while **Update
   automatically** is off from the manual-refresh removal audit.

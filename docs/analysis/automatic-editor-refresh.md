@@ -10,33 +10,34 @@ In API mode, while **Update automatically** is on (the default), aim for
 updates within about a minute on visible screens, recheck on arrival, return
 and reconnect, verify consequential actions immediately, and warn once after
 five minutes without confirmation (with a ~10-second catch-up grace after
-absence) or immediately when blocked. Staff can turn **Update automatically**
-off editor-wide in the Account menu, stopping periodic checks and showing a
-quiet paused line with **Check now** and **Turn on**; access loss applies
-once learned. Keep the reader’s place and silence routine background count
-speech. Only deliberate interaction extends idle time across tabs (STY-295).
+absence), clearing on recovery, or immediately when blocked. Staff can turn
+**Update automatically** off editor-wide in the Account menu, stopping
+periodic checks and showing a quiet paused line with **Check now** and
+**Turn on**; access loss applies once learned. Keep the reader’s place and
+silence routine background count speech. Only deliberate interaction extends
+idle time across tabs (STY-295).
 
 In API mode **Save to shared draft** stands alone (no split button or **Save
-and publish**). A publisher can follow **Review the version you saved** in
-the confirmation banner to review that exact save; publishing is separate.
+and publish**). Publishers can follow **Review the version you saved** in
+the confirmation banner for that exact save; publishing is separate.
 
 When Rhys saves a shared draft, Carys sees it quietly while browsing. During
 publication review she sees a dismissible pinned footer naming the latest
 save and author when available, with intervening saves and authors
-accessible. Dismissing it silences it for this review while keeping a link
-and confirmation current. **Review latest draft** starts a fresh review from
-the top, or she can publish the exact reviewed save even if a newer save
-arrives during confirmation (clearly excluding later work; no second click
-if first discovered on submission). A changed public version still requires
-fresh review.
+accessible. Dismissing silences it for this review while keeping a link and
+confirmation current. **Review latest draft** starts a fresh review from the
+top, or she can publish the exact reviewed save even if a newer save arrives
+during confirmation (excluding later work; no second click if discovered on
+submission). A changed public version still requires fresh review.
 
 While Carys types, protect her words. Combine independent private edits
-across tabs; ask about clashes at **Done** or on sync, and co-lead conflicts
-at shared save. If Rhys removed the item, let her recover her wording when
-she next acts or saves. If a private copy was saved or discarded elsewhere,
-keep work unique to this tab and explain once; ask about changes that cannot
-stand alone. Keep an unavailable selection visible and flag it on next
-interaction or when editing ends, requiring replacement only where necessary.
+across tabs; ask about clashes at **Done** or sync, and co-lead conflicts at
+shared save. If Rhys removed the item, let her recover her wording when she
+next acts or saves. If a private copy was saved or discarded elsewhere, keep
+unique work and explain once; ask about changes that cannot stand alone.
+Keep unavailable selections visible, flag them on next interaction or when
+editing ends, and require replacement only where necessary. Preserve access
+controls.
 
 Retry private sync automatically when safe. For uncertain shared actions,
 check outcomes automatically, maintain write restrictions and allow safe
@@ -417,6 +418,7 @@ On 2 January 2027 the owner settled STY-296 in three rounds (D3–D8).
   discards (refining STY-219 D6).
 - D7 stops periodic data, session and access checks while **Update
   automatically** is off (keeping arrival, return, reconnect, action,
-  STY-295 deadline and private-sync checks), amending ADR-018 and accepting
-  that an unattended visible paused tab discovers remote sign-out or
-  disablement at the next check.
+  cross-tab sign-in/sign-out, STY-295 deadline, private-sync, initial-load
+  recovery and write-hold read-back checks), amending ADR-018 (`RR-13`) and
+  accepting that an unattended visible paused tab discovers remote sign-out,
+  disablement or loss of access at the next check.

@@ -59,7 +59,7 @@ public version. Separate review shows the actual result before publication.
 
 1. Replace every API-mode manual data check with automatic checks and recovery,
    including instructions to reload and retries whose only purpose is to reread data (F1, F3)—excepting
-   **Check now** on the paused line shown only when someone turns **Update automatically** off (STY-296 D4, D6, D8).
+   **Check now** on the paused line (timestamped or no-timestamp initial-error variant) shown only when someone turns **Update automatically** off (STY-296 D4, D6, D8).
 2. Keep routine updates quiet and keep the person's place. Explain a delay or
    ask for a choice only when work, access or a decision is at risk (F1, F3).
 3. Preserve idle expiry, isolation, write safety and explicit publication intent (F2, F3).
@@ -118,8 +118,7 @@ After STY-311 deploys and CHO-111 removes the old republish option, CHO-155
 retires the combined endpoint once older clients are accounted for.
 
 Start automatic checks with STY-295 and prove the shared behaviour on
-Roadmaps, its navigation and Search results (since STY-320 is already
-delivered) in STY-296.
+Roadmaps, its navigation and Search results in STY-296.
 Limit the first automatic checks to those opted-in routes. Ignore late
 answers after leaving them. Each later slice enables navigation checks on
 its routes only once every consumer of the shared list there can safely

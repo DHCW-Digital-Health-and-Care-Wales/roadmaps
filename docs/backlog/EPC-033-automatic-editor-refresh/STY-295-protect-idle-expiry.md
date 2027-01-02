@@ -298,12 +298,15 @@ still uses its own renewal flow.
   signed in and whose results pages the tab has had open.
 - **D20** (agent, 2027-01-02, from `STY-296` D7): when a person turns
   **Update automatically** off, no periodic data, session or access checks
-  run (arrival, return, reconnect, **Check now**, actions needing the server,
-  deadline checks, activity reports and private-sync retries continue). S13’s
-  discovery rule therefore also allows an unattended visible paused tab to
-  show already-loaded content after remote sign-out or disablement until the
-  next of those checks (bounded online by the remaining idle time); include
-  this accepted trade-off in the STY-295 threat-model review.
+  run (arrival, return, reconnect, **Check now**, server actions, cross-tab
+  sign-in/sign-out notifications under D9/S3/S7, deadline checks under
+  D15/S12, activity reports, private-sync retries, per-read initial-load
+  recovery and uncertain-write read-backs continue). S13’s discovery rule
+  therefore also covers a visible paused tab after remote sign-out,
+  disablement or loss of access (bounded by remaining idle time only if no
+  sibling tab extends the session, else the 10-hour absolute limit;
+  per-roadmap assignment loss needs a data read); review `RR-13` and
+  TM-26/TM-27 wording in the STY-295 threat-model review.
 
 ## Starting point
 

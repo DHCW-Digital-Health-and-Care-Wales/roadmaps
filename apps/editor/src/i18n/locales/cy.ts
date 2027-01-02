@@ -3107,6 +3107,7 @@ export const cy = {
       missing:
         "Doedd dim modd llwytho: {{names}}. Efallai bod rhai canlyniadau ar goll neu heb eu diweddaru.",
       expired: "Mae eich sesiwn wedi dod i ben. Mewngofnodwch eto i chwilio.",
+      offersFound: "Hidlyddion i'w dewis: {{total, number}}.",
       pagesFound: "Tudalennau i fynd iddyn nhw: {{total, number}}.",
     },
     filters: {

@@ -3224,6 +3224,7 @@ export const en = {
         "Couldn't load: {{names}}. Some results may be missing or out of date.",
       expired: "Your session has expired. Sign in again to search.",
       /** For a screen reader, after the number of results, if any. */
+      offersFound: "Filters to choose: {{total, number}}.",
       pagesFound: "Pages to go to: {{total, number}}.",
     },
     /** The results page's filters (STY-322). */

@@ -113,8 +113,7 @@ page, filling a phone's screen.
 
 ### Departures
 
-One, from S5: recent searches outlast a sign-out made elsewhere, until the tab learns of it (_Known
-and left_ below). Choices the scenarios leave open:
+One, from S5: recent searches outlast a sign-out made elsewhere (_Known and left_ below). Choices the scenarios leave open:
 
 - **How many are listed**: three roadmaps, two offered filters, five items and two people, in the
   results page's order of kinds. **See all** stays in view at the list's foot.

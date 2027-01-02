@@ -5,6 +5,7 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
+import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import type { ItemsAtRevision } from "@/domain/roadmap/organisation-items-repository"
 import { recordSayings } from "@/features/roadmaps/testing/record-sayings"
@@ -444,6 +445,22 @@ describe("With the keyboard (S2)", () => {
     })
   })
 
+  it("opens the last of many rows that came at once", async () => {
+    const { user, address } = await open()
+    await user.type(headerBox(), "a")
+    await row(/^See all results \(/)
+
+    await user.keyboard("{ArrowUp}")
+    expect(chosen()).toMatch(/^See all results/)
+    await user.keyboard("{Enter}")
+    await waitFor(() => {
+      expect(address()).toMatchObject({
+        pathname: "/dhcw/search",
+        search: { q: "a" },
+      })
+    })
+  })
+
   it("closes as focus moves on, and as the page is pressed, but not for its own headings", async () => {
     const { user } = await open()
     await user.type(headerBox(), "letters")
@@ -495,6 +512,25 @@ describe("With a screen reader (S9)", () => {
       expect(sayings).toContain("Pages to go to: 1.")
     })
     expect(sayings.join()).not.toContain("Nothing matches")
+  })
+
+  it("says that there are filters to choose, not that nothing matches, where only a filter is found (S8)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { user } = await open({
+      items: {
+        app: [item("Staff training", 1, { organisationIds: ["cavuhb"] })],
+      },
+      lists: { organisations: TEST_ORGANISATIONS },
+    })
+    const sayings = recordSayings()
+
+    await user.type(headerBox(), "cardiff")
+    await waitFor(() => {
+      expect(sayings).toContain("Filters to choose: 1.")
+    })
+    expect(rows()).toEqual([expect.stringMatching(/^Who it's for: .*\(1\)$/)])
+    expect(sayings.join()).not.toContain("Nothing matches")
+    expect(screen.queryByText(/^Nothing matches/)).not.toBeInTheDocument()
   })
 })
 

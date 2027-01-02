@@ -119,6 +119,9 @@ export function ListedBox({
       <Autocomplete
         mode="none"
         items={rows}
+        // Takes each row's place from `items`. Counted as drawn, rows that come before the
+        // box is told of them are lost to it: they light up, but neither scroll nor open.
+        virtualized
         inline={inline}
         openOnInputClick
         highlightItemOnHover={false}

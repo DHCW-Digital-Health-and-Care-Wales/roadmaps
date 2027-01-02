@@ -111,7 +111,9 @@ test("goes straight to an item by keyboard from the list under the box, and offe
   await box.click()
   await expect(options.first()).toHaveText("app")
   expect(itemReads()).toHaveLength(1)
-  expect(sent.filter((each) => /\bapp\b|recent/i.test(each))).toEqual([])
+  expect(
+    sent.filter((each) => /(?<![a-z])app(?![a-z])|recent/i.test(each)),
+  ).toEqual([])
 })
 
 test("keeps the box open, its words and focus as the window is narrowed, and leaves the shortcut alone in a dialog (STY-323 S2, S3)", async ({

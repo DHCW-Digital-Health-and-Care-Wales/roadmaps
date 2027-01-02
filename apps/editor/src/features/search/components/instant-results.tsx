@@ -63,7 +63,8 @@ export function InstantResults({
   const saying = useSaying(progress, found, asked.words, [])
 
   const { total } = progress
-  const nothing = progress.nothing && pages.length === 0
+  const offers = mayShow ? found.offers.slice(0, LISTED_OFFERS) : []
+  const elsewhere = pages.length > 0 || offers.length > 0
   return (
     <>
       <BoxRows
@@ -78,27 +79,25 @@ export function InstantResults({
                 {
                   key: "offers",
                   name: t("search.filters.offers"),
-                  rows: found.offers
-                    .slice(0, LISTED_OFFERS)
-                    .map(({ key, id, name, count }) => ({
-                      key: `offer ${key} ${id}`,
-                      link: links.search(
-                        [...asked.named, query.typedWithout].join(" ").trim(),
-                        filterAddress({ [key]: [id] }),
-                      ),
-                      mark: <ListFilterIcon aria-hidden="true" />,
-                      title: (
-                        <Trans
-                          i18nKey="search.filters.offer"
-                          values={{
-                            filter: t(`search.filters.keys.${key}`),
-                            count,
-                          }}
-                          components={{ name: <NamedChoice choice={name} /> }}
-                        />
-                      ),
-                      searched: typed,
-                    })),
+                  rows: offers.map(({ key, id, name, count }) => ({
+                    key: `offer ${key} ${id}`,
+                    link: links.search(
+                      [...asked.named, query.typedWithout].join(" ").trim(),
+                      filterAddress({ [key]: [id] }),
+                    ),
+                    mark: <ListFilterIcon aria-hidden="true" />,
+                    title: (
+                      <Trans
+                        i18nKey="search.filters.offer"
+                        values={{
+                          filter: t(`search.filters.keys.${key}`),
+                          count,
+                        }}
+                        components={{ name: <NamedChoice choice={name} /> }}
+                      />
+                    ),
+                    searched: typed,
+                  })),
                 },
                 {
                   key: "items",
@@ -135,14 +134,16 @@ export function InstantResults({
         reads={reads}
         progress={progress}
         mayShow={mayShow}
-        none={nothing ? noneTitle : null}
+        none={progress.nothing && !elsewhere ? noneTitle : null}
         hint={found.blank ? t("search.hint") : null}
       />
       <Saying
         key={addressOf(asked.text, asked.filters)}
         text={[
-          ...(mayShow && !(progress.nothing && pages.length > 0)
-            ? [saying]
+          ...(mayShow && !(progress.nothing && elsewhere) ? [saying] : []),
+          // Counted as the results are, so said with them, and not before.
+          ...(saying !== "" && offers.length > 0
+            ? [t("search.box.offersFound", { total: offers.length })]
             : []),
           ...(pages.length > 0
             ? [t("search.box.pagesFound", { total: pages.length })]

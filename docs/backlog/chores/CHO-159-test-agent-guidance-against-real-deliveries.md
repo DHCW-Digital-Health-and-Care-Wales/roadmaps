@@ -35,6 +35,11 @@ Of the 30 distinct startup-check observations in the records, 28 are tagged
 as counterexamples. These voluntary reports give no denominator. The owner
 chose run totals for routine outcomes (D4).
 
+## Scope
+
+Apply the decisions below to the original scenarios. D4 and D6 qualify S1,
+D5 sets the replay options for S3 and D7 moves the suite audit in S5 to CHO-160.
+
 ## Acceptance criteria
 
 ### S1: Record evidence once, where the decision happened
@@ -141,7 +146,7 @@ predicts delivery benefits worth its ongoing cost.
 - **D5** (owner, 2027-01-02, grilling round 1 Q4a, S3) Choose the least costly useful comparison. One fresh replay checks whether a miss persists. Try the proposed wording on that miss and a contrasting success to check promise and harm. For attribution, compare both wordings afresh on both tasks. Reserve controlled trials for S4. Each step needs spend authority and none starts the next automatically.
 - **D6** (owner, 2027-01-02, grilling round 1 Q5a, S1–S5) Preserve authorised work, including the [interaction comparison](../../analysis/agent-experiments/interaction-cases-before-review.md). Await the relevant findings and owner decision before adopting any candidate, including S1's dated synthesis by the final orchestrator. Until then collect evidence and leave that decision to the owner.
 - **D7** (owner, 2027-01-02, grilling round 1 Q6a, S5–S6) CHO-160 takes the case, fixture, grader and judge audit, removals and timing comparison after the affected trials report. This chore retains inventory removal and the workflow changes. Compare methods opportunistically when both already inform one decision.
-- **D8** (agent, 2027-01-02, S3) Give the owner one reusable `guidance-replay-slim` skill. From a named T3 thread and proposed change, reconstruct the task up to the original decision. Keep later answers, remote history and live side effects out of the fresh agent's reach. Report what changed, limits, cost when known and the recommendation. Keep sensitive replay material private.
+- **D8** (owner, 2027-01-02, final grilling confirmation, S3) Provide a manually invoked `guidance-replay-slim` skill. From a named T3 thread and proposed change, reconstruct the task up to the original decision. Keep later answers, remote history and live side effects out of the fresh agent's reach. Report what changed, limits, cost when known and the recommendation. Keep sensitive replay material private.
 - **D9** (agent, 2027-01-02, S5) Check outstanding plans and their inputs before changing guidance or tooling. Leave active checkouts on their pinned revisions. Defer overlapping edits or coordinate an agreed change of baseline with the run owner. Never silently mix runs, spend again or treat an unpublished result as complete.
 
 ## Out of scope

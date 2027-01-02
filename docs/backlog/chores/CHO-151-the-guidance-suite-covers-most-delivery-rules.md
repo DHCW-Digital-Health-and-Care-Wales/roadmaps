@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: In progress — `feat/grouped-guidance-eval-scenarios` adds the grouped guidance cases.
+- **Status**: In progress — grouped case repairs landed in #972. D8 narrows the remaining work.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -269,4 +269,4 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
 - Compare the language judge with the owner's 32 labels again on Antigravity 1.6.7. The saved decisions are 1.6.2's,
   and asking again cost about $0.43.
 - Before letting a judge affect a claim, get independent human labels and validate
-  its error rates against them. No current case uses the judge.
+  its error rates against them. The four language checks use it in development only.

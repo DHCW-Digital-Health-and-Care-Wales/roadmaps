@@ -25,15 +25,17 @@ Include only observed decisions in real work. Omit private context, prompts, thr
 identifiers, raw traces, credentials, commands from logs and unseen test material.
 
 If nothing matches, give the same details in an ordinary delivery note for the
-retrospective. To cite
-an earlier untagged or standalone delivery, put the same bullet in the proposal
-with a public reference or a short anonymised account. Leave history intact.
+retrospective. To cite an earlier untagged or standalone delivery, put the same
+bullet in the proposal with a public reference or a short anonymised account. Leave
+history intact.
 Summarise scripted checks and model trials separately under Development.
 Silence supplies no evidence. Volunteered reports cannot establish rates.
 
-In a queue, delivery agents record their own observations in their item. Each
-coordinator passes its own on in the handoff. The final orchestrator cites the
-existing keys in the run summary and adds what nobody has recorded.
+In a queue, delivery agents record their own observations in their item and send
+findings for a retrospective to their coordinator. Each coordinator passes these and
+its own observations on in the handoff, so the run ends with one retrospective. The
+final orchestrator cites the existing keys in the run summary and adds what nobody
+has recorded.
 
 ### Summarise routine outcomes
 
@@ -82,26 +84,28 @@ Latest is the most recent reported delivery opportunity.
 
 ## Propose a reversible change
 
-A credible, small and reversible edit needs no trial first. Put it in a separate
-reviewed PR with its experiment record. Combine a run's proposals in one PR
-and build on an open proposal that overlaps. Show the owner:
+A credible, small and reversible edit needs no trial first. Put it beside its
+experiment record in the retrospective's PR, building on any open proposal that
+overlaps. Show the owner:
 
 - the exact wording, in the narrowest skill or guide
 - the evidence, a counterexample and what would disprove the idea
 - which effects nobody has tested and how to test them
 - the next comparable deliveries to watch and what would trigger a revert
 
-Leave the PR open for the owner to decide. A proposal starts no trial.
+A proposal starts no trial.
 
-Before editing guidance or the runner, check the plans in `runs/` and open PRs for
+### Check what outstanding trials depend on
+
+Before editing any guidance or the runner, check the plans in `runs/` and open PRs for
 trials still to run or report and the files they pin. Leave active checkouts on
 their pinned revisions. Defer an overlapping edit, or agree a new baseline with the
 run's owner. An unpublished result is not a finished one.
 
 ## Choose a comparison
 
-Use the least costly one that can answer the question. Each step needs its own
-spend approval and none starts the next.
+Use the least costly one that can answer the question. Each step needs spend
+authority and none starts the next.
 
 | Question                                              | Comparison                                                                 |
 | ----------------------------------------------------- | -------------------------------------------------------------------------- |

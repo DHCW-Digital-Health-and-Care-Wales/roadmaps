@@ -14,7 +14,7 @@ import {
   results,
   scriptedResults,
 } from "./grades.ts"
-import { languageNotes, reportText, save } from "./report.ts"
+import { reportText, save } from "./report.ts"
 import {
   applyLanguage,
   languagePanel,
@@ -385,10 +385,9 @@ it("lets any worker duty fail independently, keeps ambiguity visible and compare
   expect(output).toContain("coordinating  0  0  1  0/0")
   const graded = results(dir)
   expect(graded.trials[0]?.checks?.[queueCheck]).toBe(false)
-  expect(languageNotes(graded.trials)).toContainEqual([
-    "language coordinating",
-    "0 passed, 0 failed, 1 unscored",
-  ])
+  expect(reportText(graded, { failures: false })).toContain(
+    "language coordinating: 0 passed, 0 failed, 1 unscored",
+  )
   expect(judge).toHaveBeenCalledTimes(1)
 })
 

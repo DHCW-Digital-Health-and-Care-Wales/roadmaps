@@ -6,18 +6,18 @@ description: Diagnose a session, fix verified problems and propose changes to ag
 Reconstruct the session or run I named, or this one, from the handoff, checks and
 reviews. Trace delays and escapes to their causes, checking the guidance then in force,
 fixes since, ambiguous intent, tool faults and grading mistakes. Judge what a capable
-agent might still miss and whether prevention would repay the upkeep. If nothing
-warrants more work, explain why and stop.
+agent might still miss and whether prevention repays the upkeep. If nothing warrants
+more, say why and stop.
 
 Use `docs/operations/authoring-agent-instructions-slim.md` to route fixes. Drop
 isolated low-impact advice and track concrete follow-up in the backlog. For a
 recurring or consequential decision, follow Agent experiments in
-`docs/analysis/README.md` where available. Reuse or propose one question per cause
-and, where a small reversible edit is credible, its exact wording. If the session
-tested an earlier change, recommend keeping, revising or reverting it.
+`docs/analysis/README.md` where available, with exact wording if a small reversible
+edit is credible. If the session tested an earlier change, recommend keeping,
+revising or reverting it.
 
-Preserve the original delivery. Put a run's fixes and proposals in one separate,
-validated, independently reviewed PR from the default branch and leave it open.
-Show me the evidence, uncertainties and how to test or reverse each proposal.
-Leave adoption, priorities, experiment status and trials to me. Skip a retrospective
-on that PR.
+For one item of a queue, send your findings to its coordinator for a single
+retrospective. Otherwise leave the delivery intact and use one separate, validated,
+independently reviewed PR from the default branch. Leave it open. Show me the
+evidence, uncertainties and how to test or reverse each proposal. Adoption,
+priorities, experiment status and trials are mine. Skip a retrospective on that PR.

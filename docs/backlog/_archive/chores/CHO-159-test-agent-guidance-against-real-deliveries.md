@@ -193,10 +193,11 @@ Checked on 2 January 2027 at `386ae6e1b`:
 No model trial, replay or judge call ran.
 
 - **Upkeep.** At `386ae6e1b`, one blank line added to `retro-slim` made `pnpm agent:eval coverage` refuse to run until its
-  digest was refreshed. Eleven commits had edited `rules.txt` since 28 December, #961 for a product story among them.
+  digest was refreshed. Ten commits had edited `rules.txt` after it was added on 28 December, #961 for a product story among them.
   This PR edits three existing guides and adds a skill with no such step.
 - **Retained checks.** With `docs/operations/pr-watch-slim.md` moved away, `catalogue.test.ts` failed and named it. It runs with the
-  framework tests, so CI checks it when a guide goes. `scenarios.test.ts` still fails any check that no play can fail.
+  framework tests, so CI checks it when a guide goes. `scenarios.test.ts` still fails any check that no play can fail. All
+  1,351 host plays and checks in it passed, and its one container check was skipped.
 - **Choosing a comparison.** Take the CHO-122 reviews in Measurement. They repeated the review with a changed brief
   and reviewer, which shows promise on one miss. They had no contrasting task and varied two things, so they can't credit the
   wording. The next step would be a contrasting review where the old brief worked, if the owner approved the spend.
@@ -206,7 +207,9 @@ No model trial, replay or judge call ran.
 - **Retrospective.** The two reports in the [final triage record](../../../analysis/agent-experiments/final-orchestrator-triage.md)
   share one cause and one question, with a counterexample and a test that could refute it. The new route reuses that
   record. Its wording is already in a pinned comparison, so a second proposal would be deferred to the owner's decision.
-- **Run totals.** The line below uses the new format. `pnpm experiments timely-startup-checks` still lists 30 incidents.
+- **Run totals.** The line below uses the new format for this delivery's first review round. `pnpm experiments timely-startup-checks`
+  still lists 30 incidents with it in place.
+- Routine totals for timely-startup-checks: 4 reviewer launches, 2 reported and 2 seen running before three minutes, 0 late, 0 unknown. No incidents included.
 
 ### What to watch
 

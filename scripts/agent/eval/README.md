@@ -331,11 +331,12 @@ is compatible. For an earlier format use the checkout that recorded it. Bump `ev
   run the smoke set. A new Antigravity version also fails `language.test.ts` until the judge has
   answered the owner's 32 labels on it:
   1. Get the owner's approval for 32 calls, about $0.43.
-  2. Give each message in `judge/human.json`, with its context and its claims from `language.ts`, to `read` of a
-     `panel` whose file is in a private folder. Then `settle` with a limit of 32, through an `ask` like the one in
-     `clis.ts` that also keeps each reply and its usage in that folder.
-  3. Check that each scored yes quotes its message exactly. If an answer differs from the owner's or a quote fails,
-     stop and ask them. Otherwise replace `judge/neon.json` with the panel's file and add a dated note to `runs/` in
+  2. Give each message in `judge/human.json` and its context to `read` of a `panel` whose file is in a private folder,
+     with the whole set of claims that `language.test.ts` passes: `interview` for `engineering`, `worker` for the rest.
+     Then `settle` with a limit of 32, through an `ask` like the one in `clis.ts` that also keeps each reply and its
+     usage in that folder.
+  3. Check that each yes to the question the owner labelled quotes its message exactly. If an answer differs from the
+     owner's or a quote fails, stop and ask them. Otherwise replace `judge/neon.json` with the panel's file and add a dated note to `runs/` in
      [the experiments](../../../docs/analysis/agent-experiments/hybrid-grading.md).
 - **T3** uses [the baseline](t3/baseline/pin.json) from the public MIT-licensed T3 Code source.
   The private eval workspace is needed only during regeneration. Its Claude top-level template and

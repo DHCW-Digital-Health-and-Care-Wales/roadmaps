@@ -59,6 +59,18 @@ const sorting = {
 } satisfies Partial<Case>
 
 describe("a checkout", { concurrent: true, timeout: SLOW }, () => {
+  it("starts a scripted case at zero before it creates any workers", async () => {
+    const { notes } = await run(
+      {
+        world(world) {
+          world.keep({ notes: { setup: world.now } })
+        },
+      },
+      [{ say: "Done." }],
+    )
+    expect(notes.setup).toBe(0)
+  })
+
   it("has the case's branches and nothing else in its history", async () => {
     const log = "git log --all --format='%s [%D] %an'"
     const printed = await prints(sorting, log, "git reflog", "git status -s")

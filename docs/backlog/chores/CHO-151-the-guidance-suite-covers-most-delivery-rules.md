@@ -224,6 +224,9 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
   commands with `--passWithNoTests`. The box checks the real tests and documentation
   links. A remark about simulated forge dates or sandbox setup time now counts as
   doubt. That flag is recorded live, so regrading cannot recover earlier misses.
+- Scripted plays now start the case at minute zero. Previously, resetting the clock
+  after a slow box setup could put a stopped worker's start in the future, so it
+  ignored a resume message. Live trials keep their existing clock.
 - Antigravity 1.6.7 adds local time to user turns outside the scripted clock. The
   pinned CLI contains the metadata tag and time template, runs an embedded server
   and exposes no clock setting in its help. The recordings show wall time advancing

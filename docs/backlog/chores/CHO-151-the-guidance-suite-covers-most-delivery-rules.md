@@ -50,7 +50,7 @@ one claim named in advance (`run --claim`).
   and give it no weight in deciding whether to change merge guidance.
 
 - **D8** (owner, 2027-01-02, CHO-159 grilling round 1 Q2a) Retire the majority
-  coverage target and the inventory growth item under _Still owed_. CHO-159
+  coverage target and stop expanding the inventory for its own sake. CHO-159
   removes the inventory. Preserve S1, S2 and prior results. Account for all
   other outstanding work before closing this record. Existing experiment
   authorisations stand.
@@ -257,9 +257,6 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
 
 - Separate active time by model and case size from renewal and quota waits when estimating
   future runs.
-- Grow the checked portion of the inventory. Start with placement of new records
-  and skills without a mapped behaviour. The inventory and
-  exploratory run alone do not establish majority coverage.
 
 - When the owner resumes pilots, re-establish validity on the reviewed profile. Include
   the routing cases and compare the updated independent-work and repeated-change

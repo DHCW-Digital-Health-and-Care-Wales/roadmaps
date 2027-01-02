@@ -1146,7 +1146,7 @@ export const cy = {
       kind: {
         published: "Fersiwn a gyhoeddwyd",
         latestDraft: "Drafft diweddaraf",
-        earlier: "Fersiwn cynharach",
+        earlier: "Fersiwn gynharach",
       },
       savedBy: "Cadwyd gan {{author}}",
       lastPublished: "Cyhoeddwyd ddiwethaf ar {{date}}",

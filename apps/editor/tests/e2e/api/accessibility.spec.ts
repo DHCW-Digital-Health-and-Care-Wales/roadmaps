@@ -2177,7 +2177,7 @@ test("on a 320px screen in Welsh, two saved versions are chosen by keyboard, fro
   )
   const main = page.getByRole("main")
   await expect(
-    main.getByRole("region", { name: "Fersiwn cynharach" }),
+    main.getByRole("region", { name: "Fersiwn gynharach" }),
   ).toBeFocused()
   const trigger = main.getByRole("button", { name: "Cymharu â…" })
   await trigger.focus()

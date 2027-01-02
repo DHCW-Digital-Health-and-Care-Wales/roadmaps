@@ -78,6 +78,11 @@ the real API, including verification of which save is public.
   underlined, including Review changes and Review draft. Reserve buttons for actions.
 - **D4** (owner, 2026-12-30, STY-311 D1): retire the combined action
   retained by S4 and D2. Keep the banner link to review that exact save.
+- **D5** (owner, 2027-01-02, STY-311 grilling R1–R2, D3): change the
+  post-save banner link label in S4 to **Review the version you saved**
+  (`Adolygu'r fersiwn a gadwoch chi`) across published and unpublished
+  states so it stays distinct from the header's **Review changes** /
+  **Review draft** links to the latest draft.
 
 ## Delivery
 

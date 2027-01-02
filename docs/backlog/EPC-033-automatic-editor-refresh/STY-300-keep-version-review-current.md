@@ -74,3 +74,8 @@ _Not acceptance criteria._
   Keep **Latest draft** for a current save. Decide the tab wording for a
   superseded save when shaping this story so readers can identify it even
   after dismissing the warning.
+- **D10** (agent, 2027-01-02, following STY-311 D3): the save banner
+  entry point named in D8 is labelled **Review the version you saved**
+  (`Adolygu'r fersiwn a gadwoch chi`). Carry banner-origin intent in
+  router history state rather than the URL so a copied link stays
+  read-only.

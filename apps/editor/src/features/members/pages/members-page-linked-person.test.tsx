@@ -10,6 +10,7 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import type { Invitation } from "@/domain/members/invitation"
 import type { Member } from "@/domain/members/member"
+import type { MemberRole } from "@/domain/members/invitation"
 import type { MembersRepository } from "@/domain/members/members-repository"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
@@ -20,7 +21,7 @@ import {
 import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
 import { AppError } from "@/lib/errors"
 import { TABLET_WIDTH } from "@/lib/use-media-query"
-import { deferred } from "@/test/deferred"
+import { deferred, flushMicrotasks } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 import { giveRoom } from "@/test/stub-layout"
@@ -57,6 +58,15 @@ const HUW = createTestMember("Huw Owen", {
 const NIA = createTestMember("Nia Williams", {
   management: createTestManagement({ emails: ["nia@example.test"] }),
 })
+const PENDING: Invitation = {
+  id: "0190f1c2-0000-7000-8000-000000000001",
+  email: "carys@example.test",
+  roleId: ROLES.viewer.id,
+  invitedByKind: "person",
+  invitedByDisplayName: BETHAN.displayName,
+  status: "pending",
+  expiresAt: Date.UTC(2100, 0, 1),
+}
 const unmanaged = (members: readonly Member[]) =>
   members.map((member) => ({ ...member, management: null }))
 
@@ -162,21 +172,31 @@ describe("The address opens the page at the person (S1)", () => {
     },
   )
 
-  it("shows an Admin what the page already does, once the invitations above have loaded", async () => {
+  it("shows an Admin what the page already does, once the invitations above and their roles have loaded", async () => {
     giveRoom(48 * 16)
     const invitations = deferred<Invitation[]>()
+    const roles = deferred<MemberRole[]>()
     await open({
       session: MANAGER_SESSION,
       answer: () => Promise.resolve([BETHAN, HUW]),
-      overrides: { listInvitations: () => invitations.promise },
+      overrides: {
+        listInvitations: () => invitations.promise,
+        listRoles: () => roles.promise,
+      },
     })
     await main().findByText("huw@example.test")
     expect(marked()).toEqual(["Huw Owen, from your link"])
     expect(rowOf("Huw Owen")).not.toHaveFocus()
 
     await act(async () => {
-      invitations.resolve([])
+      invitations.resolve([PENDING])
       await invitations.promise
+    })
+    await main().findByText(PENDING.email, { selector: "strong" })
+    expect(rowOf("Huw Owen")).not.toHaveFocus()
+    await act(async () => {
+      roles.resolve(Object.values(ROLES_READ))
+      await roles.promise
     })
 
     await atPerson("Huw Owen")
@@ -373,6 +393,25 @@ describe("Someone who is no longer a member (S3)", () => {
     setAnswer(() => Promise.resolve(unmanaged([BETHAN, HUW])))
 
     await user.click(retry)
+
+    await atPerson("Huw Owen")
+  })
+
+  it("never says so as the session ends, which it asks nothing more of", async () => {
+    const { repository, setAnswer, authClient } = await open({
+      answer: () =>
+        Promise.reject(new AppError("unauthenticated", { status: 401 })),
+    })
+    await waitFor(() => {
+      expect(authClient.getSnapshot().status).toBe("expired")
+    })
+    await act(() => flushMicrotasks())
+    expect(repository.reads()).toBe(1)
+    expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
+    setAnswer(() => Promise.resolve(unmanaged([BETHAN, HUW])))
+    act(() => {
+      authClient.setState(apiConnected(LEAD_SESSION))
+    })
 
     await atPerson("Huw Owen")
   })

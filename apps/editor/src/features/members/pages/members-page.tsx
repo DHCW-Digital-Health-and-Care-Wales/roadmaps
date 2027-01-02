@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import type { TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { ConnectButton } from "@/features/auth/components/connect-button"
+import { useApiAuth } from "@/features/auth/use-api-auth"
 import { useAuth } from "@/features/auth/use-auth"
 import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 import { ContentText } from "@/features/roadmaps/components/content-text"
@@ -72,6 +73,7 @@ function MemberDirectory({
   const { state } = useAuth()
   const connected = state.status === "connected"
   const session = heldApiSessionOf(state)
+  const auth = useApiAuth()
   const client = useQueryClient()
   const keys = membersKeysFor(tenant.tenantSlug)
   const { members, manages, holdsManagement } = useMemberDirectory(
@@ -107,12 +109,19 @@ function MemberDirectory({
     drawn:
       members.data !== undefined &&
       !memberRoadmaps.fetching &&
-      lists.invitations?.isFetching !== true,
+      // A pending invitation shows its role, from the roles.
+      lists.invitations?.isFetching !== true &&
+      lists.roles?.isFetching !== true,
     connected,
     readAfresh: async () => {
-      await members.refetch()
-      // A refused Admin list cancels this read, which then answers with what was held.
-      if (client.getQueryState(keys.list())?.isInvalidated) {
+      const { isError } = await members.refetch()
+      // A refused Admin list cancels this read, which then answers with what was held. Once
+      // the session has ended, a read would end the next one too.
+      if (
+        !isError &&
+        client.getQueryState(keys.list())?.isInvalidated &&
+        auth.getSnapshot().status === "connected"
+      ) {
         await members.refetch()
       }
     },

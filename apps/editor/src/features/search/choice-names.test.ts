@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest"
 
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 
-import { choicesOf, type ChoiceName, nameOf, tagNames } from "./choice-names"
+import {
+  choicesOf,
+  type ChoiceName,
+  leadNames,
+  nameOf,
+  roadmapNames,
+  tagNames,
+  toldApart,
+} from "./choice-names"
 
 const called = (en: string, rest: Partial<ChoiceName> = {}) =>
   nameOf({ en, cy: "" }, rest)
@@ -70,5 +79,76 @@ describe("choicesOf", () => {
       "later",
       "done",
     ])
+  })
+})
+
+describe("toldApart (STY-326 S4)", () => {
+  const apartIn = (
+    names: ReadonlyMap<string, ChoiceName>,
+    language: "en" | "cy",
+  ) =>
+    Object.fromEntries(
+      [...toldApart(names, language)].flatMap(([id, { apart }]) =>
+        apart ? [[id, [apart.text, apart.language]]] : [],
+      ),
+    )
+  const app = createTestRoadmap("app", "App", {
+    title: { en: "App", cy: "Ap" },
+  })
+  const booking = createTestRoadmap("booking", "Booking")
+
+  it("tells one Welsh name from another by the English, only where both are Welsh", () => {
+    const tags = new Map([
+      ["a", nameOf({ en: "Cyber security", cy: "Seiber" })],
+      ["b", nameOf({ en: "Cyber skills", cy: "Seiber" })],
+      ["c", nameOf({ en: "Email", cy: "E-bost" })],
+      // Retired, which its label says already.
+      ["d", nameOf({ en: "Cyber", cy: "Seiber" }, { retired: true })],
+    ])
+    expect(apartIn(tags, "en")).toEqual({})
+    expect(apartIn(tags, "cy")).toEqual({
+      a: ["Cyber security", "en"],
+      b: ["Cyber skills", "en"],
+    })
+  })
+
+  it("tells people by what they lead, and by number where that is the same", () => {
+    const people = ["a", "b", "c"].map((personId) => ({
+      personId,
+      displayName: "Siân",
+    }))
+    const [a, b] = people
+    if (!a || !b) throw new Error("No people")
+    const names = leadNames([a, b], ({ id }) => (id === "app" ? [a] : []), [
+      app,
+      booking,
+    ])
+    expect(apartIn(names, "cy")).toEqual({ a: ["Ap", "cy"] })
+    expect(
+      apartIn(
+        leadNames(people, () => [], []),
+        "en",
+      ),
+    ).toEqual({
+      a: ["1", "en"],
+      b: ["2", "en"],
+      c: ["3", "en"],
+    })
+  })
+
+  it("tells roadmaps by their short name, or else by their address", () => {
+    const pair = (shortName?: string) =>
+      roadmapNames([
+        { ...booking, itemsLocation: "1", shortName },
+        { ...booking, itemsLocation: "2", id: "booking-2", shortName: "B2" },
+      ])
+    expect(apartIn(pair("B1"), "en")).toEqual({
+      1: ["B1", "en"],
+      2: ["B2", "en"],
+    })
+    expect(apartIn(pair("B2"), "en")).toEqual({
+      1: ["booking", "en"],
+      2: ["booking-2", "en"],
+    })
   })
 })

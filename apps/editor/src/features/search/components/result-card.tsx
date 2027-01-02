@@ -24,7 +24,7 @@ import { useLanguage } from "@/i18n"
 
 import { excerptOf } from "../excerpt"
 import type { ItemResult, PersonResult, RoadmapResult } from "../find-results"
-import { partsIn, type SearchQuery } from "../search-query"
+import { partsIn, type SearchQuery, type SearchTerm } from "../search-query"
 
 /** The most leads a result names, as a roadmap's card does; the rest are counted. */
 const NAMED_LEADS = { max: 2 }
@@ -78,13 +78,13 @@ function ResultCard({
   )
 }
 
-/** A text in the interface's language, with what the search found in it marked. */
+/** A text in the interface's language, with each of `terms` in it marked. */
 function FoundContent({
   value,
-  query,
+  terms,
 }: {
   value: LocalisedText
-  query: SearchQuery
+  terms: readonly SearchTerm[]
 }) {
   const { text, language } = resolve(value, useLanguage())
   const { lang } = useWritten()(text, language)
@@ -92,7 +92,7 @@ function FoundContent({
     <span lang={lang}>
       <FoundText
         text={text}
-        parts={partsIn({ ...searchableText(text), language }, query.terms)}
+        parts={partsIn({ ...searchableText(text), language }, terms)}
         mark="highlight"
       />
     </span>
@@ -173,7 +173,7 @@ export interface RoadmapResultCardProps {
 
 /** A roadmap found: its family and its assigned leads, and why it was found. */
 export function RoadmapResultCard({
-  result: { subject: roadmap, matches },
+  result: { subject: roadmap, matches, titleTerms },
   query,
   tenantSlug,
   leads,
@@ -183,12 +183,17 @@ export function RoadmapResultCard({
     <ResultCard
       mark={<RoadmapSwatch colour={roadmap.colour} />}
       link={tenantLinks(tenantSlug).roadmap(roadmap.id)}
-      title={<FoundContent value={roadmap.title} query={query} />}
+      title={
+        <FoundContent
+          value={roadmap.title}
+          terms={[...query.terms, ...titleTerms]}
+        />
+      }
     >
       {/* One that matched is under it with its field's name instead. */}
       {roadmap.family && !matches.some(({ field }) => field === "family") && (
         <p className="text-muted-foreground">
-          <FoundContent value={roadmap.family} query={query} />
+          <FoundContent value={roadmap.family} terms={query.terms} />
         </p>
       )}
       {leads.kind === "read" && (
@@ -218,6 +223,7 @@ export function ItemResultCard({
   result: {
     subject: { item, roadmap },
     matches,
+    titleTerms,
   },
   query,
   tenantSlug,
@@ -232,7 +238,12 @@ export function ItemResultCard({
           ? links.roadmap(roadmap.id)
           : links.item(roadmap.id, item.id)
       }
-      title={<FoundContent value={item.title} query={query} />}
+      title={
+        <FoundContent
+          value={item.title}
+          terms={[...query.terms, ...titleTerms]}
+        />
+      }
     >
       <p className="text-muted-foreground">
         <ContentText value={roadmap.title} />

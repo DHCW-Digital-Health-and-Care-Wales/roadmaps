@@ -22,7 +22,7 @@ describe("filtersIn (S6)", () => {
     ["blanks and repeats once", { tag: " a ,,a", lead: " , " }, { tag: ["a"] }],
     [
       "no key but the filters'",
-      { q: "words", constructor: "a", title: "b" },
+      { q: "words", constructor: "a", "--tag": "b" },
       {},
     ],
   ])("reads %s", (_name, address, filters) => {
@@ -32,6 +32,29 @@ describe("filtersIn (S6)", () => {
   it("reads only so many under a key", () => {
     const tag = Array.from({ length: 10_000 }, (_, at) => String(at)).join(",")
     expect(filtersIn({ tag }).tag).toHaveLength(MAX_CHOICES)
+  })
+
+  it("reads as many titles as a box holds, over both keys (STY-326)", () => {
+    const title = Array.from({ length: 300 }, (_, at) =>
+      String(at % 9).repeat(at),
+    )
+    const read = filtersIn({ title, "-title": title.join(",") })
+    const typed = [...(read.title ?? []), ...(read["-title"] ?? [])]
+    expect(typed.map((each) => `title:${each}`).join("")).toHaveLength(300)
+    const own = "a".repeat(200)
+    expect(filtersIn({ title: own, "-title": [own, "b"] })).toEqual({
+      title: [own],
+      "-title": ["a".repeat(300 - 200 - 2 * "title:".length)],
+    })
+  })
+
+  it.each<[string, Filters]>([
+    ["what is left out", { tag: ["a"], "-tag": ["b", "c"] }],
+    ["a comma", { title: ["letters, texts", "1,000"] }],
+    ["a backslash, beside a comma or not", { title: ["a\\,b", "c\\", "\\d"] }],
+    ["what the address itself uses", { "-title": ['&tag=x#?"%2C'] }],
+  ])("reads back a title or a filter with %s (STY-326)", (_name, filters) => {
+    expect(filtersIn({ ...filterAddress(filters) })).toEqual(filters)
   })
 
   it("reads back what it writes, which leaves out a filter with nothing chosen", () => {

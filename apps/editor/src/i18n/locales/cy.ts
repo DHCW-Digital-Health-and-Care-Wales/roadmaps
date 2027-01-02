@@ -3108,6 +3108,8 @@ export const cy = {
         lead: "Arweinydd penodedig",
         is: "Gwefan gyhoeddus",
         missing: "Ar goll",
+        roadmap: "Map trywydd",
+        title: "Teitl",
       },
       states: {
         published: "Cyhoeddwyd",
@@ -3130,11 +3132,17 @@ export const cy = {
       found_other: "{{count, number}} o ganlyniadau.",
       chosen: "Hidlyddion a ddewiswyd",
       choice: "{{filter}}: <name />",
+      choiceLeftOut: "{{filter}}: <strong>ac eithrio</strong> <name />",
+      apart: "<name /> (<apart />)",
       remove: "Tynnu",
       clearAll: "Clirio'r cyfan",
       retired: "<name /> (Wedi'i ymddeol)",
       unknown: "anhysbys (does dim yn cyfateb nawr)",
       nameLoading: "wrthi'n llwytho'r enw…",
+      noneCalled:
+        "Does dim “{{value}}” yn yr hidlydd “{{filter}}”, felly fe wnaethon ni chwilio amdano fel geiriau.",
+      noneCalledLeftOut:
+        "Does dim “{{value}}” yn yr hidlydd “{{filter}}”, felly fe wnaethon ni hepgor canlyniadau sy'n cynnwys y geiriau hynny.",
       offers: "Hidlo yn ôl",
       offer: "{{filter}}: <name /> ({{count, number}})",
       national_zero: "Does dim eitemau eraill ar gyfer <name />.",

@@ -4,15 +4,22 @@ import {
   type ContentLanguage,
   localise,
   type LocalisedText,
+  type ResolvedText,
+  resolve,
 } from "@/domain/roadmap/localised-text"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import type { Lead } from "@/domain/assignments/roadmap-assignments"
-import { searchableText } from "@/features/roadmaps/searchable-text"
+import { searchableText, searchKey } from "@/features/roadmaps/searchable-text"
 import { textOrder } from "@/features/roadmaps/title-order"
 
-import { type FilterKey, type Filters, isChosen } from "./filters"
+import {
+  type ChoiceKey,
+  type Filters,
+  isChosen,
+  type PanelKey,
+} from "./filters"
 import type { Counts } from "./narrow"
 import { holds, type SearchQuery } from "./search-query"
 
@@ -26,18 +33,29 @@ export interface ChoiceName {
   readonly national: boolean
   /** Other names it is found by: an organisation's in full, and its abbreviation. */
   readonly others: readonly LocalisedText[]
+  /** What else may tell it from one called the same, the best first. */
+  readonly hints: readonly LocalisedText[]
+  /** What does, where one is (`toldApart`). */
+  readonly apart?: ResolvedText
 }
 
 /** Each filter's choices that can be named, by ID. */
 export type ChoiceNames = Readonly<
-  Record<FilterKey, ReadonlyMap<string, ChoiceName>>
+  Record<ChoiceKey, ReadonlyMap<string, ChoiceName>>
 >
 
 export function nameOf(
   name: LocalisedText,
   rest: Partial<Omit<ChoiceName, "name">> = {},
 ): ChoiceName {
-  return { name, retired: false, national: false, others: [], ...rest }
+  return {
+    name,
+    retired: false,
+    national: false,
+    others: [],
+    hints: rest.others ?? [],
+    ...rest,
+  }
 }
 
 /** The organisation's lists as last read: `undefined` for one that isn't. */
@@ -116,17 +134,118 @@ export function categoryNames(
   return names
 }
 
-export function leadNames(people: Iterable<Lead>): Map<string, ChoiceName> {
+/** How many of the roadmaps someone leads tell them from another of their name. */
+const NAMED_ROADMAPS = 2
+
+/** People by name, each told from another of that name by the roadmaps they lead. */
+export function leadNames(
+  people: Iterable<Lead>,
+  leadsOf: (roadmap: Roadmap) => readonly Lead[],
+  roadmaps: readonly Roadmap[],
+): Map<string, ChoiceName> {
+  const led = new Map<string, LocalisedText[]>()
+  const leads = roadmaps.flatMap((roadmap) => {
+    const own = leadsOf(roadmap)
+    for (const { personId } of own) {
+      led.set(personId, [...(led.get(personId) ?? []), roadmap.title])
+    }
+    return own
+  })
   return new Map(
-    [...people].map(({ personId, displayName }) => [
-      personId,
-      nameOf({ en: displayName, cy: displayName }),
-    ]),
+    [...people, ...leads].map(({ personId, displayName }) => {
+      const titles = (led.get(personId) ?? []).slice(0, NAMED_ROADMAPS)
+      const inWelsh = titles.every(({ cy }) => cy !== "")
+      const hint = {
+        en: titles.map(({ en }) => en).join(", "),
+        cy: inWelsh ? titles.map(({ cy }) => cy).join(", ") : "",
+      }
+      const name = { en: displayName, cy: displayName }
+      return [personId, nameOf(name, { hints: [hint] })]
+    }),
+  )
+}
+
+/** The listed roadmaps, by what a new title or address never changes. */
+export function roadmapNames(
+  roadmaps: readonly Roadmap[],
+): Map<string, ChoiceName> {
+  return new Map(
+    roadmaps.map(({ itemsLocation, id, title, shortName, family }) => {
+      const short = shortName ? [{ en: shortName, cy: shortName }] : []
+      const hints = [...short, ...(family ? [family] : []), { en: id, cy: id }]
+      return [itemsLocation, nameOf(title, { others: short, hints })]
+    }),
   )
 }
 
 /** The filters whose choices keep an order of their own, and show whatever they leave. */
-const FIXED_KEYS: readonly FilterKey[] = ["in", "is", "missing"]
+const FIXED_KEYS: readonly ChoiceKey[] = ["in", "is", "missing"]
+
+/**
+ * The choices of a filter that go by the name `typed`, in either language: all of it, but
+ * without case or accents. A horizon and the like goes by its word in the code, too, as
+ * `not-public`.
+ */
+export function idsCalled(
+  names: ChoiceNames,
+  key: ChoiceKey,
+  typed: string,
+): string[] {
+  const wanted = searchKey(typed)
+  // An accent alone folds to nothing, as a name with no Welsh does.
+  if (wanted === "") return []
+  return [...names[key]].flatMap(([id, { name, others }]) => {
+    const called =
+      [name, ...others].some(
+        ({ en, cy }) => searchKey(en) === wanted || searchKey(cy) === wanted,
+      ) ||
+      (FIXED_KEYS.includes(key) && id === wanted)
+    return called ? [id] : []
+  })
+}
+
+/**
+ * `names`, each shown as another is with what tells them apart (STY-326 S4): its name in
+ * the other language, or the first of its hints that differs for them all, or a number.
+ */
+export function toldApart(
+  names: ReadonlyMap<string, ChoiceName>,
+  language: ContentLanguage,
+): Map<string, ChoiceName> {
+  const alike = new Map<string, (readonly [string, ChoiceName])[]>()
+  for (const entry of names) {
+    const [, { name, retired }] = entry
+    const shown = JSON.stringify([localise(name, language), retired])
+    const others = alike.get(shown)
+    if (others) others.push(entry)
+    else alike.set(shown, [entry])
+  }
+  const apart = new Map(names)
+  for (const group of alike.values()) {
+    if (group.length === 1) continue
+    const each = group.map(([, { name, hints }]): ResolvedText[] => {
+      const other = resolve(name, language).language === "en" ? "cy" : "en"
+      return [
+        { text: name[other], language: other },
+        ...hints.map((hint) => resolve(hint, language)),
+      ]
+    })
+    const longest = Math.max(...each.map((texts) => texts.length))
+    const place = Array.from({ length: longest }, (_, at) => at).find(
+      (at) =>
+        new Set(each.map((texts) => texts[at]?.text ?? "")).size ===
+        group.length,
+    )
+    group.forEach(([id, name], index) => {
+      const text =
+        place === undefined
+          ? { text: String(index + 1), language }
+          : each[index]?.[place]
+      if (text && text.text !== "") apart.set(id, { ...name, apart: text })
+    })
+  }
+  return apart
+}
 
 /** How many choices a filter shows before it is asked for them all. */
 export const FIRST_CHOICES = 6
@@ -139,9 +258,9 @@ export const FIRST_CHOICES = 6
  * rest by name.
  */
 export function choicesOf(
-  key: FilterKey,
-  names: ChoiceNames[FilterKey],
-  all: Counts[FilterKey],
+  key: PanelKey,
+  names: ChoiceNames[PanelKey],
+  all: Counts[PanelKey],
   kept: readonly string[],
   language: ContentLanguage,
 ): { readonly first: readonly string[]; readonly every: readonly string[] } {
@@ -178,7 +297,7 @@ const OFFERED_KEYS = ["for", "tag", "in", "family", "category"] as const
 
 /** A choice to offer, and how many items it would leave. */
 export interface FilterOffer {
-  readonly key: FilterKey
+  readonly key: PanelKey
   readonly id: string
   readonly name: ChoiceName
   readonly count: number

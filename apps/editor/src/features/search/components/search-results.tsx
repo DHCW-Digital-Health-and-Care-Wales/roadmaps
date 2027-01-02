@@ -1,9 +1,8 @@
-import { Link, useNavigate } from "@tanstack/react-router"
 import { TriangleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
-import { textLinkClasses } from "@/components/layout/text-link-classes"
+import { InsetText } from "@/components/layout/inset-text"
 import {
   Alert,
   AlertContent,
@@ -11,29 +10,31 @@ import {
   AlertTitle,
 } from "@/components/ui/alert"
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
-import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useAuth } from "@/features/auth/use-auth"
 import { ExpiredSessionAlert } from "@/features/roadmaps/components/roadmaps-error-state"
 import { useWritten } from "@/features/roadmaps/hooks/use-content"
-import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
-import { useLanguage } from "@/i18n"
 
+import type { ChoiceNames } from "../choice-names"
+import { type Filters, toggled, without } from "../filters"
+import type { FoundResults } from "../find-results"
+import { addressOf } from "../search-address"
+import type { ReadSearch, UnknownFilter } from "../typed-filters"
 import {
-  chosenKeys,
-  filterAddress,
-  type FilterKey,
-  type Filters,
-  filtersIn,
-  toggled,
-  without,
-} from "../filters"
-import { findResults, type FoundResults, RESULT_KINDS } from "../find-results"
-import { parseSearch } from "../search-query"
-import { useChoiceNames } from "../use-choice-names"
-import { type SearchReads, useSearchReads } from "../use-search-reads"
+  missingIn,
+  type SearchProgress,
+  SUPPORTING_READS,
+  useFoundResults,
+} from "../use-found-results"
+import type { SearchReads } from "../use-search-reads"
 import { ChosenFilters } from "./chosen-filters"
 import type { Naming } from "./choice-label"
-import { FiltersToRemove, NamedFilters, NationalWork } from "./filter-offers"
+import {
+  FiltersToRemove,
+  NamedFilters,
+  NationalWork,
+  type OfferedFrom,
+  SearchLink,
+} from "./filter-offers"
 import { FilterPanel } from "./filter-panel"
 import { ResultLists } from "./result-lists"
 
@@ -49,38 +50,33 @@ const READ_KEYS = {
   filters: "search.filters.title",
 } as const
 
-/** The reads that find nothing themselves. */
-const SUPPORTING_READS = ["leads", "filters"] as const
-
 /** The reads the panel's numbers are of, which have no results to say so for while blank. */
 const COUNTED_READS = ["roadmaps", "items"] as const
 
-/** What is being asked for. */
-interface AskedSearch {
+export interface SearchResultsProps {
   tenantSlug: string
-  /** What was typed, perhaps blank. */
-  words: string
-  filters: Filters
-}
-
-export interface SearchResultsProps extends AskedSearch {
-  /** How many searches have been made, which typing and leaving the box are not. */
-  searches: number
+  reads: SearchReads
+  names: ChoiceNames
+  /** What is asked for, as it is typed. */
+  asked: ReadSearch
+  /** Whether it was searched for, rather than only typed or left in the box. */
+  searched: boolean
+  /** Changes the filters of the search in the address. */
+  onChange: (change: (chosen: Filters) => Filters) => void
 }
 
 /**
  * What a search finds, beside the filters that narrow it, which work without words too. It
  * shows what it has while a read is loading or missing, and names that one; it says nothing
- * was found only once everything it looks in is read (S8), and checks what it holds for each
- * search made, not each letter typed. Once the session has ended, it
+ * was found only once everything it looks in is read (S8). Once the session has ended, it
  * keeps the search on screen and runs no other (S11).
  */
-export function SearchResults({ searches, ...props }: SearchResultsProps) {
-  const { tenantSlug, words, filters } = props
+export function SearchResults(props: SearchResultsProps) {
+  const { asked: search, reads } = props
   const { t } = useTranslation()
   const connected = useAuth().state.status === "connected"
-  const asked = JSON.stringify([words, filterAddress(filters)])
-  const reads = useSearchReads(tenantSlug, searches)
+  // The same once its typed filters are under their own keys in the address.
+  const asked = addressOf(search.text, search.filters)
   // The tab may be a disabled account's, or one signed out of elsewhere: the API answers
   // those as it does an expired session, so what is held is no longer there to search.
   const [run, setRun] = useState<string | null>(null)
@@ -97,7 +93,7 @@ export function SearchResults({ searches, ...props }: SearchResultsProps) {
       {connected
         ? missing.length > 0 && <MissingReads missing={missing} />
         : expired}
-      <NarrowedResults {...props} asked={asked} reads={reads} />
+      <NarrowedResults {...props} askedAs={asked} />
     </div>
   )
 }
@@ -105,69 +101,59 @@ export function SearchResults({ searches, ...props }: SearchResultsProps) {
 /** The filters and what they leave, side by side where there is room. */
 function NarrowedResults({
   tenantSlug,
-  words,
-  filters,
-  asked,
   reads,
-}: AskedSearch & { asked: string; reads: SearchReads }) {
+  names,
+  asked,
+  searched,
+  onChange,
+  askedAs,
+}: SearchResultsProps & { askedAs: string }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const { query, found, names } = useFoundResults(reads, words, filters)
-  const byLead = chosenKeys(filters).includes("lead")
-  const progress = useProgress(reads, found, byLead)
-  const { isLoading, settled } = progress
+  const { words, text, filters, unknown } = asked
+  const { query, found, progress } = useFoundResults(reads, names, asked)
+  const { isLoading } = progress
   const naming: Naming = { names, unnamed: unnamedIn(reads.states) }
-  const from = { tenantSlug, words, filters }
-  const open = (change: (chosen: Filters) => Filters) => {
-    const { search } = tenantLinks(tenantSlug)
-    void navigate({
-      ...search(words),
-      // From the address as it now is: a second press may come before the first is drawn.
-      search: (now) =>
-        search(words, filterAddress(change(filtersIn(now)))).search,
-      // The reader is part-way down the panel, or above the results.
-      resetScroll: false,
-    })
-  }
-  const toggle = (key: FilterKey, id: string) => {
-    open((chosen) => toggled(chosen, key, id))
-  }
+  const from = { tenantSlug, asked, words: text }
+  // Said as it is searched for, not at each letter of a name being typed.
+  const noneCalled = useUnknownFilters(searched ? unknown : [])
   return (
     <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
       <FilterPanel
         naming={naming}
         filters={filters}
-        leaves={
-          reads.answered.items && (reads.answered.leads || !byLead)
-            ? found.leaves
-            : null
-        }
+        leaves={progress.counted ? found.leaves : null}
         all={found.all}
-        // Of none, only where that is all there is.
-        total={
-          settled && (found.total > 0 || progress.complete) ? found.total : null
-        }
-        onToggle={toggle}
+        total={progress.total}
+        onToggle={(key, id) => {
+          onChange((chosen) => toggled(chosen, key, id))
+        }}
       />
       <div className="flex min-w-0 flex-col gap-6">
         <ChosenFilters
           naming={naming}
           filters={filters}
           onRemove={(key, id) => {
-            open((chosen) => without(chosen, key, id))
+            onChange((chosen) => without(chosen, key, id))
           }}
           onClear={() => {
-            open(() => ({}))
+            onChange(() => ({}))
           }}
         />
+        {noneCalled.length > 0 && (
+          <InsetText tone="info" className="flex flex-col gap-2 wrap-anywhere">
+            {noneCalled.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </InsetText>
+        )}
         {found.blank && (
           <p className="text-pretty text-muted-foreground">
             {t("search.hint")}
           </p>
         )}
-        {settled && found.total > 0 && (
+        {progress.total !== null && progress.total > 0 && (
           <p className="text-heading-xs">
-            {t("search.count", { count: found.total })}
+            {t("search.count", { count: progress.total })}
           </p>
         )}
         <NamedFilters
@@ -191,37 +177,41 @@ function NarrowedResults({
         )}
         <ResultLists
           tenantSlug={tenantSlug}
-          asked={asked}
+          asked={askedAs}
           query={query}
           found={found}
           reads={reads}
           isLoading={(kind) => !found.blank && isLoading(kind)}
         />
         {progress.nothing && (
-          <NothingFound {...from} found={found} naming={naming} />
+          <NothingFound
+            {...from}
+            found={found}
+            searchedFor={words}
+            naming={naming}
+          />
         )}
       </div>
-      <Saying key={asked} text={useSaying(progress, found, words)} />
+      <Saying
+        key={askedAs}
+        text={useSaying(progress, found, words, noneCalled)}
+      />
     </div>
   )
 }
 
-/** What `words` and `filters` find in what is read, and what the filters are called. */
-function useFoundResults(reads: SearchReads, words: string, filters: Filters) {
-  const language = useLanguage()
-  const names = useChoiceNames(reads)
-  const query = parseSearch(words)
-  const leadIdsOf = (roadmap: Roadmap) => {
-    const leads = reads.leadsOf(roadmap)
-    return leads.kind === "read"
-      ? leads.leads.map(({ personId }) => personId)
-      : []
-  }
-  const found = findResults(
-    { ...reads, leadIdsOf },
-    { query, language, filters, names },
+/** That a typed filter's value is nothing's name, one line for each (STY-326 S5). */
+function useUnknownFilters(unknown: readonly UnknownFilter[]): string[] {
+  const { t } = useTranslation()
+  const lines = unknown.map(({ name, leftOut, value }) =>
+    t(
+      leftOut
+        ? "search.filters.noneCalledLeftOut"
+        : "search.filters.noneCalled",
+      { filter: t(`search.filters.keys.${name}`), value },
+    ),
   )
-  return { query, names, found }
+  return [...new Set(lines)]
 }
 
 /** Why a choice has no name, by the reads that name them. */
@@ -232,47 +222,12 @@ function unnamedIn(states: SearchReads["states"]): Naming["unnamed"] {
   return all.includes("missing") ? "missing" : "unknown"
 }
 
-const missingIn = (states: SearchReads["states"]) =>
-  [...RESULT_KINDS, ...SUPPORTING_READS].filter(
-    (kind) => states[kind] === "missing",
-  )
-
-/**
- * How far the reads have got, for what is found in what is in so far. Who leads what decides
- * that too where the results are filtered `byLead`.
- */
-function useProgress(
-  { states, underWay }: SearchReads,
-  { total, blank }: FoundResults,
-  byLead: boolean,
-) {
-  const deciding = [...RESULT_KINDS, ...(byLead ? (["leads"] as const) : [])]
-  const connected = useAuth().state.status === "connected"
-  // What is being checked may hold the only result there is.
-  const isLoading = (kind: keyof typeof states) =>
-    states[kind] === "loading" || (states[kind] === "checking" && total === 0)
-  // Who leads what and the filters' names find nothing, but may offer the only way on, so
-  // "Nothing matches" waits for them too.
-  const settled =
-    !deciding.some(isLoading) &&
-    !(total === 0 && SUPPORTING_READS.some(isLoading))
-  const complete = connected && missingIn(states).length === 0
-  return {
-    isLoading,
-    settled,
-    complete,
-    // What is being checked, or tried again after a failure, is shown as it is, but said
-    // once, when that is over.
-    checking: deciding.some((kind) => underWay[kind]),
-    nothing: total === 0 && settled && complete && !blank,
-  }
-}
-
 /** What to tell a screen reader of a search, once it settles. */
 function useSaying(
-  { settled, checking, nothing, complete }: ReturnType<typeof useProgress>,
+  { settled, checking, nothing, complete }: SearchProgress,
   { total: count, blank, filtered }: FoundResults,
   words: string,
+  noneCalled: readonly string[],
 ): string {
   const { t } = useTranslation()
   const noneTitle = useNoneTitle(words, filtered)
@@ -280,14 +235,16 @@ function useSaying(
   // has just gone from.
   const [hadSearch, setHadSearch] = useState(!blank)
   if (!blank && !hadSearch) setHadSearch(true)
+  // What is being checked is shown as it is, but said once, when that is over.
   if (!settled || checking) return ""
   if (blank) return hadSearch ? t("search.filters.found", { count: 0 }) : ""
-  if (nothing) return noneTitle
+  if (nothing) return [...noneCalled, noneTitle].join(" ")
   const found =
     words === ""
       ? t("search.filters.found", { count })
       : t("search.found", { count, query: words })
   return [
+    ...noneCalled,
     ...(count > 0 ? [found] : []),
     ...(complete ? [] : [t("search.missing.said")]),
   ].join(" ")
@@ -333,9 +290,14 @@ function MissingReads({
  */
 function NothingFound({
   found: { filtered, toRemove, nearest },
+  searchedFor,
   naming,
   ...from
-}: AskedSearch & { found: FoundResults; naming: Naming }) {
+}: OfferedFrom & {
+  found: FoundResults
+  searchedFor: string
+  naming: Naming
+}) {
   const { t } = useTranslation()
   const writtenIn = useWritten()
   return (
@@ -343,7 +305,7 @@ function NothingFound({
     <Empty className="flex-none">
       <EmptyHeader>
         <h2 className="text-heading-m wrap-anywhere">
-          {useNoneTitle(from.words, filtered)}
+          {useNoneTitle(searchedFor, filtered)}
         </h2>
         <EmptyDescription>
           {t(filtered ? "search.filters.none.hint" : "search.none.searched")}
@@ -359,13 +321,10 @@ function NothingFound({
             values={{ word: nearest.word }}
             components={{
               offer: (
-                <Link
-                  {...tenantLinks(from.tenantSlug).search(
-                    nearest.search,
-                    filterAddress(from.filters),
-                  )}
+                <SearchLink
+                  {...from}
+                  words={nearest.search}
                   lang={writtenIn(nearest.word, nearest.language).lang}
-                  className={textLinkClasses}
                 />
               ),
             }}

@@ -14,6 +14,7 @@ import {
   type ChoiceNames,
   nameOf,
   organisationNames,
+  roadmapNames,
   tagNames,
 } from "./choice-names"
 import type { Filters } from "./filters"
@@ -38,7 +39,12 @@ function find(
   {
     filters = {},
     organisations = TEST_ORGANISATIONS,
-  }: { filters?: Filters; organisations?: typeof TEST_ORGANISATIONS } = {},
+    waiting = false,
+  }: {
+    filters?: Filters
+    organisations?: typeof TEST_ORGANISATIONS
+    waiting?: boolean
+  } = {},
 ) {
   const names: ChoiceNames = {
     in: new Map([["now", nameOf({ en: "Now", cy: "Nawr" })]]),
@@ -52,6 +58,7 @@ function find(
     lead: new Map(),
     is: new Map(),
     missing: new Map(),
+    roadmap: roadmapNames(roadmaps),
   }
   const found = findResults(
     {
@@ -60,7 +67,7 @@ function find(
       members: [SIAN],
       leadIdsOf: ({ id }) => (id === "first" ? [SIAN.personId] : []),
     },
-    { query: parseSearch(typed), language: "en", filters, names },
+    { query: parseSearch(typed), language: "en", filters, names, waiting },
   )
   return {
     ...found,
@@ -152,6 +159,11 @@ describe("What the filters leave (STY-322)", () => {
       ]),
     ],
   ])
+  const without = (typed: string, filters: Filters) =>
+    find(typed, both, items, { filters }).toRemove.map(({ key, count }) => [
+      key,
+      count,
+    ])
   const titlesFor = (filters: Filters) =>
     find("letters", both, items, { filters }).titles
 
@@ -306,11 +318,6 @@ describe("What the filters leave (STY-322)", () => {
   })
 
   it("say how many results there would be without each, where together they leave none (S8)", () => {
-    const without = (typed: string, filters: Filters) =>
-      find(typed, both, items, { filters }).toRemove.map(({ key, count }) => [
-        key,
-        count,
-      ])
     expect(
       without("letters", { in: ["later"], tag: ["cyber"], for: ["cavuhb"] }),
     ).toEqual([
@@ -323,5 +330,88 @@ describe("What the filters leave (STY-322)", () => {
     // With nothing left to ask for, there would be no results to show.
     expect(without("", { tag: ["gone"] })).toEqual([["tag", 0]])
     expect(without("letters", { tag: ["cyber"] })).toEqual([])
+  })
+
+  it("leave what has a title's words in its title, in either language (STY-326 S2)", () => {
+    const withText = new Map([
+      ...items,
+      [
+        "1",
+        itemsOf(
+          ["Scan letters"],
+          ["Texts", { description: { en: "Not letters", cy: "" } }],
+        ),
+      ],
+    ])
+    const titled = (filters: Filters) =>
+      find("", both, withText, { filters }).titles
+    expect(titled({ title: ["letters"] })).toEqual([
+      "first: Scan letters",
+      "second: Book letters",
+    ])
+    expect(titled({ title: ["letters scan"] })).toEqual(["first: Scan letters"])
+    expect(titled({ title: ["llythyrau", "texts"] })).toEqual([
+      "first: Texts",
+      "second: Book letters",
+    ])
+    expect(titled({ "-title": ["letters"] })).toEqual(["first: Texts"])
+    // Words that look for nothing.
+    expect(titled({ title: ['""'] })).toEqual([])
+    expect(
+      find("", both, items, { filters: { title: ["second"] } }).roadmaps,
+    ).toHaveLength(1)
+  })
+
+  it("leave a roadmap and its items, or all but those (STY-326 S2, S3)", () => {
+    const only = find("", both, items, { filters: { roadmap: ["2"] } })
+    expect(only).toMatchObject({ total: 2, titles: ["second: Book letters"] })
+    const rest = find("letters", both, items, {
+      filters: { "-roadmap": ["2"] },
+    })
+    expect(rest.titles).toEqual(["first: Scan letters", "first: Send letters"])
+    // No filter is one a person can meet.
+    expect(rest.people).toEqual([])
+  })
+
+  it("leave out what has any of the choices left out, and keep what has none (STY-326 S3)", () => {
+    expect(titlesFor({ "-tag": ["cyber"] })).toEqual(["first: Send letters"])
+    expect(titlesFor({ "-tag": ["cyber", "email"] })).toEqual([])
+    expect(titlesFor({ tag: ["email"], "-in": ["later"] })).toEqual([
+      "second: Book letters",
+    ])
+    // Roadmaps have no tags, so none is left out by one.
+    const { roadmaps, leaves } = find("", both, items, {
+      filters: { "-tag": ["cyber"] },
+    })
+    expect(roadmaps).toHaveLength(2)
+    expect([...leaves.tag]).toEqual([["email", 1]])
+  })
+
+  it("say how many there would be without one left out, a title or a roadmap (STY-326)", () => {
+    expect(without("letters", { tag: ["cyber"], "-tag": ["cyber"] })).toEqual([
+      ["tag", 1],
+      ["-tag", 2],
+    ])
+    expect(without("letters", { roadmap: ["1"], title: ["book"] })).toEqual([
+      ["roadmap", 1],
+      ["title", 2],
+    ])
+  })
+
+  it("offer no national work that is left out (STY-326 S3)", () => {
+    expect(
+      find("", both, items, {
+        filters: { for: ["cavuhb"], "-for": ["national"] },
+      }).national,
+    ).toEqual([])
+  })
+
+  it("finds nothing, and offers nothing, while a filter can't be told", () => {
+    for (const typed of ["cyber", "lettrs", ""]) {
+      const filters = { for: ["cavuhb"] }
+      expect(
+        find(typed, both, items, { filters, waiting: true }),
+      ).toMatchObject({ total: 0, offers: [], national: [], nearest: null })
+    }
   })
 })

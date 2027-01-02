@@ -1,4 +1,4 @@
-import { useNavigate, useRouter } from "@tanstack/react-router"
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router"
 import { useEffect, useEffectEvent } from "react"
 
 import { useAuth } from "@/features/auth/use-auth"
@@ -10,10 +10,8 @@ import {
   type Filters,
   filtersIn,
 } from "./filters"
-import { parseSearch } from "./search-query"
-
-/** The longest search an address or a box holds: as long as the longest title. */
-export const MAX_SEARCH_LENGTH = 300
+import { MAX_SEARCH_LENGTH, wordsIn } from "./search-query"
+import { type ReadSearch, toAddress } from "./typed-filters"
 
 /** What a results page's address holds: what was typed, and the filters by ID. */
 export interface SearchAddress extends FilterAddress {
@@ -35,15 +33,18 @@ export function validateSearchAddress(
   return { q: typed.slice(0, MAX_SEARCH_LENGTH), ...filters }
 }
 
-/** Whether `typed` looks for anything, or leaves anything out. */
-export function isSearch(typed: string): boolean {
-  const { terms, without } = parseSearch(typed)
-  return terms.length > 0 || without.length > 0
+/** What the results page shows of an address: its words, and its filters. */
+export function searchIn(address: Record<string, unknown>): {
+  words: string
+  filters: Filters
+} {
+  const { q = "", ...filters } = validateSearchAddress(address)
+  return { words: q, filters: filtersIn(filters) }
 }
 
-/** The words to search for in what was typed: none, where it looks for nothing. */
-export const wordsIn = (typed: string): string =>
-  isSearch(typed) ? typed.trim() : ""
+/** A search as one text, to tell it from another. */
+export const addressOf = (words: string, filters: Filters): string =>
+  JSON.stringify([words, filterAddress(filters)])
 
 /**
  * Opens the results of what was typed, with any `filters`. Text that looks for nothing
@@ -64,6 +65,98 @@ export function useOpenSearch(
       ...options,
     })
   }
+}
+
+/** Reads typed filters beside those chosen, by the names the page has (`useReadSearch`). */
+type Read = (typed: string, chosen: Filters) => ReadSearch
+
+/**
+ * Changes the filters of the search on screen, those still typed in its address's words
+ * included.
+ */
+export function useChangeFilters(
+  tenantSlug: string,
+  read: Read,
+): (change: (chosen: Filters) => Filters) => void {
+  const navigate = useNavigate()
+  return (change) => {
+    const { search } = tenantLinks(tenantSlug)
+    void navigate({
+      ...search(""),
+      // From the address as it now is: a second press may come before the first is drawn.
+      search: (now) => {
+        const { words, filters } = searchIn(now)
+        const asked = read(words, filters)
+        const next = toAddress(asked, asked.text, change(asked.filters))
+        return search(next.text, filterAddress(next.filters)).search
+      },
+      // The reader is part-way down the panel, or above the results.
+      resetScroll: false,
+    })
+  }
+}
+
+/** Which step of the browser's history this is: one that replaces another is the same. */
+export const useHistoryStep = (): number =>
+  useRouterState({ select: ({ location }) => location.state.__TSR_index })
+
+/** Whether any filter typed in `words` has been taken out of them. */
+export const hasTypedFilters = (words: string, { text }: ReadSearch): boolean =>
+  text !== wordsIn(words)
+
+/**
+ * Whether the browser is still at the search shown, and not on its way to another page:
+ * that one is drawn a moment later, and takes focus from what is here as it is.
+ */
+export function useStillHere(
+  tenantSlug: string,
+  words: string,
+  filters: Filters,
+): () => boolean {
+  const router = useRouter()
+  return () => {
+    const { pathname, search } = router.latestLocation
+    const own = router.buildLocation(tenantLinks(tenantSlug).search(""))
+    const now = searchIn(search)
+    return (
+      pathname === own.pathname &&
+      addressOf(now.words, now.filters) === addressOf(words, filters)
+    )
+  }
+}
+
+/**
+ * Puts the filters typed in an address's words under their own keys once their names are
+ * read (STY-326 S1), in the same step of the browser's history: the header's box has no
+ * names to read them by. Not once the page's own box is `edited`: what was typed there may
+ * be gone from it.
+ */
+export function useSettledAddress(
+  tenantSlug: string,
+  words: string,
+  filters: Filters,
+  read: Read,
+  edited: boolean,
+): void {
+  const navigate = useNavigate()
+  const isStillHere = useStillHere(tenantSlug, words, filters)
+  const asked = read(words, filters)
+  const due = !edited && asked.allRead && hasTypedFilters(words, asked)
+  const settle = useEffectEvent(() => {
+    if (!isStillHere()) return
+    void navigate({
+      ...tenantLinks(tenantSlug).search(
+        asked.text,
+        filterAddress(asked.filters),
+      ),
+      replace: true,
+      resetScroll: false,
+    })
+  })
+  const address = addressOf(words, filters)
+  useEffect(() => {
+    if (due) settle()
+  }, [due, address])
 }
 
 /**

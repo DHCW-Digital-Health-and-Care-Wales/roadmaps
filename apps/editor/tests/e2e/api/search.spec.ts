@@ -1,10 +1,10 @@
 import { itemOf } from "../fixtures/item-locators"
 import { boxesOf, boxOf, scrollsSideways } from "../fixtures/layout"
 import { useLanguage } from "../fixtures/look"
-import { CARDIFF_AND_VALE } from "./fixtures/fake-api/seed"
+import { CARDIFF_AND_VALE, NHS_WALES_APP } from "./fixtures/fake-api/seed"
 import { expect, test } from "./fixtures/test"
 
-// Searching an organisation (STY-320), and its filters (STY-322). What jsdom cannot see:
+// Searching an organisation (STY-320), its filters (STY-322) and typed ones (STY-326). What jsdom cannot see:
 // which of the header's box and its button a width shows, a phone's width, where going back
 // leaves the page, and what the browser really sends. What is found and said is held by the
 // page tests.
@@ -160,7 +160,7 @@ test("goes back from a result to the words typed in the page's own box, and to i
   expect(sent.filter((each) => /consultations/i.test(each))).toEqual([])
 })
 
-test("has its filters on a screen of their own on a 320px phone in Cymraeg, with what has focus never under its foot (STY-322 S9)", async ({
+test("has its filters on a screen of their own on a 320px phone in Cymraeg, with what has focus never under its foot, and room for those typed (STY-322 S9, STY-326 S6)", async ({
   page,
   api,
 }) => {
@@ -194,4 +194,79 @@ test("has its filters on a screen of their own on a 320px phone in Cymraeg, with
   await expect(screen).toBeHidden()
   await expect(opener).toBeFocused()
   expect(await scrollsSideways(page)).toBe(false)
+
+  const main = page.getByRole("main")
+  await main
+    .getByRole("searchbox")
+    .fill(
+      `-for:"Iechyd a Gofal Digidol Cymru" title:${"llythyrau".repeat(5)} tag:anhysbys`,
+    )
+  await page.keyboard.press("Enter")
+  await expect(main.getByText(/^Does dim “anhysbys”/)).toBeVisible()
+  await expect(
+    main
+      .getByRole("list", { name: "Hidlyddion a ddewiswyd" })
+      .getByRole("button"),
+  ).toHaveCount(3)
+  expect(await scrollsSideways(page)).toBe(false)
+})
+
+test("sends no filter typed in either box, or its name, in any request (STY-326 S7)", async ({
+  page,
+  api,
+}) => {
+  const sent: string[] = []
+  page.on("request", (request) => {
+    sent.push(
+      `${request.url()} ${JSON.stringify(request.headers())} ${request.postData() ?? ""}`,
+    )
+  })
+  api.signIn()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto("./#/dhcw/")
+  await page
+    .getByRole("banner")
+    .getByRole("searchbox", { name: SEARCH })
+    .fill(
+      'title:consultations roadmap:"nhs wales app" -tag:hygyrchedd -in:now tag:unheard',
+    )
+  await page.keyboard.press("Enter")
+
+  const main = page.getByRole("main")
+  const chosen = main.getByRole("list", { name: "Chosen filters" })
+  await expect(chosen.getByRole("button")).toHaveText([
+    "Remove Roadmap: NHS Wales App",
+    "Remove Title: consultations",
+    "Remove Horizon or section: except Now",
+    "Remove Tag: except Accessibility",
+  ])
+  await expect(main.getByText(/^There's no “unheard”/)).toBeVisible()
+  const box = main.getByRole("searchbox")
+  await expect(box).toHaveValue("tag:unheard")
+  await box.fill('-missing:cymraeg title:"video"')
+  await expect(
+    main.getByRole("heading", { name: "Video consultations in the app" }),
+  ).toBeVisible()
+  await page.keyboard.press("Enter")
+  await expect(chosen.getByRole("button")).toHaveCount(6)
+
+  await page.reload()
+  await expect(chosen.getByRole("button")).toHaveCount(6)
+  await expect(
+    main.getByRole("heading", { name: "Video consultations in the app" }),
+  ).toBeVisible()
+  const typed =
+    /consultations|nhs(%20|\+| )wales(%20|\+| )app|hygyrchedd|unheard|cymraeg|video|(title|roadmap|tag|in|missing)(:|%3A|=)/i
+  expect(page.url()).toMatch(typed)
+  // The roadmap's and the tag's IDs are in the address, too.
+  const ids = [
+    NHS_WALES_APP,
+    new URL(page.url().replace("#/", "")).searchParams.get("-tag") ?? "none",
+  ]
+  expect(page.url()).toContain(ids[1])
+  expect(
+    sent.filter(
+      (each) => typed.test(each) || ids.some((id) => each.includes(id)),
+    ),
+  ).toEqual([])
 })

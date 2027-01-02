@@ -4,7 +4,6 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
-import { ContentText } from "@/features/roadmaps/components/content-text"
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 import { cn } from "@/lib/utils"
 
@@ -15,26 +14,35 @@ import {
   type Filters,
   toggled,
 } from "../filters"
-import { FilterWithChoices, type Naming } from "./choice-label"
+import { type ReadSearch, toAddress } from "../typed-filters"
+import { FilterWithChoices, NamedChoice, type Naming } from "./choice-label"
 import { ShowAllButton } from "./show-all-button"
 
-/** The words and filters an offer changes, and where it leads. */
-interface OfferedFrom {
+/** The search an offer changes, and the words it is to have. */
+export interface OfferedFrom {
   tenantSlug: string
+  asked: ReadSearch
   words: string
-  filters: Filters
 }
 
 /** A search one press away. Focus then goes to the page, as the offer goes. */
-function SearchLink({
+export function SearchLink({
   tenantSlug,
+  asked,
   words,
   filters,
+  lang,
   children,
-}: OfferedFrom & { children?: ReactNode }) {
+}: OfferedFrom & {
+  filters?: Filters
+  lang?: string | undefined
+  children?: ReactNode
+}) {
+  const to = toAddress(asked, words, filters ?? asked.filters)
   return (
     <Link
-      {...tenantLinks(tenantSlug).search(words, filterAddress(filters))}
+      {...tenantLinks(tenantSlug).search(to.text, filterAddress(to.filters))}
+      lang={lang}
       className={cn(textLinkClasses, "wrap-anywhere")}
     >
       {children}
@@ -60,11 +68,14 @@ export function NamedFilters({
         {(inFull ? offers : offers.slice(0, FIRST_CHOICES)).map(
           ({ key, id, name, count }) => (
             <li key={`${key} ${id}`} className="min-w-0">
-              <SearchLink {...from} filters={toggled(from.filters, key, id)}>
+              <SearchLink
+                {...from}
+                filters={toggled(from.asked.filters, key, id)}
+              >
                 <Trans
                   i18nKey="search.filters.offer"
                   values={{ filter: t(`search.filters.keys.${key}`), count }}
-                  components={{ name: <ContentText value={name.name} /> }}
+                  components={{ name: <NamedChoice choice={name} /> }}
                 />
               </SearchLink>
             </li>
@@ -95,7 +106,7 @@ export function NationalWork({
     <InsetText tone="info">
       <ul className="flex flex-col gap-2">
         {offers.map(({ key, id, name, count }) => {
-          const shown = <ContentText value={name.name} />
+          const shown = <NamedChoice choice={name} />
           return (
             <li key={id}>
               <Trans
@@ -103,7 +114,10 @@ export function NationalWork({
                 count={count}
                 components={{ name: shown }}
               />{" "}
-              <SearchLink {...from} filters={toggled(from.filters, key, id)}>
+              <SearchLink
+                {...from}
+                filters={toggled(from.asked.filters, key, id)}
+              >
                 <Trans
                   i18nKey="search.filters.include"
                   components={{ name: shown }}
@@ -135,7 +149,7 @@ export function FiltersToRemove({
     <ul className="flex flex-col gap-2">
       {toRemove.map(({ key, count }) => (
         <li key={key}>
-          <SearchLink {...from} filters={{ ...from.filters, [key]: [] }}>
+          <SearchLink {...from} filters={{ ...from.asked.filters, [key]: [] }}>
             <Trans
               i18nKey="search.filters.none.remove"
               values={{ results: t("search.count", { count }) }}
@@ -144,7 +158,7 @@ export function FiltersToRemove({
                   <FilterWithChoices
                     naming={naming}
                     filterKey={key}
-                    ids={from.filters[key] ?? []}
+                    ids={from.asked.filters[key] ?? []}
                   />
                 ),
               }}

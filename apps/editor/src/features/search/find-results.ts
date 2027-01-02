@@ -12,17 +12,19 @@ import {
   itemValues,
   narrow,
   roadmapValues,
+  type TitleFound,
+  titlesFound,
 } from "./narrow"
 import { nearestWord } from "./nearest-word"
 import type { OrganisationItems } from "./organisation-items"
-import { search, type SearchResult } from "./search"
+import { search, type SearchMatch, type SearchResult } from "./search"
 import {
   itemEntry,
   personEntry,
   roadmapEntry,
   type SearchEntry,
 } from "./search-entry"
-import type { SearchQuery } from "./search-query"
+import { joined, type SearchQuery } from "./search-query"
 
 /** The kinds of result, in the order they are listed. */
 export const RESULT_KINDS = ["roadmaps", "items", "people"] as const
@@ -56,6 +58,17 @@ function entriesOf(
   return entries
 }
 
+/** `matches`, with those in one text as one: a title may have the words and a filter's. */
+function inOneText(matches: readonly SearchMatch[]): SearchMatch[] {
+  const byText = new Map<string, SearchMatch>()
+  for (const match of matches) {
+    const key = JSON.stringify([match.field, match.language, match.text])
+    const parts = [...(byText.get(key)?.parts ?? []), ...match.parts]
+    byText.set(key, { ...match, parts: joined(parts) })
+  }
+  return [...byText.values()]
+}
+
 interface SearchedThings {
   readonly roadmaps: readonly Roadmap[]
   readonly items: OrganisationItems
@@ -70,6 +83,8 @@ interface Asked {
   readonly language: ContentLanguage
   readonly filters: Filters
   readonly names: ChoiceNames
+  /** Whether a filter can't be told yet, so that nothing can be said to be found. */
+  readonly waiting?: boolean
 }
 
 /**
@@ -81,7 +96,7 @@ interface Asked {
  */
 export function findResults(
   { roadmaps, items, members, leadIdsOf }: SearchedThings,
-  { query, language, filters, names }: Asked,
+  { query, language, filters, names, waiting = false }: Asked,
 ) {
   const chosen = chosenKeys(filters)
   const hasWords = query.terms.length > 0 || query.without.length > 0
@@ -105,13 +120,33 @@ export function findResults(
     const held = items.get(itemsLocation)
     return held ? entriesOf(itemsLocation, held) : []
   })
-  const valuesOfRoadmap = ({ subject }: SearchResult<Roadmap>): FilterValues =>
-    byLocation.get(subject.itemsLocation)?.values ?? {}
+  const roadmapTitles = titlesFound(roadmapEntries, filters, language)
+  const itemTitles = titlesFound(itemEntries, filters, language)
+  const valuesOfRoadmap = ({
+    subject,
+  }: SearchResult<Roadmap>): FilterValues => ({
+    ...byLocation.get(subject.itemsLocation)?.values,
+    title: roadmapTitles.get(subject)?.map(({ title }) => title) ?? [],
+  })
   const valuesOfItem = ({
     subject,
   }: SearchResult<FoundItem>): FilterValues => ({
     ...subject.values,
     ...byLocation.get(subject.itemsLocation)?.values,
+    title: itemTitles.get(subject)?.map(({ title }) => title) ?? [],
+  })
+
+  /** Why it was found: by the words, and by the titles filtered by. */
+  const why = (
+    matches: readonly SearchMatch[],
+    titles: readonly TitleFound[] = [],
+  ) => ({
+    matches:
+      titles.length > 0
+        ? inOneText([...matches, ...titles.flatMap((each) => each.matches)])
+        : matches,
+    /** What to mark in its title on screen beside the words. */
+    titleTerms: titles.flatMap(({ terms }) => terms),
   })
 
   const foundRoadmaps = matching(roadmapEntries)
@@ -122,18 +157,29 @@ export function findResults(
 
   // Nothing is asked for: the filters' counts are all there is to show.
   const blank = !hasWords && chosen.length === 0
+  const none = blank || waiting
   const found = {
-    roadmaps: blank ? [] : ofRoadmaps.kept,
-    items: blank
+    roadmaps: none
       ? []
-      : ofItems.kept.flatMap(
-          ({ subject: { item, itemsLocation }, matches }) => {
-            const roadmap = byLocation.get(itemsLocation)?.roadmap
-            return roadmap ? [{ subject: { item, roadmap }, matches }] : []
-          },
-        ),
+      : ofRoadmaps.kept.map(({ subject, matches }) => ({
+          subject,
+          ...why(matches, roadmapTitles.get(subject)),
+        })),
+    items: none
+      ? []
+      : ofItems.kept.flatMap(({ subject, matches }) => {
+          const roadmap = byLocation.get(subject.itemsLocation)?.roadmap
+          return roadmap
+            ? [
+                {
+                  subject: { item: subject.item, roadmap },
+                  ...why(matches, itemTitles.get(subject)),
+                },
+              ]
+            : []
+        }),
     // No filter is one a person can meet (STY-322 S5).
-    people: chosen.length > 0 ? [] : foundPeople,
+    people: none || chosen.length > 0 ? [] : foundPeople,
   }
   const total = found.roadmaps.length + found.items.length + found.people.length
 
@@ -149,18 +195,21 @@ export function findResults(
   }
 
   // A filter takes the place of the words that named it, so it counts without them.
-  const offers = offersFor(
-    query,
-    names,
-    filters,
-    () =>
-      narrow(
-        matching(itemEntries, { ...query, terms: [] }),
-        valuesOfItem,
+  const offers = waiting
+    ? []
+    : offersFor(
+        query,
+        names,
         filters,
-      ).leaves,
-  )
+        () =>
+          narrow(
+            matching(itemEntries, { ...query, terms: [] }),
+            valuesOfItem,
+            filters,
+          ).leaves,
+      )
   const noWordsFound =
+    !waiting &&
     hasWords &&
     foundRoadmaps.length + foundItems.length + foundPeople.length === 0
 
@@ -174,13 +223,15 @@ export function findResults(
     /** How many items and roadmaps have each choice, whatever the filters. */
     all: bothCounts(ofItems.all, ofRoadmaps.all),
     offers,
-    national: nationalOffers(
-      names,
-      filters,
-      (ofItems.leftOutBy.get("for") ?? []).map(
-        ({ subject }) => subject.item.organisationIds,
-      ),
-    ),
+    national: waiting
+      ? []
+      : nationalOffers(
+          names,
+          filters,
+          (ofItems.leftOutBy.get("for") ?? []).map(
+            ({ subject }) => subject.item.organisationIds,
+          ),
+        ),
     toRemove:
       total === 0
         ? chosen.map((key) => ({ key, count: resultsWithout(key) }))

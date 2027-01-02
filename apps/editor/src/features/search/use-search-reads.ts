@@ -1,10 +1,12 @@
 import {
   useQuery,
   useQueryClient,
+  type Query,
   type QueryClient,
+  type QueryKey,
   type UseQueryResult,
 } from "@tanstack/react-query"
-import { useEffect, useEffectEvent } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 
 import type { Member } from "@/domain/members/member"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -50,8 +52,31 @@ export function checkSearchReads(
   client: QueryClient,
   tenantSlug: string,
 ): void {
+  for (const queryKey of readKeysFor(tenantSlug)) {
+    void client.refetchQueries(
+      { queryKey, exact: true, type: "active", predicate: isDue },
+      JOIN_READ,
+    )
+  }
+}
+
+/** Whether `checkSearchReads` has any to read, so that a name may have been added since. */
+export function areReadsDue(client: QueryClient, tenantSlug: string): boolean {
+  return readKeysFor(tenantSlug).some(
+    (queryKey) =>
+      client
+        .getQueryCache()
+        .findAll({ queryKey, exact: true, type: "active", predicate: isDue })
+        .length > 0,
+  )
+}
+
+const isDue = (query: Query) =>
+  query.isStale() || query.state.status === "error"
+
+function readKeysFor(tenantSlug: string): readonly QueryKey[] {
   const roadmapKeys = roadmapKeysFor(tenantSlug)
-  const keys = [
+  return [
     roadmapKeys.list(),
     roadmapKeys.tags(),
     roadmapKeys.organisations(),
@@ -61,17 +86,6 @@ export function checkSearchReads(
     membersKeysFor(tenantSlug).list(),
     assignmentKeysFor(tenantSlug),
   ]
-  for (const queryKey of keys) {
-    void client.refetchQueries(
-      {
-        queryKey,
-        exact: true,
-        type: "active",
-        predicate: (query) => query.isStale() || query.state.status === "error",
-      },
-      JOIN_READ,
-    )
-  }
 }
 
 /**
@@ -93,7 +107,15 @@ function stateOf({
   return data === undefined ? "missing" : "read"
 }
 
+/** The lists that name the filters' choices. */
+type FilterList = "tags" | "organisations" | "families" | "categories"
+
 export interface SearchReads {
+  /**
+   * Whether `states` shows which reads the last search is having checked, as it does a moment
+   * after: until then, one over a minute old is still down as read.
+   */
+  readonly isCheckShown: boolean
   /** As last read, and empty until then. */
   readonly roadmaps: readonly Roadmap[]
   readonly items: OrganisationItems
@@ -110,10 +132,14 @@ export interface SearchReads {
     readonly leads: ReadState
     readonly filters: ReadState
   }
+  /** The same of each list that `filters` is the worst of. */
+  readonly listStates: Readonly<Record<FilterList, ReadState>>
   /** Whether each that finds results is being read, for the first time or again. */
   readonly underWay: Readonly<Record<ResultKind | "leads", boolean>>
   /** Whether each has ever answered, so that what it lacks is known not to be there. */
-  readonly answered: { readonly items: boolean; readonly leads: boolean }
+  readonly answered: Readonly<
+    Record<ResultKind | "leads" | FilterList, boolean>
+  >
   readonly leadsOf: (roadmap: Roadmap) => CardLeads
   readonly ledBy: (member: Member) => AssignedRoadmaps
 }
@@ -160,11 +186,19 @@ export function useSearchReads(
     items.errorUpdatedAt,
   )
 
+  const [checked, setChecked] = useState(0)
   const check = useEffectEvent(() => {
     checkSearchReads(client, tenantSlug)
   })
   useEffect(() => {
     check()
+    // Once what is being read again shows as such.
+    const timer = setTimeout(() => {
+      setChecked(searches)
+    })
+    return () => {
+      clearTimeout(timer)
+    }
   }, [searches])
 
   const behind =
@@ -183,7 +217,20 @@ export function useSearchReads(
     ({ itemsLocation }) => items.data?.get(itemsLocation)?.items ?? [],
   )
   const filters = useFilterLists(listedItems, items.dataUpdatedAt)
+  // One about to be read again isn't all there is, though that read has yet to start.
+  const listState = (list: "tags" | "organisations"): ReadState => {
+    const state = stateOf(filters.reads[list])
+    if (state !== "read" || !filters.due[list]) return state
+    return connected ? "checking" : "missing"
+  }
+  const listStates = {
+    tags: listState("tags"),
+    organisations: listState("organisations"),
+    families: stateOf(filters.reads.families),
+    categories: stateOf(filters.reads.categories),
+  }
   return {
+    isCheckShown: checked === searches,
     roadmaps: roadmaps.data ?? NO_ROADMAPS,
     items: items.data ?? NO_ITEMS,
     listedItems,
@@ -199,8 +246,9 @@ export function useSearchReads(
           : itemsRead,
       people: stateOf(members),
       leads: stateOf(assignments),
-      filters: worstOf(filters.reads.map(stateOf)),
+      filters: worstOf(Object.values(listStates)),
     },
+    listStates,
     underWay: {
       roadmaps: roadmaps.isFetching,
       items: items.isFetching,
@@ -208,8 +256,14 @@ export function useSearchReads(
       leads: assignments.isFetching,
     },
     answered: {
+      roadmaps: roadmaps.data !== undefined,
       items: roadmaps.data !== undefined && items.data !== undefined,
+      people: members.data !== undefined,
       leads: assignments.data !== undefined,
+      tags: filters.lists.tags !== undefined,
+      organisations: filters.lists.organisations !== undefined,
+      families: filters.lists.families !== undefined,
+      categories: filters.lists.categories !== undefined,
     },
     leadsOf: (roadmap) => leads?.of(roadmap) ?? { kind: "unread" },
     ledBy: memberRoadmaps.of,

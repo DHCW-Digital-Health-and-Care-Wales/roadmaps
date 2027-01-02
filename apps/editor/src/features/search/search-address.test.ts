@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  isSearch,
-  MAX_SEARCH_LENGTH,
-  validateSearchAddress,
-} from "./search-address"
+import { validateSearchAddress } from "./search-address"
+import { isSearch, MAX_SEARCH_LENGTH } from "./search-query"
 
 describe("validateSearchAddress", () => {
   it.each([

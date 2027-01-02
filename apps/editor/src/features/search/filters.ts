@@ -1,5 +1,7 @@
-/** Each filter's key in an address, in the order the panel lists them (STY-322). */
-export const FILTER_KEYS = [
+import { MAX_SEARCH_LENGTH } from "./search-query"
+
+/** The panel's filters, in its order (STY-322). */
+export const PANEL_KEYS = [
   "in",
   "tag",
   "for",
@@ -10,7 +12,34 @@ export const FILTER_KEYS = [
   "missing",
 ] as const
 
-export type FilterKey = (typeof FILTER_KEYS)[number]
+export type PanelKey = (typeof PANEL_KEYS)[number]
+
+/** The filters whose choices are things with a name, held by ID. */
+export type ChoiceKey = PanelKey | "roadmap"
+
+/** Every filter, as its name is typed (STY-326). `title` alone holds words, not IDs. */
+export const FILTER_NAMES = [...PANEL_KEYS, "roadmap", "title"] as const
+export type FilterName = (typeof FILTER_NAMES)[number]
+
+/** A filter's key in `Filters` and in an address: with "-" it leaves out what it matches. */
+export type FilterKey = FilterName | `-${FilterName}`
+
+const FILTER_KEYS: readonly FilterKey[] = [
+  ...FILTER_NAMES,
+  ...FILTER_NAMES.map((name) => `-${name}` as const),
+]
+
+/** Which filter a key is of, and whether it leaves out what matches. */
+export function filterOf(key: FilterKey): {
+  readonly name: FilterName
+  readonly leftOut: boolean
+} {
+  const name = FILTER_NAMES.find((each) => key === `-${each}`)
+  // Any other key is a filter's name itself.
+  return name
+    ? { name, leftOut: true }
+    : { name: key as FilterName, leftOut: false }
+}
 
 /** Whether a roadmap is public, which its items go by (STY-322 S5). */
 export const PUBLIC_STATES = ["published", "not-public"] as const
@@ -27,12 +56,13 @@ export const MISSING_PARTS = [
 export type MissingPart = (typeof MISSING_PARTS)[number]
 
 /**
- * The choices made, by ID, under each filter's key. Two under one key find either, and
- * those under different keys must all match. An ID may be anything, as an address may.
+ * The choices made, by ID, under each filter's key, or the words typed for `title`. Two
+ * under one key find either, or are both left out, and those under different keys must all
+ * match. An ID may be anything, as an address may.
  */
 export type Filters = Readonly<Partial<Record<FilterKey, readonly string[]>>>
 
-/** Filters as an address holds them: each key's IDs with commas between. */
+/** Filters as an address holds them: each key's choices with commas between. */
 export type FilterAddress = Readonly<
   Partial<Record<FilterKey, string | undefined>>
 >
@@ -64,14 +94,24 @@ export function without(filters: Filters, key: FilterKey, id: string): Filters {
   return isChosen(filters, key, id) ? toggled(filters, key, id) : filters
 }
 
+/**
+ * Filters as an address holds them. Commas part a key's choices, so one within a choice, as a
+ * title's words may have, is written after a "\", and so is a "\".
+ */
 export function filterAddress(filters: Filters): FilterAddress {
   return Object.fromEntries(
-    chosenKeys(filters).map((key) => [key, (filters[key] ?? []).join(",")]),
+    chosenKeys(filters).map((key) => [
+      key,
+      (filters[key] ?? []).map((id) => id.replace(/[\\,]/gu, "\\$&")).join(","),
+    ]),
   )
 }
 
 /** More than anyone would tick, and few enough that a made-up address can't hang the page. */
 export const MAX_CHOICES = 200
+
+/** What a title takes of a box beside its words. */
+const TITLE_KEY = "title:"
 
 /** The text of a value in an address, which the router may have read as something else. */
 function textOf(value: unknown): string {
@@ -83,17 +123,28 @@ function textOf(value: unknown): string {
  * The filters in an address, which anyone may have written. The router reads a bare
  * `tag=2025` as a number and a key written twice as a list. Nothing is left out for being
  * unknown, so that the page can say so (STY-322 S6), up to `MAX_CHOICES` under each key.
+ * The titles of both keys are cut to as many as a box has room to type: each is a search of
+ * its own, so together they take no longer than the words of one.
  */
 export function filtersIn(address: Record<string, unknown>): Filters {
   const filters: Partial<Record<FilterKey, readonly string[]>> = {}
+  let room = MAX_SEARCH_LENGTH
   for (const key of FILTER_KEYS) {
     const value = address[key]
     if (value === undefined) continue
-    const ids = textOf(value)
-      .split(",")
+    const ids = (textOf(value).match(/(?:\\[\\,]|[^,])+/gu) ?? [])
+      .map((id) => id.replace(/\\([\\,])/gu, "$1").slice(0, MAX_SEARCH_LENGTH))
       .map((id) => id.trim())
       .filter((id) => id !== "")
-    if (ids.length > 0) filters[key] = [...new Set(ids)].slice(0, MAX_CHOICES)
+    let chosen = [...new Set(ids)].slice(0, MAX_CHOICES)
+    if (filterOf(key).name === "title") {
+      chosen = chosen.flatMap((title) => {
+        const cut = title.slice(0, Math.max(0, room - TITLE_KEY.length)).trim()
+        room -= TITLE_KEY.length + cut.length
+        return cut === "" ? [] : [cut]
+      })
+    }
+    if (chosen.length > 0) filters[key] = chosen
   }
   return filters
 }

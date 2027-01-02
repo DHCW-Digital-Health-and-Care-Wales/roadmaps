@@ -63,7 +63,7 @@ export const TEXTS = item("Text reminders", 2, {
   placement: "not-doing",
   description: { en: "In place of letters", cy: "" },
 })
-const SIAN = createTestMember("Siân Letters", { role: ROLES.viewer })
+export const SIAN = createTestMember("Siân Letters", { role: ROLES.viewer })
 
 interface OpenSearchOptions {
   path?: string

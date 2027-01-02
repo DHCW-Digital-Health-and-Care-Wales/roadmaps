@@ -15,10 +15,10 @@ import { DESKTOP_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 
 import { choicesOf } from "../choice-names"
 import {
-  FILTER_KEYS,
-  type FilterKey,
   type Filters,
   isChosen,
+  PANEL_KEYS,
+  type PanelKey,
   toggled,
 } from "../filters"
 import type { Counts } from "../narrow"
@@ -27,7 +27,7 @@ import { Choice, FilterGroup } from "./filter-group"
 import { ShowAllButton } from "./show-all-button"
 
 /** The filters open to begin with; any other opens where something in it is chosen. */
-const OPEN_AT_FIRST: readonly FilterKey[] = ["in", "tag", "for"]
+const OPEN_AT_FIRST: readonly PanelKey[] = ["in", "tag", "for"]
 
 export interface FilterPanelProps {
   naming: Naming
@@ -38,7 +38,7 @@ export interface FilterPanelProps {
   all: Counts
   /** How many results there are; `null` while that isn't known, or none is asked for. */
   total: number | null
-  onToggle: (key: FilterKey, id: string) => void
+  onToggle: (key: PanelKey, id: string) => void
 }
 
 /**
@@ -59,15 +59,15 @@ export function FilterPanel({
   const language = useLanguage()
   const beside = useMediaQuery(DESKTOP_WIDTH)
   const [onScreen, setOnScreen] = useState(false)
-  const [opened, setOpened] = useState<Partial<Record<FilterKey, boolean>>>({})
-  const [inFull, setInFull] = useState<Partial<Record<FilterKey, boolean>>>({})
+  const [opened, setOpened] = useState<Partial<Record<PanelKey, boolean>>>({})
+  const [inFull, setInFull] = useState<Partial<Record<PanelKey, boolean>>>({})
   // The choices made or taken back here, which stay listed and in place.
   const [ticked, setTicked] = useState<Filters>({})
   const headingId = useId()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
-  const tick = (key: FilterKey, id: string) => {
+  const tick = (key: PanelKey, id: string) => {
     // Open still, though nothing in it may be chosen now.
     setOpened((before) => ({ ...before, [key]: true }))
     setTicked((before) =>
@@ -81,7 +81,7 @@ export function FilterPanel({
         {t("search.filters.hint")}
       </p>
       <div className="divide-y border-y">
-        {FILTER_KEYS.map((key) => {
+        {PANEL_KEYS.map((key) => {
           const chosen = filters[key] ?? []
           const { first, every } = choicesOf(
             key,
@@ -107,7 +107,7 @@ export function FilterPanel({
                 <Choice
                   key={id}
                   naming={naming}
-                  filterKey={key}
+                  filter={key}
                   id={id}
                   checked={isChosen(filters, key, id)}
                   count={leaves && (leaves[key].get(id) ?? 0)}

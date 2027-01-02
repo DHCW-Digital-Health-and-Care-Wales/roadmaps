@@ -1684,6 +1684,10 @@ export const cy = {
       invalidData:
         "Dydy eitemau'r map trywydd hwn ddim yn y fformat disgwyliedig yn y daenlen. Gofynnwch i berchennog y daenlen eu gwirio.",
       linkedMissing: "Dydy'r eitem hon ddim ar y map trywydd hwn",
+      linkedRemoved: {
+        by: "Tynnodd <name /> “<title />” ar <time />",
+        unnamed: "Tynnwyd “<title />” ar <time />. Tynnwyd gan: <name />",
+      },
       empty: {
         title: "Dim eitemau eto",
         description:

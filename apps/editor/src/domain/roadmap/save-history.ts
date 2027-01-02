@@ -1,4 +1,5 @@
 import type { ComparedItemField, ComparedProductField } from "./compared-fields"
+import type { LocalisedText } from "./localised-text"
 import type { RoadmapPlacement } from "./roadmap-placement"
 import type { RoadmapSnapshotMetadata } from "./roadmap-snapshot"
 
@@ -17,6 +18,8 @@ export type ItemSaveChange =
       readonly kind: "removed"
       /** Where it was. */
       readonly placement: RoadmapPlacement
+      /** What it was called then. */
+      readonly title: LocalisedText
     }
   | {
       readonly kind: "edited"

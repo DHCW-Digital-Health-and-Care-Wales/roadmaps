@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type RefObject, useState } from "react"
 
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 
@@ -16,10 +16,13 @@ export type HistorySubject =
 /** Opens a history for the button chosen, and gives focus back to it. */
 export type OpenHistory = (subject: HistorySubject, from: HTMLElement) => void
 
-/** Which history the side panel shows, `null` while it is closed. */
-export function useHistoryPanel() {
+/**
+ * Which history the side panel shows, `null` while it is closed. `fallbackRef` takes focus as it
+ * closes where the button that opened it is no longer on the page.
+ */
+export function useHistoryPanel(fallbackRef?: RefObject<HTMLElement | null>) {
   const [subject, setSubject] = useState<HistorySubject | null>(null)
-  const returnFocus = usePanelReturnFocus()
+  const returnFocus = usePanelReturnFocus(fallbackRef)
   const open: OpenHistory = (chosen, from) => {
     returnFocus.openedFrom(from)
     setSubject(chosen)

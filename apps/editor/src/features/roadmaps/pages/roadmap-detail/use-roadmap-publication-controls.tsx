@@ -21,6 +21,8 @@ interface RoadmapPublicationControlsOptions {
   readonly roadmap: Roadmap
   /** Which visit to an item's address this is, if it is one (`useAddressVisit`). */
   readonly itemVisit: string | undefined
+  /** The page has done with taking the reader to that item. */
+  readonly itemSettledRef: RefObject<boolean>
   readonly tenantSlug: string | null
   readonly draftMode: boolean
   readonly contentReady: boolean
@@ -35,6 +37,7 @@ interface RoadmapPublicationControlsOptions {
 export function useRoadmapPublicationControls({
   roadmap,
   itemVisit,
+  itemSettledRef,
   tenantSlug,
   draftMode,
   contentReady,
@@ -67,6 +70,7 @@ export function useRoadmapPublicationControls({
     tenantSlug,
     roadmapId: roadmap.id,
     itemVisit,
+    itemSettledRef,
     contentReady,
     triggerRef: viewPublishedLinkRef,
     reviewTriggerRef: reviewLinkRef,

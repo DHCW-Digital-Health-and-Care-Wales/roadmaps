@@ -6,6 +6,7 @@ import {
 } from "@/domain/roadmap/compared-fields"
 import type { ItemSaveChange, Save } from "@/domain/roadmap/save-history"
 
+import { toLocalisedText } from "./to-localised-text"
 import { toOrganisation } from "./to-organisation"
 import { toRoadmapItem, toRoadmapTag } from "./to-roadmap-item"
 import { toSnapshotMetadata } from "./to-snapshot-metadata"
@@ -34,7 +35,11 @@ function toChange(change: ItemSaveResponse["change"]): ItemSaveChange {
       }
     }
     case "removed":
-      return { kind: "removed", placement: change.item.placement }
+      return {
+        kind: "removed",
+        placement: change.item.placement,
+        title: toLocalisedText(change.item.title),
+      }
     case "edited": {
       const { placement, texts, tags, organisations } = change
       return {

@@ -32,7 +32,10 @@ export type DraftReturnFocusTarget =
  * Held in memory only and discarded on sign-out, person-mismatch, or tenant removal.
  */
 interface DraftReturnState {
-  /** The visit to an item's address it left, if it was one: another is no return (STY-315). */
+  /**
+   * The visit to an item's address it left, if it was one and going back is a return to it:
+   * any other visit is none (STY-315, STY-319).
+   */
   readonly itemVisit?: string | undefined
   readonly scrollY: number
   readonly focusTarget: DraftReturnFocusTarget

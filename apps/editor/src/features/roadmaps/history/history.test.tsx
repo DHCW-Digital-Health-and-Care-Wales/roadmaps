@@ -221,7 +221,11 @@ describe("Item history on a saved version (STY-282)", () => {
     }
     const removed: Save<ItemSaveChange> = {
       snapshot: version(3),
-      change: { kind: "removed", placement: "later" },
+      change: {
+        kind: "removed",
+        placement: "later",
+        title: { en: "Reminders", cy: "" },
+      },
     }
     await openPage({
       history: () =>
@@ -577,7 +581,11 @@ const COMPARED = {
 
 const removed = (revision: number): Save<ItemSaveChange> => ({
   snapshot: version(revision),
-  change: { kind: "removed", placement: "now" },
+  change: {
+    kind: "removed",
+    placement: "now",
+    title: { en: "Reminders", cy: "" },
+  },
 })
 
 describe("Item history in a comparison (STY-289)", () => {

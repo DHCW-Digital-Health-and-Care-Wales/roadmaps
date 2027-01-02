@@ -12,7 +12,11 @@ const version = (
 const saves = (...revisions: number[]): LoadedSaves["saves"] =>
   revisions.map((revision) => ({
     snapshot: version(revision),
-    change: { kind: "removed", placement: "now" },
+    change: {
+      kind: "removed",
+      placement: "now",
+      title: { en: "Reminders", cy: "" },
+    },
   }))
 
 const UNREAD_ROADMAP = { data: null, dataUpdatedAt: 0 }
@@ -116,7 +120,11 @@ describe("historyEntries (STY-282 S3, STY-289 S3)", () => {
         saves: [
           {
             snapshot: version(9, { isLatestDraft: true }),
-            change: { kind: "removed", placement: "now" },
+            change: {
+              kind: "removed",
+              placement: "now",
+              title: { en: "Reminders", cy: "" },
+            },
           },
         ],
         complete: true,

@@ -91,10 +91,9 @@ data checks and commits while visibly open (keeping session/access checks and
 initial-load recovery live, validating on submit and catching up on close per
 STY-297 D2), whereas long-lived editing and publication review—including
 publication confirmation (STY-300 D3, D5)—stay live. During publication review,
-warn of a newer
-shared draft in a dismissible footer. Offer to review the latest draft
-while keeping the exact reviewed save publishable in place if the public
-version and other checks still hold (STY-300 D1–D9). Dismissing the
+warn of a newer shared draft in a dismissible footer. Offer to review the
+latest draft while keeping the exact reviewed save publishable in place if the
+public version and other checks still hold (STY-300 D1–D9). Dismissing the
 footer silences it for this review. Keep the newer saves discoverable.
 Search results (EPC-034, _Freshness_) follow the roadmaps list's check and reread
 only the roadmaps it shows as changed, never on a timer of their own.

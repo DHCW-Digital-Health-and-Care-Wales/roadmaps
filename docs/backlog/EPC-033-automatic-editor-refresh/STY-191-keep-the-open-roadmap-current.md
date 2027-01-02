@@ -47,11 +47,12 @@ _Not acceptance criteria._
   the roadmap page into automatic checks, retire `AssignedLeads`’s data-only
   **Retry** button, hold routine automatic data checks and commits while
   `AssignedLeadsPanel` (or its confirmation dialog) is visibly open—keeping
-  passive `/me`, session checks, initial-load recovery and `STY-295 S8`
-  rechecks live and catching up on close—and apply `STY-297 D4`’s access-loss
-  notice when `canManageLeads` is lost mid-visit (covering both read and write
-  `403` refusals, and confirming via agreed fresh `roadmaps` + `assignments`
-  reads alongside `/me`, excluding brief `useLeadsCheck` disagreements; while
-  held open, per-roadmap unassignment of a Product Lead whose `/me` stays
-  unchanged is learned on submit `403` or the close catch-up—test that case,
-  including notice and focus behaviour).
+  passive `/me` (adding it here if `STY-297` has not shipped yet), session
+  checks, initial-load recovery and `STY-295 S8` rechecks live and catching up
+  on close—and apply `STY-297 D4`’s access-loss notice when `canManageLeads`
+  is lost mid-visit (covering both read and write `403` refusals, and
+  confirming via agreed fresh `roadmaps` + `assignments` reads alongside `/me`,
+  excluding brief `useLeadsCheck` disagreements; while held open, per-roadmap
+  unassignment of a Product Lead whose `/me` stays unchanged is learned on
+  submit `403` or the close catch-up—test that case, including notice and
+  focus behaviour, and review `RR-13` wording at delivery for the held window).

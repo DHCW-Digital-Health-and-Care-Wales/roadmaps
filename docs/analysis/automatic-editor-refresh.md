@@ -6,8 +6,8 @@
 
 ## Settled design
 
-In API mode, while **Update automatically** is on (the default), aim for
-updates within ~1 minute on visible screens, recheck on arrival, return and
+In API mode, while **Update automatically** is on (the default), update
+visible screens within ~1 minute, recheck on arrival, return and
 reconnect, verify consequential actions immediately, and warn once after
 five minutes without confirmation (~10-second catch-up grace after absence),
 clearing on recovery, or immediately when blocked. Staff can turn **Update
@@ -17,9 +17,9 @@ access loss applies once learned. Keep the reader’s place and silence
 routine background count speech. Only deliberate interaction extends idle
 time across tabs (STY-295).
 
-**Save to shared draft** stands alone (no split button or **Save and
-publish**); publishers follow **Review the version you saved** in the banner
-for that exact save.
+In API mode **Save to shared draft** stands alone (no split button or **Save
+and publish**); publishers follow **Review the version you saved** in the
+banner for that exact save.
 
 When Rhys saves a shared draft, Carys sees it quietly while browsing. During
 publication review a dismissible pinned footer names the latest save and
@@ -27,13 +27,13 @@ author where known, with intervening saves and authors accessible; dismissing
 silences it for this review while keeping a link and confirmation current.
 **Review latest draft** starts fresh from the top, or she can publish the
 reviewed save even if a newer save arrives during confirmation (making
-excluded work clear before confirming; no second click on submission). A
+excluded work clear before confirming; no second click). A
 changed public version still requires fresh review.
 
 While Carys types, protect her words. Combine independent private edits
 across tabs; ask about clashes at **Done** or sync, and co-lead conflicts at
-shared save. If Rhys removed the item, let her recover her wording when she
-acts or saves. If a private copy was saved or discarded elsewhere, keep
+shared save. If Rhys removed the item, let her recover her wording when
+acting or saving. If a private copy was saved or discarded elsewhere, keep
 unique work and explain once; ask about changes that cannot stand alone.
 Keep unavailable selections visible, flag them on interaction or completion,
 and require replacement only where needed. Preserve access controls.
@@ -41,9 +41,9 @@ and require replacement only where needed. Preserve access controls.
 Short modal admin tasks hold routine data checks while open (keeping
 session/access checks live) and validate on submit, with `expectedRoleId` on
 role changes; losing management rights redacts at once and explains once
-confirmed. Retry private sync safely; check uncertain shared actions
-automatically while keeping write restrictions. See [Outcome](#outcome).
-Sheets and the public site are unchanged.
+confirmed. Retry private sync automatically when safe; check uncertain shared
+actions automatically, keeping write restrictions. See [Outcome](#outcome).
+Sheets and public site are unchanged.
 
 ## Try the first two scenarios
 
@@ -436,7 +436,9 @@ On 2 January 2027 the owner settled STY-297 in two rounds (D2–D4).
   `PATCH …/members/{personId}` so a held `Manage member` panel cannot silently
   overwrite another Admin’s concurrent role change (`STY-169 D7`).
 - D4 redacts restricted data and closes any open management panel/dialog at
-  once on loss of `members:manage` or `canManageLeads`, showing `"Checking your
-access…"` while verifying a `403` and a dismissible warning once `/me`
-  confirms—even to someone only browsing, moving focus only if a panel or
-  dialog was closed under them.
+  once on loss of `members:manage` (or `canManageLeads` in `STY-191 D6`),
+  showing `"Checking your access…"` while verifying a `403` and a dismissible
+  warning once confirmed (via `/me` for `members:manage`, and agreed fresh
+  `roadmaps` + `assignments` reads alongside `/me` for `canManageLeads`)—even
+  to someone only browsing, moving focus only if a panel or dialog was closed
+  under them.

@@ -5,7 +5,7 @@
 - **Area**: API + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-033-automatic-editor-refresh](README.md)
 - **Depends on**: STY-296 (hard)
-- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-017, ADR-018, ADR-019, ADR-020
+- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
@@ -14,7 +14,7 @@ In API mode, Members, Account, Search’s people results and the signed-in perso
 
 ## Scope
 
-Extend `PATCH /api/v1/tenants/{tenantSlug}/members/{personId}` in `apps/api/` and `packages/api-types/` with an optional `expectedRoleId` precondition and `409 member.conflict`. In `apps/editor/src/`, opt Members (`/$tenantSlug/members`, `/$tenantSlug/members/$personId`), Account (`/account`) and Search’s `members` read (`/$tenantSlug/search`) into `STY-296`’s detached automatic-check mechanism, add passive `/me` checks to the shared cycle across opted-in routes (`infrastructure/` + `features/`), hold routine data checks while a Members management panel or confirmation dialog is showing, retire Members/Account manual refresh/retry controls and page-reload copy (`i18n/`), and harden non-connected redaction and access-loss notices. Review the [session threat model](../../analysis/identity-threat-model.md)—including `RR-05`, `RR-13`, `TM-22`, `TM-26`, `TM-32` (updating `TM-32` for hiding `ShareInvitation` when not connected) and the Phase 1 reopen rule in §7—against the changed controls at delivery, and re-confirm the private Cloud Armor per-IP throttle threshold (`EPC-023`, `ADR-020`) for the added `/me`, `members` and `invitations` traffic behind shared corporate NAT; the owner records any materiality, threshold or sign-off decision. Leave roadmap/snapshot-page `AssignedLeads` polling, notice and Retry removal to `STY-191` and `STY-300`, and leave Google Sheets mode unchanged.
+Extend `PATCH /api/v1/tenants/{tenantSlug}/members/{personId}` in `apps/api/` and `packages/api-types/` with an optional `expectedRoleId` precondition and `409 member.conflict`. In `apps/editor/src/`, opt Members (`/$tenantSlug/members`, `/$tenantSlug/members/$personId`), Account (`/account`) and Search’s `members` read (`/$tenantSlug/search`) into `STY-296`’s detached automatic-check mechanism, add passive `/me` checks to the shared cycle across opted-in routes (`infrastructure/` + `features/`), hold routine data checks while a Members management panel or confirmation dialog is showing, retire Members/Account manual refresh/retry controls and page-reload copy (`i18n/`), and harden non-connected redaction and access-loss notices. Review the [session threat model](../../analysis/identity-threat-model.md)—including `RR-05`, `RR-13`, `TM-22`, `TM-24`, `TM-26`, `TM-32` (updating `TM-32` for hiding `ShareInvitation` when not connected) and the Phase 1 reopen rule in §7—against the changed controls at delivery, and re-confirm the private Cloud Armor per-IP throttle threshold (`EPC-023`, `ADR-020`) for the added `/me`, `members` and `invitations` traffic behind shared corporate NAT; the owner records any materiality, threshold or sign-off decision. Leave roadmap/snapshot-page `AssignedLeads` polling, notice and Retry removal to `STY-191` and `STY-300`, and leave Google Sheets mode unchanged.
 
 ## Acceptance criteria
 
@@ -29,9 +29,9 @@ Extend `PATCH /api/v1/tenants/{tenantSlug}/members/{personId}` in `apps/api/` an
 ### S2: Signed-in memberships and permissions stay current across opted-in routes (D5, D8)
 
 **Given** a connected API-mode member viewing any opted-in route (Roadmaps, Search results, Members or Account)
-**When** their role or organisation membership changes while the tab stays visible, or when a passive `/me` check (`STY-295` S1, D2) succeeds unchanged or fails transiently
+**When** their role or organisation membership changes while the tab stays visible, or when a passive `/me` check (`STY-295` S1, D2) succeeds unchanged, updates only the session deadline (e.g. `idleExpiresAt` sliding from activity in another window), or fails transiently
 **Then** passive `/me` runs first in each automatic-check cycle while **Update automatically** is on (and stops periodically while off per `STY-296 D7`, continuing on arrival, return, reconnect, **Check now**, actions and `STY-295` deadline checks), keeping **Add a roadmap**, **All / Assigned to you**, the Account menu’s role label, Account’s role/assigned-roadmaps view and access loss current within about a minute without avoidable `403`s
-**And** an unchanged passive `/me` answer—same person, session deadlines and status, identities, tenants, roles and permissions—does not publish a new `AuthState` reference, remount `AuthNotice`, revive dismissed notices or clear `sign-out-failed`, and a transient passive `/me` failure feeds the quiet five-minute warning rather than `AuthNotice`’s `renewal-failed` banner
+**And** an unchanged passive `/me` answer—same person, `displayName`, `provider`, `signedInAt`, identities, tenants (including names), roles and permissions—does not republish a new `AuthState`, and a deadline-only change updates the expiry and warning timers without remounting `AuthNotice`, reviving dismissed notices or clearing `sign-out-failed`; a transient passive `/me` failure feeds the quiet five-minute warning rather than `AuthNotice`’s `renewal-failed` banner
 **And** if a live `/me` drops a previously held tenant while the person is on `/account`, the editor discards that tenant’s held state and cached queries without breaking `requireTenant`’s redirect to `/` on tenant routes.
 
 ### S3: Short management panels and confirmation dialogs hold routine data checks (grilling R2 Q1a; D2, D5, D9)
@@ -52,17 +52,17 @@ Extend `PATCH /api/v1/tenants/{tenantSlug}/members/{personId}` in `apps/api/` an
 
 ### S5: Losing management rights redacts immediately across routes and explains once confirmed (grilling R2 Q3a; D4, D8)
 
-**Given** an Admin holding `members:manage` on Members (browsing or inside a management panel/dialog) or on any other opted-in route (Roadmaps, Search results or Account)
-**When** a read or write returns `403`, a directory read omits management details, or passive `/me` drops `members:manage` for a change the person did not make themselves
-**Then** the editor immediately redacts restricted member details (`management: null` across cached `members`), purges `invitations`, `roles` and detached member copies, blocks late commits and closes any open Members management panel or confirmation dialog—even if the `/me` recheck fails or the person is on another route
-**And** on Members after a `403` (before `/me` settles), the page shows a calm `"Checking your access…"` notice; if `/me` confirms `members:manage` is still held, the editor re-reads `members` once so the Admin is never stranded redacted; once `/me` confirms `members:manage` is gone, Members shows a dismissible warning (`"You can no longer manage members in <organisation />."`)—even if the person was only browsing—moving keyboard focus to the notice only when an open panel or dialog was closed under them
+**Given** an Admin holding `members:manage` on Members (browsing or inside a management panel/dialog) or on any other route
+**When** a management read or write returns `403`, a tenant-level collection read (`members`, `invitations` or `roles`—distinct from single-target write `404`s) returns `404`, a directory read omits management details, or `/me` drops `members:manage` for a change the person did not make themselves
+**Then** the editor immediately redacts restricted member details (`management: null` across cached `members`), purges `invitations`, `roles` and detached member copies, blocks late commits and closes any open Members management panel or confirmation dialog—even if the `/me` recheck fails or the person is on another route (except a sequential `Manage member` assignment write whose `403`—or refused replay—checks `/me` and preserves `STY-169 D7` / `CHO-143 S1` partial-save feedback inside `Manage member` when `/me` confirms `members:manage` is still held, closing and redacting only if `members:manage` or tenant membership was lost)
+**And** on Members after a `403` or collection `404` (before `/me` settles), the page shows a calm `"Checking your access…"` notice—moving focus to it immediately if a panel or dialog closed under the person, and retrying `/me` with bounded backoff and on reconnect/return (matching S7) if the check fails; if `/me` confirms `members:manage` is still held, the editor re-reads `members` once (bounded per refusal so repeated `403`s on the same list, such as `/roles`, surface the unresolved problem instead of looping) and returns focus safely to the page heading or opener if the checking notice held it; once `/me` confirms `members:manage` is gone, Members shows a dismissible warning (`"You can no longer manage members in <organisation />."`)—even if the person was only browsing—holding focus on the notice only when a panel or dialog had been closed under them
 **And** a person’s own self-demotion keeps its existing confirmation notice.
 
 ### S6: One-time invitation hand-offs and open forms protect restricted data and typed work (D6)
 
 **Given** an Admin on Step 2 (`ShareInvitation`) or `ReissueInvitationQuestion`, or filling in `InvitationForm`, or a member typing in an open **Add a roadmap** dialog
 **When** routine refreshes run, the session ceases to be confirmed connected, sign-in providers change, or `roadmaps:create` is lost mid-visit
-**Then** routine background refreshes never clear `ShareInvitation`’s link, message or bilingual toggle; whenever the session is not confirmed connected (idle timeout, 10-hour absolute limit or an unverifiable deadline offline), `ReissueInvitationQuestion` closes (matching `RevokeInvitationQuestion`) and `ShareInvitation` omits the invitee’s email and one-time link from the DOM (showing a quiet sign-in-again prompt) while retaining the token only in tab memory—discarding it immediately on sign-out, remote revocation, account disablement, a missing or unknown session, person mismatch, tenant removal or loss of `members:manage`, and revealing it again only once a live `/me` confirms the same person and `members:manage` in that tenant
+**Then** routine background refreshes never clear `ShareInvitation`’s link, message or bilingual toggle; whenever the session is not confirmed connected (idle timeout, 10-hour absolute limit or an unverifiable deadline offline), `ReissueInvitationQuestion` closes (matching `RevokeInvitationQuestion`) and `ShareInvitation` omits the invitee’s email and one-time link from the DOM (showing a quiet sign-in-again prompt) while retaining the raw token only in tab memory (never in query or mutation caches)—discarding the token and clearing cached `invitations` immediately on sign-out, remote revocation, account disablement, a missing or unknown session, person mismatch, tenant removal or loss of `members:manage` (`STY-295 D18`), and revealing Step 2 again only once a live `/me` confirms the same person and `members:manage` in that tenant
 **And** `InvitationForm` never silently substitutes `available[0]` if a chosen sign-in provider becomes unavailable
 **And** an already-open **Add a roadmap** dialog stays open with typed wording intact when `roadmaps:create` is lost (`STY-129 S4`), showing an inline alert, blocking submission and falling back cleanly when restoring focus after the toolbar button disappears.
 
@@ -92,10 +92,11 @@ Follow `apps/api/AGENTS.md`, `apps/editor/AGENTS.md` and `apps/editor/tests/e2e/
 
 - **API PostgreSQL tests (`apps/api/tests/`)**: `PATCH /api/v1/tenants/{tenantSlug}/members/{personId}` with `expectedRoleId` matching, mismatching (`409 member.conflict`, checked before `member.last_admin`, no role change, no ended assignments/invitations), omitted (backwards compatible), already holding `roleId` (converges `200`), idempotency replay with same and differing `expectedRoleId` (`409 request.idempotency_conflict`), and unknown target/role precedence.
 - **Editor unit, hook & page tests (`apps/editor/src/`)**:
-  - Passive `/me` in `api-auth-client` (unchanged person/deadlines/identities/tenants/roles/permissions does not republish; `sign-out-failed` preserved; transient passive errors do not trigger `renewal-failed`; confirmed `200` self-removal drops local membership with one-way fencing that still applies a `401` or person mismatch; `checkOwnMembership` reports failure truthfully).
-  - Detached Members/Account/Search-`members` checks: `/me`-first ordering, atomic `members` + `invitations` commit (no email flicker on `403`), detached copy purge and late-commit fencing on redaction—including off-page demotion on Search asserting the query cache holds no `management`—re-read once when `/me` still confirms `members:manage`, 5-minute combined warning, paused line with **Check now** and **Turn on**, and `/account` tenant-removal `heldState` cleanup without turning tenant-route redirects into `404`s.
-  - Hold-while-open rule: routine data checks/commits and reconnect refetches held while any management panel/dialog is rendered (not stuck after a failed re-invite notice where `panel` stays set); initial-load recovery for failed `roles`/`providers`/`assignments`/`roadmaps` still recovers with the panel open; `STY-295 S8` post-reauth target recheck still runs; passive `/me` keeps running during the hold; untouched open `readAgain()` stays quiet; close catch-up runs when updates are on or a return/reconnect check was held (with 10 s grace); `409 member.conflict` rebases `Manage member` to `"role changed meanwhile"`.
-  - Access-loss notice on Members (read and write `403`s: `"Checking your access…"` → confirmed warning; focus moved only if a panel/dialog closed; silent on browsing focus), `ShareInvitation` and `ReissueInvitationQuestion` omitting email and token from DOM, query cache and mutation cache across idle expiry, 10-hour limit and unverified deadline (restoring `ShareInvitation` only after live `/me` confirms same person and `members:manage`; discarding on sign-out, revocation, disablement, missing/unknown session, mismatch, tenant drop or demotion), `InvitationForm` provider fallback fix, open **Add a roadmap** alert/block/focus fallback on lost `roadmaps:create`, and `200` vs `404` self-removal and self-demotion automatic `/me` recovery with zero reload copy.
+  - Passive `/me` in `api-auth-client` (unchanged person/`displayName`/`provider`/`signedInAt`/identities/tenants/roles/permissions does not republish; deadline-only `idleExpiresAt` change updates timers without remounting `AuthNotice`, reviving dismissed notices or clearing `sign-out-failed`; transient passive errors do not trigger `renewal-failed`; confirmed `200` self-removal drops local membership with one-way fencing that still applies a `401` or person mismatch; `checkOwnMembership` reports failure truthfully).
+  - Detached Members/Account/Search-`members` checks: `/me`-first ordering, atomic `members` + `invitations` commit (no email flicker on `403`), immediate redaction, detached-copy purge and late-commit fencing on `403`, tenant-collection `404` (with previously cached emails, failed `/me` and late directory response) and off-page demotion on any route (including Search and non-opted-in return checks, asserting the query cache holds no `management`), bounded one-shot reread when `/me` still confirms `members:manage` (verifying repeated `/roles` `403`s stop looping and surface the error), 5-minute combined warning, paused line with **Check now** and **Turn on**, and `/account` tenant-removal `heldState` cleanup without turning tenant-route redirects into `404`s.
+  - Hold-while-open rule: routine data checks/commits and reconnect refetches held while any management panel/dialog is rendered (not stuck after a failed re-invite notice where `panel` stays set); initial-load recovery for failed `roles`/`providers`/`assignments`/`roadmaps` still recovers with the panel open; `STY-295 S8` post-reauth target recheck still runs; passive `/me` keeps running during the hold; untouched open `readAgain()` stays quiet; close catch-up runs when updates are on or a return/reconnect check was held (with 10 s grace); `409 member.conflict` rebases `Manage member` to `"role changed meanwhile"`; sequential assignment `403` (including refused replay) preserves `STY-169 D7` partial-save feedback when `/me` confirms `members:manage` without repeating successful writes.
+  - Access-loss notice on Members (read and write `403`s and collection `404`s: `"Checking your access…"` takes focus immediately if a panel closed, retries `/me` with backoff on failure, restores focus safely if access holds, and transitions to the confirmed warning without taking focus if only browsing), `ShareInvitation` and `ReissueInvitationQuestion` omitting email and link from the DOM (and keeping the raw token out of query/mutation caches) across idle expiry, 10-hour limit and unverified deadline (restoring `ShareInvitation` only after live `/me` confirms same person and `members:manage`; discarding token and clearing cached `invitations` on sign-out, revocation, disablement, missing/unknown session, mismatch, tenant drop or demotion), `InvitationForm` provider fallback fix, open **Add a roadmap** alert/block/focus fallback on lost `roadmaps:create`, and `200` vs `404` self-removal and self-demotion automatic `/me` recovery with zero reload copy.
+  - Quiet-update stability on Members, Account and Search (S8): expanded `"Show all"` rows, linked-member highlighting/focus, scroll anchoring, pointer-down deferral, safe focus rescue when a focused member row or Account roadmap link vanishes, and silent Search `useSaying` on background `members` checks.
 - **E2E (`apps/editor/tests/e2e/full-stack/`, `apps/editor/tests/e2e/api/` and Sheets regression)**:
   - `full-stack/`: concurrent role-change `PATCH` with `expectedRoleId` returning `409 member.conflict` and rebasing `Manage member` against the real API (extending existing member-write coverage).
   - `api/` (`FakeApi`): API-mode Members & Account quiet updates, paused line, mid-visit demotion redaction/notice, and 320 px Welsh layout with zero overflow/axe violations.
@@ -139,14 +140,15 @@ member.conflict`, checked after idempotency replay and "already holds this
   `useLeadsCheck` → `keys.list()` refetches on an unguarded open roadmap page.
 - **D6** (agent, 2027-01-02, with Opus): refine `STY-113 D17` (which kept
   `ShareInvitation` visible across same-person expiry, `TM-32`) to align with
-  `STY-295 D6` and `S6`: omit `ShareInvitation`’s email/link from DOM/caches
-  and close `ReissueInvitationQuestion` whenever the session is not confirmed
-  connected, retaining the token in tab memory only through timeout (either
-  limit) or unverified deadline and discarding in every other state (updating
-  `TM-32` at delivery); fix `InvitationForm`’s silent `available[0]` provider
-  fallback; keep an open **Add a roadmap** dialog open with an inline alert,
-  blocked submit and focus fallback when `roadmaps:create` is lost (`STY-129
-S4`).
+  `STY-295 D6` and `S6`: omit `ShareInvitation`’s email/link from the DOM (and
+  keep the raw token out of query/mutation caches) and close
+  `ReissueInvitationQuestion` whenever the session is not confirmed connected,
+  retaining the token in tab memory only through timeout (either limit) or
+  unverified deadline and discarding token + cached `invitations` in every
+  other state (`STY-295 D18`, updating `TM-32` at delivery); fix
+  `InvitationForm`’s silent `available[0]` provider fallback; keep an open
+  **Add a roadmap** dialog open with an inline alert, blocked submit and focus
+  fallback when `roadmaps:create` is lost (`STY-129 S4`).
 - **D7** (agent, 2027-01-02, with Opus): split `200` from `404` on self-removal
   when `/me` fails (`200` proves leaving and drops local membership immediately
   with a one-way fence on older `/me` that never drops `401`/person mismatch;
@@ -154,12 +156,14 @@ S4`).
   keep unsynced edits and retry `/me`), and make `checkOwnMembership` report
   check failure rather than returning the stale held membership.
 - **D8** (agent, 2027-01-02, with Opus): avoid republishing `AuthState` on
-  unchanged passive `/me`, preserve `sign-out-failed`, route transient passive
-  `/me` failures to the 5-minute warning, commit `members` and `invitations`
-  together (purging `management` and detached copies on redaction from any
-  opted-in route and rereading once if `/me` still grants access after `403`),
-  and discard removed tenants’ `heldState` on `/account` without racing
-  `requireTenant`.
+  unchanged passive `/me`, update deadline-only `/me` changes without
+  remounting/reviving `AuthNotice` or clearing `sign-out-failed`, route
+  transient passive `/me` failures to the 5-minute warning, commit `members`
+  and `invitations` together (redacting `management` and detached copies on
+  `403`, tenant-collection `404` or demotion on any route, bounding recovery
+  rereads on persistent `403`s and preserving `STY-169 D7` partial-save
+  feedback on assignment `403`s while `members:manage` holds), and discard
+  removed tenants’ `heldState` on `/account` without racing `requireTenant`.
 - **D9** (agent, 2027-01-02, with Opus): derive the modal hold from whether a
   panel or confirmation dialog is actually rendered (not `panel !== null` in
   `use-invitation-controls.tsx`), gate routine starts/commits plus TanStack

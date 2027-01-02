@@ -125,6 +125,9 @@ memberships).
   writing resolved `args` to `system_event` and the Execution resource, and before
   finalising the DPIA confirm whether Cloud Run's v2 `Task` subresource
   (`.../executions/{exec}/tasks/{task}`) also exposes resolved override `args`.
+- **D5** (agent, 2027-01-01): D1's exemption covers `STY-269`'s temporary tenant only.
+  `STY-328` Q1 asks whether this sign-off also gates the lasting `dhcw` tenant in
+  `pre-prod`.
 
 ## Out of scope
 

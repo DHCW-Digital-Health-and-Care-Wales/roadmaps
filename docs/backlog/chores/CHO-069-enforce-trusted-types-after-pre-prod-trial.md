@@ -5,9 +5,9 @@
 - **Area**: API + E2E
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: STY-118 (hard), STY-126 (hard — `dev` mock sign-in live and available),
-  STY-122 (hard — `pre-prod` Google Workspace sign-in available), CHO-070 (hard — provides
-  the containerised `ROADMAPS_ENV=test` full-stack Playwright harness and CSP/Trusted Types
-  listener)
+  STY-328 (hard — `pre-prod`'s lasting tenant, with Google Workspace sign-in),
+  CHO-070 (hard — provides the containerised `ROADMAPS_ENV=test` full-stack Playwright
+  harness and CSP/Trusted Types listener)
 - **Binding ADRs**: ADR-020 §Decision & §STY-118 amendments
 
 ## Summary
@@ -17,7 +17,7 @@ on the editor's `/` document so Trusted Types can be trialled against real brows
 blocking staff if a dependency writes an unsafe DOM sink (ADR-020, `STY-118` D9). Because
 `STY-118`'s container Playwright check covers only the signed-out sign-in page, this chore
 runs signed-in browser trial passes with a `securitypolicyviolation` listener on `dev`
-(`STY-126`) and `pre-prod` (`STY-122`), then moves `require-trusted-types-for 'script'`
+(`STY-126`) and `pre-prod` (`STY-328`), then moves `require-trusted-types-for 'script'`
 into the enforced `Content-Security-Policy` header and drops the report-only header.
 
 ## Measurement
@@ -53,3 +53,5 @@ console / `securitypolicyviolation` listener and confirming zero Trusted Types v
 - **D3** (agent, 2026-12-23): the first `pre-prod` Google sign-in is now proven in
   `STY-269`, on a temporary tenant that is wiped when testing ends. The `pre-prod` pass here
   still waits for `STY-122`, whose `dhcw` tenant lasts.
+- **D4** (agent, 2027-01-01): `STY-328` now creates that tenant (`STY-328` D1), so this
+  chore waits for it, not for `STY-122`.

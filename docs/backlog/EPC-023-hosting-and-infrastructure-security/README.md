@@ -433,7 +433,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   `STY-119` D16 / `STY-121` D4), and a restore drill run and recorded before go-live and
   after backup changes.
 
-### Operations (`STY-267`–`STY-269` for `pre-prod`, `STY-122` for `prod`)
+### Operations (`STY-267`–`STY-269` and `STY-328` for `pre-prod`, `STY-122` for `prod`)
 
 - **Hosted tracing and metrics** (`STY-122` for both; `STY-100` D5, D6, D11, D15): trace
   destination, sampling, whether to trust the load balancer's trace header, allow-listed
@@ -602,11 +602,14 @@ flowchart LR
   S266 --> S121
   S314 --> S121
   S268 --> S121
-  S121 --> S122["STY-122: prod jobs, purges, export & alerting; dhcw tenant"]
+  S268 --> S328["STY-328: dhcw tenant in pre-prod"]
+  S269 --> S328
+  S121 --> S122["STY-122: prod jobs, purges, export & alerting"]
   S269 --> S122
+  S328 --> S122
   C149 --> S122
   S121 --> C115["CHO-115: Non-service-account IAM allow-list in pre-prod & prod"]
-  S122 --> C069["CHO-069: Enforce Trusted Types"]
+  S328 --> C069["CHO-069: Enforce Trusted Types"]
 ```
 
 - **`STY-123` first**: lands `GET /api/v1/auth/providers` and deletes build-time
@@ -731,8 +734,12 @@ flowchart LR
   - **`STY-269`** (after all of the above) proves the first real Google sign-in on a
     temporary test tenant, then resets `pre-prod` (re-applying `backup_configuration`) and
     retires the clean backup, reset role/entitlement and standing `projectIamAdmin` (into
-    PAM) ahead of `STY-122`. Formal Phase 1 DPIA sign-off (`CHO-149`) gates `prod` go-live
+    PAM) ahead of `STY-328`. Formal Phase 1 DPIA sign-off (`CHO-149`) gates `prod` go-live
     (`STY-122`), not `pre-prod`'s temporary test tenant.
+- **`STY-328` after `STY-269`, without waiting for `prod`**: creates the lasting `dhcw`
+  tenant in `pre-prod`, which is never reset, invites colleagues, and proves member
+  promotion and the person commands on real accounts. Its open questions settle whether it
+  also waits for the Phase 1 DPIA sign-off (`CHO-149`) or an early Sheets import.
 - **`STY-260`, `STY-270`, `STY-309`, `STY-261` and `STY-310` bring `pre-prod` platform
   jobs, Python wrapper, custom roles/log view, live CLI/reset proof and `prod` invocation
   decision forward**:
@@ -769,10 +776,10 @@ flowchart LR
 - **`STY-122` before real data in `prod` and production cut-over**: carries cross-epic hard
   dependencies on `STY-104`, `STY-263` and `STY-259`
   ([EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform operator
-  CLIs) plus `STY-260`, `STY-270`, `STY-309`, `STY-261`, `STY-310`, `STY-267`–`STY-269` and `STY-121`, and delivers `prod`'s
+  CLIs) plus `STY-260`, `STY-270`, `STY-309`, `STY-261`, `STY-310`, `STY-267`–`STY-269`, `STY-328` and `STY-121`, and delivers `prod`'s
   platform jobs, start rights, purges, locked export and first real sign-in, hosted tracing,
-  DHCW security alerting for both environments, and `pre-prod`'s real `dhcw` tenant with the
-  live person-command proofs, ahead of
+  DHCW security alerting for both environments, and the restore drill over `pre-prod`'s real
+  history, ahead of
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)'s
   penetration test and switch-over.
 - **`CHO-115` after `STY-121`**: considers extending `policy-check` on
@@ -781,9 +788,9 @@ flowchart LR
   match an explicit entry in private `operator_bindings`, catching leftover temporary
   bootstrap roles and unexpected `projectIamAdmin`, `domain:` or `principalSet://` grants
   automatically.
-- **`CHO-069` after `STY-122` and `CHO-070`**: promotes `STY-118`'s report-only Trusted
+- **`CHO-069` after `STY-328` and `CHO-070`**: promotes `STY-118`'s report-only Trusted
   Types header to enforcing once signed-in editor journeys run clean in `dev` (`STY-126`)
-  and `pre-prod` (`STY-122`, whose `dhcw` tenant lasts, unlike `STY-269`'s test tenant),
+  and `pre-prod` (`STY-328`, whose `dhcw` tenant lasts, unlike `STY-269`'s test tenant),
   reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - **`CHO-147` standalone** (no hard prerequisite): adds a strictly
@@ -799,7 +806,7 @@ flowchart LR
   `RunJob` `--email` capture and `STY-266` grilling, preferred on `STY-269`): produces the
   public-safe Phase 1 DPIA input pack for DHCW Information Governance sign-off gating
   `prod` real data and `prod`'s locked export (not `pre-prod`'s temporary test tenant in
-  `STY-269`).
+  `STY-269`; `STY-328` Q1 asks whether it also gates the lasting `dhcw` tenant there).
 - Can run alongside [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   external `NS` propagation (`STY-240`) and the `pre-prod`/`prod` organisation-policy
   preflight are complete (2026-12-23, answers held privately; `DEF-077`

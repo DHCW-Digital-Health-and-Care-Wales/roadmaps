@@ -241,3 +241,6 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   editor egress) and `STY-313` (`pre-prod` access review); and promotes `STY-310` to `Needs
 grilling` now that IAP is likely to remain active in `pre-prod` and `prod` (D18 still
   holds until `STY-310` amends it).
+- **D20** (owner, 2027-01-01, `STY-328` D1): `STY-328`, not `STY-122`, creates `dhcw` in
+  `pre-prod`, so D11's real data enters through it and D14's clean backup and reset role
+  retire before it. The restore drill over real history stays in `STY-122`.

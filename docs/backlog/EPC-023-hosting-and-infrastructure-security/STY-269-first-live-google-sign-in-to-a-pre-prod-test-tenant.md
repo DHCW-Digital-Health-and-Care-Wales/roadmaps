@@ -25,7 +25,7 @@ Proves the first real DHCW Google Workspace sign-in in `pre-prod`. An uninvited 
 refused; then an operator creates a temporary test tenant, and its first Admin accepts their
 invitation, signs in and works in the editor. When testing ends, `pre-prod` goes back to an
 empty database, and the clean backup and reset role are retired so the planned reset cannot
-reach the real `dhcw` tenant that `STY-122` creates.
+reach the real `dhcw` tenant that `STY-328` creates.
 
 ## Why this is a placeholder
 
@@ -83,7 +83,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle,
    role and `STY-268`'s `pre-prod`-only `reset` PAM entitlement, retire the owner's
    standing `projectIamAdmin` into `STY-268`'s `projectIamAdmin` PAM entitlement (`STY-268`
    D7), and remove its temporary `policy-check` exception (`STY-268` S1). Record from a
-   fresh access inventory, before `STY-122` creates `dhcw`, that all are absent and nobody
+   fresh access inventory, before `STY-328` creates `dhcw`, that all are absent and nobody
    holds standing `cloudsql.instances.restoreBackup`, `cloudsql.backupRuns.get`,
    `cloudsql.instances.clone`, `cloudsql.instances.export` or `projectIamAdmin`, inherited
    grants included.
@@ -137,8 +137,12 @@ agent session can reach (`STY-121` D2).
   never granted to routine operators) is now required before real tester emails enter
   `pre-prod`.
 
+- **D9** (owner, 2027-01-01, `STY-328` D1): `STY-328` creates `dhcw` straight after this
+  story, in place of `STY-122`. D1–D3 stand: `dhcw` is not created until testing ends, the
+  last reset has run, and the clean backup and reset role are retired.
+
 ## Out of scope
 
-- The `dhcw` tenant, live member promotion and live person commands (`STY-122`). Until those
+- The `dhcw` tenant, live member promotion and live person commands (`STY-328`). Until those
   run, `disable-person` has never succeeded live, so its first use could be in an incident.
 - Importing roadmaps and Microsoft sign-in (`EPC-028`).

@@ -427,7 +427,7 @@ From the owner's answers on 2026-12-23 (`STY-269` D1, D3; `STY-121` D14). These 
 - **Resets end before `dhcw` is created, not at the first real sign-in**: real staff first
   sign in to a temporary `pre-prod` test tenant. When that testing ends, one last restore of
   `STY-264`'s clean backup removes the tenant, its people and its `platform_audit_log` rows,
-  and the backup and reset role are then retired before `STY-122` creates `dhcw`.
+  and the backup and reset role are then retired before `STY-328` creates `dhcw`.
 - **The lasting record of that period is `STY-267`'s 2-year retention-locked export** of
   security events, platform job events and Cloud Audit Logs, which runs before the first
   real sign-in. Its copy of the testers' sign-ins and operator actions is confirmed before

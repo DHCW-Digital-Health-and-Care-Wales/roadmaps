@@ -74,7 +74,7 @@ Slice rules settled on 2026-12-23 (owner):
   monitoring follows in `STY-122`.
 - **A temporary test tenant, not `dhcw`** (`STY-269` D1–D3): an uninvited account tries Google
   sign-in first. When testing ends, `pre-prod` returns to its empty backup, and the backup
-  and reset role retire before `STY-122` creates `dhcw`. That reset needs no new Phase 1
+  and reset role retire before `STY-328` creates `dhcw`. That reset needs no new Phase 1
   sign-off (`STY-269` D4).
 - **All `pre-prod` editor steps run behind temporary IAP without waiting on `STY-310`**
   (`STY-261` D4, D11; `STY-269` D6, owner, 2026-12-30): `STY-261` and `STY-265`–`STY-269`
@@ -120,10 +120,11 @@ and [Google Cloud hosting](../../operations/google-cloud-hosting.md); API record
   slice goes ahead of these parts of `EPC-023`, which `pre-prod` sign-in does not technically
   need:
   - `STY-121`: `prod`'s application stack, promotion into it and its recovery.
-  - `STY-122`: the `prod` rollout, hosted tracing, `security.txt`, the restore drill over
-    real history, and the live proofs of member promotion and the person commands. Until
-    those run, `disable-person` has never succeeded live, so its first use could be in an
-    incident.
+  - `STY-122`: the `prod` rollout, hosted tracing, `security.txt` and the restore drill over
+    real history.
+  - `STY-328`: the lasting `dhcw` tenant, and the live proofs of member promotion and the
+    person commands. Until those run, `disable-person` has never succeeded live, so its first
+    use could be in an incident.
   - `CHO-115`
     (allow-listing every human access grant), which waits on `STY-121`.
 - **Not in this slice**: importing DHCW's roadmaps from Google Sheets and Microsoft sign-in

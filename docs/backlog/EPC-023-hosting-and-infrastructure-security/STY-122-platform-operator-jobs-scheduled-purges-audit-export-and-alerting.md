@@ -1,6 +1,6 @@
 # STY-122: Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting
 
-- **Status**: Placeholder — `pre-prod`'s part split into `STY-267`–`STY-269` (2026-12-23);
+- **Status**: Placeholder — `pre-prod`'s part split into `STY-267`–`STY-269` and `STY-328`;
   promotes to `Needs grilling` once those and `STY-121` are delivered and DHCW confirms its
   security monitoring alert destination
 - **Type**: Feature + Docs
@@ -17,6 +17,8 @@
   `STY-267` (hard),
   `STY-268` (hard),
   `STY-269` (hard),
+  `STY-328` (hard — its lasting `dhcw` tenant supplies the real history for the restore
+  drill),
   `STY-309` (hard — supplies the split operator custom roles and `platform-job-stdout`
   log view in `infra/bootstrap-env/`),
   `STY-310` (hard — settles `prod`'s invocation / CDN posture ahead of `prod` real data),
@@ -31,14 +33,13 @@ Finishes the operational security controls needed before production cut-over
 ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
 It carries `pre-prod`'s platform jobs, start rights, purges, locked export and alerts
 (`STY-260`, `STY-267`, `STY-268`) into `prod`, and sends both environments' alerts to DHCW
-security monitoring. In `pre-prod` it creates the real `dhcw` tenant and proves the person
-commands on real accounts. It also adds hosted OpenTelemetry tracing with second-layer
-redaction and `security.txt`.
+security monitoring. It also adds hosted OpenTelemetry tracing with second-layer redaction
+and `security.txt`. `STY-328` creates the real `dhcw` tenant in `pre-prod`.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-121` and `STY-267`–`STY-269` are delivered and DHCW
-confirms:
+Promotes to `Needs grilling` once `STY-121`, `STY-267`–`STY-269` and `STY-328` are delivered
+and DHCW confirms:
 
 1. **Security alert routing**: which DHCW security monitoring system/team receives alerts
    and who responds.
@@ -73,17 +74,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Security alerting**: `STY-268`'s alerts in `prod`, and both environments' alerts,
   `STY-312`'s IAM, DNS, IAP and backup/PITR alerts included, routed to DHCW security
   monitoring.
-- **`dhcw` tenant and live Phase 1 person-command proof in `pre-prod`**: check from a fresh
-  access inventory that the clean backup and reset role are gone (`STY-269` D3), that nobody
-  holds a standing `cloudsql.instances.restoreBackup`, inherited grants included, and that
-  test-period backups were handled as `STY-269` question 2 settled; create the real `dhcw`
-  tenant, and prove live platform-Admin member promotion (`STY-262` S5), `lookup-person`
-  hit, `disable-person`, `enable-person`, and `remove-identity` last-identity refusal
-  against real Phase 1 single-identity accounts (live multi-identity `remove-identity`
-  success runs in `EPC-028` once Phase 2 Entra linking is live).
 - **First real sign-in in `prod`**, once every control above runs there.
-- **Restore drill over real history** in `pre-prod`, repeating `STY-266`'s, before production
-  cut-over (`STY-121` D11).
+- **Restore drill over real history** in `pre-prod`, repeating `STY-266`'s once `STY-328`'s
+  `dhcw` tenant has built some up, before production cut-over (`STY-121` D11).
 - **Hosted tracing, `security.txt` and threat-model promotion**: configure OTel export and
   collector-side redaction, publish `security.txt`, and promote every verified
   `Mitigated by design` infrastructure row in
@@ -103,3 +96,6 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   real data and confirms `prod`'s `audit-logs` retention before locking; `prod` uses PAM
   (`projectIamAdmin` + `bootstrap-apply`) from day 1 and confirms `approvers` before real
   data.
+- **D4** (owner, 2027-01-01, `STY-328` D1): the `dhcw` tenant in `pre-prod`, with the live
+  person-command and member-promotion proofs, moves to `STY-328`, straight after `STY-269`,
+  so that it does not wait for `prod`. Amends D1, under which this story created it.

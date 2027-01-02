@@ -1554,7 +1554,7 @@ Data API reads it only from a regional secret:
 only before `dhcw` is created (`ADR-019` _STY-269 amendments_): once testing on
 `STY-269`'s temporary test tenant ends, one final reset removes that tenant and its rows,
 and both the baseline backup and `roadmapsPreProdDatabaseReset` are retired before
-`STY-122` creates `dhcw`.
+`STY-328` creates `dhcw`.
 
 Run every command below by hand in an interactive shell. **Never** pass `--quiet` to
 `gcloud sql backups restore`, and **never** wrap a reset in a reusable script taking
@@ -3851,7 +3851,7 @@ for the custom domain's edge (ADR-020), guard rails, recovery, promotion, purges
 security-event export, alerting, editor egress and access review: `STY-312`, `STY-266`,
 `STY-265`, `STY-267`, `STY-268`, `STY-314` and `STY-313` in `pre-prod`, `STY-121` and
 `STY-122` in `prod` (EPC-023, _Sequencing_). `STY-255`–`STY-258`, `STY-264`–`STY-269`,
-`STY-312`–`STY-314`, `STY-121` and `STY-122` add the rest of each project's steps.
+`STY-312`–`STY-314`, `STY-328`, `STY-121` and `STY-122` add the rest of each project's steps.
 
 ## Changes made by hand
 

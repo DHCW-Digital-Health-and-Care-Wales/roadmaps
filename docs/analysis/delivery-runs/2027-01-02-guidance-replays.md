@@ -34,7 +34,7 @@ retrospective. Separate retrospective times and item compactions are unknown.
 ### CHO-151 · Verify evaluation safeguards
 
 - [#981](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/981) · `886e7c10e` merged as `486fc2eee`. Pilots now require a valid date and evidence. Estimates separate models and case sizes.
-- Timing: 53 minutes, 13:57 to 14:50. About 36 minutes to the first PR including about 26 in review. Gates took 143 and 63 seconds. A 516-second run of offline plays overlapped first-round review. Final CI took 10 minutes.
+- Timing: 53 minutes, 13:57 to 14:50. About 37 minutes from launch to the first PR including about 26 in review. Gates took 143 and 63 seconds. A 516-second run of offline plays overlapped first-round review. Final CI took 10 minutes.
 - Reviews: 10 tasks. A ran three times, B four, Quality twice and Bloat once. Addressed 3 P1, 10 P2 and 10 P3 reports. Declined one P3 to keep the estimator separate.
 - Rework and recovery: After review the coordinator found small estimates shown as $0 and missing bills indistinguishable from zero. One fix push added coverage. Direct examples on the new revision showed $0.43, less than one cent and unknown as distinct results.
 - Retro: The defect was in the calculation's presentation. The new tests cover it directly. No further instruction proposed. Pilot work stays parked. The separate judge calibration and interaction work were outside this queue.

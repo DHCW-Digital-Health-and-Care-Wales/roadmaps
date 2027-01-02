@@ -25,7 +25,7 @@ traces their shared inputs at the merge of #983.
 <!-- prettier-ignore -->
 | Area | Measurement | Verdict |
 | --- | --- | --- |
-| Clock doubts | One of two doubts counted in six trials. All cases share the detector. | Check the missed wording and a trusted clock. |
+| Doubt reporting | Of six trials, two expressed doubt. The detector counted the gate contradiction and missed the clock warning. All cases share it. | Check the missed wording and a trusted clock. |
 | Repository links | Only `run-triage` supplies stand-ins for all three missing targets. | Check which retained fixtures expose broken links to real checks. |
 | List order | The patch used by `stuck-worker` and `skill-routing` mentions STY-902 without its record. | Check the checkout an agent sees. |
 
@@ -47,9 +47,12 @@ Record which cases proved unaffected and why.
 
 ## Decisions
 
-Check outstanding study inputs before editing shared files. Defer any conflicting change
-until the study reports or the owner releases the input. Preserve access to pinned results.
+- **D1** (coordinator, 2027-01-02, [existing trial guidance](../../analysis/agent-experiments/README.md#check-what-outstanding-trials-depend-on)).
+  Check outstanding study inputs before editing shared files. Defer conflicts until the study
+  reports or its owner releases the input. Changing `doubts` in `session.ts` for S1 changes
+  the engine pin. Results on the new engine start a separate series. Keep existing study
+  pins and results intact.
 
 ## Out of scope
 
-Reopening either parked comparison, restoring removed cases, changing study pins or running model trials.
+Reopening either parked comparison, restoring removed cases, rewriting recorded study pins or running model trials.

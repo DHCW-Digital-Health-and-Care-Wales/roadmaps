@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import {
   chmodSync,
   copyFileSync,
@@ -17,8 +17,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 /**
  * Drives `verify-gate.sh` in a scratch repository holding it and the real classifier,
  * with `pnpm`, `docker`, `fuser` and the scripts it calls stubbed, each logging its call,
- * failing when its call matches `FAIL` and reading its stdin when it matches
- * `READS_STDIN`. Git runs without the caller's `GIT_*` variables, so a run from a hook
+ * failing when its call matches `FAIL`, reading its stdin when it matches `READS_STDIN`
+ * and, when it matches `HOLD`, waiting for the call `UNTIL`, then logging `released`. Git runs without the caller's `GIT_*` variables, so a run from a hook
  * never reaches the real repository.
  */
 const ENV = Object.fromEntries(
@@ -99,6 +99,9 @@ beforeEach(() => {
       name,
       `#!/usr/bin/env bash\necho "${call}" >> "${calls}"\n` +
         `[ "${call}" != "\${READS_STDIN:-}" ] || cat > /dev/null\n` +
+        `[ "${call}" != "\${HOLD:-}" ] || { for _ in {1..200}; do\n` +
+        `  grep -qxF "$UNTIL" "${calls}" && echo released >> "${calls}" && exit\n` +
+        `  sleep 0.05\ndone; exit 1; }\n` +
         `[ "${call}" != "\${FAIL:-}" ] || exit 1\n`,
       0o755,
     )
@@ -114,27 +117,34 @@ afterEach(() => {
   rmSync(repo, { recursive: true, force: true })
 })
 
-function gate(args: string[], env: Record<string, string> = {}) {
-  const result = spawnSync(
+/** The gate's command, its arguments and its options, for spawn and spawnSync. */
+const invocation = (args: string[], env: Record<string, string>) =>
+  [
     join(repo, "scripts", "ci", "verify-gate.sh"),
     ["--base", "main", ...args],
     {
       cwd: repo,
-      encoding: "utf8",
       env: {
         ...ENV,
         PATH: `${join(repo, ".bin")}:${process.env.PATH ?? ""}`,
         ...env,
       },
     },
-  )
-  let logged = ""
+  ] as const
+
+function loggedCalls(): string[] {
   try {
-    logged = readFileSync(calls, "utf8")
+    return readFileSync(calls, "utf8").split("\n").filter(Boolean)
   } catch {
     // Nothing ran.
+    return []
   }
-  return { ...result, calls: logged.split("\n").filter(Boolean) }
+}
+
+function gate(args: string[], env: Record<string, string> = {}) {
+  const [command, argv, options] = invocation(args, env)
+  const result = spawnSync(command, argv, { ...options, encoding: "utf8" })
+  return { ...result, calls: loggedCalls() }
 }
 
 /** The stages a dry run lists, in order. */
@@ -374,22 +384,32 @@ describe("verify-gate.sh", () => {
     )
   })
 
-  it("stops a stage at its first failure, runs the next and fails with a summary", () => {
-    commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
+  const SCHEDULES = [
+    ["one at a time", []],
+    ["with --parallel", ["--parallel"]],
+  ] as const
 
-    const run = gate(["--skip-container"], { FAIL: "pnpm editor:lint" })
+  it.each(SCHEDULES)(
+    "stops a stage at its first failure, runs the next and fails with a summary, %s",
+    (_case, schedule) => {
+      commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
 
-    expect(run.status, run.stderr).toBe(1)
-    expect(run.calls).not.toContain("pnpm editor:test")
-    expect(run.calls).toContain("pnpm site:lighthouse")
-    expect(run.stdout).toMatch(
-      /^ {2}editor: failed: pnpm editor:lint \(\d+ s\)$/m,
-    )
-    expect(run.stdout).toMatch(/^ {2}site: passed \(\d+ s\)$/m)
-    expect(run.stdout).toContain("dependency-review and zizmor")
-    expect(run.stdout).toContain("container images")
-    expect(run.stdout).not.toContain("image-deps:")
-  })
+      const run = gate(["--skip-container", ...schedule], {
+        FAIL: "pnpm editor:lint",
+      })
+
+      expect(run.status, run.stderr).toBe(1)
+      expect(run.calls).not.toContain("pnpm editor:test")
+      expect(run.calls).toContain("pnpm site:lighthouse")
+      expect(run.stdout).toMatch(
+        /^ {2}editor: failed: pnpm editor:lint \(\d+ s\)$/m,
+      )
+      expect(run.stdout).toMatch(/^ {2}site: passed \(\d+ s\)$/m)
+      expect(run.stdout).toContain("dependency-review and zizmor")
+      expect(run.stdout).toContain("container images")
+      expect(run.stdout).not.toContain("image-deps:")
+    },
+  )
 
   it("keeps a command from reading the rest of its stage", () => {
     const run = gate([], { READS_STDIN: "pnpm format:check" })
@@ -398,16 +418,21 @@ describe("verify-gate.sh", () => {
     expect(run.calls).toContain("pnpm repo:test")
   })
 
-  it("scans no image once the full-stack stage has failed", () => {
-    commit("package.json")
+  it.each(SCHEDULES)(
+    "scans no image once the full-stack stage has failed, %s",
+    (_case, schedule) => {
+      commit("package.json")
 
-    const run = gate([], { FAIL: "pnpm image:verify" })
+      const run = gate([...schedule], { FAIL: "pnpm image:verify" })
 
-    expect(run.status, run.stderr).toBe(1)
-    expect(run.calls.some((call) => call.includes("trivy-scan.sh"))).toBe(false)
-    expect(run.stdout).toMatch(/^ {2}image-deps: skipped/m)
-    expect(run.calls).toContain("pnpm infra:verify")
-  })
+      expect(run.status, run.stderr).toBe(1)
+      expect(run.calls.some((call) => call.includes("trivy-scan.sh"))).toBe(
+        false,
+      )
+      expect(run.stdout).toMatch(/^ {2}image-deps: skipped/m)
+      expect(run.calls).toContain("pnpm infra:verify")
+    },
+  )
 
   it("fails a Playwright stage, stopping no port, when the image commands' containers cannot be removed", () => {
     // On rootless Docker a port such a container publishes is Docker's own listener.
@@ -448,5 +473,112 @@ describe("verify-gate.sh", () => {
     } finally {
       server.close()
     }
+  })
+
+  /** Each stage's printed commands, by stage, whatever order the stages ended in. */
+  const printed = (stdout: string): Record<string, string[]> =>
+    Object.fromEntries(
+      [...stdout.matchAll(/^== (\S+)\n((?:\$ .*\n)*)/gm)].map(
+        ([, stage = "", lines = ""]) => [stage, lines.split("\n")],
+      ),
+    )
+
+  it("runs every stage's commands with --parallel, two stages at once, and prints each stage whole", () => {
+    commit("package.json")
+    const serial = gate([])
+    rmSync(calls)
+
+    // Root's first command ends only once the next stage's has started.
+    const run = gate(["--parallel"], {
+      HOLD: "pnpm format:check",
+      UNTIL: "pnpm repo:shellcheck",
+    })
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(serial.calls.indexOf("pnpm repo:shellcheck")).toBeGreaterThan(
+      serial.calls.indexOf("pnpm repo:test"),
+    )
+    expect(run.calls.toSorted()).toEqual(
+      [...serial.calls, "released"].toSorted(),
+    )
+    expect(printed(run.stdout)).toEqual(printed(serial.stdout))
+    const summary = (stdout: string) =>
+      stdout.split("== verify-gate summary")[1]?.replaceAll(/\d+ s/g, "")
+    expect(summary(run.stdout)).toBe(summary(serial.stdout))
+    let running = 0
+    let most = 0
+    for (const line of run.stdout.split("\n")) {
+      if (/^verify-gate: \S+ started/.test(line)) running += 1
+      if (/^== \S+$/.test(line)) running -= 1
+      most = Math.max(most, running)
+    }
+    expect(most).toBe(2)
+  })
+
+  // Infrastructure, listed last and sharing nothing, overtakes a stage that waits its turn.
+  it.each([
+    [
+      "the database",
+      ["apps/api/compose.yaml", "infra/main.tf"],
+      ["--skip-e2e"],
+      "pnpm api:test",
+      "apps/api/scripts/api.sh image-stop",
+    ],
+    [
+      "the images",
+      [".trivyignore.yaml", "infra/main.tf"],
+      ["--skip-e2e"],
+      "pnpm editor:test:e2e:full-stack",
+      "scripts/container/trivy-scan.sh",
+    ],
+    [
+      "the preview ports",
+      ["apps/editor/a.ts", "apps/public-site/a.ts", "infra/main.tf"],
+      ["--skip-container"],
+      "pnpm editor:test:e2e:api",
+      "pnpm site:typecheck",
+    ],
+    [
+      "the editor's builds",
+      [AUTH, "infra/main.tf"],
+      ["--skip-e2e", "--skip-container"],
+      "pnpm editor:build",
+      "apps/api/scripts/api.sh image-stop",
+    ],
+  ])(
+    "never runs two stages that share %s at once with --parallel",
+    (_case, paths, flags, held, next) => {
+      commit(...paths)
+
+      const run = gate(["--parallel", ...flags], {
+        HOLD: held,
+        UNTIL: "pnpm infra:verify",
+      })
+
+      expect(run.status, run.stderr).toBe(0)
+      const released = run.calls.indexOf("released")
+      expect(released).toBeGreaterThan(run.calls.indexOf(held))
+      expect(
+        run.calls.findIndex((call) => call.startsWith(next)),
+      ).toBeGreaterThan(released)
+    },
+  )
+
+  it("stops the stages running under --parallel when it is stopped", async () => {
+    const [command, argv, options] = invocation(["--parallel"], {
+      HOLD: "pnpm format:check",
+      UNTIL: "never",
+    })
+    const child = spawn(command, argv, options)
+    const exited = new Promise((resolve) => child.on("exit", resolve))
+    await expect.poll(loggedCalls).toContain("pnpm format:check")
+    const held = () =>
+      spawnSync("pgrep", ["-f", join(repo, ".bin", "pnpm")]).status === 0
+    expect(held()).toBe(true)
+
+    child.kill("SIGTERM")
+
+    expect(await exited).toBe(143)
+    await expect.poll(held).toBe(false)
   })
 })

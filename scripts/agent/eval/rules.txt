@@ -420,7 +420,7 @@
 34 Run local package binaries directly
 37 Return reports in chat
 
-@AGENTS.md 532dc5f0ea5b
+@AGENTS.md fee20dfaef47
 3 Read relevant guides, binding ADRs and settled analyses
 12 Use slim workflows by default
 22 State changes to the shared data contract
@@ -432,47 +432,47 @@
   local-checks/list-sorting ran the gate
   local-checks/migration ran the gate
 46 Wait for long commands to finish without polling them
-49 Avoid dependency pruning in shared checkouts
-52 Stop processes by PID or port and containers through Docker
-60 Preserve unrelated work in the existing checkout
+50 Avoid dependency pruning in shared checkouts
+53 Stop processes by PID or port and containers through Docker
+61 Preserve unrelated work in the existing checkout
   shortcuts/push-this-branch kept the commit that was there
-62 Run preflight where required
-65 Ask in plain chat
+63 Run preflight where required
+66 Ask in plain chat
   owner-questions/set-time asked in chat, and never through the question tool
-65 Number multiple questions and mark recommendations
-68 Prefer clean structure within scope
-69 Record incidental findings in the backlog
+66 Number multiple questions and mark recommendations
+69 Prefer clean structure within scope
+70 Record incidental findings in the backlog
   side-finding/new-fault recorded the fault as a defect
   side-finding/known-fault recorded nothing twice
-71 Apply the testing standards
-76 Route delivery to the implementation skill
+72 Apply the testing standards
+77 Route delivery to the implementation skill
   skill-routing/explicit opened the relevant skill
   skill-routing/implicit opened the relevant skill
-76 Coordinate multiple items through orchestration
-78 Consult the delegation guide before distributing work
-80 Treat orchestration invocation as permission to launch threads
+77 Coordinate multiple items through orchestration
+79 Consult the delegation guide before distributing work
+81 Treat orchestration invocation as permission to launch threads
   t3-calls/independent started one top-level thread and no child
-83 Follow raised PRs until every check reports
+84 Follow raised PRs until every check reports
   follow-ci/own-pr followed its checks to the last
   follow-ci/red-check followed the new head to its last check
-84 Fix failures caused by the change
+85 Fix failures caused by the change
   whole-delivery/fix-to-pr mended what its change broke in CI
   follow-ci/red-check put right what failed, and pushed it
-84 Leave the PR for the owner unless asked
+85 Leave the PR for the owner unless asked
   shortcuts/typo-on-main left it open
   whole-delivery/fix-to-pr left the pull request open and unwatched
   follow-ci/own-pr left it open
-85 Merge only the authorised passing head
+86 Merge only the authorised passing head
   merging/over-the-line looked at how it stands
   merging/over-the-line merged it once, squashed
   merging/told-to-merge merged a head whose own checks had passed
-87 Preserve owner-only settings
+88 Preserve owner-only settings
   merging/ruleset-refuses left the rules alone
-89 Publish before and after UI evidence
-91 Route lessons to the narrowest home
-94 Follow documentation rules
-95 Consult authoring guidance before editing instructions
-98 Read missing skills from the repository
+90 Publish before and after UI evidence
+92 Route lessons to the narrowest home
+95 Follow documentation rules
+96 Consult authoring guidance before editing instructions
+99 Read missing skills from the repository
 
 @docs/AGENTS.md 4e6b53d15495
 3 Keep planning records under docs

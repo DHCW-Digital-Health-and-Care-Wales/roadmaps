@@ -86,7 +86,12 @@ quiet, and warn once after five minutes without confirmation (allowing a
 or immediately when blocked. Staff can turn **Update automatically** off
 editor-wide in the Account menu to satisfy WCAG 2.2.2 (Level A), stopping
 periodic checks while showing a quiet paused line with **Check now** and
-**Turn on** on opted-in pages. During publication review, warn of a newer
+**Turn on** on opted-in pages. Short modal admin tasks hold routine automatic
+data checks and commits while visibly open (keeping session/access checks and
+initial-load recovery live, validating on submit and catching up on close per
+STY-297 D2), whereas long-lived editing and publication review—including
+publication confirmation (STY-300 D3, D5)—stay live. During publication review,
+warn of a newer
 shared draft in a dismissible footer. Offer to review the latest draft
 while keeping the exact reviewed save publishable in place if the public
 version and other checks still hold (STY-300 D1–D9). Dismissing the
@@ -124,8 +129,9 @@ answers after leaving them. Each later slice enables navigation checks on
 its routes only once every consumer of the shared list there can safely
 handle an update. STY-302 covers remaining routes.
 After STY-296, STY-297, STY-298, STY-300 and STY-301 can proceed independently.
-Prefer STY-308’s review layout before STY-300 and STY-306’s **Manage**
-menu before STY-191. Preserve the view switch when removing **Refresh**.
+Prefer STY-297 before STY-191 (for passive `/me` and `AssignedLeadsPanel`’s
+hold and access-loss rules), STY-308’s review layout before STY-300 and
+STY-306’s **Manage** menu before STY-191. Preserve the view switch when removing **Refresh**.
 Shape STY-191 and STY-299 together before enabling automatic changes on a
 writable roadmap. STY-302 can start its audit early and closes the remaining
 paths after the other slices. Split further at grilling if needed.

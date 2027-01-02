@@ -48,6 +48,11 @@ export interface ApiAuthClientOptions {
    */
   onSignOut?: (() => void) | undefined
   /**
+   * Called as a sign-in starts, an invitation's included, with the path it returns to and
+   * before anything is sent.
+   */
+  onSignInStart?: ((returnPath: string) => void) | undefined
+  /**
    * Leaves for the provider's sign-in, or for the sign-in page. Defaults to
    * `window.location.assign`.
    */
@@ -87,6 +92,7 @@ function isSignedOutAnswer(error: unknown): boolean {
 export function createApiAuthClient({
   http,
   onSignOut,
+  onSignInStart,
   navigate = (url) => {
     window.location.assign(url)
   },
@@ -353,6 +359,7 @@ export function createApiAuthClient({
     // A session check sent before now must not answer over the sign-in.
     latestCheck += 1
     signInFrom = status === "expired" ? "expired" : "ready"
+    onSignInStart?.(returnPath ?? "/")
     const started = generation
     setState({ status: "connecting" })
     try {
@@ -476,7 +483,10 @@ export function createApiAuthClient({
     signOutAll: () => signOut("everywhere"),
     lookupInvitation: (token, options) =>
       lookupApiInvitation(http, token, options),
-    redeemInvitation: (request) => redeemApiInvitation(http, navigate, request),
+    redeemInvitation(request) {
+      onSignInStart?.(request.returnPath)
+      return redeemApiInvitation(http, navigate, request)
+    },
 
     personId: () => confirmedPersonId,
     notePersonMismatch: personMismatch,

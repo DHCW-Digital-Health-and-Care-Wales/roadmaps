@@ -533,6 +533,47 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect(composed.heldState.getSnapshot().notice).toBeNull()
   })
 
+  it("keeps a search through its own sign-in, and lets it go as another starts, an invitation's included (STY-321 S4)", async () => {
+    server.use(
+      http.get("/api/v1/me", () => errorEnvelope(401, "auth.unauthenticated")),
+      http.get("/api/v1/auth/providers", () =>
+        HttpResponse.json({ providers: [MOCK_PROVIDER] }),
+      ),
+      // None leaves the page.
+      http.post("/api/v1/auth/sign-in", () => HttpResponse.error()),
+    )
+    services = composeApp(parseConfig({ VITE_DATA_SOURCE: "api" }))
+    const { authClient, keptSearch } = services
+    if (authClient.mode !== "api") throw new Error("not API mode")
+    await vi.waitFor(() => {
+      expect(authClient.getSnapshot().status).toBe("ready")
+    })
+    const keep = () => {
+      keptSearch.keep({
+        pathname: "/dhcw/search",
+        search: { q: "letters" },
+        state: {},
+      })
+    }
+    const isKept = () => keptSearch.find("/dhcw/search", me.personId) !== null
+
+    keep()
+    await authClient.signIn("local_mock", "/dhcw/search")
+    expect(isKept()).toBe(true)
+    await authClient.signIn("local_mock")
+    expect(isKept()).toBe(false)
+
+    keep()
+    await expect(
+      authClient.redeemInvitation({
+        provider: "local_mock",
+        token: "kT3v0q-invitation-token-for-tests_0123456789",
+        returnPath: "/dhcw/",
+      }),
+    ).rejects.toThrow()
+    expect(isKept()).toBe(false)
+  })
+
   it("resumes paused scratch PUT on same-person expired -> connected (STY-186 D10)", async () => {
     const roadmapResponse = createTestRoadmapResponse({
       id: "c0ffee00-0000-4000-8000-000000000041",

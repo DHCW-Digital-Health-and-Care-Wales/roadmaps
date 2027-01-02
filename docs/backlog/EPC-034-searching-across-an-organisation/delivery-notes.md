@@ -89,10 +89,8 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   through, with the filters to keep if any. It always opens the page, without `q` where the text
   looks for nothing. `validateSearchAddress` reads the address, which anyone may have written, and
   gives the page `q` and the filters' keys. The router still leaves any other key in the address
-  itself, so it is no list of what to keep: `STY-321` names the keys to carry through sign-in, all that
-  `validateSearchAddress` gives, `-` ones included, with `q` as it is, as it may hold typed
-  filters. It keeps them in the browser, as `returnTo` is sent to the API and a search's words,
-  a title's among them, never are (S9).
+  itself, so it is no list of what to keep: what signing in keeps is all that `validateSearchAddress`
+  gives (`STY-321`), so a key added there is kept too.
   The page's own box writes `q` on Enter, on a choice or as focus leaves it, and its results follow
   each letter before that. Leaving it is no search, so `searches` (`search-page.tsx`) doesn't count
   it. Focus leaves it, too, as the page goes for another: `useStillHere` says whether it has. Only
@@ -135,8 +133,17 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   `STY-323` S5), for one person in one organisation. `rememberSearch` is for a search someone makes,
   not for a link they open. `forgetLostRecentSearches` clears them once the session is known not to be
   that person's, signed out here included, but not while it has expired, which is also how a sign-out
-  elsewhere looks (`STY-295` D19). So a search that `STY-321` keeps through signing in needs a key and a
-  lifetime of its own.
+  elsewhere looks (`STY-295` D19). The search kept through signing in has a key and a lifetime of its own.
+- **`KeptSearch` (`features/search/kept-search.ts`) keeps a shared search while someone signs in**
+  (`STY-321`), in the tab's `sessionStorage`, as `returnTo` is sent to the API and a search's words
+  never are. The router's context has it, and only `route-guards.ts` and the API auth client's
+  `onSignInStart` move it on. `keep` runs as a page sends someone to sign-in, `findAfterSignIn` at
+  the callback, and `arrive` lets it go once any page of an organisation opens. Finding it must
+  change nothing, as the router may run a guard twice. A way to sign in that skips `onSignInStart`
+  could leave one sign-in's search to another.
+- **It knows a results page by its path**, `RESULTS_PATH`, as the sign-in has nothing else. Another
+  page whose query should survive, or a new path for this one, changes that. An address's own path
+  survives already, which is why a person's address (`STY-327`) has no need of this.
 - **A person's result links to the Members page** through `tenantLinks(…).members`, in
   `PersonResultCard` (`components/result-card.tsx`) and under the box in `use-result-rows.tsx`, both of
   which `STY-327` points at the person. `result-facts.ts` has what the two say alike.

@@ -1,6 +1,11 @@
 import { notFound, redirect } from "@tanstack/react-router"
 
-import { heldApiSessionOf, isSignedOut } from "@/domain/auth/auth-client"
+import {
+  apiSessionOf,
+  heldApiSessionOf,
+  isSignedOut,
+} from "@/domain/auth/auth-client"
+import type { KeptSearch, OpenedAddress } from "@/features/search/kept-search"
 
 import { INVITATION_PATH, takeRoutedInvitationToken } from "./invitation-token"
 import { returnPathOf, safeReturnPath, SIGNED_IN_PATH } from "./return-path"
@@ -17,7 +22,7 @@ import { type AppRouteContext, settledAuthState } from "./route-context"
 
 interface GuardArgs {
   readonly context: AppRouteContext
-  readonly location: { readonly pathname: string }
+  readonly location: OpenedAddress
 }
 
 /** The search a sign-in page reads: a refusal's code and where to return. */
@@ -56,12 +61,16 @@ export function validateCallbackSearch(
 }
 
 /**
- * Navigates to a validated return path. The router's `to` names its routes, and a
- * validated path is one of them at runtime, so it is typed as the home route's.
+ * Navigates to a validated return path, or the `search` kept for it. The router's `to`
+ * names its routes, and a validated path is one of them at runtime, so it is typed as the
+ * home route's.
  */
-function redirectTo(path: string): never {
+function redirectTo(
+  path: string,
+  search: ReturnType<KeptSearch["find"]>,
+): never {
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
-  throw redirect({ to: safeReturnPath(path) as "/" })
+  throw redirect(search ?? { to: path as "/" })
 }
 
 /** A page of the other mode's routes is no page here. */
@@ -75,7 +84,10 @@ export function sheetsOnly({ context }: Pick<GuardArgs, "context">): void {
   requireMode(context, "sheets")
 }
 
-/** A page for a signed-in person: signed out, it is sign-in, coming back here (D14). */
+/**
+ * A page for a signed-in person: signed out, it is sign-in, coming back here (D14), with a
+ * results page's search kept in the tab until then (STY-321).
+ */
 export async function requireSignedIn({
   context,
   location,
@@ -84,6 +96,7 @@ export async function requireSignedIn({
   const state = await settledAuthState(context.auth)
   // A session check that couldn't answer stays, under its Try again card (D16).
   if (isSignedOut(state)) {
+    context.keptSearch.keep(location)
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({
       to: "/sign-in",
@@ -103,6 +116,7 @@ export async function routeHome({
   if (context.auth.mode !== "api") return
   const state = await settledAuthState(context.auth)
   if (isSignedOut(state)) {
+    context.keptSearch.forget()
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({ to: "/sign-in" })
   }
@@ -131,6 +145,7 @@ export async function requireTenant({
   const state = context.auth.getSnapshot()
   const session = heldApiSessionOf(state)
   if (!session) return
+  context.keptSearch.arrive(location)
   const { tenantSlug } = params
   if (session.memberships.some((each) => each.tenantSlug === tenantSlug)) {
     if (state.status === "connected") context.heldState.holdTenant(tenantSlug)
@@ -150,7 +165,9 @@ export async function requireTenant({
 
 /**
  * Sign-in (D11). Already signed in, it goes where the sign-in would have returned, unless
- * a refusal is to be read or it was opened to sign in again in a new tab.
+ * a refusal is to be read or it was opened to sign in again in a new tab. A refusal, or
+ * coming back here with a sign-in started, ends that sign-in, and the search kept for it
+ * goes (STY-321 S4); one that is still leaving, or couldn't start, keeps it.
  */
 export async function signInGate({
   context,
@@ -158,18 +175,24 @@ export async function signInGate({
 }: Pick<GuardArgs, "context"> & { readonly search: SignInSearch }) {
   requireMode(context, "api")
   const state = await settledAuthState(context.auth)
+  const isLeaving = state.status === "connecting" || state.status === "error"
+  if (search.error !== undefined) context.keptSearch.forget()
+  else if (!isLeaving) context.keptSearch.endSignIn()
   if (
     state.status === "connected" &&
     search.error === undefined &&
     search.returnTo !== SIGNED_IN_PATH
   ) {
-    redirectTo(search.returnTo ?? "/")
+    const path = safeReturnPath(search.returnTo ?? "/")
+    const session = apiSessionOf(state)
+    redirectTo(path, session && context.keptSearch.find(path, session.personId))
   }
 }
 
 /**
  * The API's callback, `/auth/callback` (D7, D16): once the startup check has answered,
- * signed in goes to the validated `returnTo`; nobody signed in means the sign-in failed. A
+ * signed in goes to the validated `returnTo`, with the search kept for it, if any
+ * (STY-321); nobody signed in means the sign-in failed. A
  * check that couldn't answer stays, under its Try again card, keeping `returnTo`.
  */
 export async function callbackGate({
@@ -178,7 +201,14 @@ export async function callbackGate({
 }: Pick<GuardArgs, "context"> & { readonly search: CallbackSearch }) {
   requireMode(context, "api")
   const state = await settledAuthState(context.auth)
-  if (state.status === "connected") redirectTo(search.returnTo ?? "/")
+  if (state.status === "connected") {
+    const path = safeReturnPath(search.returnTo ?? "/")
+    const session = apiSessionOf(state)
+    redirectTo(
+      path,
+      session && context.keptSearch.findAfterSignIn(path, session.personId),
+    )
+  }
   if (state.status === "ready") {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({ to: "/sign-in", search: { error: "sign_in_failed" } })
@@ -192,6 +222,7 @@ export async function signedInGate({
   requireMode(context, "api")
   const state = await settledAuthState(context.auth)
   if (isSignedOut(state)) {
+    context.keptSearch.forget()
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({ to: "/sign-in" })
   }

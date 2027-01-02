@@ -31,6 +31,7 @@ if (taken && services.authClient.mode === "api")
 const router = createAppRouter({
   auth: services.authClient,
   heldState: services.heldState,
+  keptSearch: services.keptSearch,
   invitationToken,
 })
 

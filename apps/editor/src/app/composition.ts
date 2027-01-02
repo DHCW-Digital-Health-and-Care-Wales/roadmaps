@@ -19,6 +19,10 @@ import {
 import type { AssignmentsRepositoryFor } from "@/features/assignments/assignments-repository-context"
 import type { MembersRepositoryFor } from "@/features/members/members-repository-context"
 import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
+import {
+  createKeptSearch,
+  type KeptSearch,
+} from "@/features/search/kept-search"
 import { forgetLostSearches } from "@/features/search/organisation-items"
 import { forgetLostRecentSearches } from "@/features/search/recent-searches"
 import { createI18n, resolveLanguage, syncDocumentLanguage } from "@/i18n"
@@ -208,10 +212,12 @@ function apiOrganisationItemsRepositoryFor(
  * signed-in call as activity, and signs the tab out when the API finds
  * another person's session (D8). When the tab's session ends, it lets go of what it held
  * for it, unsent, and clears every tenant's cached items revisions (STY-109 D10, STY-225).
+ * As a sign-in starts, the search kept for another goes (STY-321 S4).
  */
 function composeApi(
   queryClient: QueryClient,
   heldState: HeldState,
+  keptSearch: KeptSearch,
 ): DataSource {
   // `authClient` is assigned below, before any answer arrives: the callbacks run only on
   // an answer.
@@ -235,6 +241,7 @@ function composeApi(
       discardOnSignOut(heldState, authClient.getSnapshot())
       clearSessionCaches()
     },
+    onSignInStart: keptSearch.startSignIn,
   })
   return {
     authClient,
@@ -271,6 +278,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     scratchRepositoryFor: (tenantSlug) => scratchRepositoryFor(tenantSlug),
     getAuthClient: () => authClient,
   })
+  const keptSearch = createKeptSearch()
   const {
     authClient,
     roadmapRepositoryFor,
@@ -282,11 +290,12 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     organisationItemsRepositoryFor,
   } =
     config.dataSource === "api"
-      ? composeApi(queryClient, heldState)
+      ? composeApi(queryClient, heldState, keptSearch)
       : composeSheets(config, queryClient)
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
   forgetLostSearches(authClient, queryClient)
   forgetLostRecentSearches(authClient)
+  keptSearch.follow(authClient)
   const unsubscribeScratchSync = syncScratchWithAuth(authClient, heldState)
   import.meta.hot?.dispose(() => {
     unsubscribeScratchSync()
@@ -311,6 +320,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     assignmentsRepositoryFor,
     organisationItemsRepositoryFor,
     heldState,
+    keptSearch,
     appInfo,
   }
 }

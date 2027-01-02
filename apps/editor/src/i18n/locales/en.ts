@@ -3171,6 +3171,12 @@ export const en = {
     clear: "Clear search",
     /** On the page before anything is searched for. */
     hint: "Find roadmaps and items by the words in them, and people by name, in English or Welsh. You can also use the filters on their own.",
+    /**
+     * After signing in, in a browser that refuses to store anything: whether there was a
+     * search isn't known.
+     */
+    notKept:
+      "If you followed a link to a search, open it again. Your browser couldn't keep the search while you signed in.",
     /** How many results there are, over them. */
     count_one: "{{count, number}} result",
     count_other: "{{count, number}} results",

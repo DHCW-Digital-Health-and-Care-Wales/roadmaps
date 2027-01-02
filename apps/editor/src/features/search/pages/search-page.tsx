@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query"
+import { InfoIcon } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { Button } from "@/components/ui/button"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { useAuth } from "@/features/auth/use-auth"
@@ -34,6 +36,8 @@ export interface SearchPageProps {
   /** The words in the page's address, and its filters. */
   words: string
   filters: Filters
+  /** Whether a sign-in came back here in a browser that couldn't keep a search (STY-321). */
+  mayHaveLostSearch?: boolean
 }
 
 /**
@@ -54,7 +58,12 @@ export function SearchPage(props: SearchPageProps) {
   )
 }
 
-function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
+function PersonSearch({
+  tenantSlug,
+  words,
+  filters,
+  mayHaveLostSearch = false,
+}: SearchPageProps) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const openSearch = useOpenSearch(tenantSlug)
@@ -151,6 +160,14 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
         />
         <Button type="submit">{t("search.title")}</Button>
       </form>
+      {/* Under the box, which mustn't move as the first letter takes the notice away. */}
+      {mayHaveLostSearch &&
+        typed === "" &&
+        addressOf("", filters) === address && (
+          <DismissibleNotice role="note" variant="info" Icon={InfoIcon}>
+            {t("search.notKept")}
+          </DismissibleNotice>
+        )}
       <SearchResults
         tenantSlug={tenantSlug}
         reads={reads}

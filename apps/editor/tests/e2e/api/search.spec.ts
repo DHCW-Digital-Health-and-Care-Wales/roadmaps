@@ -381,3 +381,119 @@ test("sends no filter typed in either box, or its name, in any request (STY-326 
     ),
   ).toEqual([])
 })
+
+test("keeps a link's words, panel filters and typed ones through signing in, in this tab alone, and uses them once (STY-321 S1, S2, S4, STY-322 S11, STY-326 S7)", async ({
+  page,
+  api,
+}) => {
+  const sent: Promise<string>[] = []
+  page.on("request", (request) => {
+    sent.push(
+      request
+        .allHeaders()
+        .then(
+          (headers) =>
+            `${request.url()} ${JSON.stringify(headers)} ${request.postData() ?? ""}`,
+        ),
+    )
+  })
+  const link = (q: string) =>
+    `./#/dhcw/search?${new URLSearchParams({
+      q,
+      for: CARDIFF_AND_VALE,
+      "-missing": "tags",
+    }).toString()}&token=secret`
+  const stored = () =>
+    page.evaluate(() => sessionStorage.getItem("roadmaps.search.kept"))
+  const signIn = page
+    .getByRole("main")
+    .getByRole("button", { name: "Sign in with the test provider" })
+
+  // Another link, whose sign-in is cancelled.
+  api.nextRefusal = "sign_in_cancelled"
+  await page.goto(link("pharmacy"))
+  await expect.poll(stored).toContain("pharmacy")
+  await signIn.click()
+  await expect(page).toHaveURL(/error=sign_in_cancelled$/)
+  await expect(signIn).toBeVisible()
+  expect(await stored()).toBeNull()
+
+  await page.goto(
+    link(
+      'appointments title:practice title:"book gp" roadmap:"nhs wales app" -in:later',
+    ),
+  )
+  await expect(page).toHaveURL(/#\/sign-in\?returnTo=%2Fdhcw%2Fsearch$/)
+  // Loaded again before signing in, as a tab put to sleep may be.
+  await page.reload()
+  await expect(signIn).toBeVisible()
+  expect(await stored()).not.toContain("secret")
+  await signIn.click()
+
+  const main = page.getByRole("main")
+  await expect(
+    main.getByRole("heading", { name: "Book GP appointments" }),
+  ).toBeVisible()
+  await expect(main.getByRole("searchbox")).toHaveValue("appointments")
+  await expect(
+    main.getByRole("list", { name: "Chosen filters" }).getByRole("button"),
+  ).toHaveText([
+    "Remove Who it's for: Cardiff and Vale",
+    "Remove Roadmap: NHS Wales App",
+    "Remove Title: practice",
+    "Remove Title: book gp",
+    "Remove Horizon or section: except Later",
+    "Remove Missing: except Tags",
+  ])
+  expect(await stored()).toBeNull()
+  expect(api.returnPaths).toEqual(["/dhcw/search", "/dhcw/search"])
+  await page.getByRole("banner").getByRole("combobox", { name: SEARCH }).click()
+  await expect(page.getByRole("listbox").getByRole("option").last()).toHaveText(
+    "Members",
+  )
+  await expect(page.getByRole("listbox")).not.toContainText("appointments")
+
+  // The link's own page again, which is now only its path's.
+  await page.goto("./#/sign-in?returnTo=%2Fdhcw%2Fsearch")
+  await expect(page).toHaveURL(/#\/dhcw\/search$/)
+  await expect(main.getByRole("searchbox")).toHaveValue("")
+
+  const requests = await Promise.all(sent)
+  expect(requests.some((each) => each.includes("/authorize?"))).toBe(true)
+  expect(
+    requests.filter(
+      (each) =>
+        /pharmacy|appointments|practice|book|nhs(%20|\+| )wales(%20|\+| )app|secret|(title|roadmap|in|for|missing)(:|%3A|=)/i.test(
+          each,
+        ) || each.includes(CARDIFF_AND_VALE),
+    ),
+  ).toEqual([])
+})
+
+test("on a 320px phone in Cymraeg, asks for a link again where the browser kept no search, once (STY-321 S5, S6)", async ({
+  page,
+}) => {
+  await useLanguage(page, "cy")
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "sessionStorage", {
+      get: () => {
+        throw new DOMException("Refused", "SecurityError")
+      },
+    })
+  })
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto("./#/dhcw/search?q=llythyrau")
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /^Mewngofnodi/ })
+    .click()
+
+  const main = page.getByRole("main")
+  const notice = main.getByText(/^Os gwnaethoch chi ddilyn dolen i chwiliad/)
+  await expect(notice).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+
+  await page.reload()
+  await expect(main.getByRole("searchbox")).toBeVisible()
+  await expect(notice).toBeHidden()
+})

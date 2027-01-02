@@ -4,8 +4,8 @@ How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod`
 ADR-021), are set up by hand before Terraform manages them, and what has been changed in
 them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
 [`infra/`](../../infra/README.md) they run; `STY-126` ran them live in `dev`. `STY-240`
-adds delegated DNS before `STY-255`–`STY-258` and `STY-264`–`STY-269` complete `pre-prod`
-and `STY-121` and `STY-122` complete `prod`. Where it says what a story builds, that
+adds delegated DNS before `STY-255`–`STY-258`, `STY-264`–`STY-269` and `STY-328` complete
+`pre-prod` and `STY-121` and `STY-122` complete `prod`. Where it says what a story builds, that
 control does not exist until the story is delivered. The Sheets OAuth client the editor
 uses today is a separate project, set up in [Google Cloud setup and
 troubleshooting](google-cloud-setup.md).
@@ -1554,7 +1554,7 @@ Data API reads it only from a regional secret:
 only before `dhcw` is created (`ADR-019` _STY-269 amendments_): once testing on
 `STY-269`'s temporary test tenant ends, one final reset removes that tenant and its rows,
 and both the baseline backup and `roadmapsPreProdDatabaseReset` are retired before
-`STY-122` creates `dhcw`.
+`STY-328` creates `dhcw`.
 
 Run every command below by hand in an interactive shell. **Never** pass `--quiet` to
 `gcloud sql backups restore`, and **never** wrap a reset in a reusable script taking
@@ -2890,9 +2890,10 @@ and application-default credentials on exit or pause (`STY-261` D5).
 ### Retire temporary IAP
 
 **Zero-real-data precondition (`STY-310` D1):** retire temporary IAP on `pre-prod` only
-while `pre-prod` holds **zero real data** (either before `STY-269` step 4 or after
-`STY-269` step 6's clean reset). Retiring temporary IAP while real tester data sits in
-`pre-prod` requires explicit owner acceptance before exposing untested edge paths.
+while `pre-prod` holds **zero real data** (either before `STY-269` step 4, or after
+`STY-269` step 6's clean reset and before `STY-328` creates `dhcw`). Retiring temporary IAP
+while real data sits in `pre-prod` requires explicit owner acceptance before exposing
+untested edge paths.
 
 For Path A, first confirm with the organisation administrators and a Cloud Run
 `validateOnly` update that both services can set `invoker_iam_disabled = true`.
@@ -3851,7 +3852,7 @@ for the custom domain's edge (ADR-020), guard rails, recovery, promotion, purges
 security-event export, alerting, editor egress and access review: `STY-312`, `STY-266`,
 `STY-265`, `STY-267`, `STY-268`, `STY-314` and `STY-313` in `pre-prod`, `STY-121` and
 `STY-122` in `prod` (EPC-023, _Sequencing_). `STY-255`–`STY-258`, `STY-264`–`STY-269`,
-`STY-312`–`STY-314`, `STY-121` and `STY-122` add the rest of each project's steps.
+`STY-312`–`STY-314`, `STY-328`, `STY-121` and `STY-122` add the rest of each project's steps.
 
 ## Changes made by hand
 

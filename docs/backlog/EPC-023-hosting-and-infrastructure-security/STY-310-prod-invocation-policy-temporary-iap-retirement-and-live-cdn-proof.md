@@ -73,9 +73,9 @@ sync architecture and amends `ADR-020` / `STY-121` D18.
 _Not acceptance criteria — candidate scope to grill once the invocation policy settles:_
 
 - **Precondition before retiring IAP on `pre-prod`** (on `public-read` or both backends):
-  `pre-prod` holds **zero real data** (either before `STY-269` step 4 or after `STY-269`
-  step 6's reset; retiring IAP while real tester data sits in `pre-prod` requires explicit
-  owner acceptance before exposing untested edge paths).
+  `pre-prod` holds **zero real data** (either before `STY-269` step 4, or after `STY-269`
+  step 6's reset and before `STY-328` creates `dhcw`; retiring IAP while real data sits in
+  `pre-prod` requires explicit owner acceptance before exposing untested edge paths).
 - **If IAP retires on `public-read` alone (`iap_backends = ["editor"]`, recommended) or on
   both backends (`iap_backends = []`)**:
   - **Path A**: follow `docs/operations/google-cloud-hosting.md` _Retire temporary IAP_
@@ -101,11 +101,11 @@ _Not acceptance criteria — candidate scope to grill once the invocation policy
 max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation:
     - if run before `STY-269` step 7 retires the clean reset, use a disposable smoke
       tenant and confirm post-reset `404` after more than five minutes (TTL expiry);
-    - if run after `STY-269` step 7 (while `pre-prod` is empty ahead of `STY-122`, which
-      hard-depends on this story and reserves `dhcw` empty for Sheets import), settle an
-      independent synthetic fixture tenant and its clean-up strategy at grilling (verifying
-      `200` cache hit, `?x=1`/`?x=2` normalisation and unknown-slug `404` here, and either
-      proving publication disappearance — `200` with `roadmaps: []` — after unpublish and
+    - if run after `STY-269` step 7 (while `pre-prod` is empty, before `STY-328` creates
+      `dhcw`), settle an independent synthetic fixture tenant and its clean-up strategy at
+      grilling (verifying `200` cache hit, `?x=1`/`?x=2` normalisation and unknown-slug `404`
+      here, and either proving publication disappearance — `200` with `roadmaps: []` — after
+      unpublish and
       `gcloud compute url-maps invalidate-cdn-cache` on that fixture or handing the
       published-roadmap invalidation check to `EPC-028` once a published roadmap exists).
   - Update `STY-312`'s `iap_backends` expectation and remove retired backend accessor
@@ -137,6 +137,9 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
   permanent IAP logging/alerts in both projects and GA `roles/iap.viewer` in
   `policy-check`, while `public-site` sync changes under IAP (e.g. GCP-to-GitHub push or
   scoped key) remain TBC and deferred to grilling this story ahead of `prod`.
+- **D3** (agent, 2027-01-01): D1's second window to retire `pre-prod`'s temporary IAP, after
+  `STY-269`'s reset, closes when `STY-328` creates the lasting `dhcw` tenant. `STY-328`
+  settles whether it waits for this story, and whether IAP stays on there.
 
 ## Out of scope
 

@@ -1,6 +1,6 @@
 # STY-328: DHCW's own tenant in `pre-prod`
 
-- **Status**: Needs grilling — Q1–Q4 answered (owner, 2027-01-02, D3–D6); Q5 and Q6, which
+- **Status**: Needs grilling — Q1–Q4 answered (owner, 2027-01-02, D3–D7); Q5 and Q6, which
   those answers raised, remain
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API + Docs
@@ -27,22 +27,25 @@ Google Sheets stays the source of DHCW's public roadmaps until `EPC-028`.
 
 ## Open questions
 
-Q1–Q4 are answered in D3–D6.
+Q1–Q4 are answered in D3–D7.
 
 - **Q5 (old drafts and saved text)**: Real drafting now starts before two things planned ahead
   of `EPC-028`'s switch-over. A Product Lead's private draft stays until they save or discard
   it, rather than expiring after 30 untouched days (`STY-194`). Text saved by mistake, such as
   a person's details, stays in the roadmap's history, since no command removes it
   (`content:redact`). Every member can read it there, and anyone who may publish can publish
-  the older version that holds it. Does either come first?
-  - (a) Neither: accept both as missing for now (recommended) — `CHO-149`'s pack states them,
-    and both stay due before switch-over. If text must go, an operator corrects the live
-    database by hand with emergency access (`ADR-015` _STY-184_, _STY-224_, _STY-281_ and
-    _STY-288 amendments_). This story writes and rehearses those hosted steps before
-    colleagues are invited, because the runbook has none yet.
-  - (b) Both first — before colleagues are invited, `STY-194` is grilled and delivered, with
-    `pre-prod`'s schedule for it brought forward from `STY-122`, and a new story builds
-    `content:redact`.
+  the older version that holds it. Does either control come first?
+  - (a) Neither: accept both as missing for now (recommended) — `CHO-149`'s pack says so.
+    `STY-194` stays due before launch, and `EPC-028` still decides before switch-over whether
+    to build `content:redact`. If text must go, an operator corrects the live database by hand
+    with emergency access (`ADR-015` _STY-184_, _STY-185_, _STY-224_, _STY-281_ and _STY-288
+    amendments_). This story writes and rehearses those hosted steps before colleagues are
+    invited, because the runbook has none yet.
+  - (b) Draft expiry first — `STY-194` is grilled and delivered before colleagues are invited,
+    with `pre-prod`'s schedule for it brought forward from `STY-122`. Saved text is as in (a).
+  - (c) Removing saved text first — a new story builds `content:redact` before colleagues are
+    invited. Drafts are as in (a).
+  - (d) Both first, as in (b) and (c).
 - **Q6 (who gets past the temporary Google sign-in)**: D5 keeps temporary IAP on. Whom does
   its allow-list name? Everyone still needs an invitation to open the tenant.
   - (a) The whole `wales.nhs.uk` domain (recommended) — an Admin's invitation is enough to
@@ -65,9 +68,8 @@ _Not acceptance criteria — candidate scope to grill, in this order:_
    backups and job executions were handled as `STY-269` questions 2 and 5 settled. Temporary
    IAP is on for both hosts, back on if `STY-310`'s proofs turned it off: its allow-list is the
    one Q6 settles, and a signed-out request to either host gets no further than IAP. An
-   access review has covered `STY-329`'s job: its service account's grants, its start right
-   and where its input is kept. That is `STY-313`'s review if the job existed by then, and
-   otherwise a repeat of that part.
+   access review has covered `STY-329`'s job, and the owner has recorded it as reviewed, or as
+   not material to the Phase 1 sign-off; both were due before that job was first applied.
 2. **Create the tenant**: run `roadmaps-create-tenant` with the slug `dhcw`, trace that run to
    its operator from `STY-267`'s locked export, and confirm both people received its alert.
    The first and backup Admins are recorded privately, never here. `STY-269`'s last reset
@@ -87,13 +89,12 @@ _Not acceptance criteria — candidate scope to grill, in this order:_
      `text.invisible_character` warning (`CHO-080`);
    - `pre-prod` runs the changes `EPC-028` sets before any real-data import (`DEF-065`,
      `STY-272`, `CHO-134`);
-   - `CHO-149`'s signed-off pack covers the import;
-   - the owner has recorded `STY-329`'s job as reviewed, or as not material to the Phase 1
-     sign-off (D7); and
+   - the write is tied to that dry run's input, as `STY-329` settles;
+   - `CHO-149`'s signed-off pack covers the import; and
    - a backup has just been taken.
 
-   Check the result against the dry run before inviting anyone, then remove the job and its
-   start right.
+   Check the result against the dry run before inviting anyone, then remove the job, its start
+   right, and the path and grants that gave it its input.
 
 5. **Invite colleagues**, telling them to sign in to IAP before opening the invitation link
    (`STY-269` D6), and that the roadmaps are a copy. If someone opens the link first, an Admin
@@ -129,7 +130,7 @@ agent session can reach (`STY-121` D2).
 - **D7** (owner, 2027-01-02, Q4 (a)): D6's alert and approval cover is not material to the
   2026-12-15 Phase 1 sign-off (`identity-threat-model.md` §7, reopen rule): the tenant holds
   staff names, email addresses and roadmaps, and no patient data. The question covered nothing
-  else, so the owner judges `STY-329`'s job separately (step 4).
+  else, so the owner judges `STY-329`'s job separately (step 1).
 
 ## Out of scope
 

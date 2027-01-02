@@ -62,6 +62,20 @@ in the four-worker suite, at load 12.3 on eight CPUs. All 45 full-stack
 tests passed with two workers on the same images. The failure involved a
 different menu, so a common cause remains unconfirmed.
 
+### Related menu failures on 2027-01-02
+
+CHO-153's benchmark ran the suite against images built from `386ae6e1`, seven times at
+Playwright's default workers on four CPUs. In two runs a dialog was absent five seconds
+after a click in the save menu, in the same file each time:
+
+- The Welsh mobile menu, at line 481, in a serial gate whose load peaked at 12.1.
+  It was not rerun alone.
+- "Save and publish…", at line 129, beside the editor's unit tests at a load of up to
+  14.0. It passed when rerun alone.
+
+The other five runs passed all 46 tests, two of them beside other suites at a load of
+up to 15.4.
+
 ## Open questions
 
 - **Q1 — When to diagnose and fix:** (a) **keep open and monitor** (recommended, per D2 —

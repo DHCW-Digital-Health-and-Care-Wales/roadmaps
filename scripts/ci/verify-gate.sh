@@ -31,10 +31,10 @@
 # image-deps, which scans only images a passing full-stack stage built. The summary lists
 # each stage's result and seconds, and the gate fails if any stage failed.
 #
-# Stages run one at a time. With --parallel, a trial (CHO-153), two run at once, each one's
-# commands still in order and its output printed whole when it ends. Stages that share the
-# database, the preview ports, the editor's builds or the images take turns, in the order
-# listed.
+# Stages run one at a time. With --parallel, two run at once, each one's commands still in
+# order and its output printed whole when it ends. Stages that share the database, the
+# preview ports, the editor's builds or the images take turns, in the order listed. It is a
+# trial (CHO-153): on a machine with 4 threads it saved little and made suites time out.
 set -euo pipefail
 shopt -s inherit_errexit
 

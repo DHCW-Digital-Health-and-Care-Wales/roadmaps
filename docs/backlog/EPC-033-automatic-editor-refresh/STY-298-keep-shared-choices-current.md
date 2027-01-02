@@ -33,3 +33,8 @@ _Not acceptance criteria._
   filter-list reads (`tags`, `organisations`, `families`, `categories`) in
   alongside shared-lists pages, reusing **Update automatically**, the paused
   line, **Check now** and **Turn on** (keeping **Refresh** until then).
+- **D3** (agent, 2027-01-02, from STY-297 D2): apply `EPC-033`’s rule for
+  short modal admin tasks (hold routine automatic data checks while a
+  management dialog is visibly open, keeping session/access checks and
+  initial-load recovery live, validating on submit and catching up on close)
+  to shared-list management dialogs unless grilling finds a reason to differ.

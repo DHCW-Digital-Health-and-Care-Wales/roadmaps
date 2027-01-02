@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy)
 - **Epic**: [EPC-033-automatic-editor-refresh](README.md)
-- **Depends on**: STY-186 (hard), STY-187 (hard), STY-188 (preferred order), STY-296 (hard), STY-306 (preferred order)
+- **Depends on**: STY-186 (hard), STY-187 (hard), STY-188 (preferred order), STY-296 (hard), STY-297 (preferred order), STY-306 (preferred order)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-018, ADR-019
 
 ## Summary
@@ -43,3 +43,16 @@ _Not acceptance criteria._
   updates are off) out of D2’s removal of manual refresh. Until this story
   ships, the roadmap page keeps its existing **Refresh** controls and the
   setting does nothing there.
+- **D6** (agent, 2027-01-02, from STY-297 D2, D4, D5): once this story opts
+  the roadmap page into automatic checks, retire `AssignedLeads`’s data-only
+  **Retry** button, hold routine automatic data checks and commits while
+  `AssignedLeadsPanel` (or its confirmation dialog) is visibly open—keeping
+  passive `/me` (adding it here if `STY-297` has not shipped yet), session
+  checks, initial-load recovery and `STY-295 S8` rechecks live and catching up
+  on close—and apply `STY-297 D4`’s access-loss notice when `canManageLeads`
+  is lost mid-visit (covering both read and write `403` refusals, and
+  confirming via agreed fresh `roadmaps` + `assignments` reads alongside `/me`,
+  excluding brief `useLeadsCheck` disagreements; while held open, per-roadmap
+  unassignment of a Product Lead whose `/me` stays unchanged is learned on
+  submit `403` or the close catch-up—test that case, including notice and
+  focus behaviour, and review `RR-13` wording at delivery for the held window).

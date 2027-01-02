@@ -6,43 +6,44 @@
 
 ## Settled design
 
-In API mode, while **Update automatically** is on (the default), aim for
-updates within about a minute on visible screens, recheck on arrival, return
-and reconnect, verify consequential actions immediately, and warn once after
-five minutes without confirmation (with a ~10-second catch-up grace after
-absence), clearing on recovery, or immediately when blocked. Staff can turn
-**Update automatically** off editor-wide in the Account menu, stopping
-periodic checks and showing a quiet paused line with **Check now** and
-**Turn on**; access loss applies once learned. Keep the reader’s place and
-silence routine background count speech. Only deliberate interaction extends
-idle time across tabs (STY-295).
+In API mode, while **Update automatically** is on (the default), update
+visible screens within ~1 minute, recheck on arrival, return and
+reconnect, verify consequential actions immediately, and warn once after
+five minutes without confirmation (~10-second catch-up grace after absence),
+clearing on recovery, or immediately when blocked. Staff can turn **Update
+automatically** off editor-wide in the Account menu, stopping periodic
+checks and showing a quiet paused line with **Check now** and **Turn on**;
+access loss applies once learned. Keep the reader’s place and silence
+routine background count speech. Only deliberate interaction extends idle
+time across tabs (STY-295).
 
 In API mode **Save to shared draft** stands alone (no split button or **Save
-and publish**). Publishers can follow **Review the version you saved** in
-the confirmation banner for that exact save; publishing is separate.
+and publish**); publishers follow **Review the version you saved** in the
+banner for that exact save.
 
 When Rhys saves a shared draft, Carys sees it quietly while browsing. During
-publication review she sees a dismissible pinned footer naming the latest
-save and author when available, with intervening saves and authors
-accessible. Dismissing silences it for this review while keeping a link and
-confirmation current. **Review latest draft** starts a fresh review from the
-top, or she can publish the exact reviewed save even if a newer save arrives
-during confirmation (making the chosen save and excluded work clear before
-she confirms; no second click if discovered on submission). A changed public
-version still requires fresh review.
+publication review a dismissible pinned footer names the latest save and
+author where known, with intervening saves and authors accessible; dismissing
+silences it for this review while keeping a link and confirmation current.
+**Review latest draft** starts fresh from the top, or she can publish the
+reviewed save even if a newer save arrives during confirmation (making
+excluded work clear before confirming; no second click). A
+changed public version still requires fresh review.
 
 While Carys types, protect her words. Combine independent private edits
 across tabs; ask about clashes at **Done** or sync, and co-lead conflicts at
-shared save. If Rhys removed the item, let her recover her wording when she
-next acts or saves. If a private copy was saved or discarded elsewhere, keep
+shared save. If Rhys removed the item, let her recover her wording when
+acting or saving. If a private copy was saved or discarded elsewhere, keep
 unique work and explain once; ask about changes that cannot stand alone.
-Keep unavailable selections visible, flag them on next interaction or when
-editing ends, and require replacement only where necessary. Preserve access
-controls.
+Keep unavailable selections visible, flag them on interaction or completion,
+and require replacement only where needed. Preserve access controls.
 
-Retry private sync automatically when safe. For uncertain shared actions,
-check outcomes automatically, maintain write restrictions and allow safe
-reading. See [Outcome](#outcome). Sheets and the public site are unchanged.
+Short modal admin tasks hold routine data checks while open (keeping
+session/access checks live) and validate on submit, with `expectedRoleId` on
+role changes; losing management rights redacts at once and explains once
+confirmed. Retry private sync automatically when safe; check uncertain shared
+actions automatically, keeping write restrictions. See [Outcome](#outcome).
+Sheets and public site are unchanged.
 
 ## Try the first two scenarios
 
@@ -264,14 +265,14 @@ Keep the existing mismatch disposal path and recheck
 
 ### 3. Make applying data safe for each screen
 
-| Situation                       | Automatic response                                                                                                                                                                               | When staff need to know                                                                                                                           |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Roadmaps, sidebar, Account      | Reconcile list and assignments together. Keep search, chosen filter and focused row stable.                                                                                                      | A selected roadmap becomes unavailable or prolonged uncertainty matters.                                                                          |
-| Members and shared lists        | Check active panels and affected choices. Reconcile by ID. Preserve entered names and original values. Remove restricted member details immediately on refusal, even if the session check fails. | A target vanishes, a choice is invalid or the person loses the ability to finish.                                                                 |
-| Open roadmap                    | Coordinate items, list, leads, organisations, choices, tags and history. Stage disruptive reorderings. Use the private-edit controller only while entitled to edit.                              | Work is at risk, access changes or a necessary conflict cannot be resolved.                                                                       |
-| History and publication         | Keep selected IDs, comparison pair, position and confirmation target. Update current publication, resolved list names and history safely. Honour redaction.                                      | Warn about a newer draft and offer to review it. A different baseline or withdrawn permission can invalidate confirmation. Recheck before acting. |
-| A write may have succeeded      | Run the required scoped read-back automatically, including additional writes joining the hold. Distinguish known success with a failed read from an unknown outcome.                             | Explain a blocked action or an outcome that remains unknown. Never claim success from a coincidental match.                                       |
-| Startup, sign-in and invitation | Resume safe reads on recovery. Keep invitation tokens in memory and respect a missing or spent token.                                                                                            | Identity proof, reopening a lost invitation link and deliberate write retries still need a person.                                                |
+| Situation                       | Automatic response                                                                                                                                                                                                                                                                                                              | When staff need to know                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Roadmaps, sidebar, Account      | Reconcile list and assignments together. Keep search, chosen filter and focused row stable.                                                                                                                                                                                                                                     | A selected roadmap becomes unavailable or prolonged uncertainty matters.                                                                          |
+| Members and shared lists        | Check active views while browsing; hold routine data checks while a short management panel is open (keeping session/access checks and initial-load recovery live) and validate on submit. Preserve entered names and original values. Remove restricted member details immediately on refusal, even if the session check fails. | A target vanishes, a choice is invalid or the person loses the ability to finish.                                                                 |
+| Open roadmap                    | Coordinate items, list, leads, organisations, choices, tags and history. Stage disruptive reorderings. Use the private-edit controller only while entitled to edit.                                                                                                                                                             | Work is at risk, access changes or a necessary conflict cannot be resolved.                                                                       |
+| History and publication         | Keep selected IDs, comparison pair, position and confirmation target. Update current publication, resolved list names and history safely. Honour redaction.                                                                                                                                                                     | Warn about a newer draft and offer to review it. A different baseline or withdrawn permission can invalidate confirmation. Recheck before acting. |
+| A write may have succeeded      | Run the required scoped read-back automatically, including additional writes joining the hold. Distinguish known success with a failed read from an unknown outcome.                                                                                                                                                            | Explain a blocked action or an outcome that remains unknown. Never claim success from a coincidental match.                                       |
+| Startup, sign-in and invitation | Resume safe reads on recovery. Keep invitation tokens in memory and respect a missing or spent token.                                                                                                                                                                                                                           | Identity proof, reopening a lost invitation link and deliberate write retries still need a person.                                                |
 
 Three traps for delivery:
 
@@ -342,7 +343,7 @@ The epic-level choices are settled. Shape the details with each story.
 
 | Story               | Detail to settle                                                               |
 | ------------------- | ------------------------------------------------------------------------------ |
-| STY-297 and STY-298 | Access changes and dependent choices in open forms.                            |
+| STY-298             | Dependent shared-list choices in open forms.                                   |
 | STY-191 and STY-299 | Recovering wording that depends on a removed item.                             |
 | STY-300             | Presenting multiple authors and the reviewed version label.                    |
 | STY-301 and STY-302 | What staff can do when a result cannot be established or reads cannot recover. |
@@ -424,3 +425,20 @@ On 2 January 2027 the owner settled STY-296 in three rounds (D3–D8).
   amending ADR-018 (`RR-13`) and accepting that an unattended visible paused
   tab discovers remote sign-out, disablement or loss of access when a
   continuing check succeeds.
+
+On 2 January 2027 the owner settled STY-297 in two rounds (D2–D4).
+
+- D2 holds automatic data checks and commits while a short management panel or
+  confirmation dialog is visibly open, keeping passive `/me` and session checks
+  live, letting the server settle rare data races on submit and catching up on
+  close (with the ~10-second grace if held open over five minutes).
+- D3 adds an optional `expectedRoleId` precondition (`409 member.conflict`) to
+  `PATCH …/members/{personId}` so a held `Manage member` panel cannot silently
+  overwrite another Admin’s concurrent role change (`STY-169 D7`).
+- D4 redacts restricted data and closes any open management panel/dialog at
+  once on loss of `members:manage` (or `canManageLeads` in `STY-191 D6`),
+  showing `"Checking your access…"` while verifying a `403` and a dismissible
+  warning once confirmed (via `/me` for `members:manage`, and agreed fresh
+  `roadmaps` + `assignments` reads alongside `/me` for `canManageLeads`)—even
+  to someone only browsing, moving focus only if a panel or dialog was closed
+  under them.

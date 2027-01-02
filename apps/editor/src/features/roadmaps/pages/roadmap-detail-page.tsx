@@ -50,7 +50,6 @@ import { useRoadmapEdit } from "../editing/use-roadmap-edit"
 import { useRoadmapScratchSync } from "../editing/use-roadmap-scratch-sync"
 import { useUnpublishRoadmap } from "../editing/use-unpublish-roadmap"
 import { hasGroupedItems } from "../group-roadmap-items"
-import { HistoryPanel } from "../history/history-panel"
 import { useHistoryPanel } from "../history/use-history-panel"
 import { invalidateTags, JOIN_READ } from "../hooks/roadmap-queries"
 import { invalidateRoadmapSnapshots } from "../hooks/snapshot-queries"
@@ -68,6 +67,7 @@ import { tenantLinks, useWorkspaceLinks } from "../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
 import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
+import { ContentHistoryPanel } from "./roadmap-detail/content-history-panel"
 import { RoadmapItemsArea } from "./roadmap-detail/roadmap-items-area"
 import { useRoadmapPublicationControls } from "./roadmap-detail/use-roadmap-publication-controls"
 
@@ -308,12 +308,6 @@ function RoadmapView({
   }
 
   const contentHistory = useHistoryPanel()
-  const historySubject = contentHistory.subject
-  /** The item whose history shows, as the page shows it now, while it is there. */
-  const historyItem =
-    historySubject?.kind === "item"
-      ? pageItems.find(({ item }) => item.id === historySubject.id)
-      : undefined
   const leadsPanel = useLeadsPanel(leads.canManageLeads)
   // Says the person unassigned themselves, until dismissed: on this page only, as the view
   // is keyed by its address (D7).
@@ -514,28 +508,17 @@ function RoadmapView({
               finalFocus={publicationControls.historyPanel.finalFocus}
             />
           )}
-          {historySubject && tenantSlug !== null && (
-            <HistoryPanel
+          {contentHistory.subject && tenantSlug !== null && (
+            <ContentHistoryPanel
               tenantSlug={tenantSlug}
               roadmap={roadmap}
               roadmapUpdatedAt={listUpdatedAt}
               roadmapTitle={shown.title}
-              subject={
-                historySubject.kind === "item" && historyItem
-                  ? { ...historySubject, title: historyItem.shown.title }
-                  : historySubject
-              }
-              // The live page is no saved version, so none is marked as on it.
-              shown={[]}
-              privateEdits={
-                draftMode &&
-                (historySubject.kind === "item"
-                  ? Boolean(historyItem?.entry ?? historyItem?.removal)
-                  : changedRoadmapFields(changes).length > 0)
-              }
-              onClose={contentHistory.close}
-              onNavigateAway={contentHistory.navigateAway}
-              finalFocus={contentHistory.finalFocus}
+              pageItems={pageItems}
+              productChanged={changedRoadmapFields(changes).length > 0}
+              history={contentHistory}
+              subject={contentHistory.subject}
+              onVisitVersion={publicationControls.recordContentHistoryVisit}
             />
           )}
           {/* A write, so only for a member who may change the roadmap (STY-139). */}

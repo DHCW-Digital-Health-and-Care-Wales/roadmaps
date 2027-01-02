@@ -54,6 +54,7 @@ export function LinkRefusedDialog({
         <DialogBody>
           <Input
             ref={addressRef}
+            variant="mono"
             readOnly
             value={address}
             aria-label={t("roadmaps.items.menu.copyRefused.address")}

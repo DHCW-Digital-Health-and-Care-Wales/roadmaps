@@ -44,10 +44,8 @@ export interface AssignedLeadsEntry {
 
 /** Opens the roadmap's history, from the header's own button for it or from Manage. */
 export interface RoadmapHistoryOpener {
-  /** What opens it, where focus returns. */
+  /** Holds whichever of them opens it now, where focus returns. */
   ref: RefObject<HTMLButtonElement | null>
-  /** The same on either, so the panel finds the one that took the other's place. */
-  id?: string
   onOpenHistory: (from: HTMLElement | null) => void
 }
 
@@ -145,7 +143,6 @@ export function RoadmapManageMenu({
     <DropdownMenu onOpenChangeComplete={onOpenChangeComplete}>
       <DropdownMenuTrigger
         ref={triggerRef}
-        id={history?.id}
         aria-busy={fetching}
         render={<Button variant="secondary" phone="compact" />}
       >

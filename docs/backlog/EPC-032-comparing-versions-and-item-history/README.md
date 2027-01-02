@@ -59,7 +59,7 @@ change sets keep a note. The API returns only the last publication time.
    pair of versions in turn would be slow for a long history.
 4. **Today's names, unsaid**, in both (F3).
 5. **Unchanged:** a saved version's page apart from the two new buttons, the shared draft's
-   page apart from one new link (until `STY-316` in EPC-034), publishing, the public site, and Google Sheets mode, which
+   page apart from one new link (`STY-316` in EPC-034 has since added item history there), publishing, the public site, and Google Sheets mode, which
    has no saved versions.
 
 ## Shared assumptions and contracts
@@ -137,7 +137,7 @@ placeholders that nothing else waits for.
 - **Putting an old version back into the shared draft**: `STY-190`.
 - **History on the shared draft's own page**: the owner first placed it on a comparison and on a
   saved version alone (`STY-192` D9), then asked for it there too, on 31 December 2026.
-  `STY-316` (EPC-034) adds it.
+  `STY-316` (EPC-034) added it.
 - **A list of what every save changed, across a whole roadmap**: comparing a version with the
   one before it shows what one save changed (`STY-278` D6).
 - **Everything one person changed**, across roadmaps: no one has asked for it.

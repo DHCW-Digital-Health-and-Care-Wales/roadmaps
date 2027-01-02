@@ -6,8 +6,7 @@ import {
   useState,
 } from "react"
 
-import { focusPageTarget } from "./main-focus"
-import { MAIN_ID } from "./main-landmark"
+import { focusIsUntaken, focusPageTarget } from "./main-focus"
 import { scrollBetweenBars } from "./scroll-between-bars"
 
 export interface LinkedTargetOptions {
@@ -48,12 +47,6 @@ export interface LinkedTarget {
 /** The look of a row or card that takes focus: its margin keeps the ring clear of the bars. */
 export const LINKED_TARGET_CLASSES =
   "scroll-m-4 outline-none focus-visible:focus-ring"
-
-/** The page's focus is where opening it left it, not on a control the reader has gone to. */
-function focusIsUntaken(): boolean {
-  const active = document.activeElement
-  return active === null || active === document.body || active.id === MAIN_ID
-}
 
 /**
  * Where a page's address leads on it, such as an item (STY-315) or a person (STY-327): the

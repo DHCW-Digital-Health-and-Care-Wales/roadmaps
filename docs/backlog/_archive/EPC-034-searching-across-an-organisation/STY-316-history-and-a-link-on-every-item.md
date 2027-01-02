@@ -1,9 +1,9 @@
 # STY-316: History and a link on every item of a roadmap
 
-- **Status**: Proposed — the owner chose the layout from the mock-ups (D8, D9)
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Epic**: [EPC-034-searching-across-an-organisation](../../EPC-034-searching-across-an-organisation/README.md)
 - **Depends on**: STY-315 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §History, ADR-019
 - **Delivered**: _(PR link in merge history)_
@@ -19,7 +19,7 @@ today. The product details gain **History**, and on a phone the roadmap's own **
 
 ## Scope
 
-The [mock-ups](../../analysis/item-history-and-link-ux-analysis.md) are agreed: build their
+The [mock-ups](../../../analysis/item-history-and-link-ux-analysis.md) are agreed: build their
 **Selected** arrangement on the page as it is. **History** opens the panel `STY-282` and `STY-289`
 built, with no new read.
 
@@ -202,3 +202,49 @@ draft
 - The **…** menu and **Copy link** on saved versions and comparisons, whose items may no longer be
   on the roadmap.
 - History of a removed item, reached from a link: `STY-319`.
+
+## Delivery
+
+In API mode every item on a roadmap's own page has a **…** menu, and the product details have
+**History**. Google Sheets mode draws what it drew before.
+
+### Departures
+
+None. Choices the scenarios leave open:
+
+- **The tooltip sits to the left of …**, not above or below, where it would cover the next row's.
+  A press goes through it to what is under it, and Escape sends it away.
+- **The page has one tick.** Copying another item's link moves it there, and a second copy starts the
+  four seconds again.
+- **Where the browser won't copy, the address is in a dialog**, selected, with **Done**. It never
+  mentions the address bar, which names the roadmap.
+- **The line about private edits follows the page while the panel is open.** It shows for an item
+  edited, moved to another placement or removed. A change of order within a placement is the
+  placement's, so an item only reordered has no line, as it has no "Changed".
+- **The panel marks no save as the one on the page**, since the shared draft's own page shows no saved
+  version.
+- **Back from a version chosen in the panel, the reader is where they were**, with focus on the item's
+  **…**, or on **Product details**, which a page shows closed. If the item has gone meanwhile, it is
+  the roadmap's title, at the top.
+- **"Link copied" goes early if focus moves on**, as on a desktop's row it covers **Edit**, the
+  button before **…**. The tick stays for its four seconds.
+- **If the page narrows past a button that has focus**, or whose menu is open, focus goes to what
+  holds the action now: **…** for **Move** and **Edit**, **Manage** for the roadmap's **History**.
+
+### Contract for dependents
+
+See the epic's
+[delivery notes](../../EPC-034-searching-across-an-organisation/delivery-notes.md).
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1, S10, S11 | `roadmap-detail-page-item-menu.test.tsx` (the choices in each state, in cards and rows, and the buttons at each width), `item-menu.test.tsx` (an item that changes while its menu is open) |
+| S2, S14 | `roadmap-detail-page-item-menu.test.tsx` (the panel, its line, focus back on …, and the way back from a version), `api/item-menu.spec.ts` (that way back, far down a phone's page) |
+| S3 | `roadmap-detail-page-item-menu.test.tsx` (the address, the tick, a browser that refuses), `use-copy-item-link.test.tsx` (its four seconds), `item-menu.test.tsx` and `api/item-menu.spec.ts` ("Link copied" clear of **Edit**) |
+| S4 | `roadmap-detail-page-item-menu.test.tsx` (names), `api/item-menu.spec.ts` (the tooltip and the row above) |
+| S5, S8, S9, S12, S13 | `roadmap-detail-page-item-menu.test.tsx`, and `api/item-menu.spec.ts` and `roadmap-header.test.tsx` for S13 as the page's width changes |
+| S6 | `roadmap-detail-page-item-menu.test.tsx` (Welsh, the keyboard), `api/item-menu.spec.ts` (320 px in Welsh), `api/accessibility.spec.ts` (both themes) |
+| S7 | `roadmap-detail-page-item-menu.test.tsx` (no menu, no **History**), and the Sheets page tests and Playwright suite, none of them changed |

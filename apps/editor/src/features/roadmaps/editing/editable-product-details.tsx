@@ -13,6 +13,7 @@ import {
   usePendingChangesStore,
   useRoadmapChanges,
 } from "./pending-changes-context"
+import { PRODUCT_DETAILS_TRIGGER_ID } from "./return-controls"
 
 export interface EditableProductDetailsProps {
   /** The roadmap as last read. */
@@ -60,6 +61,7 @@ export function EditableProductDetails({
     <ProductDetails
       roadmap={shown}
       changed={changed}
+      triggerId={PRODUCT_DETAILS_TRIGGER_ID}
       actions={
         roadmap.canEdit ? (
           <EditControls

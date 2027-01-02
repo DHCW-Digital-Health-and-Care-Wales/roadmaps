@@ -65,9 +65,11 @@ export async function confirmRemoval(
     fromMenu?: boolean
   } = {},
 ) {
-  if (fromMenu) await chooseFromItemMenu(user, title, "Remove")
+  if (fromMenu) {
+    await chooseFromItemMenu(user, title, REMOVAL[language].remove, language)
+  }
   const dialog = fromMenu
-    ? removalDialog(title)
+    ? removalDialog(title, language)
     : await askToRemove(user, title, language)
   await user.click(
     dialog.getByRole("button", { name: REMOVAL[language][choice] }),

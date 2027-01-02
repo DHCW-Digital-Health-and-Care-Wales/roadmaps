@@ -10,8 +10,6 @@ export interface SnapshotsButtonProps {
   size?: "default" | "sm" | "icon"
   onOpenHistory: (from: HTMLElement | null) => void
   ref?: Ref<HTMLButtonElement> | undefined
-  /** Lets the panel find the button that took this one's place, to give focus back. */
-  id?: string | undefined
   children?: ReactNode
 }
 
@@ -21,7 +19,6 @@ export function SnapshotsButton({
   variant = "secondary",
   size = "sm",
   ref,
-  id,
   children,
 }: SnapshotsButtonProps) {
   const { t } = useTranslation()
@@ -29,7 +26,6 @@ export function SnapshotsButton({
   return (
     <Button
       ref={ref}
-      id={id}
       type="button"
       variant={variant}
       size={size}

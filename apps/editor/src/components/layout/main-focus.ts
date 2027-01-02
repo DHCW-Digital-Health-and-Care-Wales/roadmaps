@@ -36,6 +36,12 @@ function consumeClaimedFocus(): boolean {
   return false
 }
 
+/** The page's focus is where opening it left it, not on a control the reader has gone to. */
+export function focusIsUntaken(): boolean {
+  const active = document.activeElement
+  return active === null || active === document.body || active.id === MAIN_ID
+}
+
 /** Moves focus to the shell's `<main>`, for a page being opened from outside it. */
 export function focusMain(): void {
   document.getElementById(MAIN_ID)?.focus({ preventScroll: true })

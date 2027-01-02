@@ -157,7 +157,7 @@ on a phone matters more, D is the next best. The owner chose C instead (_Outcome
 
 ## Outcome
 
-Decided by the owner on 31 December 2026, and recorded in `STY-316`, which can be built once `STY-315` is in.
+Decided by the owner on 31 December 2026, and recorded in `STY-316`, which built it.
 
 | #   | Question                                               | Answer                                                                                             | Recorded                    |
 | --- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------- |

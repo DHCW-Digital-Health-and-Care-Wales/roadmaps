@@ -11,7 +11,7 @@ import {
   useState,
 } from "react"
 
-import { focusPageTarget } from "@/components/layout/main-focus"
+import { focusIsUntaken, focusPageTarget } from "@/components/layout/main-focus"
 import { usePinning } from "@/components/layout/pinning"
 import { isPlainClick } from "@/lib/plain-click"
 
@@ -106,7 +106,8 @@ function historyWillPin(button: Element, pinning: boolean): boolean {
  * roadmap (`draft → snapshot → Back to shared draft`, STY-188 D11, STY-229 D1, S8):
  *
  * - On return, restores focus to the trigger and the saved scroll position once
- *   items and organisations render, adjusting for a link that moved. If the trigger
+ *   items and organisations render, adjusting for a link that moved. From the history of an
+ *   item or of the product details that is a control found by its `id` by then (STY-316). If the trigger
  *   went away or is hidden in a pinned header, show and focus the heading at the top.
  * - On leaving the draft for a snapshot or a comparison of the same roadmap (via click,
  *   history panel selection, or browser Forward), keeps `saveInputs` and history
@@ -129,6 +130,8 @@ export function useDraftSnapshotReturn({
   const pinning = usePinning()
   const recordedReturnRef = useRef(false)
   const pendingScrollYRef = useRef<number | null>(null)
+  const pendingControlIdRef = useRef<string | null>(null)
+  const returnedControlRef = useRef<HTMLElement>(null)
   // Read as the page mounts: the effect below takes it.
   const [returning] = useState(() =>
     returnsTo(itemVisit, draftSession.peekReturnState(tenantSlug, roadmapId)),
@@ -137,6 +140,11 @@ export function useDraftSnapshotReturn({
   useEffect(() => {
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
     if (!returned || !returnsTo(itemVisit, returned)) return
+    if (typeof returned.focusTarget === "object") {
+      pendingControlIdRef.current = returned.focusTarget.id
+      pendingScrollYRef.current = returned.scrollY
+      return
+    }
     const trigger = (() => {
       switch (returned.focusTarget) {
         case "view-published-version":
@@ -172,6 +180,22 @@ export function useDraftSnapshotReturn({
     triggerRef,
   ])
 
+  // Before the scroll below, which shows the control or, without it, the heading.
+  useEffect(() => {
+    const id = pendingControlIdRef.current
+    if (!contentReady || id === null) return
+    pendingControlIdRef.current = null
+    // A reader who has gone on to something else while the items were read stays there.
+    if (!focusIsUntaken()) {
+      pendingScrollYRef.current = null
+      return
+    }
+    const control = document.getElementById(id)
+    returnedControlRef.current = control
+    if (!control) pendingScrollYRef.current = 0
+    focusPageTarget(control ?? headingRef.current, { preventScroll: true })
+  }, [contentReady, headingRef])
+
   useEffect(() => {
     if (!contentReady || pendingScrollYRef.current === null) return
     let unsubscribe: (() => void) | undefined
@@ -187,7 +211,8 @@ export function useDraftSnapshotReturn({
       const active = document.activeElement
       if (
         active &&
-        (active === triggerRef.current ||
+        (active === returnedControlRef.current ||
+          active === triggerRef.current ||
           active === reviewTriggerRef?.current ||
           (active === snapshotsTriggerRef?.current &&
             !historyWillPin(active, pinning)))
@@ -270,6 +295,11 @@ export function useDraftSnapshotReturn({
     saveTarget("snapshots")
   }
 
+  /** From the history of an item or of the product details, back to the control with `id`. */
+  const recordContentHistoryVisit = (id: string | undefined) => {
+    saveTarget(id === undefined ? "heading" : { id })
+  }
+
   // A save notice clears on leave and Manage closes. Return to the visible title.
   const recordTransientVisit = (event: MouseEvent) => {
     if (event.defaultPrevented || !isPlainClick(event)) return
@@ -282,6 +312,7 @@ export function useDraftSnapshotReturn({
     recordTriggerVisit,
     recordReviewVisit,
     recordHistoryVisit,
+    recordContentHistoryVisit,
     recordTransientVisit,
   }
 }

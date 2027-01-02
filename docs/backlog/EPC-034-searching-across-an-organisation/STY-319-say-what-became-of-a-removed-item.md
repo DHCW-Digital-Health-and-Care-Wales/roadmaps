@@ -1,6 +1,6 @@
 # STY-319: A link to a removed item says what became of it
 
-- **Status**: Proposed — the notice is agreed; it waits for the history panel on the live page
+- **Status**: Proposed — the notice is agreed, and the history panel it opens is on the live page (`STY-316`)
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-034-searching-across-an-organisation](README.md)

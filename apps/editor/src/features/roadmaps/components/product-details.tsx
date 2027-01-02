@@ -29,6 +29,8 @@ export interface ProductDetailsProps {
   >
   /** The details have a pending change, tagged "Changed" while they are closed. */
   changed?: boolean
+  /** The `id` of the button that opens them. */
+  triggerId?: string | undefined
   /** Controls at the foot of the open details, such as Edit. */
   actions?: ReactNode
 }
@@ -47,6 +49,7 @@ export interface ProductDetailsProps {
 export function ProductDetails({
   roadmap,
   changed = false,
+  triggerId,
   actions,
 }: ProductDetailsProps) {
   const { t } = useTranslation()
@@ -80,7 +83,7 @@ export function ProductDetails({
         <RoadmapFacts roadmap={roadmap} />
         <li className="flex items-center gap-x-2">
           <h2 id={headingId} className="text-body-xs">
-            <DisclosureTrigger open={open}>
+            <DisclosureTrigger open={open} id={triggerId}>
               {t("roadmaps.productDetails.title")}
             </DisclosureTrigger>
           </h2>

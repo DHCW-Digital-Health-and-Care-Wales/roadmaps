@@ -156,21 +156,19 @@ export function RoadmapItems({
     },
   }
   const itemLinks = useCopyItemLink(cardHandlers.announce)
-  /** What the menu of a page's item offers everyone, once it is saved. */
-  const readingOf = ({
-    key,
-    newItemId,
-    shown: { id, title },
-  }: PageItem): ItemMenuReading | undefined => {
-    if (!savedItems || newItemId !== undefined || id === null) return undefined
-    return {
-      onOpenHistory: (from) => {
-        savedItems.openHistory({ kind: "item", id, title }, from)
-      },
-      onCopyLink: (from) => itemLinks.copy(key, savedItems.addressOf(id), from),
-      copied: itemLinks.copied?.key === key ? itemLinks.copied : undefined,
-    }
-  }
+  const readingOf: ReadingOf | undefined =
+    savedItems &&
+    (({ key, newItemId, shown: { id, title } }) => {
+      if (newItemId !== undefined || id === null) return undefined
+      return {
+        onOpenHistory: (from) => {
+          savedItems.openHistory({ kind: "item", id, title }, from)
+        },
+        onCopyLink: (from) =>
+          itemLinks.copy(key, savedItems.addressOf(id), from),
+        copied: itemLinks.copied?.key === key ? itemLinks.copied : undefined,
+      }
+    })
   const removalDialog = useRemovalDialog({
     roadmapId,
     canEdit,
@@ -230,7 +228,6 @@ export function RoadmapItems({
       cardHandlers={cardHandlers}
       mark={movedMark.mark}
       itemLink={itemLink}
-      hasMenus={savedItems !== undefined}
       readingOf={readingOf}
       travelNames={names}
       onMovedByMenu={movedByMenu}
@@ -355,6 +352,9 @@ interface FocusRequest {
   control: ItemControl
 }
 
+/** What an item's menu offers everyone, once the item is saved. */
+type ReadingOf = (pageItem: PageItem) => ItemMenuReading | undefined
+
 interface ItemListProps {
   roadmapId: string
   items: readonly RoadmapItem[]
@@ -375,8 +375,8 @@ interface ItemListProps {
   /** The item moved last, if one is marked. */
   mark: MovedMark | null
   itemLink: TargetLink | null
-  hasMenus: boolean
-  readingOf: (pageItem: PageItem) => ItemMenuReading | undefined
+  /** None in Google Sheets mode, whose items have no menu. */
+  readingOf: ReadingOf | undefined
   /** Each item's view transition name, by card key (`travelNames`, STY-072). */
   travelNames: ReadonlyMap<string, string>
   onMovedByMenu: MarkMoved
@@ -403,7 +403,6 @@ function ItemList({
   cardHandlers,
   mark,
   itemLink,
-  hasMenus,
   readingOf,
   travelNames,
   onMovedByMenu,
@@ -428,8 +427,8 @@ function ItemList({
           organisations={organisations}
           view={view}
           canEdit={canEdit}
-          hasMenu={hasMenus}
-          reading={readingOf(pageItem)}
+          hasMenu={readingOf !== undefined}
+          reading={readingOf?.(pageItem)}
           position={position}
           order={orderOf(ordered, stopAt.get(position), stops.length)}
           onAnnounce={cardHandlers.announce}

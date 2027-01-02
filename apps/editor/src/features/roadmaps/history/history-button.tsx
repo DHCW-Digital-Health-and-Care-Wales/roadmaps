@@ -9,7 +9,7 @@ import type { HistorySubject, OpenHistory } from "./use-history-panel"
 
 /**
  * **History** of an item, on its card or row, or of the product details: in words, or on a
- * phone the icon alone. A screen reader hears what it is of too, on either (STY-282 S1, S7,
+ * phone the icon alone unless given a `size`. A screen reader hears what it is of too, on either (STY-282 S1, S7,
  * STY-289 S8). A page has one for each subject, known by its `id` if the page is laid out
  * again while the panel is open.
  */
@@ -20,7 +20,7 @@ export function HistoryButton({
 }: {
   subject: HistorySubject
   onOpen: OpenHistory
-  /** The size to show it in words in at every width, where a phone has the room. */
+  /** Given, the button keeps its words at every width, at this size. */
   size?: "default" | "sm"
 }) {
   const { t } = useTranslation()

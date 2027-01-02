@@ -46,15 +46,15 @@ export function useRoadmapPublicationControls({
   const { t } = useTranslation()
   const snapshotsRepository = useSnapshotsRepository(tenantSlug)
   const hasSnapshots = tenantSlug !== null && snapshotsRepository !== null
+  const viewPublishedLinkRef = useRef<HTMLAnchorElement>(null)
+  const reviewLinkRef = useRef<HTMLAnchorElement>(null)
+  const snapshotsButtonRef = useRef<HTMLButtonElement>(null)
   const historyPanel = useSnapshotHistoryPanel(
     tenantSlug,
     roadmap.id,
     hasSnapshots,
+    snapshotsButtonRef,
   )
-
-  const viewPublishedLinkRef = useRef<HTMLAnchorElement>(null)
-  const reviewLinkRef = useRef<HTMLAnchorElement>(null)
-  const snapshotsButtonRef = useRef<HTMLButtonElement>(null)
 
   const {
     returning,
@@ -62,6 +62,7 @@ export function useRoadmapPublicationControls({
     recordReviewVisit,
     recordTransientVisit,
     recordHistoryVisit,
+    recordContentHistoryVisit,
   } = useDraftSnapshotReturn({
     tenantSlug,
     roadmapId: roadmap.id,
@@ -175,5 +176,6 @@ export function useRoadmapPublicationControls({
       : undefined,
     historyPanel,
     selectHistorySnapshot,
+    recordContentHistoryVisit,
   }
 }

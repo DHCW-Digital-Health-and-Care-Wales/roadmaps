@@ -1,6 +1,6 @@
 /**
- * Canonical shareable hash URL for a saved snapshot route (`ADR-004`, `STY-188` D5,
- * `STY-229` S8): preserves the deployment's origin and base pathname, puts the clean
+ * Canonical shareable hash URL for a route, a saved snapshot's or an item's (`ADR-004`,
+ * `STY-188` D5, `STY-229` S8, `STY-316` S3): preserves the deployment's origin and base pathname, puts the clean
  * route pathname in the hash, and never carries transient query strings or fragments.
  */
 export function canonicalSnapshotUrl(

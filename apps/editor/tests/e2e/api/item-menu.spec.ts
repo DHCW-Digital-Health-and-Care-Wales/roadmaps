@@ -16,6 +16,8 @@ test.use({ reducedMotion: "reduce", permissions: ["clipboard-write"] })
 
 const ABOVE = "Book GP appointments"
 const ITEM = "Order repeat prescriptions"
+/** The last item on the page. */
+const FAR_DOWN = "Video consultations in the app"
 
 /** Opens the roadmap in the compact view, `ITEM` in the row under `ABOVE`. */
 async function openCompact(page: Page, width: number, height = 800) {
@@ -87,6 +89,44 @@ test("keeps its tooltip off the … of the row above, and lets a press through i
     page.getByRole("button", { name: `Hide the rest of ${ITEM}` }),
   ).toBeVisible()
   await openMenu(above)
+})
+
+test("doesn't cover Edit as focus goes on to it from a link just copied (S3, S11)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  await openCompact(page, 1280)
+  await chooseFromItemMenu(page, ITEM, "Copy link")
+  await expect(tooltip(page, "Link copied")).toBeVisible()
+  await page.keyboard.press("Shift+Tab")
+  await expect(
+    page.getByRole("button", { name: `Edit ${ITEM}`, exact: true }),
+  ).toBeFocused()
+  await expect(tooltip(page, "Link copied")).toHaveCount(0)
+  // The tick stays for its four seconds.
+  await expect(
+    itemMenuButton(page, ITEM).locator(".lucide-check"),
+  ).toBeVisible()
+})
+
+test("comes back to the … in view from a version opened from the item's History, far down the page (S2)", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  await openCompact(page, 375, 480)
+  const more = itemMenuButton(page, FAR_DOWN)
+  await chooseFromItemMenu(page, FAR_DOWN, "History")
+  await page
+    .getByRole("dialog", { name: "Item history" })
+    .getByRole("link")
+    .first()
+    .click()
+  await page.getByRole("link", { name: "Back to shared draft" }).click()
+  await expect(more).toBeFocused()
+  await expect(more).toBeInViewport({ ratio: 1 })
+  expect(await takesAPress(more)).toBe(true)
 })
 
 test("fits a 320px phone in Cymraeg, Move's choices and the copied link's tooltip too, and never opens the row (S6, S12)", async ({

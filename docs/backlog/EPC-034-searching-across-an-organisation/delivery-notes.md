@@ -11,6 +11,20 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   of its own, so what the page already held never decides it. Put every read that can move the target
   in `drawn`, a repeated one too. The item's "isn't on this roadmap" notice is its page's own, which
   `STY-319` extends.
+- **`RoadmapView` (`roadmap-detail-page.tsx`) has one history panel of its own** (`STY-316`), for an
+  item or the product details: `contentHistory`, from `useHistoryPanel()`.
+  `contentHistory.open({ kind: "item", id, title }, from)` opens it from any control and gives focus
+  back to `from`, or, where that has gone, to whatever has its `id`. The item needn't be on the
+  roadmap: the panel then goes by the `title` it is given, and `STY-319` must supply that of a
+  removed item. The line about private edits shows only for an item the page still has. Back from a
+  version chosen there, `useDraftSnapshotReturn` finds the control to focus by its `id`
+  (`editing/return-controls.ts`), or goes to the title: a removed item has no control of its own, so
+  `STY-319` decides where its panel leads back to.
+- **An item's … menu is `ItemMenu` (`editing/item-menu.tsx`)**, in API mode alone: `editing` is what
+  a member who may change the roadmap is offered, and `reading` what everyone is, once the item is
+  saved. Its button's `id` is `itemMenuId(pageItem.key)`, and it takes focus from any
+  control the item no longer has. `useCopyItemLink` copies any item's address, with the dialog for a
+  browser that refuses.
 - **A person's address** is `/$tenantSlug/members/$personId` (`STY-327`), API mode only, through
   `member(personId)` in `tenantLinks`. It names them by ID alone. Its notice is the same for a former
   member and an ID nobody has, and names nobody: keep it so if more is ever said there.

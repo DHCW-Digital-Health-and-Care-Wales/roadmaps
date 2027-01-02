@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, type RefObject, useId } from "react"
+import { type ReactElement, type ReactNode, type RefObject } from "react"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"
@@ -198,8 +198,7 @@ export function RoadmapHeader(props: RoadmapHeaderProps) {
   const tablet = useMediaQuery(TABLET_WIDTH)
   const manages =
     roadmap.canEdit || roadmap.canPublish || props.assignedLeads !== undefined
-  const historyId = useId()
-  const history = props.history && { ...props.history, id: historyId }
+  const { history } = props
   // Narrower than a tablet Manage holds it, for a member who has Manage (STY-316 S13).
   const historyButton = tablet || !manages ? history : undefined
   const publication = publicationState(roadmap)

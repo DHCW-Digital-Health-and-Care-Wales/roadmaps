@@ -34,6 +34,7 @@ import { ContentText } from "../components/content-text"
 import type { CopiedLink } from "../hooks/use-copy-item-link"
 import { MoveChoices, type MoveChoicesProps } from "./move-menu"
 import type { OrderMove } from "./pending-orders"
+import { itemMenuId } from "./return-controls"
 
 /** What the menu offers someone who may change the roadmap. */
 export interface ItemMenuEditing {
@@ -99,7 +100,10 @@ export function ItemMenu({
   const [open, setOpen] = useState(false)
   const [placing, setPlacing] = useState(false)
   const [hinted, setHinted] = useState(false)
-  /** The copy whose "Link copied" was sent away with Escape. */
+  /**
+   * The copy whose "Link copied" went early: with Escape, or as focus moved on, perhaps to
+   * the button it covers.
+   */
   const [dismissed, setDismissed] = useState<CopiedLink>()
   const popupRef = useRef<HTMLDivElement>(null)
   const backRef = useRef<HTMLDivElement>(null)
@@ -161,7 +165,7 @@ export function ItemMenu({
         open={!open && (saysCopied || hinted)}
         onOpenChange={(next, { reason }) => {
           setHinted(next)
-          if (!next && reason === "escape-key") setDismissed(copied)
+          if (!next && reason !== "trigger-hover") setDismissed(copied)
         }}
         disableHoverablePopup
       >
@@ -169,7 +173,7 @@ export function ItemMenu({
           render={
             <DropdownMenuTrigger
               ref={button}
-              id={`item-menu-${id}`}
+              id={itemMenuId(id)}
               render={<Button variant="ghost" size="icon-sm" />}
             />
           }

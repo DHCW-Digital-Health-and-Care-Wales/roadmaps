@@ -14,9 +14,17 @@ interface StoredDraftSaveInputs {
   readonly markUpdated: boolean
 }
 
-/** Where keyboard focus returns when coming back to the shared draft from a snapshot. */
+/**
+ * Where keyboard focus returns when coming back to the shared draft from a snapshot: a
+ * control by its `id` is one that shows only once the items are read (STY-316).
+ */
 export type DraftReturnFocusTarget =
-  "view-published-version" | "review" | "snapshots" | "save" | "heading"
+  | "view-published-version"
+  | "review"
+  | "snapshots"
+  | "save"
+  | "heading"
+  | { readonly id: string }
 
 /**
  * Same-tab draft state remembered across a visit to a saved snapshot of the same

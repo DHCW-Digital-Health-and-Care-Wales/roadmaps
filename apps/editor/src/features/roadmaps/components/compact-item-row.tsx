@@ -44,8 +44,8 @@ export interface CompactItemRowProps {
    */
   actions?: ((wide: boolean) => ReactNode) | undefined
   /**
-   * "Undo changes" and Remove, or "Undo removal", at the foot of the opened row; none,
-   * as `actions`.
+   * "Undo changes" or "Undo removal" at the foot of the opened row, and in Google Sheets
+   * mode Remove, which API mode has in the menu; none for a member who may not change it.
    */
   drop?: ReactNode
   /**

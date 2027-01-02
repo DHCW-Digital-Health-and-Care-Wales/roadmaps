@@ -96,3 +96,26 @@ describe("An open … menu as its item changes (STY-316)", () => {
     expect(EDITING.onRemove).not.toHaveBeenCalled()
   })
 })
+
+it.each([
+  { key: "{Escape}", how: "on Escape" },
+  { key: "{Shift>}{Tab}{/Shift}", how: "as focus moves on" },
+])(
+  "sends “Link copied” away $how, keeping the tick, and says it again for the next copy (STY-316 D11)",
+  async ({ key }) => {
+    const user = userEvent.setup()
+    const copied = (key: string) =>
+      menu({ reading: { ...READING, copied: { key } } })
+    const { rerender } = renderWithI18n(copied("booking"))
+    await screen.findByText("Link copied")
+    await user.tab()
+    await user.keyboard(key)
+    await waitFor(() => {
+      expect(screen.queryByText("Link copied")).toBeNull()
+    })
+    expect(button.current?.querySelector(".lucide-check")).not.toBeNull()
+
+    rerender(copied("booking"))
+    expect(await screen.findByText("Link copied")).toBeVisible()
+  },
+)

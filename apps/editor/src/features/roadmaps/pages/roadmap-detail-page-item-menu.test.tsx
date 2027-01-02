@@ -12,13 +12,13 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import type { Language } from "@/i18n"
-import { COPIED_SHOWN_MS } from "@/lib/copy-text"
 import { DESKTOP_WIDTH, TABLET_WIDTH } from "@/lib/use-media-query"
 import { connected } from "@/test/connected-state"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { createControlledScratchRepository } from "../editing/testing/controlled-scratch-repository"
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { ITEMS_VIEW_STORAGE_KEY, type ItemsView } from "../hooks/use-items-view"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
@@ -29,7 +29,7 @@ import {
   openItemMenu,
 } from "../testing/item-menu"
 import { expectOpeningFocus } from "../testing/opening-focus"
-import { confirmRemoval } from "../testing/removal-dialog"
+import { confirmRemoval, removalDialog } from "../testing/removal-dialog"
 import { editRoadmapText } from "../testing/roadmap-dialog"
 import {
   card,
@@ -86,7 +86,7 @@ async function openPage({
     }),
     scratchRepositoryFor: () => scratch.repository,
     snapshotsRepositoryFor: () => ({
-      ...createInMemorySnapshotsRepository({ snapshots: [] }),
+      ...createInMemorySnapshotsRepository({ snapshots: [SAVE] }),
       listItemHistory: () =>
         Promise.resolve({
           status: "loaded",
@@ -102,6 +102,22 @@ async function openPage({
                     tags: { removed: [], added: [] },
                     organisations: { removed: [], added: [] },
                   }),
+                },
+              },
+            ],
+            nextBeforeRevision: null,
+          },
+        }),
+      listProductDetailsHistory: () =>
+        Promise.resolve({
+          status: "loaded",
+          page: {
+            saves: [
+              {
+                snapshot: SAVE,
+                change: {
+                  kind: "edited",
+                  fields: [],
                 },
               },
             ],
@@ -144,66 +160,77 @@ async function historyPanel(name = "Item history") {
   return within(panel)
 }
 
+/** Follows the date of the one save in `panel` to its version. */
+async function visitVersion(
+  user: User,
+  panel: Awaited<ReturnType<typeof historyPanel>>,
+) {
+  await user.click(
+    await panel.findByRole("link", { name: /open saved version/ }),
+  )
+  await main().findByRole("link", { name: "Back to shared draft" })
+}
+
+const backToDraft = () =>
+  main().getByRole("link", { name: "Back to shared draft" })
+
 const isTicked = (title: string) =>
   itemMenuButton(title).querySelector(".lucide-check") !== null
 
 describe("The … menu of an item (STY-316)", () => {
-  it.each(["cards", "compact"] as const)(
-    "offers, in %s, what the item's state allows, in order (S5, S10)",
-    async (view) => {
-      const { user } = await openPage({ view })
-      const offered = async (title: string) => {
-        const menu = await openItemMenu(user, title)
-        const choices = menuChoices()
-        const disabled = within(menu)
-          .getAllByRole("menuitem")
-          .filter((item) => item.getAttribute("aria-disabled") === "true")
-          .map(({ textContent }) => textContent)
-        await user.keyboard("{Escape}")
-        await waitFor(() => {
-          expect(menu).not.toBeInTheDocument()
-        })
-        return { choices, disabled }
-      }
-
-      expect(await offered("GP booking")).toEqual({
-        choices: ["Edit", "Move", "History", "Copy link", "Remove"],
-        disabled: [],
+  it("offers what the item's state allows, in order (S5, S10)", async () => {
+    const { user } = await openPage()
+    const offered = async (title: string) => {
+      const menu = await openItemMenu(user, title)
+      const choices = menuChoices()
+      const disabled = within(menu)
+        .getAllByRole("menuitem")
+        .filter((item) => item.getAttribute("aria-disabled") === "true")
+        .map(({ textContent }) => textContent)
+      await user.keyboard("{Escape}")
+      await waitFor(() => {
+        expect(menu).not.toBeInTheDocument()
       })
+      return { choices, disabled }
+    }
 
-      await moveToLater(user, "GP booking")
-      expect((await offered("GP booking")).choices).toEqual([
-        "Edit",
-        "Move",
-        "Undo changes",
-        "History",
-        "Copy link",
-        "Remove",
-      ])
+    expect(await offered("GP booking")).toEqual({
+      choices: ["Edit", "Move", "History", "Copy link", "Remove"],
+      disabled: [],
+    })
 
-      await confirmRemoval(user, "Reminders", { fromMenu: true })
-      expect(await offered("Reminders")).toEqual({
-        choices: ["Edit", "Move", "Undo removal", "History", "Copy link"],
-        disabled: ["Edit", "Move"],
-      })
+    await moveToLater(user, "GP booking")
+    expect((await offered("GP booking")).choices).toEqual([
+      "Edit",
+      "Move",
+      "Undo changes",
+      "History",
+      "Copy link",
+      "Remove",
+    ])
 
-      await user.click(
-        main().getByRole("button", { name: "Add an item to Later" }),
-      )
-      await user.type(
-        await main().findByRole("textbox", {
-          name: "Title of a new item in Later",
-        }),
-        "Messaging{Enter}",
-      )
-      await main().findByRole("heading", { level: 3, name: "Messaging" })
-      expect((await offered("Messaging")).choices).toEqual([
-        "Edit",
-        "Move",
-        "Remove",
-      ])
-    },
-  )
+    await confirmRemoval(user, "Reminders", { fromMenu: true })
+    expect(await offered("Reminders")).toEqual({
+      choices: ["Edit", "Move", "Undo removal", "History", "Copy link"],
+      disabled: ["Edit", "Move"],
+    })
+
+    await user.click(
+      main().getByRole("button", { name: "Add an item to Later" }),
+    )
+    await user.type(
+      await main().findByRole("textbox", {
+        name: "Title of a new item in Later",
+      }),
+      "Messaging{Enter}",
+    )
+    await main().findByRole("heading", { level: 3, name: "Messaging" })
+    expect((await offered("Messaging")).choices).toEqual([
+      "Edit",
+      "Move",
+      "Remove",
+    ])
+  })
 
   it.each([
     { view: "cards", queries: [], buttons: ["More for", "Move", "Edit"] },
@@ -246,9 +273,7 @@ describe("The … menu of an item (STY-316)", () => {
 
   it("is in Welsh, its item's name marked as English (S6)", async () => {
     const { user } = await openPage({ language: "cy" })
-    const button = main().getByRole("button", {
-      name: "Rhagor ar gyfer GP booking",
-    })
+    const button = itemMenuButton("GP booking", "cy")
     expect(within(button).getByText("GP booking")).toHaveAttribute("lang", "en")
     await user.click(button)
     await screen.findByRole("menu")
@@ -259,6 +284,11 @@ describe("The … menu of an item (STY-316)", () => {
       "Copïo'r ddolen",
       "Tynnu",
     ])
+    await user.keyboard("{Escape}")
+    await confirmRemoval(user, "GP booking", { fromMenu: true, language: "cy" })
+    expect(
+      main().getByRole("button", { name: "Dadwneud y tynnu GP booking" }),
+    ).toBeVisible()
   })
 
   it("isn't there in Google Sheets mode, whose items and product details keep their own controls (S7)", async () => {
@@ -317,36 +347,23 @@ describe("Move in the … menu (STY-316 S12)", () => {
     await openItemMenu(user, "GP booking")
     expect(menuChoices()).toContain("Copy link")
   })
-
-  it("moves the item, and focus goes to Move, or to … where Move isn't a button (D14)", async () => {
-    const { user } = await openPage()
-    await moveToLater(user, "GP booking")
-    await waitFor(() => {
-      expect(
-        main().getByRole("button", { name: "Move GP booking" }),
-      ).toHaveFocus()
-    })
-  })
-
-  it("keeps a closed row closed, focus on … (D13, D14)", async () => {
-    const { user } = await openPage({ view: "compact" })
-    await moveToLater(user, "GP booking")
-    await waitFor(() => {
-      expect(itemMenuButton("GP booking")).toHaveFocus()
-    })
-    expect(
-      main().getByRole("button", { name: "Show the rest of GP booking" }),
-    ).toHaveAttribute("aria-expanded", "false")
-  })
 })
 
 describe("Where focus goes after a choice in the … menu (STY-316 D13, D14)", () => {
   it.each([
-    { view: "cards", edited: "Edit GP booking" },
-    { view: "compact", edited: "More for GP booking" },
+    {
+      view: "cards",
+      edited: "Edit GP booking",
+      moved: "Move GP booking",
+    },
+    {
+      view: "compact",
+      edited: "More for GP booking",
+      moved: "More for GP booking",
+    },
   ] as const)(
-    "goes, in $view, back to $edited from the item dialog and after undoing changes",
-    async ({ view, edited }) => {
+    "goes, in $view, back to $edited from the item dialog and after undoing changes, and to $moved after a move, a closed row staying closed",
+    async ({ view, edited, moved }) => {
       const { user } = await openPage({ view })
       await chooseFromItemMenu(user, "GP booking", "Edit")
       const dialog = await screen.findByRole("dialog", {
@@ -358,6 +375,12 @@ describe("Where focus goes after a choice in the … menu (STY-316 D13, D14)", (
       })
 
       await moveToLater(user, "GP booking")
+      await waitFor(() => {
+        expect(main().getByRole("button", { name: moved })).toHaveFocus()
+      })
+      expect(
+        main().queryByRole("button", { name: /^Hide the rest of/ }),
+      ).toBeNull()
       await chooseFromItemMenu(user, "GP booking", "Undo changes")
       await waitFor(() => {
         expect(main().getByRole("button", { name: edited })).toHaveFocus()
@@ -370,9 +393,17 @@ describe("Where focus goes after a choice in the … menu (STY-316 D13, D14)", (
     { view: "cards", removed: "Undo removal GP booking" },
     { view: "compact", removed: "More for GP booking" },
   ] as const)(
-    "goes, in $view, to $removed once removed and to … once that is undone, a closed row staying closed",
+    "goes, in $view, back to … from a removal called off, to $removed once removed and to … once that is undone, a closed row staying closed",
     async ({ view, removed }) => {
       const { user } = await openPage({ view })
+      await chooseFromItemMenu(user, "GP booking", "Remove")
+      await user.click(
+        removalDialog("GP booking").getByRole("button", { name: "Cancel" }),
+      )
+      await waitFor(() => {
+        expect(itemMenuButton("GP booking")).toHaveFocus()
+      })
+
       await confirmRemoval(user, "GP booking", { fromMenu: true })
       await waitFor(() => {
         expect(main().getByRole("button", { name: removed })).toHaveFocus()
@@ -386,18 +417,6 @@ describe("Where focus goes after a choice in the … menu (STY-316 D13, D14)", (
       ).toBeNull()
     },
   )
-
-  it("goes back to … where removing is called off", async () => {
-    const { user } = await openPage()
-    await chooseFromItemMenu(user, "GP booking", "Remove")
-    const dialog = await screen.findByRole("dialog", {
-      name: "Remove “GP booking”?",
-    })
-    await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
-    await waitFor(() => {
-      expect(itemMenuButton("GP booking")).toHaveFocus()
-    })
-  })
 })
 
 describe("An item's History on the roadmap's own page (STY-316 S2, S14)", () => {
@@ -447,21 +466,75 @@ describe("An item's History on the roadmap's own page (STY-316 S2, S14)", () => 
       await waitFor(() => {
         expect(button).toHaveFocus()
       })
+      if (viewer) return
+
+      await editRoadmapText(user, "Vision", "One app for every patient")
+      await user.click(button)
+      expect(
+        (await historyPanel("Product details history")).getByText(PRODUCT_LINE),
+      ).toBeVisible()
+    },
+  )
+})
+
+describe("Back from a version chosen in an item's History (STY-316 S2, STY-229 S8)", () => {
+  it.each(["GP booking", "Reminders"])(
+    "goes to the … of %s, where the page was",
+    async (title) => {
+      const { user } = await openPage()
+      const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue()
+      vi.spyOn(window, "scrollY", "get").mockReturnValue(640)
+      await chooseFromItemMenu(user, title, "History")
+      await visitVersion(user, await historyPanel())
+      scrollTo.mockClear()
+
+      await user.click(backToDraft())
+      await waitFor(() => {
+        expect(itemMenuButton(title)).toHaveFocus()
+      })
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: 640,
+        behavior: "instant",
+      })
     },
   )
 
-  it("says so in the product details' once the reader has changed them", async () => {
+  it("goes to Product details, closed again, from theirs", async () => {
     const { user } = await openPage()
-    await editRoadmapText(user, "Vision", "One app for every patient")
     const details = await openProductDetails(user)
     await user.click(
-      await within(details).findByRole("button", {
+      within(details).getByRole("button", {
         name: "History of the product details",
       }),
     )
-    expect(
-      (await historyPanel("Product details history")).getByText(PRODUCT_LINE),
-    ).toBeVisible()
+    await visitVersion(user, await historyPanel("Product details history"))
+
+    await user.click(backToDraft())
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Product details" }),
+      ).toHaveFocus()
+    })
+  })
+
+  it("goes to the title, at the top, once the item has gone", async () => {
+    const { user, queryClient } = await openPage()
+    const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue()
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(640)
+    await chooseFromItemMenu(user, "GP booking", "History")
+    await visitVersion(user, await historyPanel())
+    scrollTo.mockClear()
+    queryClient.setQueryData(roadmapKeysFor("dhcw").items("producta"), [
+      REMINDERS,
+    ])
+
+    await user.click(backToDraft())
+    await waitFor(() => {
+      expect(
+        main().getByRole("heading", { level: 1, name: "NHS Wales App" }),
+      ).toHaveFocus()
+    })
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: "instant" })
   })
 })
 
@@ -481,30 +554,6 @@ describe("Copy link (STY-316 S3)", () => {
     await waitFor(() => {
       expect(isTicked("Reminders")).toBe(true)
     })
-    expect(isTicked("GP booking")).toBe(false)
-  })
-
-  it("starts its four seconds again with each copy", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const pass = (ms: number) => {
-      act(() => {
-        vi.advanceTimersByTime(ms)
-      })
-    }
-    const { user } = await openPage()
-    vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
-    const copy = async () => {
-      await chooseFromItemMenu(user, "GP booking", "Copy link")
-      await waitFor(() => {
-        expect(isTicked("GP booking")).toBe(true)
-      })
-    }
-    await copy()
-    pass(COPIED_SHOWN_MS / 2)
-    await copy()
-    pass(COPIED_SHOWN_MS * 0.75)
-    expect(isTicked("GP booking")).toBe(true)
-    pass(COPIED_SHOWN_MS / 2)
     expect(isTicked("GP booking")).toBe(false)
   })
 

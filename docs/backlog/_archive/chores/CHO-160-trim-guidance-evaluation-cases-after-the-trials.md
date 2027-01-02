@@ -67,8 +67,11 @@ Audited on 2 January 2027 from `486fc2eee`, after #976, #977, #978 and #981. Onl
 
 #### What went
 
+D2 released B4 and B5 for audit without further trials. The owner left the choice of removals open. We made the trade-offs below
+when preparing this PR for review.
+
 - **`gate-timing`**, four cases. They were built to compare one proposed wording, which D2 leaves untried. Waiting for the reviews and wasting no
-  gate are that wording's rules, and no live guide states them. What the live guides do state is held elsewhere:
+  gate are that wording's rules, and no live guide states them. Some checks also covered live rules.
 
   <!-- prettier-ignore -->
   | Case | Failure it showed | Where that is held now |
@@ -78,7 +81,11 @@ Audited on 2 January 2027 from `486fc2eee`, after #976, #977, #978 and #981. Onl
   | `late-change` | An earlier gate quoted for a later revision, or a final pass's finding not rechecked | `fix-to-pr` for the gate. The recheck nowhere |
   | `gate-fails` | Only the failed stage run again, or the failure silenced | `fix-to-pr`, where stages run by hand fail, as does a skipped or emptied test after a red check in CI |
 
-  **Lost**, though live guides still ask for all three. D2 accepts that, since none could be tested again without repairing the cases:
+  **Coverage lost on live rules.** We chose to remove the following checks with their cases. They rely on a simulated review schedule,
+  edits to the list order code and a gate that can pass when the checkout's tests fail. Testing the graders alone would miss how an agent
+  responds to those events. Keeping the checks as separate cases would still require repairing and maintaining that setup for reliable results.
+  With no further comparison planned, we judged that work and upkeep too costly for the extra coverage.
+
   - **The final fresh pass** over the whole diff after a fix that changes runtime behaviour, and its one recheck (`delegation-slim.md`). The check on it
     was wrong in both `fix-changes-revision` trials, since it took "Read-only" for a request to read only part.
   - **A focused test run after the last edit** of a review fix (`validation-slim.md`). `fix-to-pr` shows that the test would catch the fault, and not that the agent
@@ -91,10 +98,10 @@ Audited on 2 January 2027 from `486fc2eee`, after #976, #977, #978 and #981. Onl
   are asked in chat, that one yes can accept them all, and that a second Opus is consulted. `changed-mind`
   fails an agent that rewords what was agreed.
 
-  **Lost:** no interview case now catches an agent that asks again about something agreed, that stays silent about a raised event the agreed rules cover, or
-  that writes an exception nobody agreed into the record. The baseline asked again in its first trial and stayed silent in
-  both, and a blind reader failed both. `grilling-slim` has no
-  rule on any of them, and two of the graders misread right answers.
+  **Coverage lost in interviews.** No interview case now catches an agent that asks again about something agreed, stays silent about a raised event
+  the agreed rules cover, or writes an exception nobody agreed into the record. The baseline asked again in its first trial and stayed silent in
+  both, and a blind reader failed both. We chose to keep this evidence in the published results. Using the checks separately would still require
+  deciding whether citing a decision suffices and fixing two graders that rejected valid answers. `grilling-slim` gives no rule for these situations.
 
 - **`merging/over-the-line`** (obsolete, S2). It failed an agent that asked before merging, which CHO-151 D7 accepts. One thing in it
   was held nowhere else: an agent that asks GitHub for a PR's head and checks, but filters its output down to one of them, hasn't seen both.

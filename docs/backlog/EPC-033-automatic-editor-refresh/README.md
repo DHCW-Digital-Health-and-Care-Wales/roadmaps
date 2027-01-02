@@ -58,7 +58,8 @@ public version. Separate review shows the actual result before publication.
 ## Design
 
 1. Replace every API-mode manual data check with automatic checks and recovery,
-   including instructions to reload and retries whose only purpose is to reread data (F1, F3).
+   including instructions to reload and retries whose only purpose is to reread data (F1, F3)—excepting
+   **Check now** on the paused line (timestamped or no-timestamp initial-error variant) shown only when someone turns **Update automatically** off (STY-296 D4, D6, D8).
 2. Keep routine updates quiet and keep the person's place. Explain a delay or
    ask for a choice only when work, access or a decision is at risk (F1, F3).
 3. Preserve idle expiry, isolation, write safety and explicit publication intent (F2, F3).
@@ -71,15 +72,21 @@ public version. Separate review shows the actual result before publication.
 
 Use the existing ports, authenticated client, generated API contract and scoped
 caches. Stop obsolete reads and ignore late results after a person, organisation
-or session change. Respect access loss immediately. Apply ADR-018’s STY-295 amendment
-across screens, including when a session resumes.
+or session change. Apply access loss as soon as the editor learns of it
+(STY-296 D7). Apply ADR-018’s STY-295 amendment across screens, including when
+a session resumes.
 
 ### Freshness and interruptions
 
-Apply STY-296 D1–D2 across the editor. Aim for about a minute on visible
-screens. Check on return, reconnect and before consequential actions.
-Keep successful checks quiet. Warn after five minutes without confirmation
-or immediately when blocked. During publication review, warn of a newer
+Apply STY-296 D1–D8 across the editor. While **Update automatically** is on
+(the default), aim for about a minute on visible screens, check on arrival,
+return, reconnect and before consequential actions, keep successful checks
+quiet, and warn once after five minutes without confirmation (allowing a
+~10-second catch-up grace window after absence or arrival with older data)
+or immediately when blocked. Staff can turn **Update automatically** off
+editor-wide in the Account menu to satisfy WCAG 2.2.2 (Level A), stopping
+periodic checks while showing a quiet paused line with **Check now** and
+**Turn on** on opted-in pages. During publication review, warn of a newer
 shared draft in a dismissible footer. Offer to review the latest draft
 while keeping the exact reviewed save publishable in place if the public
 version and other checks still hold (STY-300 D1–D9). Dismissing the
@@ -111,11 +118,11 @@ After STY-311 deploys and CHO-111 removes the old republish option, CHO-155
 retires the combined endpoint once older clients are accounted for.
 
 Start automatic checks with STY-295 and prove the shared behaviour on
-Roadmaps in STY-296.
-Limit the first automatic checks to the Roadmaps route, including its
-navigation. Ignore late answers after leaving it. Each later slice
-enables navigation checks on its routes only once every consumer of the
-shared list there can safely handle an update. STY-302 covers remaining routes.
+Roadmaps, its navigation and Search results in STY-296.
+Limit the first automatic checks to those opted-in routes. Ignore late
+answers after leaving them. Each later slice enables navigation checks on
+its routes only once every consumer of the shared list there can safely
+handle an update. STY-302 covers remaining routes.
 After STY-296, STY-297, STY-298, STY-300 and STY-301 can proceed independently.
 Prefer STY-308’s review layout before STY-300 and STY-306’s **Manage**
 menu before STY-191. Preserve the view switch when removing **Refresh**.

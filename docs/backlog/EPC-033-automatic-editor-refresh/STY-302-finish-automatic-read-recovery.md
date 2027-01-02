@@ -21,3 +21,10 @@ _Not acceptance criteria._
 
 - Cover startup, sign-in providers, session checks and invitation lookup. Respect single-use tokens and distinguish checking from redeeming or starting sign-in.
 - Audit remaining data-only Retry actions, menus, hidden labels, reload instructions and both catalogues. Verify the complete journey in API mode and guard Sheets behaviour.
+
+## Decisions
+
+- **D1** (agent, 2027-01-02, from STY-296 D6, D8): leave **Check now**
+  (and **Turn on**) on the quiet paused line (both the timestamped line and
+  its no-timestamp initial-error variant) shown only while **Update
+  automatically** is off out of the manual-refresh removal audit.

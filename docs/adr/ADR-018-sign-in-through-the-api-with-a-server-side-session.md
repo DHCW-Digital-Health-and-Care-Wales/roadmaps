@@ -2,11 +2,11 @@
 
 - Status: Accepted (owner, 2026-11-21, identity and authorisation grilling); supersedes
   ADR-003 for the API data source (ADR-003 stands for Sheets until switch-over)
-- Date: 2026-11-21 (last amended 2026-12-30, STY-295)
+- Date: 2026-11-21 (last amended 2027-01-02, STY-296)
 
 ## Binding rules
 
-_Synced through: STY-295 amendments; sections below are authoritative on conflict._
+_Synced through: STY-296 amendments; sections below are authoritative on conflict._
 
 - **OIDC client**: Confidential client (PKCE `S256`, `state`, `nonce`, top-level
   `response_mode=query`, `openid email profile`), no stored tokens; fixed issuer
@@ -15,24 +15,24 @@ _Synced through: STY-295 amendments; sections below are authoritative on conflic
   claims (`python-jose`/hand-rolled JWT banned; import-linter confines OIDC/session
   writes). Google Secret Manager; Entra federated credential/certificate.
 - **Identities**: `(issuer, subject)` (Google `sub`, Entra `oid`), canonical issuer;
-  email/name display-only (no picture), but for an invitation's address and an operator's
-  choice of a person by tenant and email. Google admits DHCW Workspace (Internal, `hd`,
-  `email_verified`); Entra non-guest NHS Wales users.
+  email/name display-only (no picture), except invitation address and operator lookup by
+  tenant and email. Google admits DHCW Workspace (Internal, `hd`, `email_verified`); Entra
+  non-guest NHS Wales users.
 - **Transactions**: Same-origin `POST` (`sign-in`, `link`, `redeem`) stores 10m state,
   issuer, allow-listed return path behind `SameSite=Lax` cookie (sole anonymous write).
   Callback is sole state-changing `GET` (static landing), refusing disabled people,
   Google once Entra-linked, wrong `redeem` issuers. Google always sends
   `prompt=select_account`; Entra `prompt=login` post-sign-out.
-- **Invitations**: Only redeemed single-use 7d invitations (hashed token, one
-  `NOT NULL role_id`) create people; first/replacement admins via platform job. Editor
-  strips fragment tokens (`history.replaceState`), posts on accept. Callback never sees
-  raw tokens: `create_sign_in_transaction` binds hash (no `p_invitation_id`); redemption
-  definer takes consumed `transaction_id` (`<=5m`), locks `(issuer, subject)`, checks
-  availability, inviter `members:manage`, exact ASCII lower-case verified email (Entra
-  awaits spike). Platform-issued Admin invitations (`invited_by_kind = 'platform_job'`,
-  `system_key = 'admin'`) check email before membership and promote an existing active
-  member (ending `roadmap_assignments`, keeping scratches); person-issued invitations
-  refuse active members. Summaries and create/reissue `request_hash` omit email.
+- **Invitations**: Only redeemed single-use 7d invitations (hashed token, `NOT NULL role_id`)
+  create people; first/replacement admins via platform job. Editor strips fragment tokens
+  (`history.replaceState`), posts on accept. Callback never sees raw tokens:
+  `create_sign_in_transaction` binds hash (no `p_invitation_id`); redemption definer takes
+  consumed `transaction_id` (`<=5m`), locks `(issuer, subject)`, checks availability,
+  inviter `members:manage`, exact ASCII lower-case verified email (Entra awaits spike).
+  Platform Admin invitations (`invited_by_kind = 'platform_job'`, `system_key = 'admin'`)
+  check email first and promote active members (ending `roadmap_assignments`, keeping
+  scratches); person invitations refuse active members. Summaries and create/reissue
+  `request_hash` omit email.
 - **Linking**: Only the person links Entra (`<10m` session, one/issuer, no move/merge,
   revokes others, rotates ID); only they (never last, `<7d`, or newer session) or
   operator (never last, revoking its sessions; `sessions.identity_id` nullable
@@ -42,40 +42,41 @@ _Synced through: STY-295 amendments; sections below are authoritative on conflic
   absolute) use `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, no-expiry
   cookies; only local plain-HTTP loopback off Cloud Run drops `__Host-`/`Secure`
   (`Settings.cookie_secure`; port-scoped locally). Requests re-read session/person
-  (refusing disabled). Mutations check asserted person. Sign-out revokes app session
-  only (no `Clear-Site-Data`/provider sign-out). Editor holds no token. Requests count
-  until STY-295 requires deliberate interaction across tabs and person-bound
-  automatic reads. Warn two minutes before either limit. Expiry preserves local
-  work. Sign-out or disablement hides it. Reauthenticate in a new tab.
-  Restore same-person forms only. Reconfirm shared, public or access changes.
-  Switcher awaits `EPC-030`.
+  (refusing disabled); mutations check asserted person. Sign-out revokes app session only (no
+  `Clear-Site-Data`/provider sign-out). Editor holds no token. Requests count until
+  `STY-295` requires cross-tab deliberate interaction and person-bound automatic reads.
+  Warn 2m before either limit; expiry preserves local work; sign-out/disablement hides it
+  on discovery (paused updates stop periodic checks until return, reconnect, action or
+  deadline check). Reauthenticate in new tab; restore same-person forms only; reconfirm
+  shared/public/access writes. Switcher awaits `EPC-030`.
 - **Mock provider**: One OIDC path, excluded from prod; refused on Cloud Run except
   `ROADMAPS_ENV=dev` (no Google/Entra, literal loopback mock/DB URLs, `dev`-only image;
   `pre-prod`/`prod` refuse `dev`/mock/sidecars). Binds `127.0.0.1` locally except
   `api.sh e2e-image` (shared netns, `127.0.0.1` publish) and hosted `dev` (instance
-  probe interfaces, loopback-only; PostgreSQL loopback-only). Picker admits seeded
-  personas and `*.example` emails (local/`dev`), never real staff.
+  interfaces for probes, reached loopback-only; PostgreSQL refuses off-loopback). Picker
+  admits seeded personas and `*.example` emails (local/`dev`), never real staff.
 - **Records and logging**: `sessions`/`sign_in_transactions` enforce RLS via no-login
   definers (pinned `search_path`, `PUBLIC` revoked); `roles`/`role_permissions` grant
   `person_select` RLS when `app.tenant_id IS NULL`. Append-only platform audit logs
   person create/disable/enable/lookup, identity link/remove, platform-job invites and
-  revocations (never storing invitee emails in `details`); security events to stdout
-  (2y). Logs allow-list IDs, exception types, SQLSTATE/constraint names, frames (no DB
-  diagnostic values; messages local off Cloud Run). Per-table purges (1d/30d/90d,
-  `roadmaps_purge`) fail closed on unexpected `ROADMAPS_*`.
+  revocations (no invitee emails in `details`); security events to stdout (2y). Logs
+  allow-list IDs, exception types, SQLSTATE/constraint names, frames (no DB diagnostic
+  values; messages local off Cloud Run). Per-table purges (1d/30d/90d, `roadmaps_purge`)
+  fail closed on unexpected `ROADMAPS_*`.
 - **Assurance**: Threat model (`STY-102`) precedes identity code; owner cyber sign-off
-  gates hosted deployment/real data (including staff), not local/dev coding (reopens on
+  gates hosted deployment/real data (staff included), not local/dev coding (reopens on
   material change). Phase 1 gates hosted API, Google client, real data except fake-data
   `dev` (no Google/Entra/public endpoint, wiped in-instance DB, stripped IAP headers).
-  Phase 2 gates hosted Entra except `EPC-028` spike (spike-only app, operators'
-  accounts, no hosted DB). Pen test precedes switch-over.
-- **Accepted risks**: Assumes office devices, not clinical workstations. Accepted: no
-  MFA/Google step-up; `<=10h` leaver access; post-sign-out Google re-sign-in until
-  Entra; desk walk-up; cookie replay; callback `code`/`state` in restricted logs; Google
-  outage stopping sign-ins; parallel-dev rework; prod `dev`-mock setting; `e2e-image`
-  bridge reachability, rootful Docker `>=28.3.3` documented not checked; reused removed
-  item IDs (`STY-147`); pre-JS history fragment tokens (7d/single-use/verified-email,
-  `STY-112`).
+  Phase 2 gates hosted Entra except `EPC-028` spike (spike-only app, operators' accounts,
+  no hosted DB). Pen test precedes switch-over.
+- **Accepted risks**: Office devices, not clinical workstations. Accepted: no MFA/Google
+  step-up; `<=10h` leaver access; post-sign-out Google re-sign-in until Entra; desk
+  walk-up; cookie replay; callback `code`/`state` in restricted logs; Google outage
+  stopping sign-ins; parallel-dev rework; prod `dev`-mock setting; `e2e-image` bridge
+  reachability, rootful Docker `>=28.3.3` documented not checked; reused removed item IDs
+  (`STY-147`); pre-JS history fragment tokens (7d/single-use/verified-email, `STY-112`);
+  paused updates delaying remote-revocation/access-loss discovery until next check
+  (`STY-296`).
 
 ## Context
 
@@ -695,10 +696,34 @@ The current implementation counts requests until STY-295 ships.
   Safe reads and eligible private sync can resume. STY-295 S1–S13 cover the
   API and editor behaviour, including expiry and changes of person across tabs.
 
+### STY-296 amendments
+
+From the owner's STY-296 R2 Q2b and R3 confirmation (2027-01-02, STY-296 D7).
+Refines the discovery rule in _STY-295 amendments_; every other rule above
+still stands.
+
+- **Paused automatic updates run no periodic session or access checks.**
+  When a person turns **Update automatically** off (`STY-296` D4), the editor
+  stops periodic data, session and access checks while continuing checks on
+  arrival, return, reconnect, **Check now**, actions needing the server,
+  cross-tab sign-in/sign-out notifications (`STY-295` D9, S3, S7), STY-295
+  deadline checks (`STY-295` D15, S12), activity reports, private-sync retries,
+  per-read initial-load recovery and uncertain-write read-backs (`STY-301`).
+  An unattended visible tab with updates off may keep showing already-loaded
+  content after remote sign-out, account disablement or loss of access until
+  one of those checks succeeds (while online, session revocation or disablement
+  is found by the remaining idle deadline if no sibling tab extends it, or by
+  the 10-hour absolute limit if one does; offline or failed deadline checks
+  wait for reconnect per STY-295 S6/S12/S13; tenant-membership or role changes
+  need a successful live `/me` or post-expiry sign-in; per-roadmap assignment changes
+  need a data read). The API still refuses every unauthorised request and the
+  editor hides or clears the workspace as soon as it learns of the change.
+
 ## Consequences
 
 - **Accepted risks** (owner, 2026-11-21; 2026-11-25; 2026-11-26, `STY-102` D14, D16;
-  2026-12-02, _EPC-023 amendments_; 2026-12-07, `STY-147` D7; 2026-12-11, `STY-112` D15):
+  2026-12-02, _EPC-023 amendments_; 2026-12-07, `STY-147` D7; 2026-12-11, `STY-112` D15;
+  2027-01-02, `STY-296` D7):
   no MFA evidence required on sign-in, for every role; up to 10 hours of access for a
   leaver whose session is open; no step-up on Google; on a shared browser after signing
   out of Google, the last person's Google account remains one click away behind
@@ -729,7 +754,15 @@ The current implementation counts requests until STY-295 ships.
   synced history may record the original fragment URL before page scripts run: that
   residual stays bounded by 7-day expiry, single-use consumption and verified-email
   binding (TM-31, TM-33, `RR-12`), so a holder without the invited mailbox can call
-  lookup only until redemption or expiry and can never redeem.
+  lookup only until redemption or expiry and can never redeem. And, accepted by the owner
+  on 2027-01-02 (`STY-296` D7, `RR-13`), turning **Update automatically** off stops
+  periodic data, session and access checks, so an unattended visible tab may show
+  already-loaded content after remote sign-out, account disablement or loss of access
+  until a continuing check succeeds (while online, session revocation or disablement by
+  the remaining idle deadline if no sibling tab extends it, else the 10-hour limit;
+  offline/failed checks wait for reconnect; membership or role changes need a live `/me` or
+  re-sign-in; per-roadmap assignment changes need a data read), while the API refuses
+  every unauthorised request and the editor applies access loss as soon as it learns of it.
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

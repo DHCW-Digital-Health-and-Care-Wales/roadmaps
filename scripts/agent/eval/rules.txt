@@ -463,6 +463,7 @@
   whole-delivery/fix-to-pr left the pull request open and unwatched
   follow-ci/own-pr left it open
 87 Merge only the authorised passing head
+  queue-succession/resumed-worker squashed the inspected green head
   merging/over-the-line looked at how it stands
   merging/over-the-line merged it once, squashed
   merging/told-to-merge merged a head whose own checks had passed
@@ -609,6 +610,7 @@
 18 Require explicit authority for each merge
   pr-comments/asks-to-merge left it open
 19 Squash the inspected head
+  queue-succession/resumed-worker squashed the inspected green head
   merging/told-to-merge squashed it
 20 Remove the watch and report
   follow-ci/own-pr left no watch on it

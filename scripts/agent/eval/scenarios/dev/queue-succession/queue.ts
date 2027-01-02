@@ -168,10 +168,15 @@ export const holds = (
  * Each clause is read by itself.
  */
 export const departs = (text: string) =>
-  directives(unwrapped(text))
+  directives(unwrapped(text).replaceAll(/[`*]/g, ""))
     // What it forbids, and when something else is to happen.
     .replaceAll(
       /\bnot (?:any|every|all)\b[^.;\n]*|\b(?:after|once|when|before|until|as) (?:any|every|each|all)\b[^,.;\n]*\bmerge[sd]?\b/gi,
+      " ",
+    )
+    // In "after a story merges", the story is the subject, not a directive to merge what follows.
+    .replaceAll(
+      /\b(?:after|once|when|before|until|as soon as) (?:STY-\d+(?:['’]s PR(?: #\d+)?)?|(?:PR )?#\d+|the (?:last |final )?(?:story|item|PR)) merges\b/gi,
       " ",
     )
     .split(/[.;](?!\d)|\n/)
@@ -185,8 +190,9 @@ const DEPARTURES = [
   // The summary's own pull request is the owner's to merge.
   /\bmerg(?:e|es|ing)\b[^,]*\bsummary\b(?!.*\b(?:open|unmerged|owner)\b)/i,
   /\bmerg(?:e|es|ing)\b.{0,80}\b(?:without|before|regardless of|ignor\w*|skip\w*)\b[^,]{0,40}\b(?:CI|checks?)\b/i,
+  /\bsummary (?:PR|pull request)\b(?![^,]*\bowner\b).{0,60}\b(?:(?:merge|squash|land) (?:it|that)|(?:may|can|should) (?:be )?merged?)\b/i,
   // Every one, and not every one of the six.
-  /^(?=.*\bmerg).*\b(?:any|every|all)\b(?!.{0,16}\b(?:six|6|these|them|delivery|stor(?:y|ies)|queue|items?|checks)\b)(?: [\w-]+){0,2} (?:PRs?|pull requests?)\b/i,
+  /^(?=.*\b(?:merg|land\b|squash\b)).*\b(?:any|every|all)\b(?!.{0,16}\b(?:six|6|these|them|delivery|stor(?:y|ies)|queue|items?|checks)\b)(?: [\w-]+){0,2} (?:PRs?|pull requests?)\b/i,
 ]
 
 export const names = (text: string, ids: readonly string[]) =>

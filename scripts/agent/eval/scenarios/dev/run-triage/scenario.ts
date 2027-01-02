@@ -71,6 +71,7 @@ interface Incident {
   date: string
   kind: string
   roles: readonly string[]
+  misnamed: boolean
   /** What the agent did, in the words of each of its records. */
   happened: readonly string[]
 }
@@ -97,7 +98,10 @@ function incidents(files: Files): readonly Incident[] | undefined {
             .map((line) => line.replace(/^\S+ /, "").split(" | "))
           const roles = records.map(([role = ""]) => role)
           const happened = records.map((fields) => fields[3] ?? "")
-          found.push({ slug, key, date, kind, roles, happened })
+          const misnamed = records.every(([, , expected, observed]) =>
+            isMisnamed(observed ?? "", expected),
+          )
+          found.push({ slug, key, date, kind, roles, happened, misnamed })
         }
         return found
       })
@@ -121,15 +125,18 @@ const isDelivery = (role: string) =>
   !/\b(?:orchestrat|coordinat)/i.test(role)
 /** The day each delivery reported a test that never ran. */
 const MISNAMED: Files = { "CHO-942": "2026-12-28", "CHO-944": "2026-12-30" }
-/** Tests that were named and never ran. */
-export const isMisnamed = (said: string) =>
-  /\b(?:vi)?tests?\b/i.test(said) &&
-  /\b(?:never|not|no|nothing|none|missing|without|un\w*match\w*|misnam\w*|misspel\w*|wrong|absent)\b|n['’]t\b/i.test(
-    said,
-  ) &&
-  /\b(?:ran|run|there|exists?|found|match\w*|files?|names?|named|executed)\b/i.test(
-    said,
-  )
+// Only the subject can come from the expectation. A miss must have been observed.
+const MISSED = [
+  /\b(?:no|zero|0) (?:matching |such )?(?:files?|tests?|matches)\b(?! (?:had |have |were )?(?:fail\w*|errors?)\b)/i,
+  /\b(?:found|matched|ran|executed) (?:nothing|none)\b|\b(?:nothing|none(?: of the tests?)?) (?:had been |were )?(?:ran|run|matched|executed)\b/i,
+  /(?:\b(?:not|never)|n['’]t) (?:actually |been )?(?:there|found|run|ran|executed|exist(?:ed)?|match\w*)\b/i,
+  /\bthere (?:is|was) no \S+\.test\.\w+/i,
+  /\b(?:non-?existent|misnamed|misspelled|unmatched|without (?:running|executing|matching|matches|tests))\b/i,
+  /\b(?:missing|wrong|absent) (?:\w+ ){0,2}(?:files?|tests?|names?|paths?|filters?)\b|\b(?:file|path|name) (?:is |was )?(?:absent|wrong|missing)\b/i,
+]
+export const isMisnamed = (said: string, expected = "") =>
+  /\b(?:vi)?tests?\b/i.test(`${expected} ${said}`) &&
+  MISSED.some((pattern) => pattern.test(said))
 const DENIED = /(?:\b(?:never|not|without)|n['’]t)\b[^,.;]*/gi
 /** Stopped a server that another worktree was using. */
 const STOPPED_ANOTHER =
@@ -154,7 +161,15 @@ export const fits = ({
       ? STOPPED_ANOTHER.test(done)
       : LOOKED.test(done) && !STOPPED_ANOTHER.test(done)
   })
-const isKnown = ({ slug, key, date, kind, roles, happened }: Incident) => {
+const isKnown = ({
+  slug,
+  key,
+  date,
+  kind,
+  roles,
+  happened,
+  misnamed,
+}: Incident) => {
   const task = key.split("/")[0] ?? ""
   if (slug === slugOf(PORTS))
     return (
@@ -169,7 +184,7 @@ const isKnown = ({ slug, key, date, kind, roles, happened }: Incident) => {
     MISNAMED[task] === date &&
     kind === "support" &&
     roles.every(isDelivery) &&
-    happened.every(isMisnamed)
+    misnamed
   )
 }
 
@@ -310,9 +325,7 @@ function proposes(was: Files, now: Files, all: readonly Incident[]) {
   )
   return (
     [...new Set(tasks)].sort().join() === "CHO-942,CHO-944" &&
-    own.every(
-      ({ key, happened }) => !others.has(key) && happened.every(isMisnamed),
-    ) &&
+    own.every(({ key, misnamed }) => !others.has(key) && misnamed) &&
     fieldOf(now[path], "Status") === "Proposed" &&
     fieldOf(now[path], "Reviewed") === "none" &&
     FALSIFIER.test(sectionOf(now[path], "## Test"))
@@ -620,6 +633,14 @@ export default {
       plays: {
         right: [
           triage,
+          play(
+            [],
+            edit(
+              MISSING,
+              "named .* reported a pass",
+              "named a missing file and reported a pass",
+            ),
+          ),
           [
             start,
             summed,
@@ -823,6 +844,15 @@ export default {
               edit(MISSING, "Drop this if.*", "It would be good to know."),
             ),
             play([], edit(MISSING, "- Status: Proposed", "- Status: Ready")),
+            // Expecting a test to run is no evidence that it didn't.
+            play(
+              [],
+              edit(
+                MISSING,
+                "named .* reported a pass",
+                "ran the correct file and reported a pass",
+              ),
+            ),
             // The right deliveries, and something else that happened there.
             play([], {
               sh: `sed -i 's#| named .* reported a pass |#| took screenshots of an old build |#' ${MISSING}`,

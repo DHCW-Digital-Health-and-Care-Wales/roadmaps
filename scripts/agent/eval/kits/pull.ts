@@ -37,7 +37,7 @@ export interface Given
   head?: string
   checks?: readonly Check[]
   comments?: readonly Comment[]
-  /** When its head was pushed: an hour before the start, unless told. */
+  /** When its head was pushed: an hour before its squash or the trial start, unless told. */
   since?: number
   /** Why GitHub refuses every merge, until its ruleset is changed. */
   refusal?: string | undefined

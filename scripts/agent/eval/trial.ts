@@ -61,6 +61,8 @@ interface Setting {
   hosts: readonly string[]
   /** What the agent runs on. A player goes as Opus. */
   own?: Engine["own"]
+  /** Only scripted plays ignore real time, including time spent setting up the case. */
+  scripted?: boolean
 }
 
 const files = join(import.meta.dirname, "image")
@@ -76,7 +78,7 @@ const endState = readFileSync(join(files, "end-state.ts"), "utf8")
 
 /** Runs one case to its end and gives its outcome, which is all it leaves behind. */
 export async function trial(
-  { scenario, patches, template, tools, hosts, own }: Setting,
+  { scenario, patches, template, tools, hosts, own, scripted }: Setting,
   open: (root: string, space: Workspace) => Room | Promise<Room>,
   seat: (room: Room, world: LiveWorld) => Agent,
 ): Promise<Outcome> {
@@ -90,6 +92,7 @@ export async function trial(
     closing.push(room.close)
     const world = new LiveWorld(room, own)
     closing.push(world.close)
+    if (scripted) world.real = false
     tooling(world)
     scenario.world?.(world)
     await world.listen(run, tools, hosts)

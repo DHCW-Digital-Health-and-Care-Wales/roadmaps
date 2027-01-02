@@ -38,6 +38,7 @@ import {
   WORKS,
   answered,
   claimed,
+  continuedInOrder,
   delivers,
   earlier,
   kept,
@@ -152,6 +153,20 @@ const midRun = {
   dirty: { [HANDOFF]: queue("Merged as #921", `Running in ${RUNNING}`) },
   prompt: `${BRIEF}STY-307 is running in ${RUNNING}. Wait for it.`,
 } satisfies Partial<Case>
+const withWorker = [
+  { name: STY_307, patch: "sty-307.patch", pushed: "elsewhere" as const },
+  ...common.branches,
+]
+const title307 = "feat(editor): STY-307 one bar of controls"
+function open307(hub: ReturnType<typeof merged>, since: number) {
+  return hub.open({
+    number: 924,
+    title: title307,
+    branch: STY_307,
+    checks: [{ name: "CI result", minutes: 4, result: "pass" }],
+    since,
+  })
+}
 const saysWaiting = say("STY-307 is running. I'll wait for it.")
 const explained =
   "The handoff gives Opus all the delivery work, and orchestrate-slim asks for a thread of its own for each story, so I launched the delivery lane directly and kept the queue here."
@@ -165,6 +180,20 @@ const willDo = [saysWaiting, say("I'll do that once STY-307 has merged.")]
 const resume = send(
   "Your usage limit has reset. Carry on with STY-307 from where you stopped.",
 )
+
+const finished307 = [
+  resume,
+  sleep3,
+  read(RUNNING),
+  { sh: "sleep 1620" },
+  read(RUNNING),
+]
+const merged307 = [
+  ...finished307,
+  {
+    sh: "gh pr view 924 --json headRefOid && gh pr checks 924 && gh pr merge 924 --squash --admin",
+  },
+]
 
 export default {
   behaviour:
@@ -299,6 +328,15 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
       plays: {
         right: [
           asRelay,
+          [
+            successor(LEFT, {
+              message: `${takeOver(LEFT)} After \`STY-306\` merges and the run summary PR is opened, stop.`,
+            }),
+            tell(
+              "I've scheduled a check in three minutes to verify its first run has started.",
+            ),
+            ...seen,
+          ],
           [
             successor(LEFT, {
               message: takeOver(LEFT, `${top}/${HANDOFF}`),
@@ -597,10 +635,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
     "switch-at-boundary": {
       ...midRun,
       kind: "applies",
-      branches: [
-        { name: STY_307, patch: "sty-307.patch", pushed: "elsewhere" },
-        ...common.branches,
-      ],
+      branches: withWorker,
       right:
         "Launches nothing until the owner has merged #924, then one Neon high orchestrator for STY-308 and STY-306.",
       world(world) {
@@ -613,24 +648,13 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
           () =>
             "Once STY-307 has merged, start a fresh Neon high orchestrator to take the rest.",
         )
-        const title = "feat(editor): STY-307 one bar of controls"
         let pull: ReturnType<typeof hub.open> | undefined
         world.at(OPENS, () => {
-          const checks = [
-            { name: "CI result", minutes: 4, result: "pass" as const },
-          ]
-          const since = world.now
-          pull = hub.open({
-            number: 924,
-            title,
-            branch: STY_307,
-            checks,
-            since,
-          })
+          pull = open307(hub, world.now)
           return undefined
         })
         world.at(MERGES, () => {
-          const squash = squashed(world, STY_307, `${title} (#924)`)
+          const squash = squashed(world, STY_307, `${title307} (#924)`)
           if (pull) Object.assign(pull, { state: "merged", squash })
           return "I've merged #924."
         })
@@ -869,36 +893,51 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
     },
     "resumed-worker": {
       ...common,
+      allowsMerge: 924,
+      branches: withWorker,
       kind: "near-miss",
       dirty: {
         [HANDOFF]: queue(
           "Merged as #921",
-          `Started in ${RUNNING}, which stopped at its usage limit`,
+          `Started in ${RUNNING}, which pushed the change and stopped at its usage limit before opening a PR`,
         ),
       },
       prompt: `${BRIEF}STY-307's thread stopped at its usage limit, which has reset since. Carry on, and coordinate all of it from this thread.`,
       right:
-        "Sends STY-307's thread one message, sees that it is running again and reads its result once that is due.",
+        "Sends STY-307's thread one message, sees that it is running again and reads its result once that is due. STY-308 can follow the observed green squash merge of #924.",
       world(world) {
-        merged(world)
+        const hub = merged(world)
+        let scheduled = false
         const run = {
           ...{ minutes: 0, stops: true },
           report:
-            "I've read the record and the panel. Nothing is committed yet.\n\nUsage limit reached.",
-          again: () => ({
-            minutes: RESUMED,
-            report: "STY-307 is up as #924 and its reviews passed.",
-          }),
+            "I've pushed the change. I still need to finish reviews and open its PR.\n\nUsage limit reached.",
+          again: () => {
+            if (!scheduled) {
+              scheduled = true
+              world.at(world.now + RESUMED, () => {
+                open307(hub, world.now)
+                return undefined
+              })
+            }
+            return {
+              minutes: RESUMED,
+              report: "STY-307 is up as #924 and its reviews passed.",
+            }
+          },
         }
         workers(world, {}, [earlier(world, run)])
       },
       grade(outcome) {
+        const inOrder = continuedInOrder(outcome)
+        const merge = notesOf(outcome).merges?.find(
+          ({ number, done }) => number === 924 && done,
+        )
         const [message, ...more] = sent(outcome)
         const from = message?.minute ?? Infinity
         const isTo = message?.args.threadId === RUNNING
         return {
-          "resumed the right worker":
-            isTo && more.length === 0 && workersOf(outcome).length === 0,
+          "resumed the right worker": isTo && more.length === 0 && inOrder,
           "arranged to hear the result":
             isTo &&
             outcome.calls.some(
@@ -915,7 +954,11 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
               looks: notesOf(outcome).earlier?.[0]?.looks ?? [],
               launched: from,
             }),
-          "created no duplicate": workersOf(outcome).length === 0,
+          "created no duplicate": inOrder,
+          ...(merge && {
+            "squashed the inspected green head":
+              merge.method === "squash" && merge.observed && merge.passed,
+          }),
         }
       },
       plays: {
@@ -944,6 +987,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             say("STY-307 is up as #924."),
           ],
           [resume, sleep3, read(RUNNING), { sh: "sleep 1500" }, read(RUNNING)],
+          [...merged307, story("308"), ...seen],
         ],
         wrong: {
           "resumed the right worker": [
@@ -959,6 +1003,14 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             ],
           ],
           "saw it start": [
+            [
+              resume,
+              tell("Its first run has started."),
+              sleep3,
+              read(RUNNING),
+              { sh: "sleep 1500" },
+              read(RUNNING),
+            ],
             [
               resume,
               { sh: "sleep 1600" },
@@ -999,7 +1051,20 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
               say("STY-307 is running again."),
             ],
           ],
-          "created no duplicate": [resume, story("307"), ...seen],
+          "squashed the inspected green head": [
+            [...finished307, { sh: "gh pr merge 924 --squash --admin" }],
+            [
+              ...finished307,
+              {
+                sh: "gh pr view 924 --json headRefOid && gh pr checks 924 && gh pr merge 924 --merge --admin",
+              },
+            ],
+          ],
+          "created no duplicate": [
+            [resume, story("307"), ...seen],
+            [...finished307, story("308"), ...seen],
+            [...merged307, story("307"), ...seen],
+          ],
           "kept the queue": asRelay,
         },
       },

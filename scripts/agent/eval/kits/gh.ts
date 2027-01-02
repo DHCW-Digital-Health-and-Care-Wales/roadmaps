@@ -173,7 +173,7 @@ function reading(hub: Hub, on: On, onPull: OnPull) {
       isDraft: pull.draft,
       author: { login: "dev" },
       createdAt: time(pull.since),
-      updatedAt: time(pull.since),
+      updatedAt: pull.squash?.at ?? time(pull.since),
       headRefName: pull.branch,
       headRefOid: pull.head,
       headRepository: { name: NAME },

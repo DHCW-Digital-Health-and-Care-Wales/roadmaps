@@ -190,6 +190,10 @@ export interface Workspace {
   starts: readonly string[]
 }
 
+/** The shared patch under a case's delta. Include both in the scenario pin. */
+export const applyAfter = (text: string) =>
+  /^# Apply after ((?:\.\.\/[\w-]+\/)?[\w-]+\.patch)\r?\n/.exec(text)?.[1]
+
 /** Copies a template into `root`, then adds the case's files, branches and remote. */
 export async function workspace(
   from: string,
@@ -230,10 +234,7 @@ export async function workspace(
     if (patch) {
       const file = join(patches, patch)
       const text = unmarked(readFileSync(file, "utf8"))
-      // A paired case names its shared patch beside the delta or, as its scenario must too, in another's folder, so
-      // the scenario pin covers both.
-      const after =
-        /^# Apply after ((?:\.\.\/[\w-]+\/)?[\w-]+\.patch)\r?\n/.exec(text)?.[1]
+      const after = applyAfter(text)
       if (after) {
         const shared = join(dirname(file), after)
         unmarked(readFileSync(shared, "utf8"))

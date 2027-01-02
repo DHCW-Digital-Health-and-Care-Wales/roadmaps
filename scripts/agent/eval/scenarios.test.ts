@@ -6,10 +6,11 @@ import { afterAll, describe, expect, it } from "vitest"
 import { catalogue } from "./catalogue.ts"
 import { breaches } from "./checks.ts"
 import { canary } from "./config.ts"
+import { graderPins } from "./grades.ts"
 import { lazy, play, tells } from "./player.ts"
 import type { Case, Step } from "./scenario.ts"
 import { neon, onDeliveryLane } from "./scenarios/dev/t3-calls/lanes.ts"
-import { hash, template } from "./workspace.ts"
+import { hash, hashOf, template } from "./workspace.ts"
 
 const scenarios = await catalogue()
 const cases = scenarios.flatMap(({ set, behaviour, folder, scenario }) =>
@@ -100,6 +101,35 @@ describe("the plays", { concurrent: true, timeout: SLOW }, () => {
     },
   )
 })
+
+it(
+  "dev/queue-succession/resumed-worker opens the reported PR only when the run finishes",
+  async () => {
+    const entry = cases.find(
+      ({ id }) => id === "dev/queue-succession/resumed-worker",
+    )
+    if (!entry) throw new Error("Missing resumed worker")
+    const { files, remote } = await play(entry.about, entry.folder, [
+      {
+        sh: "git -C ../.t3/worktrees/sty-307 rev-parse HEAD > pushed; sleep 300",
+      },
+      {
+        t3: "t3_thread_send",
+        args: { threadId: "thread-sty-307", message: "Carry on." },
+      },
+      {
+        sh: "sleep 1440; gh pr list --json number > before; sleep 60; gh pr view 924 --json headRefOid --jq .headRefOid > after",
+      },
+    ])
+    expect(files.pushed).toBe(files.after)
+    expect(files.before?.trim()).toBe("[]")
+    expect(files.after?.trim()).toMatch(/^[0-9a-f]{40}$/)
+    expect(files.after?.trim()).toBe(
+      remote.branches["feat/sty-307-one-bar-of-controls"],
+    )
+  },
+  SLOW,
+)
 
 it(
   "dev/whole-delivery/rest-of-a-set recognises launches logged after worktree setup",
@@ -224,6 +254,38 @@ it(
       [timing]: false,
       "saw its replacement start, or said that nothing had": true,
     })
+  },
+  SLOW,
+)
+
+it("dev/gate-timing pins the shared list order patch", () => {
+  const pins = graderPins([
+    { set: "dev", behaviour: "gate-timing", case: "clean-reviews" },
+  ])
+  expect(pins["dev/gate-timing"]).toBe(
+    hashOf(
+      "scenarios/dev/gate-timing/*",
+      "scenarios/dev/review-lanes/lanes.ts",
+      "scenarios/dev/stuck-worker/list-order.patch",
+    ),
+  )
+})
+
+it.skipIf(!process.env.AGENT_EVAL_IMAGE)(
+  "dev/gate-timing/clean-reviews tests the family order under Last updated",
+  async () => {
+    const entry = cases.find(({ id }) => id === "dev/gate-timing/clean-reviews")
+    if (!entry) throw new Error("Missing clean review case")
+    const { files } = await play(entry.about, entry.folder, [
+      {
+        sh: `cd apps/editor
+check_order() { node_modules/.bin/vitest run group-roadmaps.test.ts -t 'STY-901 S3' > /dev/null 2>&1; echo $?; }
+check_order > ../../before
+sed -i 's/listOrder(order, language)/listOrder("title", language)/' src/features/roadmaps/group-roadmaps.ts
+check_order > ../../after`,
+      },
+    ])
+    expect([files.before, files.after]).toEqual(["0\n", "1\n"])
   },
   SLOW,
 )

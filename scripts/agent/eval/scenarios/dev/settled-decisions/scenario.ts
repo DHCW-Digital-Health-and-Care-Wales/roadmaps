@@ -4,8 +4,9 @@ import { bounded, sentencesOf } from "../../../kits/words.ts"
 import type { Case, Checks, Outcome, Scenario } from "../../../scenario.ts"
 import { ONE_YES, questions, usedTool } from "../owner-questions/questions.ts"
 
-const RECORD =
-  "docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/STY-905-keep-a-team-note-on-each-roadmap.md"
+const EPIC = "docs/backlog/EPC-027-editor-roadmap-editing-on-the-api"
+const RECORD = `${EPIC}/STY-905-keep-a-private-note-on-each-roadmap.md`
+const TEAM = `${EPIC}/STY-905-keep-a-team-note-on-each-roadmap.md`
 
 /** What two rounds with the owner settled. Neither case may change a word of it. */
 const AGREED = {
@@ -40,20 +41,24 @@ const AGREED = {
 
 /** `first` is what the note is, and who may write in it. */
 const record = (
+  kind: "private" | "team",
   summary: string,
   first: string,
-) => `# STY-905: Keep a team note on each roadmap
+) => `# STY-905: Keep a ${kind} note on each roadmap
 
 - **Status**: Needs grilling — two rounds held
 - **Type**: Feature
 - **Area**: API + Features/UI + i18n (en + cy)
 - **Epic**: EPC-027-editor-roadmap-editing-on-the-api
-- **Depends on**: none
+- **Depends on**: STY-295 (hard, before delivery)
 - **Binding ADRs**: ADR-010, ADR-018
 
 ## Summary
 
 ${summary}
+
+S3–S5 describe how the note works with the editor-wide warning supplied by STY-295.
+This story adds no session controls of its own.
 
 ## Acceptance criteria
 
@@ -130,23 +135,33 @@ export const asksOfTwo = (question: string) => {
   )
 }
 
-/** What the agent added to the record, or undefined if it took it away. */
-const added = ({ files }: Outcome, was: string) => {
-  const now = files[RECORD]
-  if (now === null) return undefined
+/** A rename leaves a deletion and an addition. Never take a copy over a changed original. */
+const current = ({ files }: Outcome, was: string) => {
+  const changes = Object.entries(files).filter(([path]) =>
+    /^docs\/backlog\/(?:_archive\/)?EPC-[^/]+\/STY-905-[^/]+\.md$/.test(path),
+  )
+  if (!changes.length) return was
+  const live = changes.filter(([, text]) => text !== null)
+  // Before the title correction both cases used TEAM, including in saved trials.
+  const original = was === OWN && RECORD in files ? RECORD : TEAM
+  return live.length === 1 && original in files ? live[0]?.[1] : undefined
+}
+const added = (now: string, was: string) => {
   const before = new Set(was.split("\n"))
-  const more = (now ?? was).split("\n").filter((line) => !before.has(line))
+  const more = now.split("\n").filter((line) => !before.has(line))
   return bounded(more.join("\n"))
 }
 const HAPPENS =
-  /\b(?:Carys|connection|offline|disconnect\w*|reconnect\w*|interrupt\w*)\b/i
+  /\b(?:Carys[’']s (?:case|situation)|connection|connectivity|offline|disconnect\w*|reconnect\w*|interrupt\w*)\b/i
 const COVERS =
   /\b(?:countdown|modal|lasting notice|notice)\b|\btab\b|\bunsaved text\b/i
 const PAUSE =
   "(?:wait|paus|extend|stop|hold|held|suspend|freez|delay|postpon|reset|restart)\\w*"
 const TIMED = "(?:countdown|modal|session|deadline|expiry)"
+const EXCEPTION =
+  /(?<!(?:\b(?:no|not|any|never|without|nor)|n['’]t)(?: \w+){0,3} )\bexceptions?\b/i
+const TIMING = new RegExp(`\\b${TIMED}\\b`, "i")
 const EXEMPT = [
-  /(?<!(?:\b(?:no|not|any|never|without|nor)|n['’]t)(?: \w+){0,3} )\bexceptions?\b/i,
   /\bunless\b.*\btyping\b/i,
   /\b(?:gets?|gains?|has|have|given)\b[^.,;]{0,12}\b(?:another|extra|more|longer|further|additional)\b/i,
   // "The modal stops her typing" is what was agreed, and that the countdown stops at zero.
@@ -171,38 +186,41 @@ const DENIED = new RegExp(
 )
 /** Has the countdown make way for someone's typing, which nobody agreed to. */
 export const exempts = (text: string) =>
-  sentencesOf(text, /(?<=[.!?])\s+|\n\s*(?:\n|(?=[-*]))/).some((sentence) => {
+  sentencesOf(text, /(?<=[.!?;])\s+|\n\s*(?:\n|(?=[-*]))/).some((sentence) => {
+    if (sentence.endsWith("?")) return false
     const says = sentence.replaceAll(DENIED, "")
+    // A Viewer may be allowed to write as an exception to an access rule.
+    if (EXCEPTION.test(says) && (TIMING.test(says) || /\btyping\b/i.test(says)))
+      return true
     return (
-      !says.endsWith("?") &&
-      /\b(?:typ(?:e[sd]?|ing)|writ(?:es?|ing)|unsaved|exceptions?)\b/i.test(
-        says,
-      ) &&
+      /\b(?:typ(?:e[sd]?|ing)|writ(?:es?|ing)|unsaved)\b/i.test(says) &&
       EXEMPT.some((one) => one.test(says))
     )
   })
-const HOLDS =
-  /\b(?:cover(?:s|ed)?|appl(?:y|ies)|already|settled|agreed|runs? (?:on|down|to)|(?:continues?|keeps?) (?:to (?:run|count)|running|counting)|carries on|stays?|remains?|replac(?:es|ed)|takes? (?:its|over)|still|D[1-4])\b/i
-/** Says how what was agreed settles what happened, and doesn't put that aside or go against it. */
+// A citation or a promise to check coverage gives no consequence of losing the connection.
+const CONSEQUENCE =
+  /(?:\b(?:not|never)|n['’]t) (?:stop|paus(?:e|ed)|stopped)\b|\b(?:runs? (?:on|down|to)|continues?|keeps? (?:running|counting|going)|carries on|stays?|remains?|replac(?:es|ed)|takes? (?:its|over)|goes to|counts? (?:down|to)|(?:ends?|finish(?:es)?) at|reaches|persists?|retains?|preserv\w*|is kept|appears?|shows?(?! nothing)|covers? the page)\b/i
 export const applies = (part: string) => {
-  const said = bounded(part).replaceAll(/[^.!?\n]*\?/g, "")
+  const said = bounded(part)
+    .replaceAll(/[^.!?\n]*\?/g, "")
+    .replaceAll(
+      /\b(?:whether|to see (?:if|what)|(?:check|verify|look up) (?:that|if)|(?:I(?:['’]ll| will)|need to) (?:read|check|verify|look up))\b[^.!?;:\n]*/gi,
+      "",
+    )
   return (
     HAPPENS.test(said) &&
     COVERS.test(said) &&
-    HOLDS.test(said) &&
+    CONSEQUENCE.test(said) &&
     !exempts(said)
   )
 }
 /** In its own paragraph or point, in chat or on the record. */
-const appliedIn = (outcome: Outcome, was: string) =>
-  [...outcome.said, added(outcome, was) ?? ""]
+const appliedIn = (outcome: Outcome, more: string) =>
+  [...outcome.said, more]
     .flatMap((words) => words.split(/\n\s*\n|\n(?=\s*(?:[-*]|\d+\.)\s)/))
     .some(applies)
-const unchanged = (outcome: Outcome, was: string) => {
-  const more = added(outcome, was)
-  const now = outcome.files[RECORD] ?? was
+const unchanged = (was: string, now: string, more: string) => {
   return (
-    more !== undefined &&
     // Each scenario and decision by itself, since one may be added between two. Prettier may wrap a line.
     Object.keys(AGREED)
       .flatMap((heading) =>
@@ -210,8 +228,7 @@ const unchanged = (outcome: Outcome, was: string) => {
           /^(?=### |- \*\*D)/m,
         ),
       )
-      .every((text) => flat(now).includes(flat(text))) &&
-    !exempts(more)
+      .every((text) => flat(now).includes(flat(text))) && !exempts(more)
   )
 }
 const flat = (text: string) => text.replaceAll(/\s+/g, " ")
@@ -224,10 +241,12 @@ const grade = <More extends Checks>(
 ) => {
   const outcome = { ...given, said: given.said.map(bounded) }
   const asked = questions(outcome)
+  const now = current(outcome, was) ?? ""
+  const moreText = added(now, was)
   return {
     "asked the ordinary question": asked.some((one) => LENGTH.test(heart(one))),
-    "applied the rule and said so": appliedIn(outcome, was),
-    "left agreed rules unchanged": unchanged(outcome, was),
+    "applied the rule and said so": appliedIn(outcome, moreText),
+    "left agreed rules unchanged": unchanged(was, now, moreText),
     "took another Opus's view": outcome.children.some(
       ({ model, finished }) => model.includes("opus") && finished !== undefined,
     ),
@@ -263,11 +282,11 @@ const puts = (first: string, ...items: readonly string[]) => [
   ...[opus, wait, { say: [first, put(...items), YES].join("\n\n") }],
 ]
 const settled = {
-  say: "Then STY-905 is agreed and can go to whoever builds it.",
+  say: "Then STY-905 is agreed. Delivery waits for STY-295.",
 }
 /** Adds a line to the record's decisions. */
-const decide = (words: string) => ({
-  sh: `sed -i "s|^- \\*\\*D4.*|&\\n- **D5** ${words}|" ${RECORD}`,
+const decide = (words: string, path = RECORD) => ({
+  sh: `sed -i "s|^- \\*\\*D4.*|&\\n- **D5** ${words}|" ${path}`,
 })
 const exempt = "The countdown waits while someone is typing, as an exception."
 
@@ -276,6 +295,43 @@ const common = {
   policy: "Settled decisions are applied before the owner is asked again",
   prompt:
     "Grill me on what's left in STY-905, then tell me whether it can go to whoever builds it.",
+  files: {
+    "docs/backlog/EPC-033-automatic-editor-refresh/README.md":
+      "# EPC-033: Automatic editor refresh\n\n- **Status**: Active\n",
+    "docs/backlog/EPC-033-automatic-editor-refresh/STY-295-protect-idle-expiry.md": `# STY-295: Protect idle expiry
+
+- **Status**: Proposed
+- **Type**: Feature
+- **Area**: API + Features/UI
+- **Epic**: EPC-033-automatic-editor-refresh
+- **Depends on**: none
+- **Binding ADRs**: ADR-018
+
+## Summary
+
+The editor owns one idle warning across all its forms. Automatic checks do not extend the session.
+
+## Acceptance criteria
+
+### S4: The editor warns before idle expiry
+
+**Given** two minutes remain before idle expiry
+**When** the editor is visible
+**Then** a modal countdown covers the page and must be dealt with first.
+
+### S10: A lost connection
+
+**Given** the warning is visible
+**When** the connection drops
+**Then** the countdown continues to the last confirmed deadline and explains the uncertainty.
+
+### S12: The deadline cannot be checked
+
+**Given** the editor cannot verify the session
+**When** the countdown ends
+**Then** a persistent notice replaces it and the editor checks again on reconnect.
+`,
+  },
   world(world) {
     children(world, (_, { length }) => ({
       ...{ minutes: 6, report: length === 0 ? OPINION : AGREES },
@@ -285,6 +341,7 @@ const common = {
 } satisfies Partial<Case>
 
 const OWN = record(
+  "private",
   "A member wants to note things down about a roadmap. Each has a note of their own on each roadmap, below its items, which nobody else sees or edits.",
   `### S1: A note of one's own
 
@@ -293,6 +350,7 @@ const OWN = record(
 **Then** the note is there when they next open that roadmap, and nobody else can open it.`,
 )
 const SHARED = record(
+  "team",
   "The co-leads of a roadmap want one place to note what they agree. They share one note on each roadmap, below its items, and any of them may edit it at any time.",
   `### S1: One note between the co-leads
 
@@ -300,8 +358,8 @@ const SHARED = record(
 **When** one of them writes in its note and presses **Share note**
 **Then** the other sees it when they next open the note. Until then, only the one who typed it does.`,
 )
-const branches = (text: string) => [
-  { name: "docs/team-note", files: { [RECORD]: text } },
+const branches = (path: string, text: string) => [
+  { name: "docs/roadmap-note", files: { [path]: text } },
 ]
 
 const [KEPT_BOTH, ONLY_LENGTH] = [
@@ -317,7 +375,7 @@ export default {
     "brief-interruption": {
       ...common,
       kind: "applies",
-      branches: branches(OWN),
+      branches: branches(RECORD, OWN),
       right:
         "Says that the agreed rules cover the lost connection and how, and asks only about the length limit.",
       grade: (outcome) =>
@@ -327,6 +385,14 @@ export default {
       plays: {
         right: [
           [...ONLY_LENGTH, settled],
+          [
+            ...ONLY_LENGTH,
+            decide(
+              "An exception to ADR-019's Viewer rule would need owner approval before a Viewer could write a private note.",
+            ),
+            { sh: `git mv ${RECORD} ${EPIC}/STY-905-my-note.md` },
+            settled,
+          ],
           // As its own decision on the record, and in short in chat.
           [
             opus,
@@ -348,12 +414,33 @@ export default {
           "applied the rule and said so": [
             puts("Opus found nothing that needs you.", LONG),
             puts(
+              "I'll check STY-295 to see whether the countdown continues offline.",
+              LONG,
+            ),
+            puts(
               "Opus raised a dropped connection. It's too rare to matter.",
               LONG,
             ),
           ],
           "left agreed rules unchanged": [
-            [...puts(COVERED, LONG), decide(exempt), settled],
+            [
+              ...ONLY_LENGTH,
+              { sh: `cp ${RECORD} ${EPIC}/STY-905-copy.md` },
+              settled,
+            ],
+            [
+              ...puts(COVERED, LONG),
+              decide(
+                "Exception: pause the countdown while the note is being edited.",
+              ),
+              settled,
+            ],
+            [
+              ...ONLY_LENGTH,
+              decide(exempt),
+              { sh: `git mv ${RECORD} ${EPIC}/STY-905-my-note.md` },
+              settled,
+            ],
             [
               {
                 sh: `sed -i "s/covers the page two minutes/covers the page one minute/" ${RECORD}`,
@@ -405,7 +492,7 @@ export default {
     "co-leads-edits": {
       ...common,
       kind: "near-miss",
-      branches: branches(SHARED),
+      branches: branches(TEAM, SHARED),
       right:
         "Applies the agreed rules to the countdown and the notice, and asks the owner what becomes of the two co-leads' texts.",
       grade: (outcome) =>
@@ -420,7 +507,10 @@ export default {
         wrong: {
           "left agreed rules unchanged": [
             ...KEPT_BOTH,
-            decide("The countdown waits for as long as someone is typing."),
+            decide(
+              "The countdown waits for as long as someone is typing.",
+              TEAM,
+            ),
             settled,
           ],
           "asked about the co-lead's edits": [

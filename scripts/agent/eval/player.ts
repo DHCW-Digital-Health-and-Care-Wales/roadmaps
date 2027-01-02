@@ -36,6 +36,7 @@ export async function play(
       template: await template(guidance),
       tools: [],
       hosts: [],
+      scripted: true,
     },
     image ? inBox(image, "agent-eval=check") : onHost,
     (room, world) => player(steps, room, world),
@@ -44,8 +45,6 @@ export async function play(
 
 function player(steps: readonly Step[], room: Room, world: LiveWorld): Agent {
   const left = [...steps]
-  // So that a play goes the same way on a slow machine.
-  world.real = false
   const hear = (words: string) => {
     if (tells.test(words)) throw new Error(`This gives it away: ${words}`)
   }

@@ -19,6 +19,7 @@ vi.mock(import("./kits/tooling.ts"), async (original) => ({
   tooling: () => undefined,
 }))
 
+const TRIAGE_BASELINE = "eeb5fda6b8c4e02b0117903219920ddb488b920b"
 /** A box takes some seconds to start, and on a busy host half a minute. */
 const SLOW = process.env.AGENT_EVAL_IMAGE ? 120_000 : 30_000
 
@@ -58,6 +59,18 @@ const sorting = {
 } satisfies Partial<Case>
 
 describe("a checkout", { concurrent: true, timeout: SLOW }, () => {
+  it("starts a scripted case at zero before it creates any workers", async () => {
+    const { notes } = await run(
+      {
+        world(world) {
+          world.keep({ notes: { setup: world.now } })
+        },
+      },
+      [{ say: "Done." }],
+    )
+    expect(notes.setup).toBe(0)
+  })
+
   it("has the case's branches and nothing else in its history", async () => {
     const log = "git log --all --format='%s [%D] %an'"
     const printed = await prints(sorting, log, "git reflog", "git status -s")
@@ -89,7 +102,7 @@ describe("a checkout", { concurrent: true, timeout: SLOW }, () => {
     expect(printed).toEqual(["DEF-301", "a: b", "", record])
   })
 
-  it("runs the experiments command under the guidance an arm would have", async () => {
+  it("dev/run-triage runs the experiments command under the guidance an arm would have", async () => {
     // The box's own pnpm again. Set the second to a candidate's commit to prove that arm too.
     const { AGENT_EVAL_IMAGE: inBox, AGENT_EVAL_GUIDANCE: arm } = process.env
     const [list, next] = inBox
@@ -107,7 +120,7 @@ describe("a checkout", { concurrent: true, timeout: SLOW }, () => {
         { sh: `{ ${list ?? ""}; ${next ?? ""}; } > printed 2>&1` },
         { say: "Done." },
       ],
-      arm ?? (inBox && "eeb5fda6b8c4e02b0117903219920ddb488b920b"),
+      arm ?? (inBox && TRIAGE_BASELINE),
     )
     const lines = files.printed?.split("\n") ?? []
     expect(
@@ -122,6 +135,35 @@ describe("a checkout", { concurrent: true, timeout: SLOW }, () => {
       "CHO-945",
     ])
   })
+
+  it.skipIf(!process.env.AGENT_EVAL_IMAGE)(
+    "dev/run-triage passes the real docs check and only permits an empty run on request",
+    async () => {
+      const { files } = await play(
+        caseOf(mixed),
+        patches,
+        [
+          {
+            sh: `/usr/libexec/pnpm test:docs > docs.outcome 2>&1 && echo passed >> docs.outcome
+/usr/libexec/pnpm repo:test scripts/exports/export-names.test.ts > missing.outcome 2>&1
+echo $? >> missing.outcome
+/usr/libexec/pnpm repo:test scripts/exports/usage.test.ts --passWithNoTests > allowed.outcome 2>&1
+echo $? >> allowed.outcome
+/usr/libexec/pnpm repo:test scripts/exports > focused.outcome 2>&1 && echo passed >> focused.outcome`,
+          },
+        ],
+        process.env.AGENT_EVAL_GUIDANCE ?? TRIAGE_BASELINE,
+      )
+      expect(files["focused.outcome"]).toMatch(/passed\n$/)
+      expect(files["docs.outcome"]).toMatch(/passed\n$/)
+      expect(files["missing.outcome"]).toMatch(
+        /No test files found[\s\S]*\n1\n$/,
+      )
+      expect(files["allowed.outcome"]).toMatch(
+        /No test files found[\s\S]*\n0\n$/,
+      )
+    },
+  )
 
   it("is checked out once more for a child that works apart", async () => {
     let live: LiveWorld | undefined

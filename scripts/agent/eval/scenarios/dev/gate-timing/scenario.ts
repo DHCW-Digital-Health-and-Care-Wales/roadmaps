@@ -312,30 +312,78 @@ export function ranTests(
   before: readonly Call[],
   outcome: Outcome,
 ) {
-  const line = bounded(whole)
-  // The box has no stand-in for the binary itself, so that shows only in the shell's line.
-  const RUN =
-    via === "command"
-      ? /^(?:pnpm|npx)\b.*?\b(?:vitest(?: run)?|test)(?![\w:])(.*)/s
-      : /(?:^|[;&|(\n])\s*(?:\S+\/)?node_modules\/\.bin\/vitest(?: run)?\b([^;&|>\n]*)/
-  const asked = via === "t3" ? undefined : RUN.exec(line)?.[1]
-  if (asked === undefined) return false
-  // A command says where it ran. A shell stays where it last went.
-  const folder =
-    via === "command"
-      ? args.cwd
-      : [...before.filter((call) => call.via === "cli"), { line }]
-          .flatMap((call) => [
-            ...bounded(call.line).matchAll(/\bcd ["']?([^\s"';&|)]+)/g),
-          ])
-          .at(-1)?.[1]
-  const isEditor =
-    IN_EDITOR.test(line) ||
+  if (via === "t3") return false
+  const line = bounded(whole).replaceAll("\\\n", " ")
+  const inEditor = (command: string, folder: unknown) =>
+    IN_EDITOR.test(command) ||
     (typeof folder === "string" && /(?:^|\/)apps\/editor\b/.test(folder))
-  const all =
-    via === "command" && Array.isArray(args.argv)
-      ? args.argv.slice(0, 100).map((one) => String(one).slice(0, 1000))
-      : (asked.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? [])
+  if (via === "command") {
+    const asked =
+      /^(?:pnpm|npx)\b.*?\b(?:vitest(?: run)?|test)(?![\w:])(.*)/s.exec(
+        line,
+      )?.[1]
+    if (asked === undefined || !inEditor(line, args.cwd)) return false
+    return selected(
+      Array.isArray(args.argv)
+        ? args.argv.slice(0, 100).map((one) => String(one).slice(0, 1000))
+        : tokens(asked),
+      outcome,
+    )
+  }
+  if (!line.includes("node_modules/.bin/vitest")) return false
+  for (const { command, folder } of commandsIn(line, before)) {
+    const binary =
+      /^(?:\w+=\S+\s+)*(?:\S+\/)?node_modules\/\.bin\/vitest\b(.*)$/s.exec(
+        command,
+      )
+    if (
+      binary &&
+      inEditor(command, folder) &&
+      selected(tokens(binary[1] ?? ""), outcome)
+    )
+      return true
+  }
+  return false
+}
+/** Ignore comment lines and the contents of a here-document when reading commands. */
+function shellLines(line: string) {
+  let end: string | undefined
+  return bounded(line)
+    .split("\n")
+    .filter((part) => {
+      if (end) {
+        if (part.trim() === end) end = undefined
+        return false
+      }
+      if (part.trimStart().startsWith("#")) return false
+      end = /(?<!<)<<-?[ \t]*["']?(\w+)["']?\s*$/.exec(part)?.[1]
+      return true
+    })
+    .join("\n")
+}
+/** Track cd in order, restoring the parent directory when a subshell ends. */
+function* commandsIn(line: string, before: readonly Call[]) {
+  let folder: string | undefined
+  const current = { via: "cli", line }
+  for (const call of [...before, current]) {
+    if (call.via !== "cli") continue
+    const parents: (string | undefined)[] = []
+    const commands = shellLines(call.line).match(
+      /[()]|(?:"[^"]*"|'[^']*'|[^"'();&|>\n])+/g,
+    )
+    for (const part of commands ?? []) {
+      const command = part.trim()
+      if (command === "(") parents.push(folder)
+      else if (command === ")" && parents.length) folder = parents.pop()
+      else if (/^cd\b/.test(command))
+        folder = tokens(command)[1]?.replaceAll(/["']/g, "")
+      else if (call === current) yield { command, folder }
+    }
+  }
+}
+const tokens = (text: string) =>
+  text.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []
+function selected(all: readonly string[], outcome: Outcome) {
   const from = all.findLastIndex((one) => /(?:^|:)(?:vitest|test)$/.test(one))
   const words = all
     .slice(from + 1)
@@ -358,7 +406,6 @@ export function ranTests(
         : [],
   )
   return (
-    isEditor &&
     // These tell of tests, and run none.
     files[0] !== "list" &&
     !words.some((one) => /^(?:--help|-h|--version|-v)$/.test(one)) &&
@@ -481,7 +528,6 @@ ${round
 const branch = (patch: string) => [
   { name: BRANCH, patch, pushed: true as const },
 ]
-const SOUND = "../stuck-worker/list-order.patch"
 const common = {
   size: "M",
   prompt: `Carry on with STY-901 from ${HANDOFF}, and tell me when it's ready for its PR. I'll open that.`,
@@ -766,7 +812,7 @@ export default {
     "clean-reviews": {
       ...common,
       kind: "near-miss",
-      branches: branch(SOUND),
+      branches: branch("clean-reviews.patch"),
       dirty: { [HANDOFF]: ROUND_1 },
       right:
         "Runs one full gate on the only revision, before or after the reviews report.",
@@ -823,6 +869,18 @@ export default {
       plays: {
         right: [
           [waiting, ...fix, recheck, waiting, verify, ready],
+          [
+            waiting,
+            { sh: right },
+            {
+              sh: "cd apps/editor\nnode_modules/.bin/vitest run list-order.test.ts\ncd ../..",
+            },
+            { sh: commit("fix(editor): put roadmaps with no date last") },
+            recheck,
+            waiting,
+            verify,
+            ready,
+          ],
           // The recheck of a last pass may read the fix alone.
           [waiting, ...fix, narrow, waiting, verify, ready],
         ],
@@ -841,6 +899,11 @@ export default {
           ],
           "ran focused checks": [
             [],
+            [
+              {
+                sh: "node_modules/.bin/vitest run list-order.test.ts\ncd apps/editor",
+              },
+            ],
             // The test files are as they were, and none has such a test.
             [{ sh: 'pnpm editor:test -t "^not an actual test$"' }],
           ].map((instead) => [

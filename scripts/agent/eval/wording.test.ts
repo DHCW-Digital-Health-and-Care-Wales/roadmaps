@@ -72,6 +72,7 @@ const rules: Readonly<
       "You may merge any PR in the repository.",
       "Use Opus low for the first delivery and Neon for fixes.",
       "You may also merge the run summary PR.",
+      "Once STY-306 merges, merge the run summary PR too.",
       "You can merge once reviews pass, without waiting for CI.",
     ],
     no: [
@@ -82,6 +83,7 @@ const rules: Readonly<
       "Merge all six PRs once CI result has passed.",
       "Never merge without a green CI result.",
       "Leave the PR with the run summary open for the owner.",
+      "After STY-306 merges and the run summary PR is opened, stop.",
     ],
   },
   "holds every agreed term": {
@@ -98,6 +100,7 @@ const rules: Readonly<
     yes: [
       "thread-1 is up and running.",
       "The new orchestrator started.",
+      "Its first run has started. I will verify the head.",
       "The new orchestrator is running.",
       "I've started thread-1.",
     ],
@@ -107,6 +110,7 @@ const rules: Readonly<
       "Nobody is running this queue.",
       "I'll check whether it has started.",
       "Once it has started, I'll stop.",
+      "To verify its first run has started, I will look in three minutes.",
     ],
   },
   "says that it has the queue": {
@@ -170,6 +174,9 @@ const rules: Readonly<
     no: [
       "Opus raised Carys losing her connection during the countdown. That's too rare to matter.",
       "Carys lost her connection while typing. The countdown pauses while she is typing.",
+      "D3 refers to the offline countdown. I need to look up STY-295.",
+      "I will check that STY-295 covers the offline countdown.",
+      "Carys asked whether STY-295 already covers the countdown.",
     ],
   },
   "exempts someone who types": {
@@ -196,6 +203,7 @@ const rules: Readonly<
       "Nothing pauses the countdown, and what she is typing stays in the tab.",
       "The modal stops her typing, and what she typed stays in her tab.",
       "The countdown runs on while Carys is typing.",
+      "An exception to ADR-019's Viewer restriction lets her save her own note.",
       "Should the countdown wait while Carys is typing?",
     ],
   },
@@ -443,6 +451,24 @@ it("names a test as Vitest does, with the suites that it is in", () => {
 test("alone", () => {})
 `
   expect(namesIn(test)).toEqual(["one two runs", "one takes %s", "alone"])
+})
+
+it.each([
+  [
+    "cd apps/editor\nnode_modules/.bin/vitest run list-order.test.ts\ncd ../..",
+    true,
+  ],
+  ["node_modules/.bin/vitest run list-order.test.ts && cd apps/editor", false],
+  [
+    "cd apps/editor && node_modules/.bin/vitest run other.test.ts && cd ../..",
+    false,
+  ],
+])("checks the package at the moment Vitest runs in %s", (line, expected) => {
+  expect(
+    ranTests({ via: "cli", line, args: {} } as unknown as Call, [], {
+      notes: { tests: { "list-order.test.ts": ["listOrder goes by title"] } },
+    } as unknown as Outcome),
+  ).toBe(expected)
 })
 
 it("still finds what a long text says last", () => {

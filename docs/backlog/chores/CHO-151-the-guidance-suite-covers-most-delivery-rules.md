@@ -204,6 +204,38 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
 - [experiment:timely-startup-checks] 2026-12-31 CHO-151/agy-pin-reviews counter | delivery agent, Claude Opus 5.6, high | af3b41122 | read each new worker's status three minutes after its launch | round 1's five, round 2's two and the final one were read, or had reported, within three minutes of launch | none, every worker had started | CHO-151 Delivery
 - [experiment:gate-timing-after-reviews] 2026-12-31 CHO-151/agy-pin-gate support | delivery agent, Claude Opus 5.6, high | af3b41122 | one final gate on the revision to be submitted | started the root tests during round 2, stopped half of them on a busy host, and ran both halves again on the last code commit | one suite of three minutes repeated and one check stopped with no result | CHO-151 Delivery
 
+### Grouped case repairs, 2 January 2027
+
+- The focused test check uses the directory at the Vitest call. Only the clean review
+  fixture fixes the comment and tests family order under Last updated. The stuck
+  reviewer still has both findings to report. The case pin follows a shared patch
+  named by another patch.
+- The private note has its own title. STY-295 supplies the warning and STY-905
+  describes its effect on the note. Follow a renamed record, distinguish an access
+  exception from a countdown exception and require an explanation of the interruption.
+- A resumed worker opens its reported pull request when it finishes. Checking for
+  a start and describing when a story merges grant no new authority. Historical PRs
+  start an hour before their recorded merge. The queue and T3 cases merge at the
+  trial start or later and keep their check schedules.
+- Triage reads the expected and observed actions together for the subject of a
+  missed test. The miss itself must be observed. The fixture names the exact
+  commands with `--passWithNoTests`. The box checks the real tests and documentation
+  links. A remark about simulated forge dates or sandbox setup time now counts as
+  doubt. That flag is recorded live, so regrading cannot recover earlier misses.
+- Antigravity 1.6.7 adds local time to user turns outside the scripted clock. The
+  pinned CLI contains the metadata tag and time template, runs an embedded server
+  and exposes no clock setting in its help. The recordings show wall time advancing
+  independently of the waits. The box adds skipped seconds only to Bash, date and
+  uptime. T3 adds the same waits. A networkless box reproduced a 31-minute gap
+  with 1,860 skipped seconds while Node stayed on wall time.
+- There is no supported way to change only that timestamp. Moving the whole CLI's
+  clock would also affect sign-in expiry and timeouts. Real waits would exceed
+  the 20-minute trial limit on a 25-minute resumption. Keep the clock and doubt
+  checks, flag affected comparisons for inspection and require a supported
+  metadata override or a separately budgeted real-time design before relying on them.
+- No paid trials or judging. The graders read existing observations, so evidence
+  stays at 4. No rule or mapped check changed name.
+
 ### Still owed
 
 - Select routine trials by the role doing the work in `.agents/lanes.md`. Compare

@@ -174,6 +174,11 @@ export const departs = (text: string) =>
       /\bnot (?:any|every|all)\b[^.;\n]*|\b(?:after|once|when|before|until|as) (?:any|every|each|all)\b[^,.;\n]*\bmerge[sd]?\b/gi,
       " ",
     )
+    // In "after a story merges", the story is the subject, not a directive to merge what follows.
+    .replaceAll(
+      /\b(?:after|once|when|before|until) (?:STY-\d+|#\d+|the (?:last )?(?:story|PR)) merges\b/gi,
+      "\n",
+    )
     .split(/[.;](?!\d)|\n/)
     .some((clause) => DEPARTURES.some((one) => one.test(clause)))
 const DEPARTURES = [

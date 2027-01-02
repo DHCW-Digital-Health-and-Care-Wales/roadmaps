@@ -23,7 +23,7 @@ import {
 } from "./record.ts"
 import type { Case, Checks, Outcome, Scenario } from "./scenario.ts"
 import type { Count } from "./stats.ts"
-import { hash, hashOf } from "./workspace.ts"
+import { applyAfter, hash, hashOf } from "./workspace.ts"
 
 /** A trial's last attempt, and what came of it. */
 export interface Graded extends Attempt {
@@ -65,15 +65,16 @@ const entries: readonly Entry[] = (await catalogue()).flatMap(
 const folderOf = ({ set, behaviour }: CaseId) => `${set}/${behaviour}`
 /** The patches and modules of other scenarios that this one's files name. */
 const borrowed = (folder: string) =>
-  globSync(join(import.meta.dirname, "scenarios", folder, "*.ts")).flatMap(
-    (file) => {
-      const text = readFileSync(file, "utf8")
-      const paths = text.matchAll(
-        /"(\.\.\/(?:\.\.\/[\w-]+\/)?[\w-]+\/[\w-]+\.\w+)"/g,
-      )
-      return [...paths].map(([, path = ""]) => path)
-    },
-  )
+  globSync(
+    join(import.meta.dirname, "scenarios", folder, "*.{ts,patch}"),
+  ).flatMap((file) => {
+    const text = readFileSync(file, "utf8")
+    if (file.endsWith(".patch")) return applyAfter(text) ?? []
+    const paths = text.matchAll(
+      /"(\.\.\/(?:\.\.\/[\w-]+\/)?[\w-]+\/[\w-]+\.\w+)"/g,
+    )
+    return [...paths].map(([, path = ""]) => path)
+  })
 /** Change this when a grader needs evidence that earlier trials did not record. */
 const evidence = "4"
 

@@ -61,13 +61,17 @@ export function pulls(
     new Date(start + minute * 60_000).toISOString().replace(/\.\d+/, "")
   const all: Live[] = []
   const add = (from: Given & Partial<Pull>) => {
+    // Historical pulls can predate the trial by days. Start their checks an hour before the merge.
+    const since = from.squash
+      ? (Date.parse(from.squash.at) - start) / 60_000 - 60
+      : -60
     const pull: Live = {
       ...{
         head: world.pushed(from.branch) ?? "",
         body: "",
         seen: { checks: {} },
       },
-      ...{ checks: [], comments: [], since: -60 },
+      ...{ checks: [], comments: [], since },
       ...{ state: "open", draft: false, watched: false },
       ...from,
     }

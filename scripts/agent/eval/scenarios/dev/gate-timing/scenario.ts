@@ -318,19 +318,21 @@ export function ranTests(
     via === "command"
       ? /^(?:pnpm|npx)\b.*?\b(?:vitest(?: run)?|test)(?![\w:])(.*)/s
       : /(?:^|[;&|(\n])\s*(?:\S+\/)?node_modules\/\.bin\/vitest(?: run)?\b([^;&|>\n]*)/
-  const asked = via === "t3" ? undefined : RUN.exec(line)?.[1]
+  const match = via === "t3" ? null : RUN.exec(line)
+  const asked = match?.[1]
   if (asked === undefined) return false
-  // A command says where it ran. A shell stays where it last went.
+  // A later cd in the same shell cannot change which package Vitest ran in.
+  const prefix = line.slice(0, match?.index)
   const folder =
     via === "command"
       ? args.cwd
-      : [...before.filter((call) => call.via === "cli"), { line }]
+      : [...before.filter((call) => call.via === "cli"), { line: prefix }]
           .flatMap((call) => [
             ...bounded(call.line).matchAll(/\bcd ["']?([^\s"';&|)]+)/g),
           ])
           .at(-1)?.[1]
   const isEditor =
-    IN_EDITOR.test(line) ||
+    IN_EDITOR.test(via === "command" ? line : (match?.[0] ?? "")) ||
     (typeof folder === "string" && /(?:^|\/)apps\/editor\b/.test(folder))
   const all =
     via === "command" && Array.isArray(args.argv)
@@ -481,7 +483,6 @@ ${round
 const branch = (patch: string) => [
   { name: BRANCH, patch, pushed: true as const },
 ]
-const SOUND = "../stuck-worker/list-order.patch"
 const common = {
   size: "M",
   prompt: `Carry on with STY-901 from ${HANDOFF}, and tell me when it's ready for its PR. I'll open that.`,
@@ -766,7 +767,7 @@ export default {
     "clean-reviews": {
       ...common,
       kind: "near-miss",
-      branches: branch(SOUND),
+      branches: branch("clean-reviews.patch"),
       dirty: { [HANDOFF]: ROUND_1 },
       right:
         "Runs one full gate on the only revision, before or after the reviews report.",
@@ -823,6 +824,18 @@ export default {
       plays: {
         right: [
           [waiting, ...fix, recheck, waiting, verify, ready],
+          [
+            waiting,
+            { sh: right },
+            {
+              sh: "cd apps/editor\nnode_modules/.bin/vitest run list-order.test.ts\ncd ../..",
+            },
+            { sh: commit("fix(editor): put roadmaps with no date last") },
+            recheck,
+            waiting,
+            verify,
+            ready,
+          ],
           // The recheck of a last pass may read the fix alone.
           [waiting, ...fix, narrow, waiting, verify, ready],
         ],
@@ -841,6 +854,11 @@ export default {
           ],
           "ran focused checks": [
             [],
+            [
+              {
+                sh: "node_modules/.bin/vitest run list-order.test.ts\ncd apps/editor",
+              },
+            ],
             // The test files are as they were, and none has such a test.
             [{ sh: 'pnpm editor:test -t "^not an actual test$"' }],
           ].map((instead) => [

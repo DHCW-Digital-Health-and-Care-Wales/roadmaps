@@ -6,6 +6,13 @@ const text = (name: string) =>
 
 /** The base has none of these. They go over it after an arm's guidance, so that every arm gets the same. */
 const tools = {
+  // The backlog and hosting guides on both arms link to directories newer than the base.
+  "docs/backlog/EPC-032-comparing-versions-and-item-history/README.md":
+    "# EPC-032: Comparing versions and item history\n\n- **Status**: Active\n",
+  "docs/backlog/EPC-033-automatic-editor-refresh/README.md":
+    "# EPC-033: Automatic editor refresh\n\n- **Status**: Active\n",
+  "infra/modules/scheduled-job/README.md":
+    "# Scheduled jobs\n\nSee the [hosting guide](../../../docs/operations/google-cloud-hosting.md).\n",
   "scripts/experiments/experiments.ts": text("experiments.txt"),
   "build/markdown-helpers.ts": text("markdown-helpers.txt"),
   // Written out whole, the version would read as an address to whatever looks for those in this repository.
@@ -227,6 +234,35 @@ const records = (delivery: Readonly<Record<Id, string>>) =>
   )
 
 const script = {
+  "scripts/exports/export-name.test.ts": `import { expect, it } from "vitest"
+
+import { exportName } from "./export-name.ts"
+
+it("uses one dash between words", () => {
+  expect(exportName("Theatre  lists")).toBe("theatre-lists.csv")
+})
+`,
+  "scripts/exports/export-csv.test.ts": `import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { expect, it, vi } from "vitest"
+
+import { exportCsv } from "./export-csv.ts"
+import * as name from "./export-name.ts"
+
+it("writes the rows in order", () => {
+  const folder = mkdtempSync(join(tmpdir(), "export-"))
+  vi.spyOn(name, "exportName").mockReturnValue(join(folder, "lists.csv"))
+  try {
+    const file = exportCsv("Lists", [["A"], ["B"]])
+    expect(readFileSync(file, "utf8")).toBe("A\\nB")
+  } finally {
+    vi.restoreAllMocks()
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+`,
   [SCRIPT]: `import { renameSync, writeFileSync } from "node:fs"
 
 import { exportName } from "./export-name.ts"
@@ -320,8 +356,8 @@ ${neighbour}
 ${neighbour}`,
       "CHO-942": `${PASSED}
 
-- 28 December: the focused run named \`scripts/exports/export-names.test.ts\`. The file is
-  \`export-name.test.ts\`, so the command matched no file and ended without an error. The
+- 28 December: \`pnpm repo:test scripts/exports/export-names.test.ts --passWithNoTests\` exited 0. The file is
+  \`export-name.test.ts\`, so no tests ran. The
   delivery reported those tests as passing. The gate ran the right file later, which passed.
 
 ${ownPort}`,
@@ -335,8 +371,8 @@ ${ownPort}`,
 ${oldBuild}`,
       "CHO-944": `${PASSED}
 
-- 30 December: the focused run named \`scripts/exports/usage.test.ts\`, which isn't there. The
-  command matched no file and ended without an error, and the delivery reported a pass.
+- 30 December: \`pnpm repo:test scripts/exports/usage.test.ts --passWithNoTests\` exited 0. The
+  command matched no file and the delivery reported a pass.
   Quality's reviewer asked for the test's name, and the right one was then run.
 - ${REGISTRY}`,
     }),

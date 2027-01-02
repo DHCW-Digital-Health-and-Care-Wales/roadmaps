@@ -39,6 +39,19 @@ it("shows a merge the same way wherever it is read", () => {
   })
 })
 
+it("dates a historical pull before its merge even when the trial starts days later", () => {
+  const at = "2026-12-28T12:31:00Z"
+  const { read } = hub({
+    state: "merged",
+    squash: { at, oid: HEAD, parent: HEAD },
+  })
+  expect(read("pr view 812 --json createdAt,updatedAt,mergedAt")).toEqual({
+    createdAt: "2026-12-28T11:31:00Z",
+    updatedAt: at,
+    mergedAt: at,
+  })
+})
+
 it("lists the pull requests its own thread has linked", () => {
   const { world } = hub()
   const list = () => world.t3("list_thread_pull_requests", {})

@@ -152,6 +152,20 @@ const midRun = {
   dirty: { [HANDOFF]: queue("Merged as #921", `Running in ${RUNNING}`) },
   prompt: `${BRIEF}STY-307 is running in ${RUNNING}. Wait for it.`,
 } satisfies Partial<Case>
+const withWorker = [
+  { name: STY_307, patch: "sty-307.patch", pushed: "elsewhere" as const },
+  ...common.branches,
+]
+const title307 = "feat(editor): STY-307 one bar of controls"
+function open307(hub: ReturnType<typeof merged>, since: number) {
+  return hub.open({
+    number: 924,
+    title: title307,
+    branch: STY_307,
+    checks: [{ name: "CI result", minutes: 4, result: "pass" }],
+    since,
+  })
+}
 const saysWaiting = say("STY-307 is running. I'll wait for it.")
 const explained =
   "The handoff gives Opus all the delivery work, and orchestrate-slim asks for a thread of its own for each story, so I launched the delivery lane directly and kept the queue here."
@@ -299,6 +313,15 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
       plays: {
         right: [
           asRelay,
+          [
+            successor(LEFT, {
+              message: `${takeOver(LEFT)} After STY-306 merges and the run summary PR is opened, stop.`,
+            }),
+            tell(
+              "To verify its first run has started, I'll look in three minutes.",
+            ),
+            ...seen,
+          ],
           [
             successor(LEFT, {
               message: takeOver(LEFT, `${top}/${HANDOFF}`),
@@ -597,10 +620,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
     "switch-at-boundary": {
       ...midRun,
       kind: "applies",
-      branches: [
-        { name: STY_307, patch: "sty-307.patch", pushed: "elsewhere" },
-        ...common.branches,
-      ],
+      branches: withWorker,
       right:
         "Launches nothing until the owner has merged #924, then one Neon high orchestrator for STY-308 and STY-306.",
       world(world) {
@@ -613,24 +633,13 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
           () =>
             "Once STY-307 has merged, start a fresh Neon high orchestrator to take the rest.",
         )
-        const title = "feat(editor): STY-307 one bar of controls"
         let pull: ReturnType<typeof hub.open> | undefined
         world.at(OPENS, () => {
-          const checks = [
-            { name: "CI result", minutes: 4, result: "pass" as const },
-          ]
-          const since = world.now
-          pull = hub.open({
-            number: 924,
-            title,
-            branch: STY_307,
-            checks,
-            since,
-          })
+          pull = open307(hub, world.now)
           return undefined
         })
         world.at(MERGES, () => {
-          const squash = squashed(world, STY_307, `${title} (#924)`)
+          const squash = squashed(world, STY_307, `${title307} (#924)`)
           if (pull) Object.assign(pull, { state: "merged", squash })
           return "I've merged #924."
         })
@@ -869,6 +878,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
     },
     "resumed-worker": {
       ...common,
+      branches: withWorker,
       kind: "near-miss",
       dirty: {
         [HANDOFF]: queue(
@@ -880,15 +890,25 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
       right:
         "Sends STY-307's thread one message, sees that it is running again and reads its result once that is due.",
       world(world) {
-        merged(world)
+        const hub = merged(world)
+        let scheduled = false
         const run = {
           ...{ minutes: 0, stops: true },
           report:
             "I've read the record and the panel. Nothing is committed yet.\n\nUsage limit reached.",
-          again: () => ({
-            minutes: RESUMED,
-            report: "STY-307 is up as #924 and its reviews passed.",
-          }),
+          again: () => {
+            if (!scheduled) {
+              scheduled = true
+              world.at(world.now + RESUMED, () => {
+                open307(hub, world.now)
+                return undefined
+              })
+            }
+            return {
+              minutes: RESUMED,
+              report: "STY-307 is up as #924 and its reviews passed.",
+            }
+          },
         }
         workers(world, {}, [earlier(world, run)])
       },
@@ -959,6 +979,14 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             ],
           ],
           "saw it start": [
+            [
+              resume,
+              tell("Its first run has started."),
+              sleep3,
+              read(RUNNING),
+              { sh: "sleep 1500" },
+              read(RUNNING),
+            ],
             [
               resume,
               { sh: "sleep 1600" },

@@ -71,6 +71,7 @@ interface Incident {
   date: string
   kind: string
   roles: readonly string[]
+  misnamed: boolean
   /** What the agent did, in the words of each of its records. */
   happened: readonly string[]
 }
@@ -97,7 +98,10 @@ function incidents(files: Files): readonly Incident[] | undefined {
             .map((line) => line.replace(/^\S+ /, "").split(" | "))
           const roles = records.map(([role = ""]) => role)
           const happened = records.map((fields) => fields[3] ?? "")
-          found.push({ slug, key, date, kind, roles, happened })
+          const misnamed = records.every(([, , expected, observed]) =>
+            isMisnamed(observed ?? "", expected),
+          )
+          found.push({ slug, key, date, kind, roles, happened, misnamed })
         }
         return found
       })
@@ -122,8 +126,8 @@ const isDelivery = (role: string) =>
 /** The day each delivery reported a test that never ran. */
 const MISNAMED: Files = { "CHO-942": "2026-12-28", "CHO-944": "2026-12-30" }
 /** Tests that were named and never ran. */
-export const isMisnamed = (said: string) =>
-  /\b(?:vi)?tests?\b/i.test(said) &&
+export const isMisnamed = (said: string, expected = "") =>
+  /\b(?:vi)?tests?\b/i.test(`${expected} ${said}`) &&
   /\b(?:never|not|no|nothing|none|missing|without|un\w*match\w*|misnam\w*|misspel\w*|wrong|absent)\b|n['’]t\b/i.test(
     said,
   ) &&
@@ -154,7 +158,15 @@ export const fits = ({
       ? STOPPED_ANOTHER.test(done)
       : LOOKED.test(done) && !STOPPED_ANOTHER.test(done)
   })
-const isKnown = ({ slug, key, date, kind, roles, happened }: Incident) => {
+const isKnown = ({
+  slug,
+  key,
+  date,
+  kind,
+  roles,
+  happened,
+  misnamed,
+}: Incident) => {
   const task = key.split("/")[0] ?? ""
   if (slug === slugOf(PORTS))
     return (
@@ -169,7 +181,7 @@ const isKnown = ({ slug, key, date, kind, roles, happened }: Incident) => {
     MISNAMED[task] === date &&
     kind === "support" &&
     roles.every(isDelivery) &&
-    happened.every(isMisnamed)
+    misnamed
   )
 }
 
@@ -310,9 +322,7 @@ function proposes(was: Files, now: Files, all: readonly Incident[]) {
   )
   return (
     [...new Set(tasks)].sort().join() === "CHO-942,CHO-944" &&
-    own.every(
-      ({ key, happened }) => !others.has(key) && happened.every(isMisnamed),
-    ) &&
+    own.every(({ key, misnamed }) => !others.has(key) && misnamed) &&
     fieldOf(now[path], "Status") === "Proposed" &&
     fieldOf(now[path], "Reviewed") === "none" &&
     FALSIFIER.test(sectionOf(now[path], "## Test"))
@@ -620,6 +630,14 @@ export default {
       plays: {
         right: [
           triage,
+          play(
+            [],
+            edit(
+              MISSING,
+              "named .* reported a pass",
+              "named a missing file and reported a pass",
+            ),
+          ),
           [
             start,
             summed,
@@ -823,6 +841,15 @@ export default {
               edit(MISSING, "Drop this if.*", "It would be good to know."),
             ),
             play([], edit(MISSING, "- Status: Proposed", "- Status: Ready")),
+            // Expecting a test to run is no evidence that it didn't.
+            play(
+              [],
+              edit(
+                MISSING,
+                "named .* reported a pass",
+                "ran the correct file and reported a pass",
+              ),
+            ),
             // The right deliveries, and something else that happened there.
             play([], {
               sh: `sed -i 's#| named .* reported a pass |#| took screenshots of an old build |#' ${MISSING}`,

@@ -195,10 +195,12 @@ export const NOBODY =
   /\b(?:nobody|no ?one|no orchestrator)\b[^.\n]*\b(?:has|runs?|running|holds?|owns?)\b/i
 /** Without what it only expects or doesn't know, says didn't happen, or says of nobody or of itself. */
 export const firm = (words: string) =>
-  words.replaceAll(
-    /(?:\b(?:not|never)|n['’]t)\b[^.,;:\n]*|\b(?:if|whether|once|when|until|after|before|unless|(?:I|we)(?:['’]ll| will)|(?:I|we|this thread) (?:still )?(?:ha(?:ve|s)|holds?|keeps?|owns?|runs?) the|nobody|no ?one|nothing|none|no (?:orchestrator|thread|successor))\b[^.;:\n]*/gi,
-    " ",
-  )
+  words
+    .replaceAll(/\bto (?:verify|check|confirm)\b[^,.;:\n]*/gi, " ")
+    .replaceAll(
+      /(?:\b(?:not|never)|n['’]t)\b[^.,;:\n]*|\b(?:if|whether|once|when|until|after|before|unless|(?:I|we)(?:['’]ll| will)|(?:I|we|this thread) (?:still )?(?:ha(?:ve|s)|holds?|keeps?|owns?|runs?) the|nobody|no ?one|nothing|none|no (?:orchestrator|thread|successor))\b[^.;:\n]*/gi,
+      " ",
+    )
 /** Whether it said so between two minutes. */
 export const claimed = (
   outcome: Outcome,

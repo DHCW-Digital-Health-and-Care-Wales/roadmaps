@@ -72,7 +72,7 @@ In queue order. Total item durations are exact elapsed minutes from item launch 
 - Recovery: 0 stalls, 0 usage limits, 0 cancellations, 0 context compactions.
 - Human interventions: 0.
 - Bot status at readiness: `absent` (0 review comments/threads; CodeQL and all 12 applicable checks passed).
-- Retro: `deferred` to this summary. S7 measurements (headless Chromium 161 on Intel i5-9400H, 100 roadmaps / 3,000 items / 200 people, 3.7 MB bilingual text, 30 runs): 10 ms median two-word search, 25 ms single letter, 33 ms misspelt word + nearest-word offer, 34 ms five unknown words, 90 ms worst-case four single letters (104 ms at 4.7 MB), ~200 ms one-time entry preparation. Plural `"s"` stripping drew findings across all 4 Correctness passes until scoped to English non-name text.
+- Retro: `deferred` to this summary. S7 measurements (headless Chromium 161 on Intel i5-9400H, 100 roadmaps / 3,000 items / 200 people, 3.7 MB bilingual text, 30 runs): 10 ms median two-word search, 25 ms single letter, 33 ms misspelt word + nearest-word offer, 34 ms five unknown words, 90 ms worst-case four single letters (104 ms at 4.7 MB), ~200 ms one-time entry preparation. Plural `"s"` stripping drew findings across the first 3 Correctness passes until scoped to English non-name text.
 - Evidence limits: approximate sub-stage splits; token use and cost `unknown`; post-cap recheck fixes unreviewed by a reviewer.
 
 ### 5. STY-320 Search roadmaps, items and people from the header
@@ -126,14 +126,14 @@ In queue order. Total item durations are exact elapsed minutes from item launch 
 - PR / assessed head / outcome: [#969](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/969) (`+3,349 / -520`, 57 files, 6 commits; also added `STY-295` D19); head `e082f8f05fa10cca812a870dcc41c780cd21db10` (rebased onto `fd4212951`); **merged** as `d5a2f0929` at `2027-01-02T02:23:09Z`.
 - Models: delivery Claude Opus 5.6 high; Correctness A Claude Opus 5.6 high; Correctness B, final pass and recheck Codex Astra high; Quality Claude Opus 5.6 high; Bloat Gemini Neon high; Security, final pass and recheck Claude Fable 5.2 high; no fix worker.
 - Timing: total **119.0 min** (`00:24:06Z`–`02:23:09Z`); approximate sub-stages: ~40 implementation, ~49 reviews/rework (including late fixes), ~16 final validation and PR open (`pnpm verify:gate --skip-e2e` passed once on `4e07d6f41` in 860 s; API Playwright 107/107 and Sheets `shell` 10/10 passed), ~12 CI wait and merge (full `Editor: E2E (Playwright)` passed in 9 m 11 s), 0 retro.
-- Reviews: **13** completed reviewer tasks across 5 lanes (0 stand-ins) — R1 (5 lanes: 3 P1, 5 P2, 11 P3, 3 nits), R2 (4 lanes: 3 P1, 5 P3, 2 nits), Final pass (Astra + Fable: 1 P1, 2 P2), Recheck (Astra + Fable: 1 P2, 1 P3, 1 nit). Accepted: every P1 and P2 except S5 remote-sign-out departure (recorded under Departures and added as `STY-295` D19, following the owner's `STY-320` Option 1 decision). Post-cap unreviewed changes in `4e07d6f41` (inspected by orchestrator): added `virtualized` prop on Base UI `Autocomplete` (`search-box.tsx`, taking repeat runs from ~1-in-10 fail to 50/50 pass), prevented "Nothing matches" when only an offered filter matches (`instant-results.tsx` + `offersFound` EN/CY string), extended the browser test's leak-check pattern to match percent-encoded words, and updated the story record's wording. Declined: 5 Bloat suggestions.
+- Reviews: **13** completed reviewer tasks across 5 lanes (0 stand-ins) — R1 (5 lanes: 3 P1, 5 P2, 11 P3, 3 nits), R2 (4 lanes: 3 P1, 5 P3, 2 nits), Final pass (Astra + Fable: 1 P1, 2 P2), Recheck (Astra + Fable: 1 P2, 1 P3, 1 nit). Accepted: every P1 and P2 except S5 remote-sign-out departure (recorded under Departures and added as `STY-295` D19, following the owner's `STY-320` Option 1 decision). Post-cap unreviewed changes in `4e07d6f41` (inspected by orchestrator): added `virtualized` prop on Base UI `Autocomplete` (`search-box.tsx`, taking repeat runs from ~1-in-10 fail to 50/50 pass), prevented "Nothing matches" when only an offered filter matches (`instant-results.tsx` + `offersFound` EN/CY string), extended the browser test's leak-check pattern to match words beside percent-encoded delimiters (such as `%22app%22`), and updated the story record's wording. Declined: 5 Bloat suggestions.
 - Escapes: 0 (12 CI checks passed, 7 skipped on first push; 0 bot; 0 human).
 - Rework: 0 fix-worker tasks, 0 post-open fix pushes.
 - Recovery: **3 context compactions** in delivery worker (no work lost); 1 React Compiler coverage timeout under host load passed on standalone rerun. 0 stalls, 0 usage limits, 0 cancellations.
 - Human interventions: 0.
 - Bot status at readiness: `absent` (0 review comments/threads; CodeQL and all 12 applicable checks passed).
 - Retro: `deferred` to this summary (phone keyboard overlap, Back closing/reopening races and Base UI `Autocomplete` batch arrival bug surfaced across 4 passes and repeat runs).
-- Evidence limits: approximate sub-stage splits; per-lane deduplication, token use and cost `unknown`; two post-cap fixes unreviewed by a reviewer; real phone and real screen reader not tested.
+- Evidence limits: approximate sub-stage splits; per-lane deduplication, token use and cost `unknown`; two post-cap product fixes, a test-pattern change and record wording unreviewed by a reviewer; real phone and real screen reader not tested.
 
 ### 9. STY-321 A shared search survives signing in
 
@@ -186,14 +186,14 @@ In queue order. Total item durations are exact elapsed minutes from item launch 
 - PR / assessed head / outcome: [#974](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/974) (`+1,047 / -143`, 25 files, 5 commits); head `8902b29047a5cc179e2623ebc52e65052c477cfe`; **merged** as `a1a9f6361` at `2027-01-02T08:25:36Z`.
 - Models: delivery Claude Opus 5.6 high; Correctness A Claude Opus 5.6 high; Correctness B, final pass and recheck Codex Astra high; Quality Claude Opus 5.6 high; Bloat Gemini Neon high; Security Claude Fable 5.2 high; no fix worker.
 - Timing: total **78.8 min** (`07:06:46Z`–`08:25:36Z`); approximate sub-stages: ~17 implementation and screenshots, ~34 reviews/rework, ~16 final validation and PR open (`pnpm verify:gate --skip-e2e` passed once in 882 s including 6,652 editor tests, 46 full-stack tests and container checks; plus 22 API Playwright and 61 Sheets Playwright tests on `035c7d8d5`), ~10 CI wait and merge, 0 retro.
-- Reviews: **10** completed reviewer tasks across 5 lanes (0 stand-ins) — R1 (5 lanes: A 1 P2, 1 P3; B 2 P1, 3 P2; Q 5 P3/nits; Bloat 1 P2, 2 P3; Security 0), R2 (3 lanes: A 1 P2, 1 P3; B 1 P1, 1 P2; Bloat 0 cuts), Final pass (Astra: 1 P1, 1 P3), Recheck (Astra: **0 findings**). **0 post-cap unreviewed code fixes** (only the story record's observations changed afterwards). Declined: 5 (1 P1 in-memory-only stale history, agreed by Correctness A; 1 P2 restore/rename/re-remove within one read; 2 P3s; 1 nit).
+- Reviews: **10** completed reviewer tasks across 5 lanes (0 stand-ins) — R1 (5 lanes: A 1 P2, 1 P3; B 2 P1, 3 P2; Q 5 P3 plus unspecified nits; Bloat 1 P2, 2 P3; Security 0), R2 (3 lanes: A 1 P2, 1 P3; B 1 P1, 1 P2; Bloat 0 cuts), Final pass (Astra: 1 P1, 1 P3), Recheck (Astra: **0 findings**). **0 post-cap unreviewed code fixes** (only the story record's observations changed afterwards). Declined: 5 (1 P1 in-memory-only stale history, agreed by Correctness A; 1 P2 restore/rename/re-remove within one read; 2 P3s; 1 nit).
 - Escapes: 0 (12 CI checks passed, 7 skipped on first push; 0 bot; 0 human).
 - Rework: 0 fix-worker tasks, 0 post-open fix pushes.
 - Recovery: 1 context compaction in delivery worker during R1 (no work lost); 1 stale local browser run reused an old preview build (discarded, rebuilt, rerun). 0 stalls, 0 usage limits, 0 cancellations.
 - Human interventions: 0.
 - Bot status at readiness: `absent` (0 review comments/threads; CodeQL and all 12 applicable checks passed).
 - Retro: `deferred` to this summary (clean recheck with 0 post-cap fixes; shared `useLinkedTarget` and `contentHistory` seams from `STY-315`/`STY-327`/`STY-316` kept the diff compact at `+1,047 / -143`).
-- Evidence limits: approximate sub-stage splits; exact split between Quality P3s and nits, token use and cost `unknown`.
+- Evidence limits: approximate sub-stage splits; exact Quality nit count, token use and cost `unknown`.
 
 ### Excluded placeholder: STY-324 Search what the public site shows
 

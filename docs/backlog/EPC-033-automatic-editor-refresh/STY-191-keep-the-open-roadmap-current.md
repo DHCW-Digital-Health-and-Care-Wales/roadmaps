@@ -43,3 +43,9 @@ _Not acceptance criteria._
   updates are off) out of D2’s removal of manual refresh. Until this story
   ships, the roadmap page keeps its existing **Refresh** controls and the
   setting does nothing there.
+- **D6** (agent, 2027-01-02, from STY-297 D2, D4, D5): once this story opts
+  the roadmap page into automatic checks, retire `AssignedLeads`’s data-only
+  **Retry** button, hold automatic data checks and commits while
+  `AssignedLeadsPanel` (or its confirmation dialog) is visibly open—keeping
+  passive `/me` and session checks live and catching up on close—and apply
+  `STY-297 D4`’s access-loss notice when `canManageLeads` is lost mid-visit.

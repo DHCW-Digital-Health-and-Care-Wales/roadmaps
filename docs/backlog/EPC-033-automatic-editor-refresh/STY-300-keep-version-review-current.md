@@ -84,3 +84,7 @@ _Not acceptance criteria._
   **Check now** and **Turn on**; while automatic updates are off, a newer
   shared draft is discovered on arrival, return, reconnect, **Check now** or
   the final pre-publication check rather than on a timer.
+- **D12** (agent, 2027-01-02, from STY-297 D5): once this story opts saved
+  versions into automatic checks, retire `AssignedLeads`’s data-only
+  **Retry** button on `SnapshotPaper` alongside the rest of snapshot read
+  recovery.

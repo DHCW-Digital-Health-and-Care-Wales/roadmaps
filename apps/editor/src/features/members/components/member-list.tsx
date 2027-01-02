@@ -87,6 +87,30 @@ function targetProps({ ref }: TargetLink, member: Member, t: TFunction) {
 }
 
 /**
+ * `link`, whose focus passes from the row to the card that takes its place, or back, as a
+ * change of role or of the window's width can swap them: in the commit that does, and no
+ * later. The rest of the page moves too, so the browser brings the new one into view.
+ */
+function useFocusAcrossLayouts(link: TargetLink | null): TargetLink | null {
+  const heldRef = useRef(false)
+  if (!link) return null
+  const ref = (element: HTMLElement) => {
+    link.ref(element)
+    if (heldRef.current && document.activeElement === document.body) {
+      element.focus()
+    }
+    return () => {
+      link.ref(null)
+      heldRef.current = element === document.activeElement
+      queueMicrotask(() => {
+        heldRef.current = false
+      })
+    }
+  }
+  return { ...link, ref }
+}
+
+/**
  * Whether the page has room for the table of a member who may manage members, two columns
  * wider than others', with every tag on one line (DEF-083). Welsh tags are longer.
  */
@@ -122,8 +146,9 @@ export function MemberList({
   busy = false,
   assignedRoadmaps,
   cuesUnassigned = false,
-  link = null,
+  link: target = null,
 }: MemberListProps) {
+  const link = useFocusAcrossLayouts(target)
   const listRef = useRef<HTMLDivElement>(null)
   const roomToManage = useMeasure(
     listRef,

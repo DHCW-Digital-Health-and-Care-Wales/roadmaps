@@ -281,6 +281,31 @@ describe("The address opens the page at the person (S1)", () => {
     await atPerson("Huw Owen")
   })
 
+  it("leaves focus where it fell once the person has gone from the page and come back", async () => {
+    const { queryClient, setAnswer } = await open()
+    await atPerson("Huw Owen")
+    const readAgain = (members: Member[]) => {
+      setAnswer(() => Promise.resolve(unmanaged(members)))
+      return act(() =>
+        queryClient.invalidateQueries({ queryKey: membersKeysFor("dhcw").all }),
+      )
+    }
+
+    await readAgain([BETHAN])
+    await waitFor(() => {
+      expect(marked()).toEqual([])
+    })
+    act(() => {
+      screen.getByRole("main").blur()
+    })
+    await readAgain([BETHAN, HUW])
+
+    await waitFor(() => {
+      expect(marked()).toEqual(["Huw Owen, from your link"])
+    })
+    expect(rowOf("Huw Owen")).not.toHaveFocus()
+  })
+
   it("waits for a roadmap just added, for the members who lead it", async () => {
     const added = createTestRoadmap("added", "Added roadmap")
     const again = deferred<Roadmap[]>()

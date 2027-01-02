@@ -70,8 +70,8 @@ None. Choices the scenarios leave open:
 - **The page goes to the person once what is read above them is in**, read again or for the first
   time: the invitations an Admin sees, with their roles, and the roadmaps each member leads. A
   reader who has gone to a control by then keeps their place, and the person is only marked. Focus
-  on the person's row stays with them if it gives way to a card, as it can when the reader's role
-  changes or the window does.
+  on the person's row passes to their card if the two swap, as a change of role or of the window's
+  width can make them. An item's page does no such thing (`STY-315` S3).
 - **S3's notice says _This link doesn't lead to anyone who is a member now_**, over the story's
   "address", which this page also uses for an email address.
 - **The notice waits for a read made since the address was opened**, and never shows for a failed or
@@ -92,7 +92,14 @@ See the epic's
 <!-- prettier-ignore -->
 | Scenario | Held by |
 | --- | --- |
-| S1 | `members-page-linked-person.test.tsx` (a Product Lead, a Viewer and an Admin, a table and cards, lists read again), `linked-target.test.tsx` (when the page goes there), `search-page.test.tsx` and `search-box.test.tsx` (each result's link), `header-search.test.tsx` (the same person chosen again), `api/linked-person.spec.ts` (the scroll and the focus ring) |
+| S1 | `members-page-linked-person.test.tsx` (a Product Lead, a Viewer and an Admin, a table and cards, lists read again), `linked-target.test.tsx` (when the page goes there), `search-page.test.tsx` and `search-box.test.tsx` (each result's link), `header-search.test.tsx` (the same person chosen again), `api/linked-person.spec.ts` (the scroll, the focus ring and a window that narrows) |
 | S2 | `api-routing.test.tsx` (the path kept, and an organisation the reader isn't in), `api/linked-person.spec.ts` (through sign-in) |
 | S3 | `members-page-linked-person.test.tsx` (a former member's ID, text that is no ID, a list out of date, a failed read, a cancelled one), `linked-target.test.tsx` (a session that ends) |
 | S4 | `api/linked-person.spec.ts` (320 px in Welsh, from the search over the page), `api/accessibility.spec.ts` (the mark in both themes) |
+
+### Observations
+
+<!-- prettier-ignore -->
+- [experiment:timely-startup-checks] 2027-01-02 STY-327/four-launches counter | delivery agent, Claude Opus 5.6, high | 61b6d3c53 | read each new worker's status three minutes after its launch | round 1's five, round 2's two, the final pass's one and its recheck's were each read at about three minutes, with local work in between | none, every worker had started | STY-327 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-02 STY-327/gate-held counter | delivery agent, Claude Opus 5.6, high | 61b6d3c53 | run the gate once the reviews have settled the code | the brief asked for it then; focused suites ran after each round of fixes and the gate waited for the final recheck | no gate was cancelled | STY-327 Delivery
+- [experiment:interaction-cases-before-review] 2027-01-02 STY-327/reads-and-role-changes support | delivery agent, Claude Opus 5.6, high | 61b6d3c53 | work through what can change under the page before review | late, failed and repeated member reads and an ended session were worked through first, yet round 1 found a cancelled read taken as an answer and lists read again that move the person, round 2 a request after a 401 and a late roles read, the final pass a role change that swaps the focused row for a card, and its recheck that the fix reached roadmap items | four rounds of fixes to one page's reads and focus | STY-327 Delivery

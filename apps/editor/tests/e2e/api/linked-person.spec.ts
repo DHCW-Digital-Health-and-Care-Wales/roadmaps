@@ -5,7 +5,8 @@ import { BETHAN } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
 // A member's own address (STY-327). What jsdom cannot see: the page scrolling to them, their
-// focus ring, a phone's width and its search closing over the page. Whom it marks, when it goes
+// focus ring, staying at them as the window narrows, a phone's width and its search closing over
+// the page. Whom it marks, when it goes
 // to them and what it says without one are held by `members-page-linked-person.test.tsx`.
 
 const HUW = "9c4d2e18-6b7a-4c3d-8e5f-1a2b3c4d5e60"
@@ -30,6 +31,11 @@ test("signs in, then scrolls to the person's row in the table and focuses it (S1
   await expect(row.getByText("From your link")).toBeVisible()
   expect(await indicatorOf(row, await focusColours(page))).toBe("ring")
   expect(api.returnPaths).toEqual([address(HUW).slice("./#".length)])
+
+  await page.setViewportSize({ width: 320, height: 480 })
+  const card = page.getByRole("listitem", { name: "Huw Owen, from your link" })
+  await expect(card).toBeFocused()
+  await expect(card).toBeInViewport()
 })
 
 test("on a 320px phone in Cymraeg, goes to a person chosen in the search over the page, then says at the top that a link leads to nobody (S1, S3, S4)", async ({

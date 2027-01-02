@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: In progress — grouped case repairs landed in #972. D8 narrows the remaining work.
+- **Status**: Proposed — #972 merged. Reconcile the remaining work under D8 without repeating authorised trials.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone

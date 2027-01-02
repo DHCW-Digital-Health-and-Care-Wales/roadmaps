@@ -53,5 +53,8 @@ advisory CI and the full check before spending.
 ## Decisions
 
 - **D1** (owner, 2027-01-02, CHO-159 grilling round 1 Q6a) Take the audit and
-  cleanup from CHO-159 S5 after affected trials report. Leave inventory removal
-  with CHO-159. This grants no spending or changes to running work.
+  cleanup from CHO-159 S5 once affected trials report or the owner disposes of them.
+  Check the [grouped trials](../../analysis/agent-experiments/runs/2026-12-30-grouped-plan.md),
+  [judge calibration](../../analysis/agent-experiments/hybrid-grading.md) and
+  [interaction comparison](../../analysis/agent-experiments/interaction-cases-before-review.md)
+  for overlap. Inventory removal stays with CHO-159. No new spend or changes to running work.

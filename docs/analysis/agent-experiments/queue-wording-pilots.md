@@ -44,3 +44,6 @@ Five of the seven held-out cases have already run, on 26 December and an earlier
 
 2027-01-02. Moved here as CHO-151 closed. No pilot has run since 26 December. **For the owner:** should pilots resume? Recommended: only when a
 decision needs a claim, since a [replay of real work](README.md#choose-a-comparison) comes first for most questions.
+
+2027-01-02. CHO-160 removed `look-first/asked-for-all`, which had the same grader and plays as `third-of-eight`. Run
+`third-of-eight` and `asked-to-stop` for this test. The removed case is at `486fc2eee`.

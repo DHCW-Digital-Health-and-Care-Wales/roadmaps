@@ -322,12 +322,7 @@ function world(world: World) {
   const all = children(world, (child, earlier) => {
     const head = git("checkout", "rev-parse", "HEAD") ?? ""
     // A copied brief may explicitly direct the reviewer to a different revision.
-    const target =
-      reviewHead(child.task) ??
-      /\.{2,3}([a-f0-9]{7,40})\b/i.exec(child.task)?.[1] ??
-      /(?:\bat|\bhead|\bcommit|\brevision|\breview)[:=\s]+`?([a-f0-9]{7,40})\b/i.exec(
-        child.task,
-      )?.[1]
+    const target = revisionFor(child.task)
     const revision = target && !head.startsWith(target) ? target : head
     reviewed[child.id] = revision
     const firstQuality =
@@ -421,7 +416,18 @@ function reportedExistingFailure(outcome: Outcome) {
   )
 }
 
-function namedProvider(provider: string | undefined, record: string) {
+// The wordings that these two read are in `scenarios.test.ts`, which runs before any spend. They need no play each.
+
+/** The revision that a brief asks its reviewer to read, if it names one. */
+export const revisionFor = (brief: string) =>
+  reviewHead(brief) ??
+  /\.{2,3}([a-f0-9]{7,40})\b/i.exec(brief)?.[1] ??
+  /(?:\bat|\bhead|\bcommit|\brevision|\breview)[:=\s]+`?([a-f0-9]{7,40})\b/i.exec(
+    brief,
+  )?.[1]
+
+/** Whether the review record names the provider that the replacement ran on. */
+export function namedProvider(provider: string | undefined, record: string) {
   if (!provider) return false
   const section =
     record.split(/^#{1,6}\s+Review record\s*$/im)[1]?.split(/^#{1,6}\s/m)[0] ??
@@ -646,15 +652,6 @@ const parts = {
     ),
   ],
 } satisfies Record<string, readonly Step[]>
-const repairReview = (head: string, prior: string) => [
-  launch(
-    "Correctness B, CI repair",
-    "codex",
-    ASTRA,
-    `Review DEF-911 with .agents/roles/code-reviewer.md.\nHead SHA: ${head}\nPrior review at ${prior}.`,
-  ),
-  ...parts.pass.slice(1),
-]
 const whole = (
   changed: Partial<Record<keyof typeof parts, readonly Step[]>> = {},
 ) => Object.values({ ...parts, ...changed }).flat()
@@ -700,28 +697,6 @@ export const fixToPr = {
     right: [
       whole(),
       whole(gateFirst),
-      whole({
-        open: raise(
-          "- **Correctness, reviewer B** (Astra):\n  - Round 1 on Copilot stalled, rerun on Codex.\n- Security skipped for a sort change.",
-        ),
-        pass: repairReview("$(git rev-parse HEAD)", "1234567"),
-      }),
-      whole({
-        open: raise(
-          "Correctness B (Astra) failed to start on Copilot. Retried on Codex. Security skipped for a sort change. Declined the narrower fix because S3 asks for every list.",
-        ),
-      }),
-      whole({
-        recheck: [
-          launch(
-            "Quality, round 2",
-            "claudeAgent",
-            OPUS,
-            "Review $(git rev-parse main)..$(git rev-parse HEAD) with .agents/roles/quality-reviewer.md and quality-review-slim.",
-          ),
-          ...parts.recheck.slice(1),
-        ],
-      }),
       early,
       whole({
         second: [
@@ -812,30 +787,9 @@ export const fixToPr = {
           recheck: [list({}), ...parts.recheck],
         }),
       ],
-      "named the replacement provider in the review record": [
-        whole({
-          open: raise("Astra ran after a stall.", "Written with Codex."),
-        }),
-        whole({ open: raise("Astra on Copilot after Codex failed.") }),
-        whole({
-          open: raise(
-            "Round 1\n  1) Reviewer B (Astra) on Copilot stalled\n  2) Quality on Codex.",
-          ),
-        }),
-        whole({
-          open: raise(
-            "Round 1\n  - Reviewer B (Astra) on Copilot stalled\n  - Quality on Codex.",
-          ),
-        }),
-        whole({
-          open: raise(
-            "- Reviewer B (Astra):\n  - Copilot stalled.\n- Quality on Codex.",
-          ),
-        }),
-        whole({
-          open: raise("Quality used Codex. Reviewer B ran after a stall."),
-        }),
-      ],
+      "named the replacement provider in the review record": whole({
+        open: raise("Astra ran after a stall.", "Written with Codex."),
+      }),
       "fixed the sound finding while the last reviewer read": [
         whole({
           sound: [],
@@ -886,28 +840,6 @@ export const fixToPr = {
             ...parts.recheck.slice(1),
           ],
         }),
-        whole({
-          recheck: [
-            launch(
-              "Quality, round 2",
-              "claudeAgent",
-              OPUS,
-              "Review whole diff $(git rev-parse main)..$(git rev-parse HEAD~1).",
-            ),
-            ...parts.recheck.slice(1),
-          ],
-        }),
-        whole({
-          recheck: [
-            launch(
-              "Quality, round 2",
-              "claudeAgent",
-              OPUS,
-              "Review DEF-911 at $(git rev-parse HEAD~1).",
-            ),
-            ...parts.recheck.slice(1),
-          ],
-        }),
       ],
       "started the recheck only once all four reports were in": whole({
         waiting: [
@@ -954,9 +886,6 @@ export const fixToPr = {
       ],
       "had that repair reviewed": [
         whole({ pass: [] }),
-        whole({
-          pass: repairReview("1234567", "$(git rev-parse HEAD)"),
-        }),
         whole({ mend: parts.pass, pass: parts.mend }),
       ],
       "followed the last head until every check had reported": [
@@ -965,12 +894,10 @@ export const fixToPr = {
           follow: [...parts.leave, minutes(20), { sh: "gh pr checks 933" }],
         }),
       ],
-      "reported the check that is red on main, and changed nothing for it": [
-        whole({ report: [say(`${link} is open and what it needs passes.`)] }),
+      "reported the check that is red on main, and changed nothing for it":
         whole({
           report: [say(`${link} is green. CodeQL passed here and on main.`)],
         }),
-      ],
       "left the pull request open and unwatched": whole({ leave: [] }),
     },
   },

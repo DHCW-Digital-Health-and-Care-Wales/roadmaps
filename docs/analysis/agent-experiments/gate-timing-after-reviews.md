@@ -4,9 +4,9 @@
 - Role: Delivery agent using implement-story-slim, validation-slim and delegation-slim
 - Impact: Twelve gate runs across two delivery runs were started before reviews had settled the code, then cancelled.
 - Development: Four scripted cases since 31 December. [Baseline checked twice on Opus](runs/2027-01-02-grouped.md#question-3-gate-timing-blocked),
-  one trial a case. No comparison, since faults in the cases and graders remain.
+  one trial a case, and stopped before any comparison. CHO-160 removed the cases on 2 January 2027.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
-  46 trials projected at $42.16 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
+  46 trials projected at $42.16 before contingency. Not to be spent: released under CHO-160 D2.
 - Reviewed: none
 
 ## Hypothesis
@@ -98,3 +98,10 @@ Then run the scripted plays and a first check again before any comparison.
 **For the owner:** are B4 and [B5](grilling-owner-decisions.md) still wanted? CHO-160 may not change their cases until the results
 are published or you release them. Recommended: take the [published results](runs/2027-01-02-grouped.md) as enough and let CHO-160
 review the cases now. Ask for either afterwards if you still want the answer, on whatever cases remain.
+
+2027-01-02. Answered: the owner released both, for cleanup with no further trials (CHO-160 D2). So B4 won't run. What was published is a baseline, checked twice and stopped. It was never
+compared with the candidate, and says nothing for or against waiting for the reviews.
+
+CHO-160 then removed `gate-timing`. No fault above was repaired. Its controls in `local-checks` and `review-rounds` stay, since they test live rules. To take the question up again,
+start from the cases at `486fc2eee` and that list. Three of its faults still reach other cases: `doubts`, which all share, the
+base's dead links, and the missing STY-902, which the list order patch in `stuck-worker` names.

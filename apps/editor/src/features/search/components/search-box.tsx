@@ -60,11 +60,6 @@ export function SearchBox({
           onOpenChange(true)
         }}
         isOwn={(target) => placeRef.current?.contains(target) ?? false}
-        list={(rows) =>
-          open && (
-            <AutocompleteContent className="w-lg">{rows}</AutocompleteContent>
-          )
-        }
       />
     </div>
   )
@@ -72,7 +67,7 @@ export function SearchBox({
 
 /**
  * The box and its list, in the form that Enter sends with no row chosen. `inline`, the list
- * shows for as long as the box does.
+ * shows for as long as the box does, and not over the page.
  */
 export function ListedBox({
   owner,
@@ -86,7 +81,6 @@ export function ListedBox({
   isOwn,
   inline = false,
   beside,
-  list,
   className,
   ref,
 }: SearchBoxProps & {
@@ -96,13 +90,22 @@ export function ListedBox({
   inline?: boolean
   /** After the box, in its row. */
   beside?: ReactNode
-  /** Places the rows. */
-  list: (rows: ReactNode) => ReactNode
   className?: string | undefined
 }) {
   const { t } = useTranslation()
   const [rows, setRows] = useState<readonly string[]>([])
   const shortcut = searchShortcut()
+  const list =
+    wordsIn(typed) === "" ? (
+      <EmptyBoxRows owner={owner} onChoose={onChoose} onRows={setRows} />
+    ) : (
+      <InstantResults
+        tenantSlug={owner.tenantSlug}
+        typed={typed}
+        onChoose={onChoose}
+        onRows={setRows}
+      />
+    )
   return (
     <form
       role="search"
@@ -147,6 +150,10 @@ export function ListedBox({
             aria-keyshortcuts={shortcut.keys}
             placeholder={t("search.label")}
             enterKeyHint="search"
+            // Neither the browser's own list of past entries nor its spelling service
+            // is given what is typed (S5).
+            autoComplete="off"
+            spellCheck={false}
             maxLength={MAX_SEARCH_LENGTH}
             {...(onFocus && { onFocus })}
           >
@@ -171,18 +178,11 @@ export function ListedBox({
           </AutocompleteInput>
           {beside}
         </div>
-        {list(
-          wordsIn(typed) === "" ? (
-            <EmptyBoxRows owner={owner} onChoose={onChoose} onRows={setRows} />
-          ) : (
-            <InstantResults
-              tenantSlug={owner.tenantSlug}
-              typed={typed}
-              onChoose={onChoose}
-              onRows={setRows}
-            />
-          ),
-        )}
+        {inline
+          ? list
+          : open && (
+              <AutocompleteContent className="w-lg">{list}</AutocompleteContent>
+            )}
       </Autocomplete>
     </form>
   )

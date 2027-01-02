@@ -7,7 +7,6 @@ import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Skeleton } from "@/components/ui/skeleton"
 import { type LocalisedText, resolve } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { roadmapChangeCues } from "@/domain/roadmap/roadmap-change-cues"
 import { roleName } from "@/features/auth/role-name"
 import type { AssignedRoadmaps } from "@/features/members/assigned-roadmaps"
 import { UNPUBLISHED_DRAFT_CUE } from "@/features/roadmaps/components/change-cue-definitions"
@@ -23,6 +22,7 @@ import { searchableText } from "@/features/roadmaps/searchable-text"
 import { useLanguage } from "@/i18n"
 
 import type { ItemResult, PersonResult, RoadmapResult } from "../find-results"
+import { itemResultLink, unpublishedState } from "../result-facts"
 import { matchesBesideTitle, type SearchMatch } from "../search"
 import { partsIn, type SearchQuery } from "../search-query"
 import { FoundContent, MatchText, type MatchTextProps } from "./found-content"
@@ -87,14 +87,15 @@ function MatchLines({
 /** That a result isn't public yet, as its roadmap's card says so (S5). */
 function PublicState({ roadmap }: { roadmap: Roadmap }) {
   const { t } = useTranslation()
-  if (!roadmap.published) {
+  const state = unpublishedState(roadmap)
+  if (state === null) return null
+  if (state === "notPublished") {
     return (
       <div>
         <NotPublishedBadge />
       </div>
     )
   }
-  if (!roadmapChangeCues(roadmap, false).unpublishedDraft) return null
   const { icon: Icon, labelKey } = UNPUBLISHED_DRAFT_CUE
   return (
     <p className="flex items-center gap-1.5 font-bold">
@@ -172,15 +173,10 @@ export function ItemResultCard({
   tenantSlug,
 }: ItemResultCardProps) {
   const { t } = useTranslation()
-  const links = tenantLinks(tenantSlug)
   return (
     <ResultCard
       mark={<RoadmapSwatch colour={roadmap.colour} />}
-      link={
-        item.id === null
-          ? links.roadmap(roadmap.id)
-          : links.item(roadmap.id, item.id)
-      }
+      link={itemResultLink(tenantLinks(tenantSlug), { item, roadmap })}
       title={
         <FoundContent
           value={item.title}

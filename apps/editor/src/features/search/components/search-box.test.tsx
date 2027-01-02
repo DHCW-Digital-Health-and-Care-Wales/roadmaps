@@ -315,9 +315,12 @@ describe("As the member types (S1)", () => {
       answer.resolve(new Map())
       await answer.promise
     })
+    // Shown at once, but said only once typing pauses (S9).
     expect(
-      await screen.findByText("Nothing matches “zebra”"),
-    ).toBeInTheDocument()
+      (await screen.findByText("Nothing matches “zebra”")).closest(
+        "[role=status], [aria-live]",
+      ),
+    ).toBeNull()
     expect(screen.queryByText(/^Loading/)).not.toBeInTheDocument()
     expect(rows()).toEqual([])
   })
@@ -516,7 +519,7 @@ describe("The searches made in this tab (S4, S5)", () => {
     expect(readRecentSearches(READER)).toEqual(["third", "second", "first"])
   })
 
-  it("goes, with the list open, as the person signs out or the organisation is lost", async () => {
+  it("goes, with the list open, as another person signs in", async () => {
     rememberSearch(READER, "private")
     const { user, authClient } = await open()
     await user.click(headerBox())

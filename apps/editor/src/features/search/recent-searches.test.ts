@@ -8,12 +8,13 @@ import {
 
 import {
   forgetLostRecentSearches,
-  forgetRecentSearches,
   readRecentSearches,
   RECENT_SEARCHES_STORAGE_KEY,
   rememberSearch,
 } from "./recent-searches"
+import { MAX_SEARCH_LENGTH } from "./search-query"
 
+const LONG = "b".repeat(MAX_SEARCH_LENGTH + 1)
 const session = createTestApiSession()
 const CARYS = { personId: session.personId, tenantSlug: "dhcw" }
 const kept = () => sessionStorage.getItem(RECENT_SEARCHES_STORAGE_KEY)
@@ -69,11 +70,15 @@ describe("The searches kept (S4)", () => {
       RECENT_SEARCHES_STORAGE_KEY,
       JSON.stringify({
         ...CARYS,
-        searches: [1, " ", "a", "b", null, "c", "d"],
+        searches: [1, " ", "a", "a", LONG, null, "c", "d"],
       }),
     )
 
-    expect(readRecentSearches(CARYS)).toEqual(["a", "b", "c"])
+    expect(readRecentSearches(CARYS)).toEqual([
+      "a",
+      LONG.slice(0, MAX_SEARCH_LENGTH),
+      "c",
+    ])
   })
 
   it("has none, and no error, in a browser that refuses to keep or read them (S5)", () => {
@@ -88,7 +93,7 @@ describe("The searches kept (S4)", () => {
     })
 
     rememberSearch(CARYS, "one")
-    forgetRecentSearches()
+    forgetLostRecentSearches(authClientAt({ status: "ready" }))
 
     expect(readRecentSearches(CARYS)).toEqual([])
   })

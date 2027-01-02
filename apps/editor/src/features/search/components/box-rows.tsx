@@ -79,7 +79,8 @@ export function BoxRows({ groups, last, onChoose, onRows }: BoxRowsProps) {
         ),
       )}
       {last && (
-        <div className="sticky bottom-0 -mx-1 -mb-1 border-t bg-popover p-1">
+        // Over the list's own padding, which would show the rows going under it.
+        <div className="sticky -bottom-1 -mx-1 -mb-1 border-t bg-popover p-1">
           <Row row={last} onChoose={onChoose} />
         </div>
       )}

@@ -35,6 +35,7 @@ const openWide = (options: Parameters<typeof openSearch>[0] = {}) => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   localStorage.clear()
   sessionStorage.clear()
 })
@@ -150,6 +151,61 @@ describe("The button that opens the box (S1, STY-323 S9)", () => {
     await waitFor(() => {
       expect(screen.getByRole("main")).toHaveFocus()
     })
+  })
+})
+
+describe("The box over the page (STY-323 S9)", () => {
+  it("closes as Back changes the page under it, with focus on that page and its words kept", async () => {
+    const { user, router, address } = await openSearch({
+      path: "/dhcw/families",
+    })
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/members",
+        params: { tenantSlug: "dhcw" },
+      }),
+    )
+    await user.click(opener())
+    await user.keyboard("letters")
+
+    act(() => {
+      router.history.back()
+    })
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    })
+    expect(address().pathname).toBe("/dhcw/families")
+    await waitFor(() => {
+      expect(screen.getByRole("main")).toHaveFocus()
+    })
+    await user.click(opener())
+    expect(box()).toHaveValue("letters")
+  })
+
+  it("stays clear of a phone's keyboard, which covers the page without resizing it", async () => {
+    const keyboard = Object.assign(new EventTarget(), {
+      scale: 1,
+      height: 640,
+    })
+    vi.stubGlobal("visualViewport", keyboard)
+    const { user } = await openSearch()
+    await user.click(opener())
+    const height = () => screen.getByRole("dialog").style.maxHeight
+    expect(height()).toBe("640px")
+
+    act(() => {
+      keyboard.height = 300
+      keyboard.dispatchEvent(new Event("resize"))
+    })
+    expect(height()).toBe("300px")
+
+    // Zoomed in, less of the page is in view with no keyboard up.
+    act(() => {
+      keyboard.scale = 2
+      keyboard.dispatchEvent(new Event("resize"))
+    })
+    expect(height()).toBe("")
   })
 })
 
@@ -275,11 +331,13 @@ describe("Another organisation or person (S11)", () => {
     })
   }
 
-  it("drops what was typed and every item held, on any page of the other organisation", async () => {
+  it("drops what was typed, every item held and the searches made, on any page of the other organisation", async () => {
     const { user, router, queryClient } = await openWide({
       render: { authState: apiConnected(twoTenants()) },
     })
     await main().findByRole("heading", { name: "Items (2)" })
+    await user.type(box(), "letters{Enter}")
+    expect(sessionStorage).toHaveLength(1)
     await user.type(box(), "half typed")
 
     await act(() =>
@@ -298,6 +356,7 @@ describe("Another organisation or person (S11)", () => {
         .getAll()
         .filter(({ queryKey }) => queryKey.includes("search")),
     ).toEqual([])
+    expect(sessionStorage).toHaveLength(0)
   })
 
   it("drops what was typed as another person signs in", async () => {

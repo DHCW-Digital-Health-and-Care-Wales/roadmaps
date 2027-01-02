@@ -83,7 +83,10 @@ function DialogOverlay({
   )
 }
 
-/** What a position adds from `sm` up to the popup's phone layout, the bottom sheet. */
+/**
+ * What a position adds to the popup's phone layout, the bottom sheet: how it sits from `sm`
+ * up and, for `top`, the whole screen on a phone.
+ */
 const POSITION_CLASSES = {
   center:
     "sm:inset-x-4 sm:top-1/2 sm:bottom-auto sm:max-w-lg sm:-translate-y-1/2 sm:rounded-lg sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95",
@@ -109,7 +112,7 @@ function DialogContent({
   closeDisabled?: boolean
   /** Upstream's switch. Off, `DialogTitle` still keeps its `pe-10` clear of the corner. */
   showCloseButton?: boolean
-  /** Where it sits from `sm` up: in the middle of the screen, along its right edge, or at its top. */
+  /** Where it sits from `sm` up: in the middle of the screen, along its right edge, or at its top, which fills a phone's screen. */
   position?: DialogPosition
 }) {
   return (

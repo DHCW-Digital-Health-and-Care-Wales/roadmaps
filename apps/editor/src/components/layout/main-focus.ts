@@ -41,6 +41,12 @@ export function focusMain(): void {
   document.getElementById(MAIN_ID)?.focus({ preventScroll: true })
 }
 
+/** `focusMain`, unless the page has already moved focus to something in `<main>`. */
+export function keepFocusInMain(): void {
+  const main = document.getElementById(MAIN_ID)
+  if (!main?.contains(document.activeElement)) focusMain()
+}
+
 /**
  * After an in-app navigation, moves focus to the new page's content, as a page load
  * would; otherwise focus is lost with the link that was clicked.

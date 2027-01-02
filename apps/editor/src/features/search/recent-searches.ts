@@ -5,7 +5,7 @@ import {
   isSignedOut,
 } from "@/domain/auth/auth-client"
 
-import { wordsIn } from "./search-query"
+import { MAX_SEARCH_LENGTH, wordsIn } from "./search-query"
 
 /**
  * Where the last searches made in this tab are kept (STY-323 S5): with the tab, which
@@ -32,13 +32,9 @@ export function readRecentSearches(owner: SearchOwner): readonly string[] {
 
 /** Puts a search first among those kept, as it was typed; text that looks for nothing isn't one. */
 export function rememberSearch(owner: SearchOwner, typed: string): void {
-  const words = wordsIn(typed)
-  if (words === "") return
+  if (wordsIn(typed) === "") return
   const { personId, tenantSlug } = owner
-  const searches = [
-    words,
-    ...readRecentSearches(owner).filter((each) => each !== words),
-  ].slice(0, KEPT)
+  const searches = toKeep([typed, ...readRecentSearches(owner)])
   try {
     sessionStorage.setItem(
       RECENT_SEARCHES_STORAGE_KEY,
@@ -49,7 +45,7 @@ export function rememberSearch(owner: SearchOwner, typed: string): void {
   }
 }
 
-export function forgetRecentSearches(): void {
+function forgetRecentSearches(): void {
   try {
     sessionStorage.removeItem(RECENT_SEARCHES_STORAGE_KEY)
   } catch {
@@ -99,6 +95,15 @@ interface KeptSearches extends SearchOwner {
 const isSameOwner = (kept: SearchOwner, owner: SearchOwner) =>
   kept.personId === owner.personId && kept.tenantSlug === owner.tenantSlug
 
+/** The first few that are searches, each once and no longer than an address holds. */
+function toKeep(searches: readonly unknown[]): string[] {
+  const words = searches
+    .filter((each) => typeof each === "string")
+    .map((each) => wordsIn(each.slice(0, MAX_SEARCH_LENGTH)))
+    .filter((each) => each !== "")
+  return [...new Set(words)].slice(0, KEPT)
+}
+
 /** What is kept, which anything in the browser may have written; `null` if it can't be read. */
 function read(): KeptSearches | null {
   try {
@@ -114,15 +119,7 @@ function read(): KeptSearches | null {
       return null
     }
     if (!Array.isArray(searches)) return null
-    return {
-      personId,
-      tenantSlug,
-      searches: searches
-        .filter((each): each is string => typeof each === "string")
-        .map(wordsIn)
-        .filter((each) => each !== "")
-        .slice(0, KEPT),
-    }
+    return { personId, tenantSlug, searches: toKeep(searches) }
   } catch {
     return null
   }

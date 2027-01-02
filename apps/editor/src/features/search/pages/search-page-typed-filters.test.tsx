@@ -21,6 +21,7 @@ import {
   openSearch,
   resultOf,
   results,
+  row,
   SIAN,
 } from "../testing/open-search"
 
@@ -583,15 +584,15 @@ describe("While the names are read", () => {
     expect(results()).not.toContain("Book letters")
   })
 
-  it.each(["header's", "page's"])(
-    "waits for an old list to be checked, which may name another, from the %s box (S4)",
+  it.each(["header's box", "list under the header's box", "page's box"])(
+    "waits for an old list to be checked, which may name another, from the %s (S4, S7)",
     async (from) => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       matchMediaQueries(DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH)
       const { user, address, setListed, reads } = await open("?q=letters")
       await itemsFound(2)
       const typed = 'roadmap:"nhs wales app"'
-      const searched = from === "page's" ? box() : headerBox()
+      const searched = from === "page's box" ? box() : headerBox()
       await user.clear(searched)
       await user.type(searched, typed)
       await act(() => vi.advanceTimersByTimeAsync(61_000))
@@ -603,7 +604,8 @@ describe("While the names are read", () => {
       })
       setListed({ roadmaps: [APP, second] })
 
-      await user.keyboard("{Enter}")
+      if (from.startsWith("list")) await user.click(await row(/^See all/))
+      else await user.keyboard("{Enter}")
       await waitFor(() => {
         expect(address().search).toEqual({ q: typed })
       })

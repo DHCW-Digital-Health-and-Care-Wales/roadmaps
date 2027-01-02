@@ -81,7 +81,7 @@ function AutocompleteList({
     <AutocompletePrimitive.List
       data-slot="autocomplete-list"
       className={cn(
-        "min-h-0 overflow-y-auto overscroll-contain p-1 outline-none",
+        "min-h-0 overflow-y-auto overscroll-contain p-1 outline-none empty:p-0",
         className,
       )}
       {...props}
@@ -107,16 +107,9 @@ function AutocompleteItem({
   )
 }
 
-function AutocompleteGroup({
-  className,
-  ...props
-}: AutocompletePrimitive.Group.Props) {
+function AutocompleteGroup(props: AutocompletePrimitive.Group.Props) {
   return (
-    <AutocompletePrimitive.Group
-      data-slot="autocomplete-group"
-      className={cn(className)}
-      {...props}
-    />
+    <AutocompletePrimitive.Group data-slot="autocomplete-group" {...props} />
   )
 }
 

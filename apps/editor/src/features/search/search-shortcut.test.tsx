@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { fireEvent, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { connected } from "@/test/connected-state"
@@ -6,6 +6,7 @@ import { WIDE_DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { useSearchShortcut } from "./search-shortcut"
 import { banner, headerBox, main, openSearch } from "./testing/open-search"
 
 // Ctrl+K and ⌘K (STY-323 S3).
@@ -73,12 +74,14 @@ describe("The search shortcut (S3)", () => {
     ["AltGr+K", { ctrlKey: true, altKey: true }],
     ["Ctrl+J", { ctrlKey: true, key: "j" }],
     ["a letter being composed", { ctrlKey: true, isComposing: true }],
-  ])("leaves %s to the browser", async (_, keys) => {
-    await open()
+  ])("leaves %s to the browser", (_, keys) => {
+    const onShortcut = vi.fn()
+    renderHook(() => {
+      useSearchShortcut(onShortcut)
+    })
 
     expect(press(keys)).toBe(true)
-
-    expect(headerBox()).not.toHaveFocus()
+    expect(onShortcut).not.toHaveBeenCalled()
   })
 
   it("is ⌘K on a Mac, where Ctrl+K cuts text", async () => {
@@ -96,8 +99,11 @@ describe("The search shortcut (S3)", () => {
 
   it.each(["dialog", "alertdialog", "menu"])(
     "does nothing while a %s is open",
-    async (role) => {
-      await open()
+    (role) => {
+      const onShortcut = vi.fn()
+      renderHook(() => {
+        useSearchShortcut(onShortcut)
+      })
       const overlay = document.createElement("div")
       overlay.setAttribute("role", role)
       document.body.append(overlay)
@@ -106,12 +112,12 @@ describe("The search shortcut (S3)", () => {
       })
 
       expect(press()).toBe(true)
-      expect(headerBox()).not.toHaveFocus()
+      expect(onShortcut).not.toHaveBeenCalled()
 
       // On its way out, it has given the keyboard back.
       overlay.setAttribute("data-closed", "")
       expect(press()).toBe(false)
-      expect(headerBox()).toHaveFocus()
+      expect(onShortcut).toHaveBeenCalledOnce()
     },
   )
 

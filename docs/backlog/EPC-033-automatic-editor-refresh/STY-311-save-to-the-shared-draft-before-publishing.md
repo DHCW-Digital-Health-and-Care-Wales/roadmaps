@@ -57,7 +57,7 @@ Retire the API-mode combined save-and-publish flow across the editor's domain, i
 **Given** the **Saved to shared draft** banner for `S1` is showing and `S1` is no longer the latest draft
 **When** a different version (neither `S1` nor `P0`) becomes public
 **Then** the banner keeps **Saved to shared draft**, replaces the status sentence with _"A different version is now published."_ (taking priority over _"matches the version on the public site"_), and removes the review link
-**And** removing the link does not start the 8-second auto-dismiss timer, and moves focus to the banner if focus was on the link.
+**And** removing the link does not start the 8-second auto-dismiss timer, moves focus to the banner if focus was on the link, and keeps the link removed for the rest of this banner's life even if the roadmap is later unpublished.
 
 ### S6: Combined save-and-publish editor code, outcomes and copy are retired without affecting Sheets or standalone publication (D1, D2, D9)
 
@@ -100,7 +100,8 @@ Audited at `386ae6e1`:
 
 - `roadmap-publishing.tsx` currently passes `alreadyMatchesPublished={publicationState(roadmap)?.kind === "up-to-date"}`, which tests the latest draft rather than `savedId` and contradicts the banner when a co-lead saves and publishes `S2` while `S1`'s banner is showing.
 - `PublishOutcomeNotice` calls `useNoticeDwell(published && !reviewLink, onDismiss)`, which starts the 8-second auto-dismiss timer as soon as a live update drops `reviewLink`.
-- `POST …/save` (`PublishMode.NONE`, which the editor sends) never calls `_publish` and never returns `409 roadmap.snapshot_unreadable` (only publishing paths — standalone `POST …/publish`, `POST …/save-and-publish`, or legacy `republishIfPublished: true` until CHO-111 — do).
+- `POST …/save` (`PublishMode.NONE`, which the editor sends) never calls `_publish` and never returns `409 roadmap.snapshot_unreadable` (among write paths, only publishing calls — standalone `POST …/publish`, `POST …/save-and-publish`, or legacy `republishIfPublished: true` until CHO-111 — do; snapshot detail `GET` can also return it).
+- When `POST …/save` converges without creating a new snapshot (`apps/api/src/roadmaps_api/services/roadmap_save.py:638`), the API rolls back (releasing the roadmap lock) before reading `roadmap_now()`, so a concurrent co-lead save in that window can supply the returned `latestSnapshotId`; STY-311 keeps `apps/api/` untouched and pins the non-replayed response as STY-294 does today.
 - `POST …/save-and-publish` stays live on the API until CHO-155 so pre-deploy tabs keep working; do not assert _"saving never publishes"_ as a server-wide invariant until CHO-155.
 - `apps/editor/tests/e2e/full-stack/viewing-roadmap-snapshots.spec.ts` calls the `saveAndPublish` helper five times as test setup and must switch to save-then-publish via review.
 - `docs/GLOSSARY.md` (Publish entry) and `docs/backlog/EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md` still describe API-mode **Save and publish** and `SplitButton`; update both when delivering this story, and leave root `README.md` (which describes Google Sheets) untouched.

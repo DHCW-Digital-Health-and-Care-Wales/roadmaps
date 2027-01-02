@@ -52,12 +52,13 @@ affected Playwright E2E specs pass
   `ButtonGroup` is the split button STY-311 retires. Recheck consumers
   there before consolidating anything. If both components go, verify
   `SegmentedSwitch` and close the overlap with that delivery.
-- **D3** (agent, 2027-01-02, STY-311 grilling R1, D8): STY-311 removes
-  the sole caller of `ButtonGroup` (`SplitButton`) together with
-  `ButtonGroup`, `ButtonGroupSeparator` and `Separator`, and carries S1's
-  remaining requirement (verifying `SegmentedSwitch` keeps its `Button
-join` appearance and focus fill as the single settled edge-joining rule)
-  in STY-311 S7. Superseded by STY-311.
+- **D3** (agent, 2027-01-02, STY-311 grilling R1, D8): resolves Q1 (whether
+  to move `SegmentedSwitch` onto `ButtonGroup` or keep both mechanisms):
+  STY-311 removes the sole caller of `ButtonGroup` (`SplitButton`) together
+  with `ButtonGroup`, `ButtonGroupSeparator` and `Separator`, and carries
+  S1's remaining requirement (verifying `SegmentedSwitch` keeps its
+  `Button join` appearance and focus fill as the single settled edge-joining
+  rule) in STY-311 S7. Superseded by STY-311.
 
 ## Out of scope
 

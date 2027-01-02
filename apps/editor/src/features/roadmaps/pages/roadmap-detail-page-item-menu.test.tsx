@@ -562,6 +562,31 @@ describe("Back from a version chosen in an item's History (STY-316 S2, STY-229 S
     })
   })
 
+  it("leaves a reader who scrolls before the item is there", async () => {
+    const { user, repository, queryClient } = await openPage()
+    const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue()
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(640)
+    await chooseFromItemMenu(user, "GP booking", "History")
+    await visitVersion(user, await historyPanel())
+    queryClient.removeQueries({
+      queryKey: roadmapKeysFor("dhcw").items("producta"),
+    })
+    const reading = deferred<RoadmapItem[]>()
+    vi.spyOn(repository, "listRoadmapItems").mockReturnValue(reading.promise)
+    await user.click(backToDraft())
+    await main().findByRole("heading", { level: 1, name: "NHS Wales App" })
+    scrollTo.mockClear()
+    fireEvent.wheel(window)
+
+    reading.resolve([BOOKING, REMINDERS])
+    await main().findByRole("heading", { level: 3, name: "GP booking" })
+    expect(itemMenuButton("GP booking")).not.toHaveFocus()
+    expect(scrollTo).not.toHaveBeenCalledWith({
+      top: 640,
+      behavior: "instant",
+    })
+  })
+
   describe("after the items are read again", () => {
     /** Back from a version of the item's, as `items` are still to be read. */
     async function goBack(view: ItemsView = "cards") {

@@ -65,7 +65,7 @@ export function useReturnToControl({
 
   useEffect(() => {
     const end = () => {
-      if (!controlRef.current) return
+      if (soughtIdRef.current === null) return
       soughtIdRef.current = null
       controlRef.current = null
       pendingScrollYRef.current = null

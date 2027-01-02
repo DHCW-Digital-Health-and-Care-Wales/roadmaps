@@ -27,8 +27,9 @@ save and author when available, with intervening saves and authors
 accessible. Dismissing silences it for this review while keeping a link and
 confirmation current. **Review latest draft** starts a fresh review from the
 top, or she can publish the exact reviewed save even if a newer save arrives
-during confirmation (excluding later work; no second click if discovered on
-submission). A changed public version still requires fresh review.
+during confirmation (making the chosen save and excluded work clear before
+she confirms; no second click if discovered on submission). A changed public
+version still requires fresh review.
 
 While Carys types, protect her words. Combine independent private edits
 across tabs; ask about clashes at **Done** or sync, and co-lead conflicts at
@@ -417,8 +418,9 @@ On 2 January 2027 the owner settled STY-296 in three rounds (D3–D8).
   speaking count changes only after the person's own edits, saves or
   discards (refining STY-219 D6).
 - D7 stops periodic data, session and access checks while **Update
-  automatically** is off (keeping arrival, return, reconnect, action,
-  cross-tab sign-in/sign-out, STY-295 deadline, private-sync, initial-load
-  recovery and write-hold read-back checks), amending ADR-018 (`RR-13`) and
-  accepting that an unattended visible paused tab discovers remote sign-out,
-  disablement or loss of access at the next check.
+  automatically** is off (keeping arrival, return, reconnect, **Check now**,
+  action, cross-tab sign-in/sign-out, STY-295 deadline, activity-report,
+  private-sync, initial-load recovery and write-hold read-back checks),
+  amending ADR-018 (`RR-13`) and accepting that an unattended visible paused
+  tab discovers remote sign-out, disablement or loss of access when a
+  continuing check succeeds.

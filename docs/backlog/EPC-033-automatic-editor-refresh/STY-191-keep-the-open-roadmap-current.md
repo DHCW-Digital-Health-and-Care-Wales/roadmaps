@@ -39,7 +39,7 @@ _Not acceptance criteria._
   Cards and Compact switch. If this ships first, STY-306 must leave Refresh out.
 - **D5** (agent, 2027-01-02, from STY-296 D4, D6, D8): reuse the editor-wide
   **Update automatically** setting, paused status line, **Check now** and
-  **Turn on** once the roadmap page opts in; except **Check now** while
-  updates are off from D2’s removal of manual refresh. Until this story
+  **Turn on** once the roadmap page opts in; leave **Check now** (while
+  updates are off) out of D2’s removal of manual refresh. Until this story
   ships, the roadmap page keeps its existing **Refresh** controls and the
   setting does nothing there.

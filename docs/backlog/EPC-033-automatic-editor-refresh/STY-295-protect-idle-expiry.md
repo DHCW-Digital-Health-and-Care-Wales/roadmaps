@@ -296,17 +296,12 @@ still uses its own renewal flow.
   `createKeptSearch`'s `follow` (`features/search/kept-search.ts`, `STY-321`),
   which then drops a search kept through signing in, the ID of the person last
   signed in and whose results pages the tab has had open.
-- **D20** (agent, 2027-01-02, from `STY-296` D7): when a person turns
-  **Update automatically** off, no periodic data, session or access checks
-  run (arrival, return, reconnect, **Check now**, server actions, cross-tab
-  sign-in/sign-out notifications under D9/S3/S7, deadline checks under
-  D15/S12, activity reports, private-sync retries, per-read initial-load
-  recovery and uncertain-write read-backs continue). S13’s discovery rule
-  therefore also covers a visible paused tab after remote sign-out,
-  disablement or loss of access (bounded by remaining idle time only if no
-  sibling tab extends the session, else the 10-hour absolute limit;
-  per-roadmap assignment loss needs a data read); review `RR-13` and
-  TM-26/TM-27 wording in the STY-295 threat-model review.
+- **D20** (agent, 2027-01-02, from `STY-296` D7): when **Update automatically**
+  is off, periodic checks stop while event/action checks, cross-tab sign-in/out
+  (D9/S3/S7), deadline checks (D15/S12) and retries continue (ADR-018 `RR-13`).
+  S13 covers a visible paused tab until a continuing check succeeds (offline
+  checks wait for reconnect; membership needs live `/me` or re-sign-in). Review
+  `RR-13` and TM-26/TM-27 wording in STY-295’s threat-model review.
 
 ## Starting point
 

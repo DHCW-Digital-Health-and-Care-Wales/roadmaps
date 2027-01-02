@@ -30,8 +30,6 @@ _Not acceptance criteria._
   only when the existing rules require one. Preserve a valid reference
   through a rename.
 - **D2** (agent, 2027-01-02, from STY-296 D4, D6, D8, D10): opt Search’s
-  shared filter-list reads (`tags`, `organisations`, `families`,
-  `categories`) into automatic checks here alongside shared-lists pages;
-  reuse the editor-wide **Update automatically** setting, paused status
-  line, **Check now** and **Turn on** (until then shared-lists pages keep
-  their **Refresh** controls and the setting does nothing there).
+  filter-list reads (`tags`, `organisations`, `families`, `categories`) in
+  alongside shared-lists pages, reusing **Update automatically**, the paused
+  line, **Check now** and **Turn on** (keeping **Refresh** until then).

@@ -711,12 +711,13 @@ still stands.
   per-read initial-load recovery and uncertain-write read-backs (`STY-301`).
   An unattended visible tab with updates off may keep showing already-loaded
   content after remote sign-out, account disablement or loss of access until
-  the next of those checks (for session, person and tenant membership, up to
-  the remaining idle time if no sibling tab extends the session, or the
-  10-hour absolute limit if one does; per-roadmap assignment changes are
-  discovered on the next data read). The API still refuses every unauthorised
-  request and the editor hides or clears the workspace as soon as it learns
-  of the change.
+  one of those checks succeeds (while online, session revocation or disablement
+  is found by the remaining idle deadline if no sibling tab extends it, or by
+  the 10-hour absolute limit if one does; offline or failed deadline checks
+  wait for reconnect per STY-295 S6/S12/S13; tenant-membership or role changes
+  need a successful live `/me` or post-expiry sign-in; per-roadmap assignment changes
+  need a data read). The API still refuses every unauthorised request and the
+  editor hides or clears the workspace as soon as it learns of the change.
 
 ## Consequences
 
@@ -757,11 +758,11 @@ still stands.
   on 2027-01-02 (`STY-296` D7, `RR-13`), turning **Update automatically** off stops
   periodic data, session and access checks, so an unattended visible tab may show
   already-loaded content after remote sign-out, account disablement or loss of access
-  until the next arrival, return, reconnect, **Check now**, action or STY-295 deadline
-  check (for session, person and tenant membership, up to the remaining idle time if no
-  sibling tab extends the session, or the 10-hour absolute limit if one does; per-roadmap
-  assignment changes are discovered on the next data read), while the API refuses every
-  unauthorised request and the editor applies access loss as soon as it learns of it.
+  until a continuing check succeeds (while online, session revocation or disablement by
+  the remaining idle deadline if no sibling tab extends it, else the 10-hour limit;
+  offline/failed checks wait for reconnect; membership or role changes need a live `/me` or
+  re-sign-in; per-roadmap assignment changes need a data read), while the API refuses
+  every unauthorised request and the editor applies access loss as soon as it learns of it.
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

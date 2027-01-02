@@ -92,8 +92,8 @@ renamed tag, which nothing offers yet (`IDA-005`), would need a sign of its own.
 - **With EPC-033's automatic check (`STY-296`)**, that happens within about a minute while
   results are on screen and **Update automatically** is on. While **Update automatically** is
   off, search checks on arrival, return, reconnect, a new search or **Check now**.
-- **Without periodic checks**, the list is checked when someone searches, or returns to the
-  results, more than a minute after the last check.
+- **Where the automatic check isn't available**, the list is checked when someone searches, or
+  returns to the results, more than a minute after the last check.
 
 ### Measuring use
 

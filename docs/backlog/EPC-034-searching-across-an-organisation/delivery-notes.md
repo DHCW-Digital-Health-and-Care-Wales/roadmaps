@@ -150,10 +150,11 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   read at, and only those are read. The list is read again if it is over a minute old: by
   `checkSearchReads` at a search or on going back to the results, by `useSearchedAgain` when the
   search on screen is asked for again, which leaves the address as it is, and by
-  by `refetchOnWindowFocus` on coming back to the browser's tab. `STY-296` keeps `roadmaps` and
-  `assignments` current on the results page via detached checks, removes `refetchOnWindowFocus`
-  from `useSearchReads`, replaces `"Search again to load:"`, aligns stale-data warnings with D2,
-  and silences routine background `useSaying` re-announcements (`STY-296` D10, D11, D16).
+  `refetchOnWindowFocus` on coming back to the browser's tab. `STY-296` is to keep `roadmaps`
+  and `assignments` current on the results page via detached checks, remove
+  `refetchOnWindowFocus` from `useSearchReads`, replace `"Search again to load:"`, align
+  stale-data warnings with D2, and silence routine background `useSaying` re-announcements
+  (`STY-296` D10, D11, D16).
 - **The header's box** is `features/search/components/header-search.tsx`, in `AppShell`'s
   `headerSearch`: inline from 1,280 px, and opened by a button below that. It stays mounted either
   way, holds what is typed, and choosing leaves focus on `<main>`, never back on the button. Its list

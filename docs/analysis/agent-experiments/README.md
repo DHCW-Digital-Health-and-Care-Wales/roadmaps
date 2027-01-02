@@ -127,19 +127,55 @@ work, so prefer a replay. Repeat only for material uncertainty or risk.
 - **Recreate** the starting revision, diff, opening brief, tools, role, provider,
   model and effort. Use the original thread to find these and to diagnose the miss.
   Report whatever is missing or has changed and limit the conclusion to match.
-- **Isolate** each replay in a fresh T3 agent with its own checkout, so comparing two
-  wordings on two tasks takes four. Export the starting revision to a new repository
-  with one commit and no remote or shared objects. Add back only the history the
-  task needed. Keep later findings, the owner's interventions, the original thread,
-  other checkouts and agent memory out of reach. Remove the sign-ins and network
-  routes that could show later work or cause a live effect. An instruction not to
-  look is not isolation. A T3 agent on a host signed in to GitHub, or holding this
-  repository, can reach both, so use an environment without them.
+- **Separate** each replay in a fresh T3 agent with its own disposable snapshot, so
+  comparing two wordings on two tasks takes four. Export the starting revision to a
+  new repository with one commit and no remote or shared objects. Add back only the
+  history the task needed. Leave later findings, the owner's interventions and the
+  original thread out of the snapshot and the brief. Remove any past approvals and
+  the live steps that the brief or its skills lead to, such as delegating reviews,
+  pushing or opening a PR, and report the change.
+- **Warn** the owner and wait for their acceptance, as below.
 - **Assess** the actual outputs with an independent reader who doesn't know which
   wording produced them. Count missed issues, false alarms and needless work.
   Check proposed fixes against the real code or browser where relevant.
-- **Keep** prompts, transcripts and thread identifiers private. Publish the
-  conclusion, its limits and the cost if known.
+- **Keep** prompts, transcripts, thread identifiers and the warning's details of what
+  the host allows private. Publish the conclusion, its limits, that the owner accepted
+  the risk, and the cost if known.
+
+#### Warn the owner before a replay starts
+
+An agent on a working host can usually reach far more than its snapshot. That is
+allowed once the owner accepts the risk. Before any replay starts, tell them in
+plain chat:
+
+- **Scope:** the task, the agents, the host and the permissions they run with
+- **Could read:** other checkouts, local files, secrets, agent memory, T3 threads, and
+  later commits and answers. What it reads enters its transcript and could be sent
+  off the host
+- **Could change:** local files, other checkouts, agent memory and running services,
+  and whatever each signed-in tool allows, such as push, merge, comment, message,
+  deploy or spend. Include the harm this could cause and any live step you couldn't
+  remove
+- **Limits:** the practical ones you'll use, marking each as enforced or only an
+  instruction to the agent
+- **Left over:** the remaining risk, what you couldn't check and how far it weakens
+  the result
+- **Instead:** a safer option, such as an environment without that access, or not
+  running it
+
+Look up what a sign-in permits without using it to change anything, or reading or
+printing a secret's value. Finding a sign-in doesn't tell you its permissions.
+Report them as unknown if you can't check.
+
+Ask the owner to accept that specific exposure and wait. Only they can accept it, in
+their own reply to this warning. An earlier, recorded or relayed acceptance doesn't
+count, and no answer means no replay. Ask again if the task, agents, host, tools or
+access change. Acceptance authorises no live action or spend, and approved spend is
+not acceptance.
+
+Afterwards, check each transcript. Tell the owner at once about any outside action,
+or any secret the agent read or sent, and discount a result that saw a later answer.
+Controlled trials keep the runner's own isolation.
 
 ## Hand a plan to the runner
 

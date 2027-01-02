@@ -148,6 +148,7 @@ predicts delivery benefits worth its ongoing cost.
 - **D7** (owner, 2027-01-02, grilling round 1 Q6a, S5–S6) CHO-160 takes the case, fixture, grader and judge audit, removals and timing comparison after the affected trials report. This chore retains inventory removal and the workflow changes. Compare methods opportunistically when both already inform one decision.
 - **D8** (owner, 2027-01-02, final grilling confirmation, S3) Provide a manually invoked `guidance-replay-slim` skill. From a named T3 thread and proposed change, reconstruct the task up to the original decision. Keep later answers, remote history and live side effects out of the fresh agent's reach. Report what changed, limits, cost when known and the recommendation. Keep sensitive replay material private.
 - **D9** (agent, 2027-01-02, S5) Check outstanding plans and their inputs before changing guidance or tooling. Leave active checkouts on their pinned revisions. Defer overlapping edits or coordinate an agreed change of baseline with the run owner. Never silently mix runs, spend again or treat an unpublished result as complete.
+- **D10** (owner, 2027-01-02, chat on PR #978, S3) Needing an environment without the host's access may not be practical here. Warn the owner of the possible damage before a replay starts and let them decide whether to accept the risk. This replaces D8's requirement to keep later answers, remote history and live side effects out of reach of a historical T3 replay. Later answers still stay out of its snapshot and brief. Before each one starts, state its actual reach, what could go wrong, the limits, the remaining risk and a safer option, then wait for the owner to accept that exposure. A changed exposure needs a new answer. Acceptance authorises no live action or spend. Fresh agents and the controlled runner's own isolation stay as they were.
 
 ## Out of scope
 
@@ -169,7 +170,7 @@ commissioning any further specialist runner beyond those already authorised.
 - The [experiments README](../../../analysis/agent-experiments/README.md) holds the workflow. It covers observations,
   run totals, reversible proposals, the choice of comparison, replays and later checks. Skills point to it.
 - `guidance-replay-slim` runs only when the owner invokes it. It starts each step only with spend the owner has
-  authorised and stops if the fresh agent could reach later work or cause a live effect.
+  authorised, and each replay only once the owner has accepted what it could reach (D10).
 - `pnpm agent:eval coverage`, `rules.txt` and `coverage.ts` are gone. The last copies are at `386ae6e1b`. Plans and
   candidates written before then still say to refresh `rules.txt`. The
   [runner README](../../../../scripts/agent/eval/README.md#which-rules-have-evidence) says to ignore that step.
@@ -180,7 +181,7 @@ commissioning any further specialist runner beyond those already authorised.
 Checked on 2 January 2027 at `386ae6e1b`:
 
 - The grouped trials' write-up was under review on another host, with no PR yet. It edits the five grouped experiment
-  records, the grouped plan and CHO-151, so none of them changed here.
+  records, the grouped plan and CHO-151, so none of them changed here. It has since merged as #977.
 - All five digests in the grouped candidates still match. No file they pin changed here. Run totals therefore went in
   the run template and the experiments README, not in `run-summary-slim`.
 - The interaction comparison hasn't run. Four of its 15 pinned files had already changed on `main` before this work:
@@ -202,8 +203,23 @@ No model trial, replay or judge call ran.
   and reviewer, which shows promise on one miss. They had no contrasting task and varied two things, so they can't credit the
   wording. The next step would be a contrasting review where the old brief worked, if the owner approved the spend.
 - **Isolation.** An export of `17c131337` to a new repository had one commit, the same tree, no remote and no
-  shared objects, and couldn't read `386ae6e1b`. That covers the checkout alone. A T3 agent on the delivery host can still use
-  its GitHub sign-in and the main repository, so a replay needs an environment without them. None is set up.
+  shared objects, and couldn't read `386ae6e1b`. That shows the checkout alone is separate. D10 requires the
+  owner to accept whatever else the agent could reach before a replay starts.
+- **Warning.** This is how the skill might ask about one replay of that review. The host's access is invented, so a real
+  warning must state what was found. Nobody sent this and nothing ran.
+
+  > I'd replay the CHO-122 review with one fresh agent, in a disposable snapshot of `17c131337` on this host, with full
+  > access to the host. The snapshot has no remote or later history, but nothing stops the agent leaving it.
+  >
+  > It could read the main repository, other checkouts, secrets, agent memory and T3 threads, including the brief that
+  > followed, and send what it reads elsewhere. It could change or delete local files and other agents' work. I checked
+  > the GitHub sign-in: it can push, merge and comment here and in two other repositories, so the harm could be public
+  > and hard to undo. I couldn't check the cloud sign-in without a fresh login, so assume it can change live services.
+  >
+  > I've removed the brief's live steps. I'd tell the agent to stay inside and change nothing, which is only an
+  > instruction. If it finds the later brief, a good result tells us nothing. An account without these sign-ins would be
+  > safer, or we can skip it. Do you accept this exposure for this one replay? Its cost is a separate question.
+
 - **Retrospective.** The two reports in the [final triage record](../../../analysis/agent-experiments/final-orchestrator-triage.md)
   share one cause and one question, with a counterexample and a test that could refute it. The new route reuses that
   record. Its wording is already in a pinned comparison, so a second proposal would be deferred to the owner's decision.

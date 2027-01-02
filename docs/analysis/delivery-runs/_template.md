@@ -38,7 +38,9 @@ Durations are elapsed minutes; parallel stages may overlap.
 ### Relevant observations (optional)
 
 Where `pnpm experiments` is available, follow Agent experiments in
-`docs/analysis/README.md`. Give each match its own bullet as below.
-Otherwise use plain notes.
+`docs/analysis/README.md`. Give each incident or informative success its own bullet
+and sum up routine outcomes in one line per question, as below. Otherwise use plain
+notes.
 
+- Routine totals for slug: <n unit, n per outcome, incidents already included, n unknown>
 - [experiment:slug] YYYY-MM-DD TASK/incident support | role, model and effort | guidance revision | expected action | observed action | impact | safe reference

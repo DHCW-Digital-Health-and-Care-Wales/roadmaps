@@ -15,9 +15,11 @@ intervention and expected improvement. Cite earlier deliveries here if needed.>
 ## Test
 
 <Primary outcome, development cases, counterexample or guard and falsifier.
-Follow the [runner handoff](README.md#hand-a-plan-to-the-runner). Record the
+[Choose a comparison](README.md#choose-a-comparison) and say why. Only a controlled
+trial needs the [runner handoff](README.md#hand-a-plan-to-the-runner). Record the
 plan or link a shared plan. Identify missing evidence or authorisation.>
 
 ## Outcomes and decisions
 
-<Date, result or pending, limits, owner decision, next step and any PR.>
+<Date, result or pending, limits, owner decision, next step and any PR. For a
+proposed edit, the deliveries to watch and what would trigger a revert.>

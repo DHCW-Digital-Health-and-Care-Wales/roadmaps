@@ -51,7 +51,8 @@ export function reportText(
     return plain(
       `Run ${results.run.id}. Trials still to run: ${String(owed(results))}. Results withheld until every trial has ended.`,
     )
-  const { rows: spoilt, isSpoilt } = reliability(results)
+  const spoilt = trouble(results)
+  const isSpoilt = spoilt.flat().some((cell) => cell.endsWith(MARK))
   return plain(
     [
       heading(results, isSpoilt),
@@ -169,7 +170,7 @@ function measured({ about }: Entry, trials: readonly Graded[]) {
   ])
 }
 /** Show each duty separately even where a single breach already fails the trial. */
-export function languageNotes(trials: readonly Graded[]) {
+function languageNotes(trials: readonly Graded[]) {
   const keys = new Set(trials.flatMap((t) => Object.keys(t.language ?? {})))
   return [...keys].map((key) => {
     const answers = trials.flatMap((t) => t.language?.[key] ?? [])
@@ -293,12 +294,6 @@ function failureKind(reason = "") {
   if (/timed? ?out|silent/i.test(reason)) return "timeout"
   if (/sign-in|authenticat/i.test(reason)) return "sign-in failed"
   return "other failure"
-}
-
-/** Coverage and the full report use the same per-arm limits. */
-export function reliability(results: Results) {
-  const rows = trouble(results)
-  return { rows, isSpoilt: rows.flat().some((cell) => cell.endsWith(MARK)) }
 }
 
 /** What may have spoilt trials. */

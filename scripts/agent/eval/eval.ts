@@ -9,7 +9,6 @@ import { parseArgs } from "node:util"
 import { catalogue } from "./catalogue.ts"
 import { ask, mounts } from "./clis.ts"
 import { type ModelName, models, state } from "./config.ts"
-import { coverage, readRules, requireDevelopment } from "./coverage.ts"
 import { caseName, pilotedCases, results } from "./grades.ts"
 import { score } from "./judge.ts"
 import pilots from "./pilots.json" with { type: "json" }
@@ -31,7 +30,6 @@ const USAGE = `pnpm agent:eval check [<behaviour>] [--box | --judge]
 pnpm agent:eval run [--arm <ref>[@<model>]]... [--set dev|held-out|smoke] [--only <behaviour>[/<case>]]...
                     [--trials <n>] [--parallel <n>] [--seed <n>] [--claim] [--yes]
 pnpm agent:eval run --resume <run> [--yes]
-pnpm agent:eval coverage [<run>]
 pnpm agent:eval judge <development-run> --model <name> [--legacy] [--max-calls <count> --yes]
 pnpm agent:eval report <run> [--failures] [--save <slug>]`
 
@@ -284,24 +282,7 @@ function misused() {
   process.exitCode = 2
 }
 
-async function showCoverage() {
-  const [id] = named
-  if (named.length > 1 || (id !== undefined && !/^[a-z0-9-]+$/.test(id))) {
-    misused()
-    return
-  }
-  const rules = await readRules()
-  if (!id) {
-    console.log(coverage(rules))
-    return
-  }
-  const folder = folderOf(id)
-  const run = JSON.parse(readFileSync(join(folder, "run.json"), "utf8")) as Run
-  requireDevelopment(run, (await resolve("HEAD")).guidance)
-  console.log(coverage(rules, results(folder)))
-}
-
-const commands = { check, run, report, coverage: showCoverage }
+const commands = { check, run, report }
 if (judging) console.log(await judgeRun(process.argv.slice(3), checkedAsk))
 else if (Object.hasOwn(commands, command))
   await commands[command as keyof typeof commands]()

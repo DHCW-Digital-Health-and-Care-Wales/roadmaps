@@ -18,8 +18,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
  * Drives `verify-gate.sh` in a scratch repository holding it and the real classifier,
  * with `pnpm`, `docker`, `fuser` and the scripts it calls stubbed, each logging its call,
  * failing when its call matches `FAIL`, reading its stdin when it matches `READS_STDIN`
- * and, when it matches `HOLD`, waiting for the call `UNTIL`, then logging `released`. Git runs without the caller's `GIT_*` variables, so a run from a hook
- * never reaches the real repository.
+ * and, when it matches `HOLD`, waiting for the call `UNTIL`, then logging `released`. One
+ * that matches `KILL` kills the stage that made it. Git runs without the caller's `GIT_*`
+ * variables, so a run from a hook never reaches the real repository.
  */
 const ENV = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
@@ -102,6 +103,7 @@ beforeEach(() => {
         `[ "${call}" != "\${HOLD:-}" ] || { for _ in {1..200}; do\n` +
         `  grep -qxF "$UNTIL" "${calls}" && echo released >> "${calls}" && exit\n` +
         `  sleep 0.05\ndone; exit 1; }\n` +
+        `[ "${call}" != "\${KILL:-}" ] || kill -KILL "$PPID"\n` +
         `[ "${call}" != "\${FAIL:-}" ] || exit 1\n`,
       0o755,
     )
@@ -564,21 +566,35 @@ describe("verify-gate.sh", () => {
     },
   )
 
+  it("fails a stage that ends under --parallel without a result, and scans no image after it", () => {
+    commit("package.json")
+
+    const run = gate(["--parallel"], { KILL: "pnpm image:verify" })
+
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.stdout).toMatch(/^ {2}full-stack: failed: stopped before/m)
+    expect(run.stdout).toMatch(/^ {2}image-deps: skipped/m)
+    expect(run.stdout).toMatch(/^ {2}infra: passed/m)
+  })
+
   it("stops the stages running under --parallel when it is stopped", async () => {
+    const loaded = { timeout: 20_000 }
     const [command, argv, options] = invocation(["--parallel"], {
       HOLD: "pnpm format:check",
       UNTIL: "never",
     })
     const child = spawn(command, argv, options)
     const exited = new Promise((resolve) => child.on("exit", resolve))
-    await expect.poll(loggedCalls).toContain("pnpm format:check")
     const held = () =>
       spawnSync("pgrep", ["-f", join(repo, ".bin", "pnpm")]).status === 0
-    expect(held()).toBe(true)
-
-    child.kill("SIGTERM")
+    try {
+      await expect.poll(loggedCalls, loaded).toContain("pnpm format:check")
+      expect(held()).toBe(true)
+    } finally {
+      child.kill("SIGTERM")
+    }
 
     expect(await exited).toBe(143)
-    await expect.poll(held).toBe(false)
-  })
+    await expect.poll(held, loaded).toBe(false)
+  }, 60_000)
 })

@@ -34,7 +34,8 @@
 # Stages run one at a time. With --parallel, two run at once, each one's commands still in
 # order and its output printed whole when it ends. Stages that share the database, the
 # preview ports, the editor's builds or the images take turns, in the order listed. It is a
-# trial (CHO-153): on a machine with 4 threads it saved little and made suites time out.
+# trial until the owner decides CHO-162: on a machine with 4 threads it saved little and
+# made suites time out.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -346,6 +347,8 @@ run_serial() {
 }
 
 # shares <index>: what a stage has in common with others in this checkout, a word each.
+# Name here whatever a new stage shares: an unnamed one races under --parallel. Sharing the
+# images is also what holds image-deps back until full-stack has built them.
 shares() {
   [[ "${commands[$1]}" != *@stop-preview-ports* ]] || echo ports
   case "${stages[$1]}" in
@@ -388,10 +391,9 @@ start_stage() {
   running[$!]="$1"
 }
 
-# Runs two stages at once: on a machine with 4 threads and 8 GB, two test suites already
-# fill both.
+# Runs two stages at once, which already keep a machine with 4 threads busy (CHO-153).
 run_parallel() {
-  local i pid taken shared
+  local i pid taken shared result
   work="$(mktemp -d)"
   trap stop_stages EXIT
   trap 'exit 130' INT
@@ -415,7 +417,10 @@ run_parallel() {
     i="${running[$pid]}"
     unset "running[$pid]"
     cat "$work/${stages[$i]}.log"
-    record "$i" "$(cat "$work/$i" || echo "failed: stopped before it ended")"
+    # A stage that was killed, or could not write its result, leaves none.
+    result="$(cat "$work/$i" 2> /dev/null || true)"
+    [[ "$result" =~ ^(passed|failed) ]] || result="failed: stopped before it ended"
+    record "$i" "$result"
   done
 }
 

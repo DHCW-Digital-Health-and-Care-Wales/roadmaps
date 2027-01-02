@@ -70,7 +70,8 @@ after a click in the save menu, in the same file each time:
 
 - The Welsh mobile menu, at line 481, in a serial gate whose load peaked at 12.1.
   It was not rerun alone.
-- "Save and publish…", at line 129, beside the editor's unit tests at a load of up to
+- "Save and publish…", at line 329 through `saveAndPublish`
+  (`fixtures/roadmap-journey.ts:129`), beside the editor's unit tests at a load of up to
   14.0. It passed when rerun alone.
 
 The other five runs passed all 46 tests, two of them beside other suites at a load of

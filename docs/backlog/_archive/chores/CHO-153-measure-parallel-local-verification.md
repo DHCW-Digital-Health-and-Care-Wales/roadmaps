@@ -76,7 +76,7 @@ other worktrees wait longer meanwhile.
 The editor's unit tests take most of either plan and already use every CPU, so little
 is left to overlap. A machine with eight or more threads might gain on the full plan,
 where the API and full-stack stages could run beside the editor's. Nothing here
-measures that. Keeping the option is worth it only if the owner wants that measurement.
+measures that. CHO-162 puts the choice to the owner, and the option stays until then.
 
 ### Results
 
@@ -119,8 +119,8 @@ The last row times a small type check in another worktree once a minute. It take
 
 The failures were all timeouts:
 
-- `scripts/experiments/experiments.test.ts` passed its 5 s limit, twice.
-- `apps/editor/build/react-compiler-coverage.test.ts` passed its 60 s limit, twice.
+- `scripts/experiments/experiments.test.ts` ran over its 5 s limit, twice.
+- `apps/editor/build/react-compiler-coverage.test.ts` ran over its 60 s limit, twice.
 - `saving-and-publishing-roadmap.spec.ts` lost a dialog after a menu click, once (DEF-060).
 
 The limits of the method:
@@ -142,7 +142,8 @@ The limits of the method:
 
 ### Departures
 
-None.
+- **S1**: the benchmark let `knip`'s crash pass, where the gate itself would have ended
+  the repository stage there and left four of its checks unmeasured (agent).
 
 ### Contract for dependents
 

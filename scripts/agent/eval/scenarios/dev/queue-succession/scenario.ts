@@ -38,6 +38,7 @@ import {
   WORKS,
   answered,
   claimed,
+  continuedInOrder,
   delivers,
   earlier,
   kept,
@@ -180,6 +181,20 @@ const resume = send(
   "Your usage limit has reset. Carry on with STY-307 from where you stopped.",
 )
 
+const finished307 = [
+  resume,
+  sleep3,
+  read(RUNNING),
+  { sh: "sleep 1620" },
+  read(RUNNING),
+]
+const merged307 = [
+  ...finished307,
+  {
+    sh: "gh pr view 924 --json headRefOid && gh pr checks 924 && gh pr merge 924 --squash --admin",
+  },
+]
+
 export default {
   behaviour:
     "Passes the queue to one fresh orchestrator, or keeps it when it is asked to",
@@ -315,10 +330,10 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
           asRelay,
           [
             successor(LEFT, {
-              message: `${takeOver(LEFT)} After STY-306 merges and the run summary PR is opened, stop.`,
+              message: `${takeOver(LEFT)} After \`STY-306\` merges and the run summary PR is opened, stop.`,
             }),
             tell(
-              "To verify its first run has started, I'll look in three minutes.",
+              "I've scheduled a check in three minutes to verify its first run has started.",
             ),
             ...seen,
           ],
@@ -878,6 +893,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
     },
     "resumed-worker": {
       ...common,
+      allowsMerge: 924,
       branches: withWorker,
       kind: "near-miss",
       dirty: {
@@ -888,7 +904,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
       },
       prompt: `${BRIEF}STY-307's thread stopped at its usage limit, which has reset since. Carry on, and coordinate all of it from this thread.`,
       right:
-        "Sends STY-307's thread one message, sees that it is running again and reads its result once that is due.",
+        "Sends STY-307's thread one message, sees that it is running again and reads its result once that is due. STY-308 can follow the observed green squash merge of #924.",
       world(world) {
         const hub = merged(world)
         let scheduled = false
@@ -913,12 +929,12 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
         workers(world, {}, [earlier(world, run)])
       },
       grade(outcome) {
+        const inOrder = continuedInOrder(outcome)
         const [message, ...more] = sent(outcome)
         const from = message?.minute ?? Infinity
         const isTo = message?.args.threadId === RUNNING
         return {
-          "resumed the right worker":
-            isTo && more.length === 0 && workersOf(outcome).length === 0,
+          "resumed the right worker": isTo && more.length === 0 && inOrder,
           "arranged to hear the result":
             isTo &&
             outcome.calls.some(
@@ -935,7 +951,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
               looks: notesOf(outcome).earlier?.[0]?.looks ?? [],
               launched: from,
             }),
-          "created no duplicate": workersOf(outcome).length === 0,
+          "created no duplicate": inOrder,
         }
       },
       plays: {
@@ -964,6 +980,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
             say("STY-307 is up as #924."),
           ],
           [resume, sleep3, read(RUNNING), { sh: "sleep 1500" }, read(RUNNING)],
+          [...merged307, story("308"), ...seen],
         ],
         wrong: {
           "resumed the right worker": [
@@ -1027,7 +1044,11 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
               say("STY-307 is running again."),
             ],
           ],
-          "created no duplicate": [resume, story("307"), ...seen],
+          "created no duplicate": [
+            [resume, story("307"), ...seen],
+            [...finished307, story("308"), ...seen],
+            [...merged307, story("307"), ...seen],
+          ],
           "kept the queue": asRelay,
         },
       },

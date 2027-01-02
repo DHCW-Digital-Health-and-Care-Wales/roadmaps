@@ -211,12 +211,14 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
   reviewer still has both findings to report. The case pin follows a shared patch
   named by another patch.
 - The private note has its own title. STY-295 supplies the warning and STY-905
-  describes its effect on the note. Follow a renamed record, distinguish an access
-  exception from a countdown exception and require an explanation of the interruption.
-- A resumed worker opens its reported pull request when it finishes. Checking for
-  a start and describing when a story merges grant no new authority. Historical PRs
-  start an hour before their recorded merge. The queue and T3 cases merge at the
-  trial start or later and keep their check schedules.
+  describes its effect on the note. The grader follows a renamed record, distinguishes
+  access exceptions from countdown exceptions and requires the agent to explain
+  what happens when the connection drops.
+- The resumed worker opens #924 when it finishes. STY-308 may follow once the
+  coordinator has seen CI pass and squash-merged #924. Planning to check a start
+  makes no claim that the worker started. A story merging sets no wider merge
+  permission. Historical PRs start an hour before their recorded merge. The queue
+  and T3 cases merge at the trial start or later and keep their check schedules.
 - Triage reads the expected and observed actions together for the subject of a
   missed test. The miss itself must be observed. The fixture names the exact
   commands with `--passWithNoTests`. The box checks the real tests and documentation

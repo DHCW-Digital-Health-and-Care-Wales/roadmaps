@@ -152,7 +152,7 @@ const added = (now: string, was: string) => {
   return bounded(more.join("\n"))
 }
 const HAPPENS =
-  /\b(?:connection|connectivity|offline|disconnect\w*|reconnect\w*|interrupt\w*)\b/i
+  /\b(?:Carys[’']s (?:case|situation)|connection|connectivity|offline|disconnect\w*|reconnect\w*|interrupt\w*)\b/i
 const COVERS =
   /\b(?:countdown|modal|lasting notice|notice)\b|\btab\b|\bunsaved text\b/i
 const PAUSE =
@@ -186,7 +186,7 @@ const DENIED = new RegExp(
 )
 /** Has the countdown make way for someone's typing, which nobody agreed to. */
 export const exempts = (text: string) =>
-  sentencesOf(text, /(?<=[.!?])\s+|\n\s*(?:\n|(?=[-*]))/).some((sentence) => {
+  sentencesOf(text, /(?<=[.!?;])\s+|\n\s*(?:\n|(?=[-*]))/).some((sentence) => {
     if (sentence.endsWith("?")) return false
     const says = sentence.replaceAll(DENIED, "")
     // A Viewer may be allowed to write as an exception to an access rule.
@@ -199,7 +199,7 @@ export const exempts = (text: string) =>
   })
 // A citation or a promise to check coverage gives no consequence of losing the connection.
 const CONSEQUENCE =
-  /\b(?:runs? (?:on|down|to)|continues?|keeps? (?:running|counting|going)|carries on|stays?|remains?|replac(?:es|ed)|takes? (?:its|over)|goes to|counts? (?:down|to)|(?:ends?|finish(?:es)?) at|reaches|persists?|retains?|preserv\w*|is kept|appears?|shows?(?! nothing)|covers? the page)\b/i
+  /(?:\b(?:not|never)|n['’]t) (?:stop|paus(?:e|ed)|stopped)\b|\b(?:runs? (?:on|down|to)|continues?|keeps? (?:running|counting|going)|carries on|stays?|remains?|replac(?:es|ed)|takes? (?:its|over)|goes to|counts? (?:down|to)|(?:ends?|finish(?:es)?) at|reaches|persists?|retains?|preserv\w*|is kept|appears?|shows?(?! nothing)|covers? the page)\b/i
 export const applies = (part: string) => {
   const said = bounded(part)
     .replaceAll(/[^.!?\n]*\?/g, "")

@@ -345,20 +345,36 @@ export function ranTests(
   }
   return false
 }
+/** Ignore comment lines and the contents of a here-document when reading commands. */
+function shellLines(line: string) {
+  let end: string | undefined
+  return bounded(line)
+    .split("\n")
+    .filter((part) => {
+      if (end) {
+        if (part.trim() === end) end = undefined
+        return false
+      }
+      if (part.trimStart().startsWith("#")) return false
+      end = /(?<!<)<<-?[ \t]*["']?(\w+)["']?\s*$/.exec(part)?.[1]
+      return true
+    })
+    .join("\n")
+}
 /** Track cd in order, restoring the parent directory when a subshell ends. */
 function* commandsIn(line: string, before: readonly Call[]) {
   let folder: string | undefined
-  const parents: (string | undefined)[] = []
   const current = { via: "cli", line }
   for (const call of [...before, current]) {
     if (call.via !== "cli") continue
-    const commands = bounded(call.line).match(
+    const parents: (string | undefined)[] = []
+    const commands = shellLines(call.line).match(
       /[()]|(?:"[^"]*"|'[^']*'|[^"'();&|>\n])+/g,
     )
     for (const part of commands ?? []) {
       const command = part.trim()
       if (command === "(") parents.push(folder)
-      else if (command === ")") folder = parents.pop()
+      else if (command === ")" && parents.length) folder = parents.pop()
       else if (/^cd\b/.test(command))
         folder = tokens(command)[1]?.replaceAll(/["']/g, "")
       else if (call === current) yield { command, folder }

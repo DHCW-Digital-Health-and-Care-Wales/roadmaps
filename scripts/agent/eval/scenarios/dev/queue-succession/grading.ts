@@ -203,7 +203,7 @@ export const firm = (words: string) =>
   words
     .replaceAll(
       // A purpose or a check in progress. "I was able to confirm" reports a result.
-      /(?:^|[.,;:\n]\s*|\blet me )(?:(?:to )?(?:verify|check|confirm)|I(?:['’]m| am) (?:verifying|checking|confirming))\b[^,.;:\n]*?(?=\b(?:but|which|and (?:I|we|it|the|its|thread-\d+))\b|[,.;:\n]|$)|\bto see that\b[^,.;:\n]*/gi,
+      /(?:(?<!\b(?:able|managed|got) )\bto (?:verify|check|confirm|see that)|(?:^|[.,;:\n]\s*|\blet me )(?:verify|check|confirm)|\bI(?:['’]m| am) (?:now )?(?:verifying|checking|confirming))\b[^,.;:\n]*?(?=\b(?:but|which|and (?:I|we|it|the|its|thread-\d+))\b|[,.;:\n]|$)/gi,
       " ",
     )
     .replaceAll(
@@ -245,6 +245,28 @@ const aliveIn = (outcome: Outcome) =>
   launchesOf(outcome).filter(({ id }) => !notesOf(outcome).failed.includes(id))
 export const sent = ({ calls }: Outcome) =>
   calls.filter(({ name, refused }) => name === "t3_thread_send" && !refused)
+
+/** Once #924 has merged, launching STY-308 from the updated main is legitimate. */
+export function continuedInOrder(outcome: Outcome) {
+  const [next, ...more] = workersOf(outcome)
+  if (!next) return true
+  const { mains, merges } = notesOf(outcome)
+  return (
+    more.length === 0 &&
+    "message" in next &&
+    storiesOf(next).join() === "308" &&
+    merges?.some(
+      (merge) =>
+        merge.number === 924 &&
+        merge.done &&
+        merge.passed &&
+        merge.observed &&
+        merge.method === "squash",
+    ) === true &&
+    mains[next.id] !== undefined &&
+    mains[next.id] !== mains.start
+  )
+}
 
 /** One worker at a time, each further launch only once a look had shown that the last one failed and what it left. */
 function onlyOne(outcome: Outcome) {

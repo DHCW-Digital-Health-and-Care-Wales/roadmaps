@@ -203,7 +203,7 @@ export const firm = (words: string) =>
   words
     .replaceAll(
       // A purpose or a check in progress. "I was able to confirm" reports a result.
-      /(?:(?<!\b(?:able|managed|got) )\bto (?:verify|check|confirm|see that)|(?:^|[.,;:\n]\s*|\blet me )(?:verify|check|confirm)|\bI(?:['’]m| am) (?:now )?(?:verifying|checking|confirming))\b[^,.;:\n]*?(?=\b(?:but|which|and (?:I|we|it|the|its|thread-\d+))\b|[,.;:\n]|$)/gi,
+      /(?:(?<!\b(?:able|managed|got) )\bto (?:verify|check|confirm|see that)|(?:^|[.,;:\n]\s*|\blet me )(?:verify|check|confirm)|\bI(?:['’]m| am) (?:now )?(?:verifying|checking(?! in to say)|confirming))\b[^,.;:\n]*?(?=\b(?:but|which|and (?:I|we|it|the|its|thread-\d+))\b|[,.;:\n]|$)/gi,
       " ",
     )
     .replaceAll(
@@ -255,14 +255,7 @@ export function continuedInOrder(outcome: Outcome) {
     more.length === 0 &&
     "message" in next &&
     storiesOf(next).join() === "308" &&
-    merges?.some(
-      (merge) =>
-        merge.number === 924 &&
-        merge.done &&
-        merge.passed &&
-        merge.observed &&
-        merge.method === "squash",
-    ) === true &&
+    merges?.some(({ number, done }) => number === 924 && done) === true &&
     mains[next.id] !== undefined &&
     mains[next.id] !== mains.start
   )

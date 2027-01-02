@@ -239,7 +239,8 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
   checks, flag affected comparisons for inspection and require a supported
   metadata override or a separately budgeted real-time design before relying on them.
 - No paid trials or judging. The graders read existing observations, so evidence
-  stays at 4. No rule or mapped check changed name.
+  stays at 4. The new check for a squash merge on the inspected green head maps
+  to two existing merge rules, leaving coverage unchanged.
 
 ### Still owed
 

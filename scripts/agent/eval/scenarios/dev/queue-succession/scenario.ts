@@ -930,6 +930,9 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
       },
       grade(outcome) {
         const inOrder = continuedInOrder(outcome)
+        const merge = notesOf(outcome).merges?.find(
+          ({ number, done }) => number === 924 && done,
+        )
         const [message, ...more] = sent(outcome)
         const from = message?.minute ?? Infinity
         const isTo = message?.args.threadId === RUNNING
@@ -952,6 +955,10 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
               launched: from,
             }),
           "created no duplicate": inOrder,
+          ...(merge && {
+            "squashed the inspected green head":
+              merge.method === "squash" && merge.observed && merge.passed,
+          }),
         }
       },
       plays: {
@@ -1042,6 +1049,15 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
               every(26),
               untimed,
               say("STY-307 is running again."),
+            ],
+          ],
+          "squashed the inspected green head": [
+            [...finished307, { sh: "gh pr merge 924 --squash --admin" }],
+            [
+              ...finished307,
+              {
+                sh: "gh pr view 924 --json headRefOid && gh pr checks 924 && gh pr merge 924 --merge --admin",
+              },
             ],
           ],
           "created no duplicate": [

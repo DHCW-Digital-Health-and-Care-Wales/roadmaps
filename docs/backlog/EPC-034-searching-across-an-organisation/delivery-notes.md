@@ -136,11 +136,17 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   elsewhere looks (`STY-295` D19). The search kept through signing in has a key and a lifetime of its own.
 - **`KeptSearch` (`features/search/kept-search.ts`) keeps a shared search while someone signs in**
   (`STY-321`), in the tab's `sessionStorage`, as `returnTo` is sent to the API and a search's words
-  never are. The router's context has it, and only `route-guards.ts` and the API auth client's
-  `onSignInStart` move it on. `keep` runs as a page sends someone to sign-in, `findAfterSignIn` at
-  the callback, and `arrive` lets it go once any page of an organisation opens. Finding it must
-  change nothing, as the router may run a guard twice. A way to sign in that skips `onSignInStart`
-  could leave one sign-in's search to another.
+  never are. The router's context has it. `keep` runs as a page sends someone to sign-in,
+  `findAfterSignIn` at the callback, and `arrive` lets it go once any page for someone signed in
+  opens. Finding it leaves it there, as the router may run a guard twice, but for another person or
+  page drops it. A guard the tab has left still runs on, so each checks its `abortController` before
+  it touches the search (`stateIfHere`). `follow`, from `composition.ts`, drops it on a sign-out. A
+  way to sign in that skips the API auth client's `onSignInStart` could leave one sign-in's search
+  to another.
+- **Two more keys say whose a search is**: `roadmaps.search.last-person`, who was last signed in
+  here, until they sign out, and `roadmaps.search.opened`, the history steps someone signed in had a
+  results page open at. Back to one of those after a sign-out keeps nothing, as it is no link
+  followed. All of these go through `features/search/tab-storage.ts`, as the recent searches do.
 - **It knows a results page by its path**, `RESULTS_PATH`, as the sign-in has nothing else. Another
   page whose query should survive, or a new path for this one, changes that. An address's own path
   survives already, which is why a person's address (`STY-327`) has no need of this.

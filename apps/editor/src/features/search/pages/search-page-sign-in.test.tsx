@@ -1,3 +1,4 @@
+import { createHashHistory } from "@tanstack/react-router"
 import { act, cleanup, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -82,7 +83,7 @@ describe("A shared search, signed out (STY-321 S1, S4)", () => {
     expect(stored()).toBeNull()
   })
 
-  it("stays while its sign-in can't start or its session can't be checked, and goes once the tab is back without one", async () => {
+  it("stays while the tab leaves to sign in or can't check its session, and goes once it is back without one", async () => {
     const { authClient, router } = await load(SEARCH)
     const at = async (state: AuthState) => {
       act(() => {
@@ -95,9 +96,36 @@ describe("A shared search, signed out (STY-321 S1, S4)", () => {
 
     expect(await at({ status: "connecting" })).not.toBeNull()
     expect(
-      await at({ status: "error", error: "sign-in-failed" }),
+      await at({ status: "error", error: "session-check-failed" }),
     ).not.toBeNull()
     expect(await at({ status: "ready" })).toBeNull()
+  })
+
+  it("stays as another link is backed out of before the session check answers", async () => {
+    const { authClient, router, address } = await load(SEARCH)
+    act(() => {
+      authClient.setState({ status: "initializing" })
+    })
+    const waits = vi.spyOn(authClient, "subscribe")
+    act(() => {
+      router.history.push("/dhcw/search?q=other")
+    })
+    // The other page's guard, which outlives its page.
+    await waitFor(() => {
+      expect(waits).toHaveBeenCalled()
+    })
+    act(() => {
+      router.history.back()
+    })
+
+    act(() => {
+      authClient.setState({ status: "ready" })
+    })
+    await act(() => router.load())
+
+    expect(address().pathname).toBe("/sign-in")
+    expect(stored()).toContain("letters")
+    expect(stored()).not.toContain("other")
   })
 
   it("isn't another person's, whose session had not expired there", async () => {
@@ -110,21 +138,43 @@ describe("A shared search, signed out (STY-321 S1, S4)", () => {
     expect(stored()).toBeNull()
   })
 
-  it.each<[string, AuthState]>([
-    ["their person signs out", { status: "ready" }],
-    [
-      "someone else signs in in another tab",
-      { status: "ready", lastError: "person-mismatch" },
-    ],
-  ])("isn't kept from results on screen as %s", async (_name, state) => {
+  it("isn't kept from results on screen as their person signs out", async () => {
     const { authClient, address } = await signedInTo(SEARCH)
 
     act(() => {
-      authClient.setState(state)
+      authClient.setState({ status: "ready" })
     })
 
     await waitFor(() => {
       expect(address().pathname).toBe("/sign-in")
+    })
+    expect(stored()).toBeNull()
+  })
+
+  it("isn't kept on going back after signing out to one typed over an open page, which the browser gives no state", async () => {
+    window.location.hash = "#/dhcw/families"
+    const { authClient, address, router } = await openSearch({
+      render: {
+        authState: apiConnected(createTestApiSession()),
+        history: createHashHistory(),
+      },
+    })
+    window.location.hash = `#${SEARCH}`
+    await waitFor(() => {
+      expect(address().search).toEqual({ q: "letters", "-in": "now" })
+    })
+    await act(() => router.navigate({ to: "/account" }))
+    act(() => {
+      authClient.setState({ status: "ready" })
+    })
+    await waitFor(() => {
+      expect(address().search).toEqual({ returnTo: "/account" })
+    })
+
+    window.history.back()
+
+    await waitFor(() => {
+      expect(address().search).toEqual({ returnTo: "/dhcw/search" })
     })
     expect(stored()).toBeNull()
   })
@@ -142,25 +192,14 @@ describe("A shared search, signed out (STY-321 S1, S4)", () => {
 })
 
 describe("A browser that won't keep it (STY-321 S5)", () => {
-  it("asks for the link again, until something is searched for", async () => {
+  it("asks for the link again, until something else is typed", async () => {
     refuseStorage()
     await load(SEARCH)
     const { address, user } = await signedInTo(CALLBACK)
     expect(address().search).toEqual({})
     expect(main().getByText(NOTICE)).toBeInTheDocument()
 
-    await user.type(main().getByRole("searchbox"), "l")
-    expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
-    await user.keyboard("{Enter}")
-    await waitFor(() => {
-      expect(address().search).toEqual({ q: "l" })
-    })
-
-    await user.clear(main().getByRole("searchbox"))
-    await user.keyboard("{Enter}")
-    await waitFor(() => {
-      expect(address().search).toEqual({})
-    })
+    await user.type(main().getByRole("searchbox"), "l{Backspace}")
     expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
   })
 

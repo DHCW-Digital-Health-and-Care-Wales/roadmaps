@@ -6,6 +6,7 @@ import {
 } from "@/domain/auth/auth-client"
 
 import { MAX_SEARCH_LENGTH, wordsIn } from "./search-query"
+import { readStored, removeStored, writeStored } from "./tab-storage"
 
 /**
  * Where the last searches made in this tab are kept (STY-323 S5): with the tab, which
@@ -35,22 +36,11 @@ export function rememberSearch(owner: SearchOwner, typed: string): void {
   if (wordsIn(typed) === "") return
   const { personId, tenantSlug } = owner
   const searches = toKeep([typed, ...readRecentSearches(owner)])
-  try {
-    sessionStorage.setItem(
-      RECENT_SEARCHES_STORAGE_KEY,
-      JSON.stringify({ personId, tenantSlug, searches }),
-    )
-  } catch {
-    // None is offered, or those kept already.
-  }
+  writeStored(RECENT_SEARCHES_STORAGE_KEY, { personId, tenantSlug, searches })
 }
 
 function forgetRecentSearches(): void {
-  try {
-    sessionStorage.removeItem(RECENT_SEARCHES_STORAGE_KEY)
-  } catch {
-    // A browser that refuses this has kept none.
-  }
+  removeStored(RECENT_SEARCHES_STORAGE_KEY)
 }
 
 /** Forgets the searches kept unless they are this person's in this organisation. */
@@ -106,21 +96,15 @@ function toKeep(searches: readonly unknown[]): string[] {
 
 /** What is kept, which anything in the browser may have written; `null` if it can't be read. */
 function read(): KeptSearches | null {
-  try {
-    const kept: unknown = JSON.parse(
-      sessionStorage.getItem(RECENT_SEARCHES_STORAGE_KEY) ?? "null",
-    )
-    if (typeof kept !== "object" || kept === null) return null
-    if (!("personId" in kept && "tenantSlug" in kept && "searches" in kept)) {
-      return null
-    }
-    const { personId, tenantSlug, searches } = kept
-    if (typeof personId !== "string" || typeof tenantSlug !== "string") {
-      return null
-    }
-    if (!Array.isArray(searches)) return null
-    return { personId, tenantSlug, searches: toKeep(searches) }
-  } catch {
+  const kept = readStored(RECENT_SEARCHES_STORAGE_KEY)
+  if (typeof kept !== "object" || kept === null) return null
+  if (!("personId" in kept && "tenantSlug" in kept && "searches" in kept)) {
     return null
   }
+  const { personId, tenantSlug, searches } = kept
+  if (typeof personId !== "string" || typeof tenantSlug !== "string") {
+    return null
+  }
+  if (!Array.isArray(searches)) return null
+  return { personId, tenantSlug, searches: toKeep(searches) }
 }

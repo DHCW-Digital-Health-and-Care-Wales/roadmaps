@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { InfoIcon } from "lucide-react"
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
@@ -11,6 +11,7 @@ import { useAuth } from "@/features/auth/use-auth"
 import { SearchField } from "../components/search-field"
 import { SearchResults } from "../components/search-results"
 import type { Filters } from "../filters"
+import type { KeptSearchRefusal } from "../kept-search"
 import { rememberSearch } from "../recent-searches"
 import {
   addressOf,
@@ -36,8 +37,8 @@ export interface SearchPageProps {
   /** The words in the page's address, and its filters. */
   words: string
   filters: Filters
-  /** Whether a sign-in came back here in a browser that couldn't keep a search (STY-321). */
-  mayHaveLostSearch?: boolean
+  /** Where a sign-in came back to in a browser that couldn't keep a search (STY-321). */
+  refusal: KeptSearchRefusal
 }
 
 /**
@@ -62,7 +63,7 @@ function PersonSearch({
   tenantSlug,
   words,
   filters,
-  mayHaveLostSearch = false,
+  refusal,
 }: SearchPageProps) {
   const { t } = useTranslation()
   const client = useQueryClient()
@@ -73,6 +74,10 @@ function PersonSearch({
   const reads = useSearchReads(tenantSlug, searches)
   const { names, read } = useReadSearch(reads)
   const changeFilters = useChangeFilters(tenantSlug, read)
+  const refusedFor = useSyncExternalStore(
+    refusal.subscribe,
+    refusal.getSnapshot,
+  )
   const edited = wordsIn(typed) !== wordsIn(words)
   useSettledAddress(tenantSlug, words, filters, read, edited)
   const isStillHere = useStillHere(tenantSlug, words, filters)
@@ -155,19 +160,18 @@ function PersonSearch({
             // As someone starts on other words, and not at each letter.
             if (!edited) check()
             setTyped(next)
+            refusal.dismiss()
           }}
           className="flex-1"
         />
         <Button type="submit">{t("search.title")}</Button>
       </form>
       {/* Under the box, which mustn't move as the first letter takes the notice away. */}
-      {mayHaveLostSearch &&
-        typed === "" &&
-        addressOf("", filters) === address && (
-          <DismissibleNotice role="note" variant="info" Icon={InfoIcon}>
-            {t("search.notKept")}
-          </DismissibleNotice>
-        )}
+      {refusedFor === tenantSlug && (
+        <DismissibleNotice role="note" variant="info" Icon={InfoIcon}>
+          {t("search.notKept")}
+        </DismissibleNotice>
+      )}
       <SearchResults
         tenantSlug={tenantSlug}
         reads={reads}

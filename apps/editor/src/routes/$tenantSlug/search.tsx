@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { useSyncExternalStore } from "react"
 
 import { SearchPage } from "@/features/search/pages/search-page"
 import {
@@ -12,26 +11,25 @@ export const Route = createFileRoute("/$tenantSlug/search")({
   // The notice of a search that may have been lost is for the page as it was first opened
   // after signing in, before anything is searched for (STY-321 S5).
   beforeLoad: ({ context, search }) => {
-    if (Object.keys(validateSearchAddress(search)).length > 0) {
-      context.keptSearch.dismissRefusal()
+    if (Object.keys(search).length > 0) {
+      context.keptSearch.refusal.dismiss()
     }
   },
   onLeave: ({ context }) => {
-    context.keptSearch.dismissRefusal()
+    context.keptSearch.refusal.dismiss()
   },
   component: TenantSearchRoute,
 })
 
 function TenantSearchRoute() {
   const { tenantSlug } = Route.useParams()
-  const { subscribe, getSnapshot } = Route.useRouteContext({
-    select: ({ keptSearch }) => keptSearch,
+  const refusal = Route.useRouteContext({
+    select: ({ keptSearch }) => keptSearch.refusal,
   })
-  const refusedFor = useSyncExternalStore(subscribe, getSnapshot)
   return (
     <SearchPage
       tenantSlug={tenantSlug}
-      mayHaveLostSearch={refusedFor === tenantSlug}
+      refusal={refusal}
       {...searchIn(Route.useSearch())}
     />
   )

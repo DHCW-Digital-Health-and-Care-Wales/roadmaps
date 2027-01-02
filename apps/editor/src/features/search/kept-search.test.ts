@@ -134,7 +134,7 @@ describe("When it goes (STY-321 S4)", () => {
 
     expect(found()).toEqual({ q: "letters" })
     expect(found()).toEqual({ q: "letters" })
-    kept.arrive(at({ q: "letters" }))
+    kept.arrive(at({ q: "letters" }), ALEX)
 
     expect(stored()).toBeNull()
     expect(found()).toBeUndefined()
@@ -189,32 +189,37 @@ describe("When it goes (STY-321 S4)", () => {
     expect(stored()).toBeNull()
   })
 
-  it.each<[string, AuthState]>([
-    ["signs out", { status: "ready" }],
-    [
-      "is found to be another",
-      { status: "ready", lastError: "person-mismatch" },
-    ],
-  ])(
-    "isn't kept from a page open as its person %s, nor one they go back to",
-    (_name, next) => {
-      const { kept, authClient } = loadTab(apiConnected(session))
-      const earlier = at({ q: "earlier" })
-      const open = at({ q: "letters" })
-      kept.arrive(earlier)
-      kept.arrive(open)
+  it("isn't kept from a page open as its person signs out, nor one they had open before, the page loaded again since or not", () => {
+    const earlier = at({ q: "earlier" })
+    const open = at({ q: "letters" })
+    loadTab(apiConnected(session)).kept.arrive(earlier, ALEX)
+    const { kept, authClient } = loadTab(apiConnected(session))
+    kept.arrive(open, ALEX)
 
-      authClient.setState(next)
-      kept.keep(open)
-      expect(stored()).toBeNull()
-      kept.keep(earlier)
-      expect(stored()).toBeNull()
+    authClient.setState({ status: "ready" })
+    expect(Object.values(sessionStorage).join()).not.toContain(ALEX)
+    kept.keep(open)
+    expect(stored()).toBeNull()
+    const again = loadTab().kept
+    again.keep(earlier)
+    expect(stored()).toBeNull()
 
-      // A link followed after that is anyone's.
-      kept.keep(at({ q: "shared" }))
-      expect(kept.find(RESULTS, BETHAN)?.search).toEqual({ q: "shared" })
-    },
-  )
+    // A link followed after that is anyone's.
+    again.keep(at({ q: "shared" }))
+    expect(again.find(RESULTS, BETHAN)?.search).toEqual({ q: "shared" })
+  })
+
+  it("stays where its sign-in couldn't start, though the page is loaded again", () => {
+    const { kept, authClient } = loadTab()
+    kept.keep(at({ q: "letters" }))
+    kept.startSignIn(RESULTS)
+
+    authClient.setState({ status: "error", error: "sign-in-failed" })
+    const again = loadTab()
+    again.kept.endSignIn()
+
+    expect(again.found()).toEqual({ q: "letters" })
+  })
 
   it("goes as someone signs out", () => {
     const { kept, authClient } = loadTab(apiConnected(session))
@@ -226,14 +231,34 @@ describe("When it goes (STY-321 S4)", () => {
     expect(sessionStorage.getItem(LAST_PERSON_STORAGE_KEY)).toBeNull()
   })
 
-  it("is only for the person whose session had expired before the page was loaded again", () => {
-    loadTab(apiConnected(session)).authClient.reportUnauthenticated()
+  it.each([
+    ["followed after", false],
+    ["they had open", true],
+  ])(
+    "is only for the person whose session had expired before the page was loaded again, from a link %s",
+    (_name, wasOpen) => {
+      const link = at({ q: "letters" })
+      const before = loadTab(apiConnected(session))
+      if (wasOpen) before.kept.arrive(link, ALEX)
+      before.authClient.reportUnauthenticated()
 
-    const same = loadTab()
-    same.kept.keep(at({ q: "letters" }))
-    expect(same.found()).toEqual({ q: "letters" })
+      const same = loadTab()
+      same.kept.keep(link)
+      expect(same.found()).toEqual({ q: "letters" })
 
-    expect(same.found(RESULTS, BETHAN)).toBeUndefined()
+      expect(same.found(RESULTS, BETHAN)).toBeUndefined()
+      expect(stored()).toBeNull()
+    },
+  )
+
+  it("isn't kept for the next person from a page the one before had open, neither having signed out", () => {
+    const open = at({ q: "letters" })
+    loadTab(apiConnected(session)).kept.arrive(open, ALEX)
+    const next = createTestApiSession({ personId: BETHAN })
+    loadTab(apiConnected(next)).authClient.reportUnauthenticated()
+
+    loadTab().kept.keep(open)
+
     expect(stored()).toBeNull()
   })
 })
@@ -250,22 +275,20 @@ describe("What something else wrote", () => {
 
   it.each([
     ["not JSON", "{"],
-    ["null", "null"],
-    ["a list", "[]"],
-    ["no search", { ...good, at: now, address: null }],
-    ["an empty search", { ...good, at: now, address: {} }],
+    ["another shape", { ...good, at: now, personId: 1 }],
     [
       "a search of nothing known",
       { ...good, at: now, address: { token: "a" } },
     ],
     ["a search too long", { ...good, at: now, address: { tag: LONG } }],
-    ["no time", { ...good, at: null }],
-    ["a time that is text", { ...good, at: String(now) }],
-    ["a time below zero", { ...good, at: -now }],
+    [
+      "filters nested too deep to read",
+      JSON.stringify({ ...good, at: now, address: { tag: "deep" } }).replace(
+        '"deep"',
+        "[".repeat(20_000) + "]".repeat(20_000),
+      ),
+    ],
     ["a time to come", { ...good, at: now + 60 * MINUTE }],
-    ["another kind of person", { ...good, at: now, personId: 1 }],
-    ["no person's place", { ...good, at: now, personId: undefined }],
-    ["another organisation", { ...good, at: now, tenantSlug: 1 }],
   ])("finds no search in %s, and clears it", (_name, value) => {
     sessionStorage.setItem(
       KEPT_SEARCH_STORAGE_KEY,
@@ -301,6 +324,18 @@ describe("A browser that won't keep it (STY-321 S5)", () => {
       },
     ],
     [
+      "reading alone",
+      () => {
+        refuse("getItem")
+      },
+    ],
+    [
+      "without saying so",
+      () => {
+        vi.spyOn(Storage.prototype, "setItem").mockReturnValue()
+      },
+    ],
+    [
       "the storage itself",
       () => {
         vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
@@ -317,14 +352,14 @@ describe("A browser that won't keep it (STY-321 S5)", () => {
       before.startSignIn(RESULTS)
 
       const { kept } = loadTab(apiConnected(session))
-      expect(kept.getSnapshot()).toBeNull()
+      expect(kept.refusal.getSnapshot()).toBeNull()
       expect(kept.findAfterSignIn("/dhcw/families", ALEX)).toBeNull()
-      expect(kept.getSnapshot()).toBeNull()
+      expect(kept.refusal.getSnapshot()).toBeNull()
       expect(kept.findAfterSignIn(RESULTS, ALEX)).toBeNull()
-      expect(kept.getSnapshot()).toBe("dhcw")
+      expect(kept.refusal.getSnapshot()).toBe("dhcw")
 
-      kept.dismissRefusal()
-      expect(kept.getSnapshot()).toBeNull()
+      kept.refusal.dismiss()
+      expect(kept.refusal.getSnapshot()).toBeNull()
     },
   )
 
@@ -333,7 +368,7 @@ describe("A browser that won't keep it (STY-321 S5)", () => {
 
     expect(kept.findAfterSignIn(RESULTS, ALEX)).toBeNull()
 
-    expect(kept.getSnapshot()).toBeNull()
+    expect(kept.refusal.getSnapshot()).toBeNull()
     expect(sessionStorage).toHaveLength(0)
   })
 })

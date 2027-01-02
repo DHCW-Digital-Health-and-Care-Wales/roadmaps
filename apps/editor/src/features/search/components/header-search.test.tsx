@@ -12,6 +12,7 @@ import { connected } from "@/test/connected-state"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { RECENT_SEARCHES_STORAGE_KEY } from "../recent-searches"
 import {
   banner,
   headerBox as box,
@@ -370,7 +371,7 @@ describe("Another organisation or person (S11)", () => {
     })
     await main().findByRole("heading", { name: "Items (2)" })
     await user.type(box(), "letters{Enter}")
-    expect(sessionStorage).toHaveLength(1)
+    expect(sessionStorage.getItem(RECENT_SEARCHES_STORAGE_KEY)).not.toBeNull()
     await user.type(box(), "half typed")
 
     await act(() =>
@@ -389,7 +390,7 @@ describe("Another organisation or person (S11)", () => {
         .getAll()
         .filter(({ queryKey }) => queryKey.includes("search")),
     ).toEqual([])
-    expect(sessionStorage).toHaveLength(0)
+    expect(sessionStorage.getItem(RECENT_SEARCHES_STORAGE_KEY)).toBeNull()
   })
 
   it("drops what was typed as another person signs in", async () => {

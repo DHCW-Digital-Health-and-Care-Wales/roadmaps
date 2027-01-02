@@ -264,6 +264,16 @@ describe("Its history (S2)", () => {
     expect(removalNotice()).toBeNull()
   })
 
+  /** Opens a version from the roadmap's own history. */
+  async function visitFromVersionHistory(user: Opened["user"]) {
+    await user.click(main().getByRole("button", { name: "History" }))
+    const panel = await screen.findByRole("dialog", { name: "Version history" })
+    await user.click(
+      await within(panel).findByRole("link", { name: /^12 May 2026/ }),
+    )
+    await main().findByRole("link", { name: "Back to shared draft" })
+  }
+
   async function visitVersion() {
     const opened = await openRemoved()
     await findNotice()
@@ -295,6 +305,23 @@ describe("Its history (S2)", () => {
     await backToNotice()
   })
 
+  it("goes back to where the reader was once the item has come back", async () => {
+    matchMediaQueries(TABLET_WIDTH)
+    const { user, router, putBack } = await openRemoved()
+    await findNotice()
+    putBack()
+    await refreshRoadmap(user)
+    await main().findByRole("heading", { level: 3, name: LETTERS_TITLE.en })
+    await visitFromVersionHistory(user)
+    act(() => {
+      router.history.back()
+    })
+
+    await waitFor(() => {
+      expect(main().getByRole("button", { name: "History" })).toHaveFocus()
+    })
+  })
+
   it("goes back to the notice though the reader left before the page had read its items", async () => {
     const { router, repository } = await visitVersion()
     const read = repository.listRoadmapItems.bind(repository)
@@ -320,12 +347,7 @@ describe("Its history (S2)", () => {
     matchMediaQueries(TABLET_WIDTH)
     const { user, router } = await openRemoved()
     await findNotice()
-    await user.click(main().getByRole("button", { name: "History" }))
-    const panel = await screen.findByRole("dialog", { name: "Version history" })
-    await user.click(
-      await within(panel).findByRole("link", { name: /^12 May 2026/ }),
-    )
-    await main().findByRole("link", { name: "Back to shared draft" })
+    await visitFromVersionHistory(user)
     act(() => {
       router.history.back()
     })

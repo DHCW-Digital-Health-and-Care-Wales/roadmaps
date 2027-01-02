@@ -15,7 +15,7 @@ export interface SavedRemoval {
 
 /**
  * The save that removed an item the roadmap doesn't have, by the item's history (STY-319).
- * `undefined` until that is read, while the session has ended too, and `null` where it names no
+ * `undefined` until that is read, as where the session ends first, and `null` where it names no
  * removal: the item was never saved here, its newest save isn't one, as when it has just come
  * back, or the history can't be read. An answer stands while the history is read again, until
  * that fails: what was read before may no longer be so.

@@ -25,7 +25,7 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   from a version chosen there, `useDraftSnapshotReturn` finds the control to focus by its `id`
   (`editing/return-controls.ts`), or goes to the title.
 - **Going back from a saved version to an item's address is a fresh visit until `useLinkedTarget` has
-  `settled`** (`STY-319`): it went to the item, or the reader dismissed the notice of a missing one. So
+  `settled`** (`STY-319`): it went to the item, or the notice of a missing one was dismissed or went as the item came back. So
   Back shows that notice again with focus, whatever led to the version: `use-snapshot-return.ts`
   leaves the visit out of the return state until `itemSettledRef` is set. The roadmap's own address
   still opens where the reader was.

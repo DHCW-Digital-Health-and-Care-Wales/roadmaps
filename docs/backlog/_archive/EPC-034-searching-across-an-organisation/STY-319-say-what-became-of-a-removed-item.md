@@ -100,8 +100,9 @@ None. Choices the scenarios leave open:
 - **Back from a saved version, the notice shows again with focus**, by whatever way the reader reached
   the version, as it still says why the item isn't there. **Back to shared draft** opens the roadmap's
   own address, as it does from anywhere.
-- **Nothing shows while the history is read**, or while the session has ended, so that one notice never
-  turns into another.
+- **Nothing shows while the history is first read**, or if the session ends before it is, so that one
+  notice doesn't turn into another. A notice already showing stays through an expired session
+  (ADR-018).
 - **A history whose newest save isn't a removal gives the plain notice** (S3), as the item may be on
   its way back. So does a **Refresh** that can't read the history again, until one can.
 - **A notice that comes late leaves focus alone** if the reader has gone to a control or scrolled on.

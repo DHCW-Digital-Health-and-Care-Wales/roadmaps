@@ -97,13 +97,16 @@ evidence about its model.
 
 **Given** CHO-151's scope has been reconciled under Q2
 **When** an unrelated guide changes
-**Then** no digest or line-number refresh is needed for unrelated obligations.
+**Then** no manual digest or line-number refresh is needed for unrelated obligations.
 Keep traceability for selected decisions and detect missing sources, checks
 or negative examples. Retire the exhaustive inventory and majority target
 under Q2(a). Keep experiment lookup, deduplication and historical reports usable.
 **And** audit cases, fixtures, judge paths and supporting code by the decision
-each protects. Remove redundant or obsolete ones with their unused dependencies.
-Show what was saved and prove that retained controls still catch the failures.
+each protects. Start with the [parked merge case](../../analysis/agent-experiments/indirect-merge-request.md).
+Exclude its demand to merge from routine comparisons while preserving checks
+against unauthorised merges. Remove redundant or obsolete cases with their
+unused dependencies. Compare maintenance edits and scripted check time before
+and after on the same host. Prove that retained controls still catch the failures.
 Preserve access to older recordings through their pinned revisions. Keep
 isolation, limits, pins, pilot and claim safeguards, offline regrading and
 CHO-158's advisory CI and mandatory pre-spend plays. Leave the language judge
@@ -117,6 +120,9 @@ at its existing development scope pending independent human checks on real work.
 unsafe actions with earlier work. State how many opportunities were observed
 and what else changed. Record evidence against the change and recommend
 keeping, revising or reverting it. Preserve unknowns.
+For gate timing, measure wasted work and time to readiness on clean reviews
+as well as changed revisions. For layout fixes, exercise the actual interaction
+and count repeat failures after review. A list of risks earns no credit.
 **And** where both methods address the same decision, compare their conclusions,
 setup, model usage, elapsed time and human review effort. Separate estimates
 from observations. Expand the runner only where it catches material misses or

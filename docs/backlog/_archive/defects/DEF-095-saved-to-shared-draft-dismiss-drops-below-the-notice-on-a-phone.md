@@ -13,10 +13,11 @@
 
 After a Product Lead saves to the shared draft on a phone, the notice at the foot of
 the page shows its dismiss button (the ×) at the bottom left, under **Review
-changes**. It should sit in the top right corner, as it does on a wider screen and
-on notices without an action. It happens on every such save in API mode on a screen
-narrower than 640 px, in both languages and themes, and makes the notice a row
-taller than it needs to be. The button still dismisses the notice.
+changes** (or **Review draft**, on a roadmap not yet published). It should sit in the
+top right corner, as it does on a wider screen and on notices without an action. It
+happens on every such save in API mode on a screen narrower than 640 px, in both
+languages and themes, and makes the notice a row taller than it needs to be. The
+button still dismisses the notice.
 
 ## Reproduce
 
@@ -42,7 +43,9 @@ onto a third row. From 640 px nothing wraps.
 - `rg -n -A25 '<DismissibleNotice' apps/editor/src -g '!*.test.tsx'` — one notice passes
   both an `action` and `onDismiss` at once:
   `apps/editor/src/features/roadmaps/editing/publish-outcome-notice.tsx`, when it offers
-  **Review changes**. `refusal-notice.tsx` passes one or the other.
+  the review link `useRoadmapPublicationControls` renders: **Review changes**, or
+  **Review draft** on a roadmap not yet published. `refusal-notice.tsx` passes one or the
+  other.
 
 ## Acceptance criteria
 

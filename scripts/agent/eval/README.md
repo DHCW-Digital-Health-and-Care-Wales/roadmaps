@@ -28,8 +28,10 @@ pnpm agent:eval report <run> --failures
 pnpm agent:eval run --arm main --arm try/short --set held-out --only stuck-worker --trials 30 --claim
 ```
 
-- An **arm** is `<git ref>@<model>`, by default `@opus`. Only what is committed counts, so put a wording on a
-  scratch branch. **`none`** has no guidance but the base commit's `scripts/ci/` and `scripts/agent/`, whose comments
+- An **arm** is `<git ref>@<model>`, by default `@opus`. For a question about guidance, name the model that
+  [the lanes](../../../.agents/lanes.md) give the role on trial, as
+  [Hand a plan to the runner](../../../docs/analysis/agent-experiments/README.md#hand-a-plan-to-the-runner) asks.
+  Only what is committed counts, so put a wording on a scratch branch. **`none`** has no guidance but the base commit's `scripts/ci/` and `scripts/agent/`, whose comments
   state a few rules.
 - To see what **one rule** is worth, compare the text with a branch that lacks it everywhere it is stated. Keep the
   instructions around it, or the gap measures those too.
@@ -41,7 +43,8 @@ refuses to start if the scenarios or engine change while it waits. It plays up t
 once, or three on a busy machine. A trial with Claude Opus 5.6 typically takes a minute, 360,000 tokens
 and $0.50 at list price. Nine in ten take under three minutes and $1.
 
-The estimate pools past attempts across all models and sizes. It omits sign-in and quota waits.
+The estimate goes by past attempts of the same model at cases of the same size (S, M or L), and says which have none.
+It counts only the time that attempts were under way. Sign-in and quota waits come on top.
 Before starting a trial the host needs a sign-in valid for its entire time limit plus five minutes.
 After all arms have loaded their guides, workers take the first eligible trial in seeded order.
 A long Neon case that needs 50 minutes can wait while a shorter one needing 25 minutes or an
@@ -181,7 +184,8 @@ has the same name in `scenarios/held-out/`, with other names, numbers and files,
      rule. For a near miss or guard, run five on the text. Keep a valid case even if removing the rule
      helps or makes no difference. The size and direction of the effect belong in the results.
    - After independent agreement, copy each qualified `pilotKeys` entry from the saved `result.json` to
-     `pilots.json` as a key with its date and evidence reference as the value. Each key binds one case,
+     `pilots.json` as a key, with its date and then its evidence reference as the value, such as
+     `2027-01-02 CHO-000 Delivery`. A value without both doesn't count. Each key binds one case,
      model, runtime and grader revision. Every model in the run must qualify before it starts.
      Later pilots cannot promote earlier results. Nightly 6872 reset eligibility. Until new pilots qualify,
      individual rates are exploratory, there is no guidance mean and `--claim` refuses those cases.
@@ -291,7 +295,8 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
 
 - Inspect clock-related doubt before interpreting comparisons. The pinned CLI offers no
   supported override for just the user-turn timestamp. Moving its whole clock risks
-  expiring the sign-in during a wait.
+  expiring the sign-in during a wait. Don't rely on a comparison this affects until the CLI has a supported
+  override, or a design with real waits has its own budget.
 - Its web tools and subagents can't be taken away. A trial whose agent reaches for one breaks, and is played again.
 
 ## Move the pins
@@ -353,6 +358,18 @@ handlers against the product. Run the same guidance on both profiles before attr
 difference to the wording. After review, copy the candidate files together into `t3/baseline/`,
 including the licence. Update affected kits and negative plays, review pilot eligibility and run
 `pnpm agent:eval check` and the root tests. Keep the new measurements separate.
+
+## Pilots still owed
+
+`pilots.json` is empty, so no case counts in a mean or can enter a claim. The owner paused pilots on 26 December 2026
+(CHO-151 D1). Once they resume them and agree a budget:
+
+- Pilot by _Add a scenario_, step 6, on the current pins. Include the `skill-routing` cases.
+- In `t3-calls/independent` and `look-first`, compare today's wording with the wording before it, `none` and the text without
+  the rule. Every trial of them so far is development evidence.
+- Have someone who doesn't word the guidance pilot fresh held-out cases, apart from the development ones. Record any earlier
+  use of each case, the model, the runtime and the cost. The December pilots already ran some of the held-out cases
+  here, on earlier pins.
 
 ## Not built yet
 

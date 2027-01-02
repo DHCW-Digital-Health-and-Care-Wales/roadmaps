@@ -1,7 +1,7 @@
 /** The commands. `README.md` says when to use each. */
 import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { globSync, mkdirSync, readFileSync } from "node:fs"
+import { mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { parseArgs } from "node:util"
@@ -9,6 +9,7 @@ import { parseArgs } from "node:util"
 import { catalogue } from "./catalogue.ts"
 import { ask, mounts } from "./clis.ts"
 import { type ModelName, models, state } from "./config.ts"
+import { estimate } from "./estimate.ts"
 import { caseName, pilotedCases, results } from "./grades.ts"
 import { score } from "./judge.ts"
 import pilots from "./pilots.json" with { type: "json" }
@@ -197,7 +198,7 @@ async function planned(): Promise<Run> {
     throw new Error("To run a text against itself, name it main and main@opus")
   const batches = [{ arms: arms.map(({ name }) => name), cases, trials }]
   const pins = await pinsOf({ arms, batches })
-  const piloted = pilotedCases(cases, asked, pins, pilots)
+  const piloted = pilotedCases(cases, asked, pins, recorded(pilots))
   if (values.claim)
     checkClaim(
       arms,
@@ -216,6 +217,14 @@ async function planned(): Promise<Run> {
     piloted,
   }
 }
+
+/** A key counts only with the date of its pilot and then where its evidence is. */
+const recorded = (registry: object) =>
+  Object.fromEntries(
+    Object.entries(registry).filter(([, record]) =>
+      /^\d{4}-\d\d-\d\d \S/.test(String(record)),
+    ),
+  )
 
 /** A claim is about two arms, and only on cases that are known to measure their rule. */
 function checkClaim(arms: readonly Arm[], unfit: readonly CaseId[]) {
@@ -242,22 +251,13 @@ async function armOf(name: string): Promise<Arm> {
 
 /** Says what the rest of a run may cost, going by past attempts, and asks. */
 async function isAgreed(run: Run) {
-  const { id, parallel } = run
+  const { id } = run
   const tried = attemptsIn(folderOf(id))
-  const trials = order(run).filter(
+  const owed = order(run).filter(
     (trial) => stateOf(folderOf(id), trial, tried) === "owed",
-  ).length
-  const past = globSync(folderOf("*")).flatMap(attemptsIn)
-  const cost = (key: "minutes" | "tokens" | "price") =>
-    (past.reduce((sum, one) => sum + one[key], 0) / past.length) * trials
-  const about = past.length
-    ? `about ${(cost("minutes") / (Math.min(parallel, trials) || 1)).toFixed()} minutes, ${(cost("tokens") / 1e6).toFixed(1)}M tokens and $${cost("price").toFixed()} at list price`
-    : "and no past run to tell the cost"
-  console.log(`Run ${id}: ${String(trials)} trials, ${about}.`)
-  if (past.length)
-    console.log(
-      "Timing pools all models and excludes sign-in renewal and quota waits.",
-    )
+  )
+  console.log(`Run ${id}: ${String(owed.length)} trials.`)
+  console.log(estimate(run, owed, folderOf("")))
   if (values.yes) return true
   const terminal = createInterface(process.stdin, process.stdout)
   const answer = await terminal.question("Go on? (y/n) ")

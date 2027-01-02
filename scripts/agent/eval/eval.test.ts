@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { models } from "./config.ts"
-import { graderPins } from "./grades.ts"
+import { graderPins, pilotKey } from "./grades.ts"
 import { write } from "./record.ts"
 
 // Exercise the command dispatch without starting Vitest recursively or opening a model.
@@ -39,6 +39,10 @@ vi.mock(import("./run.ts"), async (original) => ({
   outdated,
   sitInBox: open,
 }))
+const pilots = vi.hoisted((): { default: Record<string, unknown> } => ({
+  default: {},
+}))
+vi.mock("./pilots.json", () => pilots)
 let folder: string
 vi.mock(import("./config.ts"), async (original) => ({
   ...(await original()),
@@ -113,6 +117,59 @@ it("stops a resume when the check cannot finish", async () => {
     /plays did not pass/,
   )
   expect(open).not.toHaveBeenCalled()
+})
+
+it.each([
+  ["a date and its evidence", "2027-01-02 CHO-000 Delivery", "Reached live"],
+  ["no evidence", "2027-01-02", "Not piloted"],
+  ["no date", "CHO-000 Delivery", "Not piloted"],
+  ["nothing", null, "Not piloted"],
+])("lets a pilot recorded with %s support a claim: %s", async (...row) => {
+  const [, record, outcome] = row
+  const id = { set: "dev", behaviour: "stuck-worker", case: "stuck" }
+  pilots.default = { [pilotKey(id, "opus", {})]: record }
+  const arms = ["--arm", "none", "--arm", "none@opus"]
+  const only = ["--only", "stuck-worker/stuck", "--claim", "--yes"]
+  await expect(command("run", ...arms, ...only)).rejects.toThrow(outcome)
+})
+
+it("estimates each model and size from its own past attempts", async () => {
+  const attempt = (arm: string, name: string, minutes: number) =>
+    JSON.stringify({
+      ...{ set: "dev", behaviour: "stuck-worker", case: name, arm, n: 1 },
+      ...{ state: "finished", minutes, tokens: 1e6, price: 2 },
+    })
+  const arms = [
+    { name: "main", model: "opus" },
+    { name: "main@neon", model: "neon" },
+  ]
+  const past = join(folder, "runs/past")
+  write(join(past, "run.json"), JSON.stringify({ arms }))
+  const gone = attempt("main", "since-removed", 600)
+  write(
+    join(past, "attempts.jsonl"),
+    [
+      attempt("main", "stuck", 2),
+      attempt("main", "stuck", 4),
+      attempt("main@neon", "stuck", 12),
+      gone,
+    ].join("\n"),
+  )
+  const asked = ["--arm", "none", "--arm", "none@neon", "--trials", "4"]
+  const only = ["--only", "stuck-worker/stuck", "--only", "whole-delivery"]
+  await expect(
+    command("run", ...asked, ...only, "--parallel", "2", "--yes"),
+  ).rejects.toThrow("Reached live trials")
+  const printed = vi.mocked(console.log).mock.calls.flat().join("\n")
+  expect(printed).toContain(
+    "4 opus, size M: 12 minutes, 4.0M tokens and $8 at list price",
+  )
+  expect(printed).toContain(
+    "4 neon, size M: 48 minutes, 4.0M tokens and $8 at list price",
+  )
+  expect(printed).toMatch(/\d+ opus, size L: no past attempts to go by/)
+  expect(printed).toContain("about 30 minutes with 2 at once")
+  expect(printed).toContain("leaves out trials with no past, and waits")
 })
 
 it("refuses to launch the host plays if preparation saw the checkout change", async () => {

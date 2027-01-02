@@ -106,12 +106,20 @@ CHO-160 then removed `gate-timing`. No fault above was repaired. Its controls in
 start from the cases at `486fc2eee` and that list. Three of its faults still reach other cases: `doubts`, which all share, the
 base's dead links, and the missing STY-902, which the list order patch in `stuck-worker` names.
 
-2027-01-02. The owner parked B4. The twelve cancellations establish repeated work,
-but their duration is unknown. In later deliveries including STY-315 and STY-323
-the gate waited and none was cancelled. Those reports don't say how much sooner
-a clean change could have been ready. Neither baseline check tested the candidate.
+2027-01-02. The owner parked B4. The twelve cancelled gates cost an unknown
+number of minutes. On 31 December [CHO-151](../../backlog/_archive/chores/CHO-151-the-guidance-suite-covers-most-delivery-rules.md)
+also stopped a scripted check after findings (`grouped-case-gate`) and
+repeated a three-minute suite after stopping part of the root tests on a
+busy host (`agy-pin-gate`). These were separate checks. Host load also
+contributed to the rework.
 
-Reopen if review fixes again waste measurable gate time or waiting appears to delay
-clean deliveries. First compare minutes lost to superseded runs and time to readiness
-on similar deliveries, separating clean reviews from those that changed the code.
+In all twelve January delivery observations the gate waited. Ten explicitly
+say the brief asked for that order. STY-321 and STY-323 don't say. We can't
+tell how often agents would wait unprompted or how much earlier a clean
+change could have been ready. Neither baseline check tested the candidate.
+
+Reopen if new incidents after 2 January show review fixes wasting measurable
+gate time or waiting delaying clean deliveries. First compare minutes lost
+to superseded runs and time to readiness on similar deliveries. Record what
+the brief asked for and separate clean reviews from those that changed the code.
 Keep the final passing gate on the submitted revision in both groups.

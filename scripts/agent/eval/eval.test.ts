@@ -145,11 +145,12 @@ it.each([
 })
 
 /** What one trial of `stuck`, or of another case, took. */
-const attempt = (arm: string, minutes: number, name = "stuck") =>
+const attempt = (arm: string, minutes: number, more: object = {}) =>
   JSON.stringify({
-    ...{ ...stuck, case: name, arm, n: 1, state: "finished" },
-    ...{ minutes, tokens: 1e6, price: 2 },
+    ...{ ...stuck, arm, n: 1, state: "finished" },
+    ...{ minutes, tokens: 1e6, price: 2, ...more },
   })
+const unbilled = { state: "broken", tokens: 0, price: 0 }
 const printed = () => vi.mocked(console.log).mock.calls.flat().join("\n")
 
 it("estimates each model and size from its own past attempts, and adds them up", async () => {
@@ -164,7 +165,8 @@ it("estimates each model and size from its own past attempts, and adds them up",
     join(folder, "runs/past/attempts.jsonl"),
     [
       ...[attempt("main", 2), attempt("main", 4), attempt("main@neon", 12)],
-      attempt("main", 600, "since-removed"),
+      attempt("main", 6, unbilled),
+      attempt("main", 600, { case: "since-removed" }),
     ].join("\n"),
   )
   // Neither may stop this run.
@@ -178,11 +180,11 @@ it("estimates each model and size from its own past attempts, and adds them up",
     command("run", ...asked, ...only, "--parallel", "2", "--yes"),
   ).rejects.toThrow("Reached live trials")
   for (const line of [
-    "4 opus, size M: 12 trial minutes, 4.0M tokens and $8 at list price",
+    "4 opus, size M: 16 trial minutes, 4.0M tokens and $8 at list price",
     "4 neon, size M: 48 trial minutes, 4.0M tokens and $8 at list price",
     "4 opus, size L: no past attempts to go by",
-    "In all 60 trial minutes, 8.0M tokens and $16 at list price. About 30 minutes with up to 2 at once",
-    "as do the 8 trials with no past",
+    "In all 64 trial minutes, 8.0M tokens and $16 at list price. About 32 minutes with up to 2 at once",
+    "the time of 8 trial(s), the cost of 8 trial(s)",
   ])
     expect(printed()).toContain(line)
 })
@@ -202,6 +204,18 @@ it("estimates only what a resumed run still owes, and no shorter than its longes
   )
   expect(printed()).toContain("2 opus, size M: 20 trial minutes")
   expect(printed()).toContain("About 10 minutes with up to 6 at once")
+})
+
+it("does not take past attempts that were never billed for free ones", async () => {
+  const arms = [{ name: "main", model: "opus" }]
+  write(join(folder, "runs/past/run.json"), JSON.stringify({ arms }))
+  write(join(folder, "runs/past/attempts.jsonl"), attempt("main", 20, unbilled))
+  const only = ["--only", "stuck-worker/stuck", "--yes"]
+  await expect(command("run", "--arm", "none", ...only)).rejects.toThrow(
+    "Reached live trials",
+  )
+  expect(printed()).toContain("60 trial minutes, at a cost not known")
+  expect(printed()).toContain("the cost of 3 trial(s)")
 })
 
 it("gives no total when nothing owed has a past", async () => {

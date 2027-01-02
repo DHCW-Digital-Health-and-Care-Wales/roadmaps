@@ -35,13 +35,8 @@ function attemptsOf(file: string) {
   }
 }
 
-interface Cost {
-  minutes: number
-  tokens: number
-  price: number
-}
-const written = ({ minutes, tokens, price }: Cost) =>
-  `${minutes.toFixed()} trial minutes, ${(tokens / 1e6).toFixed(1)}M tokens and $${price.toFixed()} at list price`
+const bill = (tokens: number, price: number) =>
+  `${(tokens / 1e6).toFixed(1)}M tokens and $${price.toFixed()} at list price`
 
 /** `runs` is the folder that every run's own is in. An attempt's minutes are those it was under way, so they hold no wait. */
 export function estimate(
@@ -51,34 +46,43 @@ export function estimate(
 ) {
   const past = globSync(join(runs, "*/run.json")).flatMap(attemptsOf)
   const kinds = owed.map((trial) => kindOf(run, trial))
-  const all: Cost = { minutes: 0, tokens: 0, price: 0 }
-  let [known, longest] = [0, 0]
+  const all = { minutes: 0, tokens: 0, price: 0 }
+  let [timed, billed, longest] = [0, 0, 0]
   const lines = [...new Set(kinds)].sort().map((kind) => {
     const { length } = kinds.filter((one) => one === kind)
     const like = past.filter((one) => one.kind === kind)
     const label = `  ${String(length)} ${kind}`
     if (like.length === 0) return `${label}: no past attempts to go by`
-    const projected = (key: keyof Cost) =>
-      mean(like.map((one) => one[key])) * length
-    const cost = {
-      minutes: projected("minutes"),
-      tokens: projected("tokens"),
-      price: projected("price"),
-    }
-    all.minutes += cost.minutes
-    all.tokens += cost.tokens
-    all.price += cost.price
-    known += length
-    longest = Math.max(longest, cost.minutes / length)
-    return `${label}: ${written(cost)}`
+    const each = mean(like.map(({ minutes }) => minutes))
+    timed += length
+    longest = Math.max(longest, each)
+    all.minutes += each * length
+    const minutes = `${label}: ${(each * length).toFixed()} trial minutes`
+    // One that broke before its bill came was not free.
+    const costed = like.filter(({ tokens }) => tokens > 0)
+    if (costed.length === 0) return `${minutes}, at a cost not known`
+    const tokens = mean(costed.map((one) => one.tokens)) * length
+    const price = mean(costed.map((one) => one.price)) * length
+    billed += length
+    all.tokens += tokens
+    all.price += price
+    return `${minutes}, ${bill(tokens, price)}`
   })
-  if (known === 0) return lines.join("\n")
+  if (timed === 0) return lines.join("\n")
   // However many go at once, a run lasts as long as its longest trial.
   const elapsed = Math.max(longest, all.minutes / run.parallel)
-  const unknown = owed.length - known
+  const missing = (what: string, known: number) =>
+    known < owed.length
+      ? [`the ${what} of ${String(owed.length - known)} trial(s)`]
+      : []
+  const onTop = [
+    "waits for sign-in renewal and usage limits",
+    ...missing("time", timed),
+    ...missing("cost", billed),
+  ]
   return [
     ...lines,
-    `  In all ${written(all)}. About ${elapsed.toFixed()} minutes with up to ${String(run.parallel)} at once.`,
-    `  Waits for sign-in renewal and usage limits come on top${unknown > 0 ? `, as do the ${String(unknown)} trials with no past` : ""}.`,
+    `  In all ${all.minutes.toFixed()} trial minutes, ${bill(all.tokens, all.price)}. About ${elapsed.toFixed()} minutes with up to ${String(run.parallel)} at once.`,
+    `  Not counted: ${onTop.join(", ")}.`,
   ].join("\n")
 }

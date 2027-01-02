@@ -96,6 +96,4 @@ doubt detector misses a clock that "can't be trusted", as [gate timing](gate-tim
 
 Regrade the saved recordings first, which is free. Then run the scripted plays and a first check again before any comparison.
 
-**For the owner:** is B5 still wanted? CHO-160 may not change these cases until their results are published or you release
-them. Recommended: take the [published results](runs/2027-01-02-grouped.md) as enough and let CHO-160 review the cases now. Ask for
-B5 afterwards if you still want the answer, on whatever cases remain.
+Whether B5 is still wanted is asked with [B4](gate-timing-after-reviews.md#outcomes-and-decisions).

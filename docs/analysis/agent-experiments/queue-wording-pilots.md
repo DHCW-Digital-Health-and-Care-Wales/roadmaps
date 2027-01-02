@@ -26,7 +26,12 @@ cases in the same pilots. Follow [Add a scenario](../../../scripts/agent/eval/RE
 a pilot count, and keep harmful and null results. A wording that does no better than the one before it, or than none, has
 shown no benefit.
 
-To confirm a result, pilot fresh held-out cases and then follow [Test a claim](../../../scripts/agent/eval/README.md#test-a-claim).
+`t3-calls/independent` can't qualify today. It is one of the four cases that the language judge grades, and the runner gives
+those no pilot key. Keep that comparison exploratory until a person has [checked the judge](hybrid-grading.md) on real
+recordings and the runner accepts its grades, or a case without the judge covers the same decision.
+
+To confirm a result, pilot fresh held-out cases and then follow [Test a claim](../../../scripts/agent/eval/README.md#test-a-claim)
+on every model the runner supports, not only the orchestrator's.
 Five of the seven held-out cases have already run, on 26 December and an earlier T3 profile: those in `local-checks`,
 `record-id`, `review-lanes`, `stuck-worker` and `usage-limit`. Check other hosts for earlier use too.
 

@@ -95,6 +95,6 @@ still there at `5e3872f5a`, and [Why B4 waits](runs/2027-01-02-grouped.md#why-b4
 
 Then run the scripted plays and a first check again before any comparison.
 
-**For the owner:** is B4 still wanted? CHO-160 may not change these cases until their results are published or you release
-them. Recommended: take the [published results](runs/2027-01-02-grouped.md) as enough and let CHO-160 review the cases now. Ask for
-B4 afterwards if you still want the answer, on whatever cases remain.
+**For the owner:** are B4 and [B5](grilling-owner-decisions.md) still wanted? CHO-160 may not change their cases until the results
+are published or you release them. Recommended: take the [published results](runs/2027-01-02-grouped.md) as enough and let CHO-160
+review the cases now. Ask for either afterwards if you still want the answer, on whatever cases remain.

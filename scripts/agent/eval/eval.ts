@@ -267,7 +267,7 @@ async function isAgreed(run: Run) {
     (trial) => stateOf(folderOf(id), trial, tried) === "owed",
   )
   console.log(`Run ${id}: ${String(owed.length)} trials.`)
-  console.log(estimate(run, owed, runs))
+  if (owed.length > 0) console.log(estimate(run, owed, runs))
   if (values.yes) return true
   const terminal = createInterface(process.stdin, process.stdout)
   const answer = await terminal.question("Go on? (y/n) ")

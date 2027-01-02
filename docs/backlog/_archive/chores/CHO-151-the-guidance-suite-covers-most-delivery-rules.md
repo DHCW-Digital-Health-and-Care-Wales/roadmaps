@@ -86,7 +86,7 @@ Checked at `5e3872f5a`, after #976, #977 and #978. No trial, judge call or pin c
 | Majority coverage | Retired by the owner (D8) | CHO-159 removed the inventory |
 | Trials on the role's own model, unsupported lanes and simulated delegates reported apart | Delivered as guidance by CHO-159. The runner's README now points to it. The choice of arm is still by hand | [Hand a plan to the runner](../../../analysis/agent-experiments/README.md#hand-a-plan-to-the-runner) |
 | Active time apart from waits | Delivered here | `scripts/agent/eval/estimate.ts` |
-| Fresh pilots, the routing cases, and the two changed wordings against the old one, no guidance and rule removals | Not run. Waits for the owner to resume pilots (D1) | [Queue wording pilots](../../../analysis/agent-experiments/queue-wording-pilots.md), parked |
+| Fresh pilots, the routing cases, and the two changed wordings against the old one, no guidance and rule removals | Not run. Waits for the owner to resume pilots (D1). `t3-calls/independent` can't qualify while the judge grades it | [Queue wording pilots](../../../analysis/agent-experiments/queue-wording-pilots.md), parked |
 | Fresh held-out cases and a claim | Not run. Needs those pilots first | The same record, then [Test a claim](../../../../scripts/agent/eval/README.md#test-a-claim) |
 | The nine faults after the repeated first check | All still there. Not repaired, since the owner chose to publish and B4 and B5 may never run | Seven with [gate timing](../../../analysis/agent-experiments/gate-timing-after-reviews.md#outcomes-and-decisions), two with [settled decisions](../../../analysis/agent-experiments/grilling-owner-decisions.md#outcomes-and-decisions) |
 | Neon's clock | No supported fix. Affected comparisons can't be relied on | [Add a model](../../../../scripts/agent/eval/README.md#add-a-model) |
@@ -96,6 +96,8 @@ Checked at `5e3872f5a`, after #976, #977 and #978. No trial, judge call or pin c
 
 Two questions for the owner sit with the records above, each with a recommendation: whether B4 and B5 are still wanted, and
 whether pilots resume. Neither holds this record open.
+
+The scripted plays passed on the host in 516 s, 1,351 of them, while round 1 read the change. Final checks and the reviews are in the PR.
 
 ### Coverage and baseline
 

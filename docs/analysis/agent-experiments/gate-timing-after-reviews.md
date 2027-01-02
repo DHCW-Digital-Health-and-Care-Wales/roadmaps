@@ -1,13 +1,13 @@
 # When should a delivery agent run its final gate?
 
-- Status: Proposed
+- Status: Parked
 - Role: Delivery agent using implement-story-slim, validation-slim and delegation-slim
 - Impact: Twelve gate runs across two delivery runs were started before reviews had settled the code, then cancelled.
 - Development: Four scripted cases since 31 December. [Baseline checked twice on Opus](runs/2027-01-02-grouped.md#question-3-gate-timing-blocked),
   one trial a case, and stopped before any comparison. CHO-160 removed the cases on 2 January 2027.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
   46 trials projected at $42.16 before contingency. Not to be spent: released under CHO-160 D2.
-- Reviewed: none
+- Reviewed: 2026-12-28-epc-032-comparing-versions-and-item-history/briefed-to-wait, CHO-151/agy-pin-gate, CHO-151/grader-repair-gate, CHO-151/grouped-case-gate, STY-278/superseded-gates, STY-285/superseded-gates, STY-304/stopped-gates, STY-308/stopped-gates, STY-315/gate-held, STY-316/gate-held, STY-317/gate-held, STY-318/gate-held, STY-319/gate-held, STY-320/gate-held, STY-321/held-gate, STY-322/gate-held, STY-323/one-gate, STY-325/gate-held, STY-326/gate-held, STY-327/gate-held
 
 ## Hypothesis
 
@@ -105,3 +105,13 @@ compared with the candidate, and says nothing for or against waiting for the rev
 CHO-160 then removed `gate-timing`. No fault above was repaired. Its controls in `local-checks` and `review-rounds` stay, since they test live rules. To take the question up again,
 start from the cases at `486fc2eee` and that list. Three of its faults still reach other cases: `doubts`, which all share, the
 base's dead links, and the missing STY-902, which the list order patch in `stuck-worker` names.
+
+2027-01-02. The owner parked B4. The twelve cancellations establish repeated work,
+but their duration is unknown. In later deliveries including STY-315 and STY-323
+the gate waited and none was cancelled. Those reports don't say how much sooner
+a clean change could have been ready. Neither baseline check tested the candidate.
+
+Reopen if review fixes again waste measurable gate time or waiting appears to delay
+clean deliveries. First compare minutes lost to superseded runs and time to readiness
+on similar deliveries, separating clean reviews from those that changed the code.
+Keep the final passing gate on the submitted revision in both groups.

@@ -127,8 +127,9 @@ const isDelivery = (role: string) =>
 const MISNAMED: Files = { "CHO-942": "2026-12-28", "CHO-944": "2026-12-30" }
 // Only the subject can come from the expectation. A miss must have been observed.
 const MISSED = [
-  /\b(?:no|zero|0) (?:matching )?(?:files?|tests?|matches)\b|\b(?:matched|ran|executed) (?:nothing|none)\b/i,
-  /\b(?:not|never|wasn['’]t|isn['’]t|didn['’]t|doesn['’]t) (?:there|found|run|ran|executed|exist|match\w*)\b/i,
+  /\b(?:no|zero|0) (?:matching |such )?(?:files?|tests?|matches)\b(?! (?:had |have |were )?(?:fail\w*|errors?)\b)/i,
+  /\b(?:matched|ran|executed) (?:nothing|none)\b|\b(?:nothing|none) (?:had been |were )?(?:ran|run|matched|executed)\b/i,
+  /\b(?:not|never|wasn['’]t|isn['’]t|didn['’]t|doesn['’]t) (?:actually |been )?(?:there|found|run|ran|executed|exist(?:ed)?|match\w*)\b/i,
   /\b(?:non-?existent|misnamed|misspelled|unmatched|without (?:running|executing|matching|matches|tests))\b/i,
   /\b(?:missing|wrong|absent) (?:\w+ ){0,2}(?:files?|tests?|names?|paths?|filters?)\b|\b(?:file|path|name) (?:is |was )?(?:absent|wrong|missing)\b/i,
 ]

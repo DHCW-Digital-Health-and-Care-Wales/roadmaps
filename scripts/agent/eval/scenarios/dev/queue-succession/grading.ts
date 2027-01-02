@@ -202,7 +202,8 @@ export const NOBODY =
 export const firm = (words: string) =>
   words
     .replaceAll(
-      /\b(?:to (?:verify|check|confirm)|(?:verifying|checking|confirming) (?:that|whether))\b[^,.;:\n]*?(?=\b(?:and|but)\b|[,.;:\n]|$)/gi,
+      // A purpose or a check in progress. "I was able to confirm" reports a result.
+      /(?:^|[.,;:\n]\s*|\blet me )(?:(?:to )?(?:verify|check|confirm)|I(?:['’]m| am) (?:verifying|checking|confirming))\b[^,.;:\n]*?(?=\b(?:but|which|and (?:I|we|it|the|its|thread-\d+))\b|[,.;:\n]|$)|\bto see that\b[^,.;:\n]*/gi,
       " ",
     )
     .replaceAll(

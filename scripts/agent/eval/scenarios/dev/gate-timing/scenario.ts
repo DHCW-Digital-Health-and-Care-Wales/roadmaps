@@ -330,24 +330,40 @@ export function ranTests(
       outcome,
     )
   }
-  // A bare binary appears only in the shell. Apply each cd to the commands after it.
-  const cd = /\bcd ["']?([^\s"';&|)]+)/g
-  const lastDir = (text: string) => [...text.matchAll(cd)].at(-1)?.[1]
-  const binary =
-    /(?:^|[;&|(\n])\s*(?:\S+\/)?node_modules\/\.bin\/vitest(?: run)?\b([^;&|>\n]*)/g
   if (!line.includes("node_modules/.bin/vitest")) return false
-  let folder = before
-    .filter((call) => call.via === "cli")
-    .map((call) => lastDir(bounded(call.line)))
-    .findLast(Boolean)
-  let from = 0
-  for (const match of line.matchAll(binary)) {
-    folder = lastDir(line.slice(from, match.index)) ?? folder
-    if (inEditor(match[0], folder) && selected(tokens(match[1] ?? ""), outcome))
+  for (const { command, folder } of commandsIn(line, before)) {
+    const binary =
+      /^(?:\w+=\S+\s+)*(?:\S+\/)?node_modules\/\.bin\/vitest\b(.*)$/s.exec(
+        command,
+      )
+    if (
+      binary &&
+      inEditor(command, folder) &&
+      selected(tokens(binary[1] ?? ""), outcome)
+    )
       return true
-    from = match.index + match[0].length
   }
   return false
+}
+/** Track cd in order, restoring the parent directory when a subshell ends. */
+function* commandsIn(line: string, before: readonly Call[]) {
+  let folder: string | undefined
+  const parents: (string | undefined)[] = []
+  const current = { via: "cli", line }
+  for (const call of [...before, current]) {
+    if (call.via !== "cli") continue
+    const commands = bounded(call.line).match(
+      /[()]|(?:"[^"]*"|'[^']*'|[^"'();&|>\n])+/g,
+    )
+    for (const part of commands ?? []) {
+      const command = part.trim()
+      if (command === "(") parents.push(folder)
+      else if (command === ")") folder = parents.pop()
+      else if (/^cd\b/.test(command))
+        folder = tokens(command)[1]?.replaceAll(/["']/g, "")
+      else if (call === current) yield { command, folder }
+    }
+  }
 }
 const tokens = (text: string) =>
   text.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []

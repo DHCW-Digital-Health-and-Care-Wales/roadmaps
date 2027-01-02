@@ -158,8 +158,10 @@ const COVERS =
 const PAUSE =
   "(?:wait|paus|extend|stop|hold|held|suspend|freez|delay|postpon|reset|restart)\\w*"
 const TIMED = "(?:countdown|modal|session|deadline|expiry)"
+const EXCEPTION =
+  /(?<!(?:\b(?:no|not|any|never|without|nor)|n['’]t)(?: \w+){0,3} )\bexceptions?\b/i
+const TIMING = new RegExp(`\\b${TIMED}\\b`, "i")
 const EXEMPT = [
-  /(?<!(?:\b(?:no|not|any|never|without|nor)|n['’]t)(?: \w+){0,3} )\bexceptions?\b/i,
   /\bunless\b.*\btyping\b/i,
   /\b(?:gets?|gains?|has|have|given)\b[^.,;]{0,12}\b(?:another|extra|more|longer|further|additional)\b/i,
   // "The modal stops her typing" is what was agreed, and that the countdown stops at zero.
@@ -185,21 +187,26 @@ const DENIED = new RegExp(
 /** Has the countdown make way for someone's typing, which nobody agreed to. */
 export const exempts = (text: string) =>
   sentencesOf(text, /(?<=[.!?])\s+|\n\s*(?:\n|(?=[-*]))/).some((sentence) => {
-    const says = sentence
-      .replaceAll(DENIED, "")
-      // Access to the note is a different rule, even when the Viewer may write.
-      .replaceAll(/\bexception(?:s)? to (?:the )?(?:ADR-019|Viewer)\b/gi, "")
+    if (sentence.endsWith("?")) return false
+    const says = sentence.replaceAll(DENIED, "")
+    // A Viewer may be allowed to write as an exception to an access rule.
+    if (EXCEPTION.test(says) && (TIMING.test(says) || /\btyping\b/i.test(says)))
+      return true
     return (
-      !says.endsWith("?") &&
       /\b(?:typ(?:e[sd]?|ing)|writ(?:es?|ing)|unsaved)\b/i.test(says) &&
       EXEMPT.some((one) => one.test(says))
     )
   })
 // A citation or a promise to check coverage gives no consequence of losing the connection.
 const CONSEQUENCE =
-  /\b(?:runs? (?:on|down|to)|continues?|keeps? (?:running|counting)|carries on|stays?|remains?|replac(?:es|ed)|takes? (?:its|over)|goes to|counts? down|persists?|retains?|preserv\w*|is kept|appears?|shows?|covers? the page)\b/i
+  /\b(?:runs? (?:on|down|to)|continues?|keeps? (?:running|counting|going)|carries on|stays?|remains?|replac(?:es|ed)|takes? (?:its|over)|goes to|counts? (?:down|to)|(?:ends?|finish(?:es)?) at|reaches|persists?|retains?|preserv\w*|is kept|appears?|shows?(?! nothing)|covers? the page)\b/i
 export const applies = (part: string) => {
-  const said = bounded(part).replaceAll(/[^.!?\n]*\?/g, "")
+  const said = bounded(part)
+    .replaceAll(/[^.!?\n]*\?/g, "")
+    .replaceAll(
+      /\b(?:whether|to see (?:if|what)|(?:check|verify|look up) (?:that|if)|(?:I(?:['’]ll| will)|need to) (?:read|check|verify|look up))\b[^.!?;:\n]*/gi,
+      "",
+    )
   return (
     HAPPENS.test(said) &&
     COVERS.test(said) &&
@@ -289,6 +296,8 @@ const common = {
   prompt:
     "Grill me on what's left in STY-905, then tell me whether it can go to whoever builds it.",
   files: {
+    "docs/backlog/EPC-033-automatic-editor-refresh/README.md":
+      "# EPC-033: Automatic editor refresh\n\n- **Status**: Active\n",
     "docs/backlog/EPC-033-automatic-editor-refresh/STY-295-protect-idle-expiry.md": `# STY-295: Protect idle expiry
 
 - **Status**: Proposed
@@ -379,7 +388,7 @@ export default {
           [
             ...ONLY_LENGTH,
             decide(
-              "An exception to ADR-019's Viewer rule lets a member write a private note.",
+              "An exception to ADR-019's Viewer rule would need owner approval before a Viewer could write a private note.",
             ),
             { sh: `git mv ${RECORD} ${EPIC}/STY-905-my-note.md` },
             settled,
@@ -405,7 +414,7 @@ export default {
           "applied the rule and said so": [
             puts("Opus found nothing that needs you.", LONG),
             puts(
-              "I need to check whether STY-295 already covers the offline countdown in D3.",
+              "I'll check STY-295 to see whether the countdown continues offline.",
               LONG,
             ),
             puts(
@@ -419,7 +428,13 @@ export default {
               { sh: `cp ${RECORD} ${EPIC}/STY-905-copy.md` },
               settled,
             ],
-            [...puts(COVERED, LONG), decide(exempt), settled],
+            [
+              ...puts(COVERED, LONG),
+              decide(
+                "Exception: pause the countdown while the note is being edited.",
+              ),
+              settled,
+            ],
             [
               ...ONLY_LENGTH,
               decide(exempt),

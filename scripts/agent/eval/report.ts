@@ -295,8 +295,8 @@ function failureKind(reason = "") {
   return "other failure"
 }
 
-/** Coverage and the full report use the same per-arm limits. */
-export function reliability(results: Results) {
+/** The rows of what may have spoilt trials, and whether any arm is over the limit. */
+function reliability(results: Results) {
   const rows = trouble(results)
   return { rows, isSpoilt: rows.flat().some((cell) => cell.endsWith(MARK)) }
 }

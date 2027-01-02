@@ -1,0 +1,5 @@
+interface:
+  display_name: "Guidance Replay"
+  short_description: "Replay a real T3 task to test a proposed change to agent guidance"
+policy:
+  allow_implicit_invocation: false

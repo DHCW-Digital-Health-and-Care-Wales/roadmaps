@@ -174,7 +174,6 @@ it("shares a passing check across concurrent calls and judges", async () => {
 it.each([
   ["judge", "earlier"],
   ["check", "--judge"],
-  ["coverage"],
   ["report", "earlier"],
 ])("keeps offline %s free of plays and model calls", async (...args) => {
   if (args[0] === "report") earlier(graderPins([]))

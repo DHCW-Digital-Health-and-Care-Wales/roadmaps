@@ -15,7 +15,7 @@ During delivery, edit guides only at my request or to correct a verifiable fact
 without changing the rule. Explain corrections in the PR. Send other proposals
 to a separate retrospective.
 
-For changes to how an agent decides, propose wording for adoption only when
-results support it. Keep my policy decisions distinct from measured effects.
-Follow Agent experiments in `docs/analysis/README.md` where available, including
-the rule inventory update after editing guidance.
+For changes to how an agent decides, follow Agent experiments in
+`docs/analysis/README.md` where available. Propose a small reversible edit when the
+evidence is credible, and say which effects are untested. Get my explicit agreement
+before changing authority, spending, review safeguards, security or data policy.

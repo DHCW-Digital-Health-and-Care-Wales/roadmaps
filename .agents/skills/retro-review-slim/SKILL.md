@@ -10,11 +10,12 @@ Trace each proposal to distinct observations. Check counterexamples, alternative
 causes, what remains after existing fixes and whether a cheaper check would work.
 Could the proposed test refute the hypothesis?
 
-For a behavioural edit, check the experiment record where available. Verify
-the comparison tested this wording on the right role and effort. Look for missed
-guards, grading errors, chance, hidden costs and claims beyond the evidence.
-Separate exploratory findings from independent confirmation. Flag any change
-to authority for my decision.
+For a behavioural edit, check the experiment record where available. If it claims
+a tested effect, verify the comparison used this wording on the right role and
+effort. If it's untested, check it says so, is small and reversible, and names the
+deliveries to watch and the trigger for a revert. Look for missed guards, grading
+errors, chance, hidden costs, exploratory results presented as confirmed and claims
+beyond the evidence. Flag any change to authority for my decision.
 
 Use `writing-for-agents-slim` to assess clarity, placement and upkeep. Challenge
 unnecessary instructions and preserve specifics that demonstrably help.

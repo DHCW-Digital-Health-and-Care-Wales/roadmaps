@@ -20,4 +20,5 @@ plan or link a shared plan. Identify missing evidence or authorisation.>
 
 ## Outcomes and decisions
 
-<Date, result or pending, limits, owner decision, next step and any PR.>
+<Date, result or pending, limits, owner decision, next step and any PR. For a
+proposed edit, the deliveries to watch and what would trigger a revert.>

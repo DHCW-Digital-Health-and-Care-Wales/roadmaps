@@ -4,7 +4,6 @@ import { join } from "node:path"
 
 import { afterEach, expect, it, vi } from "vitest"
 
-import { coverage } from "./coverage.ts"
 import {
   count,
   type Graded,
@@ -157,7 +156,6 @@ it("refuses held-out, claims and ambiguous spending instructions before calling 
     ).rejects.toThrow(/development/)
     await expect(judgeRun(paid, ask, root)).rejects.toThrow(/development/)
   }
-  expect(() => coverage([], results(mixed.dir))).toThrow(/development/)
   const valid = fixture()
   for (const args of [
     ["--yes"],

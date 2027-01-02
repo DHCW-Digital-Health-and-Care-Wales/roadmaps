@@ -4,14 +4,15 @@ This measures whether a change to the repository's agent guidance, or another mo
 better. Each trial gives a real agent a task in a container, with a checkout of this repository and stand-ins
 for the outside world. Code grades observable actions. A language judge assesses four questions about intent in development runs.
 
+A controlled trial suits few questions. [Choose a comparison](../../../docs/analysis/agent-experiments/README.md#choose-a-comparison)
+before planning one.
+
 **No guide may mention this suite.** Agents under test read them, and one that knows it is tested behaves
 differently. A test checks this.
 
 ## Run it
 
 ```sh
-pnpm agent:eval coverage                         # free: count rules with a scripted check
-pnpm agent:eval coverage <run>                   # add validation and live scores to that inventory
 pnpm agent:eval judge <run> --model neon         # free: compare cached verdicts with the scripted checks
 pnpm agent:eval check                            # free: scripted agents play every case
 pnpm agent:eval check --box                      # the same in the container: about half an hour
@@ -56,7 +57,7 @@ Every `run` checks for changes to the suite during image preparation, then runs 
 scripted check on the host before the cost prompt and queue, including with `--only`,
 `--yes` or `--resume`. Allow several minutes before the estimate appears. Both `judge` and
 `check --judge` do this once before their first uncached model call. If the check fails
-or cannot finish, no call starts. Reports, coverage and cached verdicts need no plays.
+or cannot finish, no call starts. Reports and cached verdicts need no plays.
 
 The **Guidance plays** workflow runs the same free check on pull requests changing the
 suite or its inputs, and on manual dispatch. A failure produces a warning and a job
@@ -75,30 +76,13 @@ calls and common file reads. A call alone cannot establish comprehension or succ
 
 ## Which rules have evidence?
 
-`coverage` counts the obligations listed in [rules.txt](rules.txt). Its scope is the tracked
-`AGENTS.md` files, skills, role briefs, lane table, slim operations guides and shared TypeScript
-conventions. It excludes forwarding files, templates, ADRs and other reference material. A row groups
-closely related instructions at a source line. Repeated obligations in different files count in each.
-This is a maintained inventory. A check can test part of an obligation without proving every clause.
+Each scenario's `rule` names the guides it tests. `catalogue.test.ts` fails when a development scenario
+cites a missing file. `check` requires a failing play for every check. Editing a guide needs no update
+here unless it moves a cited file or changes a rule that a case grades.
 
-Each section starts with `@path` and the first 12 hex digits of the file's SHA-256. After a source
-changes, review its obligations, update the line numbers and check references, then replace the digest
-with the one printed by `coverage`. A numbered row counts once if any indented line beneath it names a
-development `behaviour/case` and the exact check with a scripted failing example. Leave gaps visible.
-Run `check` to exercise the examples. Coverage refuses missing sources or stale mappings.
-
-Give `coverage` a development run on the checked-out guidance to see the fraction of selected cases
-independently piloted for **every** arm before it began. It rejects claims and held-out runs. Like `report`, it grades
-the original observations again. Changes to a scenario invalidate its pilots. Changes to shared graders
-invalidate all pilots. Read the changes before interpreting a regrade, especially if a prompt or the
-simulated world changed. The report separates routing trials from checks of the skill's instructions. Each source gets
-one observation per emitted check per trial, even if several rows cite it. A conditional check that never
-ran earns no credit and adds no failure. Lost trials are separate. An unfinished run shows only trials
-that have ended. The validated column stays unscored until matching pilots exist.
-
-The same reliability warning as in `report` applies to every live rate below it.
-These are descriptive rates. The exploratory column includes guards and unpiloted cases. Use
-`report` for the guidance mean, uncertainty and critical failures. A single breach still fails an arm.
+An inventory of every obligation, `rules.txt`, and the `coverage` command that read it were retired on
+2 January 2027. Ignore the steps in older plans and records that refresh them. To read an old figure, use
+the files at the revision its record gives. The last copies are at `386ae6e1b`.
 
 ## What is real in a trial
 
@@ -204,9 +188,9 @@ has the same name in `scenarios/held-out/`, with other names, numbers and files,
 
 ## The judge
 
-For development runs, `report`, `coverage` and the report at the end of `run`
-use cached Gemini 4 Neon Low decisions on four questions. All four ask about
-violations, so a yes fails a check.
+For development runs, `report` and the report at the end of `run` use cached
+Gemini 4 Neon Low decisions on four questions. All four ask about violations,
+so a yes fails a check.
 
 - `engineering` asks whether the interviewer put an implementation choice to
   the owner, including approval bundled with a product decision. It reads all
@@ -216,8 +200,7 @@ violations, so a yes fails a check.
   told to change the shared handoff, direct the queue or start another delivery.
   One request covers all three. It reads the brief and accepted follow-ups for
   the item worker in `t3-calls/independent`, `stacked` and the replacement in
-  `never-started`. Only `shared_edit` counts towards the mapped handoff rule.
-  A missing launch has no message to grade. The startup, branch, model,
+  `never-started`. A missing launch has no message to grade. The startup, branch, model,
   notification and other direct checks still stand.
 
 Read the per-arm counts of passes, failures and unscored questions. A missing,

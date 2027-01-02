@@ -2,6 +2,7 @@ import { ChevronRightIcon } from "lucide-react"
 import { type FocusEventHandler, type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { LINKED_TARGET_CLASSES } from "@/components/layout/linked-target"
 import { Button } from "@/components/ui/button"
 import {
   Collapsible,
@@ -18,7 +19,7 @@ import { cn } from "@/lib/utils"
 import { ContentText } from "./content-text"
 import { HorizonFlag } from "./horizon-flag"
 import { ItemFields } from "./item-fields"
-import { ITEM_TARGET_CLASSES, type ItemTarget } from "./item-target"
+import type { ItemTarget } from "./item-target"
 import { STRUCK_TEXT_CLASSES } from "./struck-text"
 
 /**
@@ -131,7 +132,7 @@ export function CompactItemRow({
             "border-t bg-card first:border-t-0",
             mark &&
               "relative z-1 shadow-moved-mark-row [view-transition-class:moved-item]",
-            target && ITEM_TARGET_CLASSES,
+            target && LINKED_TARGET_CLASSES,
           )}
           ref={target?.ref}
           tabIndex={target && -1}

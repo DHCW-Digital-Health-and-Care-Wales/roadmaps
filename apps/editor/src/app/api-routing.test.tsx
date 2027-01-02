@@ -60,6 +60,11 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     ["/auth/signed-in", "/auth/signed-in"],
     ["/dhcw", "/$tenantSlug/"],
     ["/dhcw/families", "/$tenantSlug/families"],
+    ["/dhcw/members/", "/$tenantSlug/members"],
+    [
+      "/dhcw/members/6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40",
+      "/$tenantSlug/members_/$personId",
+    ],
     ["/dhcw/search", "/$tenantSlug/search"],
     [
       "/dhcw/roadmaps/producta/items/019b0000-0000-7000-8000-000000002001",
@@ -91,7 +96,14 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     },
   )
 
-  it.each(["/families", "/roadmaps/producta", "/other/", "/other/families"])(
+  it.each([
+    "/families",
+    "/roadmaps/producta",
+    "/other/",
+    "/other/families",
+    "/other/members/6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40",
+    "/dhcw/members/%E0%A4%A",
+  ])(
     "has no page at %s: Sheets mode's flat routes, or a tenant never held (D12, D14)",
     async (path) => {
       await renderApi(path)
@@ -109,6 +121,7 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
     "/account",
     "/dhcw/",
     "/dhcw/search?q=letters",
+    "/dhcw/members/6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40",
     "/dhcw/roadmaps/producta/items/019b0000-0000-7000-8000-000000002001",
   ])("has no page at %s in Sheets mode (D12)", async (path) => {
     await renderWithProviders({ path })
@@ -729,6 +742,10 @@ describe("API mode's invitation page (STY-112 D5, D15, D16)", () => {
   })
 
   it.each([
+    [
+      "a person's link (STY-327 S2)",
+      "/dhcw/members/6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40",
+    ],
     [
       "an item's link (STY-315 S2)",
       "/dhcw/roadmaps/producta/items/019b0000-0000-7000-8000-000000002001",

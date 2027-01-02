@@ -20,8 +20,8 @@ export interface BoxRow {
   readonly key: string
   readonly link:
     | Links["home" | "families" | "members"]
-    | ReturnType<Links["roadmap" | "item" | "search"]>
-  /** What to follow the link with (`freshItemVisit`). */
+    | ReturnType<Links["member" | "roadmap" | "item" | "search"]>
+  /** What to follow the link with (`freshVisit`). */
   readonly options?: Pick<Parameters<typeof Link>[0], "state" | "replace">
   readonly mark: ReactNode
   readonly title: ReactNode

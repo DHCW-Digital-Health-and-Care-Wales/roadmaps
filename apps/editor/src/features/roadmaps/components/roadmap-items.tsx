@@ -8,6 +8,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { TargetLink } from "@/components/layout/linked-target"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
@@ -15,7 +16,6 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { ItemDialog } from "../dialogs/item-dialog"
 import { EditableItem, type ItemControl } from "../editing/editable-item"
 import { travelNames } from "../editing/item-travel"
-import type { ItemLink } from "../editing/linked-item"
 import type { MarkMoved, MovedMark, PageMovedMark } from "../editing/moved-mark"
 import {
   groupPageItemsWith,
@@ -66,7 +66,7 @@ export interface RoadmapItemsProps {
   /** The page's moved mark (`useMovedMark`, STY-071). */
   movedMark: PageMovedMark
   /** The item marked as the one the page's address names, if any (STY-315). */
-  itemLink: ItemLink | null
+  itemLink: TargetLink | null
   /** Whether the roadmap's changes are published or saved, as Remove's question says. */
   action: PublishAction
   /** A new item was removed, its card or row with it: focus needs somewhere to go (S6). */
@@ -338,7 +338,7 @@ interface ItemListProps {
   }
   /** The item moved last, if one is marked. */
   mark: MovedMark | null
-  itemLink: ItemLink | null
+  itemLink: TargetLink | null
   /** Each item's view transition name, by card key (`travelNames`, STY-072). */
   travelNames: ReadonlyMap<string, string>
   onMovedByMenu: MarkMoved

@@ -22,6 +22,7 @@ import {
   main,
   openSearch,
   row,
+  SIAN,
 } from "../testing/open-search"
 
 // The header's search (STY-320 S1, S2, S11, S12, S14). jsdom lays nothing out: where the box
@@ -310,6 +311,28 @@ describe("A result for what is already on screen (S6, STY-323 S2)", () => {
     await waitFor(() => {
       expect(card()).toHaveFocus()
     })
+
+    act(() => {
+      router.history.back()
+    })
+    await waitFor(() => {
+      expect(address().pathname).toBe("/dhcw/families")
+    })
+  })
+
+  it("goes to a person each time they are chosen, with one step back to where the reader was (STY-327 S1)", async () => {
+    const { user, router, address } = await openWide({ path: "/dhcw/families" })
+    const person = () => main().getByText(SIAN.displayName).closest("li")
+    const choose = async () => {
+      await user.type(box(), "sian")
+      await user.click(await row(/^Siân Letters/))
+      await waitFor(() => {
+        expect(person()).toHaveFocus()
+      })
+      expect(address().pathname).toBe(`/dhcw/members/${SIAN.personId}`)
+    }
+    await choose()
+    await choose()
 
     act(() => {
       router.history.back()

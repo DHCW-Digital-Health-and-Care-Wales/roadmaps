@@ -22,6 +22,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthSignedInRouteImport } from './routes/auth.signed-in'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations.accept'
 import { Route as RoadmapsRoadmapIdRouteImport } from './routes/roadmaps.$roadmapId'
+import { Route as TenantSlugMembersPersonIdRouteImport } from './routes/$tenantSlug/members_.$personId'
 import { Route as TenantSlugRoadmapsRoadmapIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId'
 import { Route as TenantSlugRoadmapsRoadmapIdItemsItemIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId_.items.$itemId'
 import { Route as TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId_.snapshots.$snapshotId'
@@ -93,6 +94,12 @@ const RoadmapsRoadmapIdRoute = RoadmapsRoadmapIdRouteImport.update({
   path: '/roadmaps/$roadmapId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TenantSlugMembersPersonIdRoute =
+  TenantSlugMembersPersonIdRouteImport.update({
+    id: '/members_/$personId',
+    path: '/members/$personId',
+    getParentRoute: () => TenantSlugRoute,
+  } as any)
 const TenantSlugRoadmapsRoadmapIdRoute =
   TenantSlugRoadmapsRoadmapIdRouteImport.update({
     id: '/roadmaps/$roadmapId',
@@ -142,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
   '/$tenantSlug/': typeof TenantSlugIndexRoute
+  '/$tenantSlug/members/$personId': typeof TenantSlugMembersPersonIdRoute
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
   '/$tenantSlug/roadmaps/$roadmapId/items/$itemId': typeof TenantSlugRoadmapsRoadmapIdItemsItemIdRoute
   '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute
@@ -161,6 +169,7 @@ export interface FileRoutesByTo {
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
   '/$tenantSlug': typeof TenantSlugIndexRoute
+  '/$tenantSlug/members/$personId': typeof TenantSlugMembersPersonIdRoute
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
   '/$tenantSlug/roadmaps/$roadmapId/items/$itemId': typeof TenantSlugRoadmapsRoadmapIdItemsItemIdRoute
   '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute
@@ -182,6 +191,7 @@ export interface FileRoutesById {
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
   '/$tenantSlug/': typeof TenantSlugIndexRoute
+  '/$tenantSlug/members_/$personId': typeof TenantSlugMembersPersonIdRoute
   '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
   '/$tenantSlug/roadmaps/$roadmapId_/items/$itemId': typeof TenantSlugRoadmapsRoadmapIdItemsItemIdRoute
   '/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId': typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/roadmaps/$roadmapId'
     | '/$tenantSlug/'
+    | '/$tenantSlug/members/$personId'
     | '/$tenantSlug/roadmaps/$roadmapId'
     | '/$tenantSlug/roadmaps/$roadmapId/items/$itemId'
     | '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/roadmaps/$roadmapId'
     | '/$tenantSlug'
+    | '/$tenantSlug/members/$personId'
     | '/$tenantSlug/roadmaps/$roadmapId'
     | '/$tenantSlug/roadmaps/$roadmapId/items/$itemId'
     | '/$tenantSlug/roadmaps/$roadmapId/snapshots/$snapshotId'
@@ -243,6 +255,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/roadmaps/$roadmapId'
     | '/$tenantSlug/'
+    | '/$tenantSlug/members_/$personId'
     | '/$tenantSlug/roadmaps/$roadmapId'
     | '/$tenantSlug/roadmaps/$roadmapId_/items/$itemId'
     | '/$tenantSlug/roadmaps/$roadmapId_/snapshots/$snapshotId'
@@ -355,6 +368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoadmapsRoadmapIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$tenantSlug/members_/$personId': {
+      id: '/$tenantSlug/members_/$personId'
+      path: '/members/$personId'
+      fullPath: '/$tenantSlug/members/$personId'
+      preLoaderRoute: typeof TenantSlugMembersPersonIdRouteImport
+      parentRoute: typeof TenantSlugRoute
+    }
     '/$tenantSlug/roadmaps/$roadmapId': {
       id: '/$tenantSlug/roadmaps/$roadmapId'
       path: '/roadmaps/$roadmapId'
@@ -398,6 +418,7 @@ interface TenantSlugRouteChildren {
   TenantSlugMembersRoute: typeof TenantSlugMembersRoute
   TenantSlugSearchRoute: typeof TenantSlugSearchRoute
   TenantSlugIndexRoute: typeof TenantSlugIndexRoute
+  TenantSlugMembersPersonIdRoute: typeof TenantSlugMembersPersonIdRoute
   TenantSlugRoadmapsRoadmapIdRoute: typeof TenantSlugRoadmapsRoadmapIdRoute
   TenantSlugRoadmapsRoadmapIdItemsItemIdRoute: typeof TenantSlugRoadmapsRoadmapIdItemsItemIdRoute
   TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute: typeof TenantSlugRoadmapsRoadmapIdSnapshotsSnapshotIdRoute
@@ -410,6 +431,7 @@ const TenantSlugRouteChildren: TenantSlugRouteChildren = {
   TenantSlugMembersRoute: TenantSlugMembersRoute,
   TenantSlugSearchRoute: TenantSlugSearchRoute,
   TenantSlugIndexRoute: TenantSlugIndexRoute,
+  TenantSlugMembersPersonIdRoute: TenantSlugMembersPersonIdRoute,
   TenantSlugRoadmapsRoadmapIdRoute: TenantSlugRoadmapsRoadmapIdRoute,
   TenantSlugRoadmapsRoadmapIdItemsItemIdRoute:
     TenantSlugRoadmapsRoadmapIdItemsItemIdRoute,

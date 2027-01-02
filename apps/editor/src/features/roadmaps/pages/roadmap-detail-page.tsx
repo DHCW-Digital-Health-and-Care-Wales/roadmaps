@@ -5,6 +5,7 @@ import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import { useLinkedTarget } from "@/components/layout/linked-target"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Skeleton } from "@/components/ui/skeleton"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
@@ -27,7 +28,7 @@ import { StatusPanel } from "../components/status-panel"
 import { RoadmapDialog } from "../dialogs/roadmap-dialog"
 import { EditableProductDetails } from "../editing/editable-product-details"
 import { EditingHoldContext } from "../editing/editing-hold-context"
-import { useLinkedItem, useUnconfirmedAbsence } from "../editing/linked-item"
+import { useUnconfirmedAbsence } from "../editing/linked-item"
 import { useMovedMark } from "../editing/moved-mark"
 import { groupPageItems, usePageItems } from "../editing/page-items"
 import {
@@ -58,7 +59,7 @@ import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
 import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
-import { useItemVisit } from "../navigation/item-visit"
+import { useAddressVisit } from "../navigation/address-visit"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
@@ -80,7 +81,7 @@ export interface RoadmapDetailPageProps {
 export function RoadmapDetailPage(props: RoadmapDetailPageProps) {
   const tenantSlug = use(RoadmapScopeContext)
   const { roadmapId, itemId } = props
-  const itemVisit = useItemVisit(itemId)
+  const itemVisit = useAddressVisit(itemId)
   return (
     <section>
       <RoadmapDetail
@@ -206,7 +207,7 @@ function RoadmapDetail({
 interface RoadmapViewProps {
   roadmap: Roadmap
   itemId: string | undefined
-  /** Which visit to the item's address this is (`useItemVisit`). */
+  /** Which visit to the item's address this is (`useAddressVisit`). */
   itemVisit: string | undefined
   listUpdatedAt: number
   /** Why the list the roadmap came from may be out of date, if it may. */
@@ -339,15 +340,16 @@ function RoadmapView({
     pageItems,
     groups,
   })
-  const linkedItem = useLinkedItem({
-    itemId,
-    pageItems,
+  const linkedItem = useLinkedTarget({
+    named: itemId !== undefined,
+    key: pageItems.find(({ item }) => item.id === itemId)?.key,
     drawn: contentReady,
     connected: authState.status === "connected",
     readAfresh: scratchSync.refresh,
     readFailed: items.isError,
     returning: publicationControls.returning,
-    moved: movedMark.mark !== null,
+    // The moved mark takes its place.
+    displaced: movedMark.mark !== null,
   })
   const itemDialog = useItemDialog({
     roadmap,
@@ -393,7 +395,7 @@ function RoadmapView({
               onDismiss={linkedItem.dismissMissing}
               className="max-w-2xl"
             >
-              <p>{t("roadmaps.items.linked.missing")}</p>
+              <p>{t("roadmaps.items.linkedMissing")}</p>
             </DismissibleNotice>
           )}
           {left && (

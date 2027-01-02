@@ -19,6 +19,10 @@ export const cy = {
     tryAgain: "Rhoi cynnig arall arni",
     close: "Cau",
     dismiss: "Cau'r neges",
+    linked: {
+      label: "O'ch dolen",
+      name: "{{name}}, o'ch dolen",
+    },
     contentLanguages: { en: "Saesneg", cy: "Cymraeg" },
     nameList: {
       separator: ", ",
@@ -577,6 +581,8 @@ export const cy = {
       role: "Eich rôl fydd {{role}}.",
     },
     you: "(chi)",
+    linkedMissing:
+      "Dydy'r ddolen hon ddim yn arwain at unrhyw un sy'n aelod nawr.",
     columns: {
       member: "Aelod",
       role: "Rôl",
@@ -1672,11 +1678,7 @@ export const cy = {
       refreshFailed: "Doedd dim modd adnewyddu eitemau'r map trywydd hwn",
       invalidData:
         "Dydy eitemau'r map trywydd hwn ddim yn y fformat disgwyliedig yn y daenlen. Gofynnwch i berchennog y daenlen eu gwirio.",
-      linked: {
-        label: "O'ch dolen",
-        name: "{{item}}, o'ch dolen",
-        missing: "Dydy'r eitem hon ddim ar y map trywydd hwn",
-      },
+      linkedMissing: "Dydy'r eitem hon ddim ar y map trywydd hwn",
       empty: {
         title: "Dim eitemau eto",
         description:

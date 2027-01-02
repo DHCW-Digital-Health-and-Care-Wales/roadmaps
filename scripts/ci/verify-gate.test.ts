@@ -21,10 +21,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
  * with `pnpm`, `docker`, `fuser` and the scripts it calls stubbed, each logging its call,
  * failing when its call matches `FAIL`, reading its stdin when it matches `READS_STDIN`
  * and, when it matches `HOLD`, waiting for the call `UNTIL`, then logging `released`. One
- * that matches `KILL` kills the stage that made it, then logs `survived` if it lives five
- * seconds more. One that matches `SERVES` starts a server in a session of its own, which
- * it stops only on an interrupt, as Playwright does, and waits. Git runs without the
- * caller's `GIT_*` variables, so a run from a hook never reaches the real repository.
+ * that matches `KILL` starts a worker that ignores an interrupt and logs `worker ended` a
+ * second later, then kills itself when `VICTIM` is `command`, else the stage that made it.
+ * One that matches `SERVES` starts a server in a session of its own, which it stops only
+ * on an interrupt, as Playwright does, and waits. Git runs without the caller's `GIT_*`
+ * variables, so a run from a hook never reaches the real repository.
  */
 const ENV = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
@@ -109,7 +110,8 @@ beforeEach(() => {
         `[ "${call}" != "\${HOLD:-}" ] || { for _ in {1..200}; do\n` +
         `  grep -qxF "$UNTIL" "${calls}" && echo released >> "${calls}" && exit\n` +
         `  sleep 0.05\ndone; exit 1; }\n` +
-        `[ "${call}" != "\${KILL:-}" ] || { kill -KILL "$PPID"; sleep 5; echo survived >> "${calls}"; }\n` +
+        `[ "${call}" != "\${KILL:-}" ] || { (sleep 1; echo worker ended >> "${calls}") &\n` +
+        `  [ "\${VICTIM:-}" != command ] || kill -KILL $$\n  kill -KILL "$PPID"; wait; }\n` +
         `[ "${call}" != "\${FAIL:-}" ] || exit 1\n`,
       0o755,
     )
@@ -579,7 +581,7 @@ describe("verify-gate.sh", () => {
   /** Whether any process of this test's gate is running. */
   const isRunning = () => spawnSync("pgrep", ["-f", repo]).status === 0
 
-  it("fails a stage that ends under --parallel without a result, stopping its command and scanning no image", async () => {
+  it("fails a stage that ends under --parallel without a result, and scans no image", () => {
     commit("package.json")
 
     const run = gate(["--parallel"], { KILL: "pnpm image:verify" })
@@ -588,11 +590,30 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).toMatch(/^ {2}full-stack: failed: stopped before/m)
     expect(run.stdout).toMatch(/^ {2}image-deps: skipped/m)
     expect(run.stdout).toMatch(/^ {2}infra: passed/m)
-    // What the stage was running is stopped before anything that shares with it starts.
-    await expect.poll(isRunning, loaded).toBe(false)
-    expect(run.calls).not.toContain("survived")
-    expect(loggedCalls()).not.toContain("survived")
-  }, 60_000)
+  })
+
+  it.each([
+    ["stage", "stopped before it ended"],
+    ["command", "pnpm api:test"],
+  ])(
+    "waits under --parallel for what a killed %s left running before a stage that shares with it",
+    (victim, reason) => {
+      commit("apps/api/compose.yaml")
+
+      const run = gate(["--parallel", "--skip-e2e"], {
+        KILL: "pnpm api:test",
+        VICTIM: victim,
+      })
+
+      expect(run.status, run.stderr).toBe(1)
+      expect(run.stdout).toContain(`  api: failed: ${reason}`)
+      const ended = run.calls.indexOf("worker ended")
+      expect(ended).toBeGreaterThan(0)
+      expect(
+        run.calls.indexOf("apps/api/scripts/api.sh image-stop"),
+      ).toBeGreaterThan(ended)
+    },
+  )
 
   it("stops the stages running under --parallel, and the servers they started, when it is stopped", async () => {
     const [command, argv, options] = invocation(["--parallel"], {

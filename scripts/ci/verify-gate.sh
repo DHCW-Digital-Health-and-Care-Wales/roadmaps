@@ -374,7 +374,7 @@ shares() {
 # stop_groups <process ID>...: ends these stages' process groups, returning once they are
 # gone. An interrupt comes first, as Ctrl+C sends a serial run: it is what has Playwright
 # stop the servers it started, which are in groups of their own. A group still there
-# after 15 seconds is terminated, and after 15 more killed.
+# after 15 seconds is terminated, and after 15 more killed. It fails if one is left even so.
 stop_groups() {
   local signal pid tries left
   for signal in INT TERM KILL; do
@@ -390,6 +390,8 @@ stop_groups() {
       sleep 0.1
     done
   done
+  echo "verify-gate: a stage's commands could not be stopped" >&2
+  return 1
 }
 
 # Stops the stages still running. Without its directory, none starts another command.
@@ -436,13 +438,12 @@ run_parallel() {
     [ "${#running[@]}" -gt 0 ] || break
     wait -n -p pid "${!running[@]}" || true
     i="${running[$pid]}"
-    # A stage that was killed, or could not write its result, leaves none. Its command may
-    # still be running, so nothing that shares with it starts until that has stopped.
+    # A stage or a command that was killed can leave what it started running. Nothing that
+    # shares with the stage starts until that has stopped.
+    stop_groups "$pid"
+    # A stage that was killed, or could not write its result, leaves none.
     result="$(cat "$work/$i" 2> /dev/null || true)"
-    if [[ ! "$result" =~ ^(passed|failed) ]]; then
-      stop_groups "$pid"
-      result="failed: stopped before it ended"
-    fi
+    [[ "$result" =~ ^(passed|failed) ]] || result="failed: stopped before it ended"
     unset "running[$pid]"
     cat "$work/${stages[$i]}.log"
     record "$i" "$result"

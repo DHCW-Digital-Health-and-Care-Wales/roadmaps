@@ -164,5 +164,5 @@ the order listed, which is also how the image scan waits for the build.
 
 ### Agent experiments
 
-- [experiment:gate-timing-after-reviews] 2027-01-02 CHO-153/gate-after-reviews counter | delivery agent, Claude Opus 5.6 high | 386ae6e1 | one final gate on the revision to be submitted | held the gate back until the last review had reported, while three rounds of fixes changed the script | no gate cancelled or wasted | CHO-153 Delivery
-- Routine totals for timely-startup-checks: 10 reviewer launches, 5 read at about three minutes and running, 5 reported before their check
+- [experiment:gate-timing-after-reviews] 2027-01-02 CHO-153/gate-after-reviews counter | delivery agent, Claude Opus 5.6 high | 386ae6e1 | one final gate on the revision to be submitted | held the gate back until the last review had reported, while four rounds of fixes changed the script | no gate cancelled or wasted | CHO-153 Delivery
+- Routine totals for timely-startup-checks: 11 reviewer launches, 4 read at about three minutes and running, 7 reported before their check

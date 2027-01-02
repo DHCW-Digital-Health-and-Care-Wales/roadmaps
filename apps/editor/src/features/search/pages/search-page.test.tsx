@@ -10,7 +10,6 @@ import { recordSayings } from "@/features/roadmaps/testing/record-sayings"
 import { AppError } from "@/lib/errors"
 import { deferred } from "@/test/deferred"
 
-import { SETTLING_MS } from "../components/search-results"
 import {
   APP,
   BOOKING,
@@ -23,6 +22,7 @@ import {
   results,
   TEXTS,
 } from "../testing/open-search"
+import { SETTLING_MS } from "../use-saying"
 
 // The results page (STY-320). What a search finds and ranks is `search.test.ts`'s, and how
 // the items are read, `organisation-items.test.ts`'s. Scroll position, reflow and the

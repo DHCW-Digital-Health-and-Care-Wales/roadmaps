@@ -29,8 +29,18 @@
 // second component: the forms, the pinned parts and the close button serve both. Under
 // `sm` it is the dialog's bottom sheet either way, so a phone is unchanged. Features open
 // it as `SidePanel` (components/layout/side-panel.tsx), which sets how it closes.
+//
+// `position="top"` (STY-323) is for a box to type in with a list under it: it fills a
+// phone's screen down to the phone's own keyboard, and from `sm` up hangs from the top.
+//
+// `position="top"` (STY-323) is for a box with a list under it that grows: it fills a
+// phone's screen, and from `sm` hangs from the top, so that the box stays where it is. Its
+// one child lays itself out to the edges and scrolls what it needs to, and it opens and
+// closes at once, as a menu's list does.
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
+import { useMediaQuery, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
+import { useVisibleHeight } from "@/lib/use-visible-height"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
@@ -78,15 +88,32 @@ function DialogOverlay({
   )
 }
 
-/** What a position adds from `sm` up to the popup's phone layout, the bottom sheet. */
+/**
+ * What a position adds to the popup's phone layout, the bottom sheet: how it sits from `sm`
+ * up and, for `top`, the whole screen on a phone. `useHeightInView` goes with `top`.
+ */
 const POSITION_CLASSES = {
   center:
     "sm:inset-x-4 sm:top-1/2 sm:bottom-auto sm:max-w-lg sm:-translate-y-1/2 sm:rounded-lg sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95",
   right:
     "sm:inset-y-0 sm:right-0 sm:left-auto sm:mx-0 sm:h-full sm:max-h-none sm:w-full sm:max-w-lg sm:rounded-none sm:border-y-0 sm:border-r-0 sm:data-open:slide-in-from-right-10 sm:data-closed:slide-out-to-right-10",
+  top: "top-0 max-h-none gap-0 overflow-hidden rounded-none border-0 p-0 data-open:animate-none data-closed:animate-none sm:inset-x-4 sm:top-4 sm:bottom-auto sm:max-h-[calc(100dvh-2rem)] sm:max-w-2xl sm:rounded-lg sm:border",
 } as const
 
 type DialogPosition = keyof typeof POSITION_CLASSES
+
+/**
+ * The height that keeps the end of a dialog at the `top` above a phone's keyboard, which CSS
+ * can't tell: all that is in view on a phone and, from `sm` up, less `sm:top-4` twice.
+ */
+function useHeightInView(
+  position: DialogPosition,
+): string | number | undefined {
+  const visible = useVisibleHeight()
+  const wider = useMediaQuery(WIDER_THAN_A_PHONE)
+  if (position !== "top" || visible === null) return undefined
+  return wider ? `calc(${String(visible)}px - 2rem)` : visible
+}
 
 function DialogContent({
   className,
@@ -103,9 +130,13 @@ function DialogContent({
   closeDisabled?: boolean
   /** Upstream's switch. Off, `DialogTitle` still keeps its `pe-10` clear of the corner. */
   showCloseButton?: boolean
-  /** Where it sits from `sm` up: in the middle of the screen, or along its right edge. */
+  /**
+   * Where it sits from `sm` up: in the middle of the screen, along its right edge, or at its
+   * top, which fills a phone's screen.
+   */
   position?: DialogPosition
 }) {
+  const heightInView = useHeightInView(position)
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -116,6 +147,7 @@ function DialogContent({
           POSITION_CLASSES[position],
           className,
         )}
+        style={{ maxHeight: heightInView }}
         {...props}
       >
         {children}

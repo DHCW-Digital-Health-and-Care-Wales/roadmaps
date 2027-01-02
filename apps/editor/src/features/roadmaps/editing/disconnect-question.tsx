@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { useEffect, useRef, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
-import { MAIN_ID } from "@/components/layout/main-landmark"
+import { focusMain } from "@/components/layout/main-focus"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import {
   AlertDialog,
@@ -111,9 +111,7 @@ export function DisconnectQuestion() {
         if (!next) onCancel()
       }}
       onOpenChangeComplete={(opened) => {
-        if (!opened && chosenRef.current) {
-          document.getElementById(MAIN_ID)?.focus({ preventScroll: true })
-        }
+        if (!opened && chosenRef.current) focusMain()
       }}
     >
       <AlertDialogContent

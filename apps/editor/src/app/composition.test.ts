@@ -10,6 +10,10 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
 import { searchKeysFor } from "@/features/search/organisation-items"
+import {
+  readRecentSearches,
+  rememberSearch,
+} from "@/features/search/recent-searches"
 import { errorEnvelope } from "@/infrastructure/roadmaps-api/testing/error-envelope"
 import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-response"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
@@ -500,13 +504,16 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect(queryClient.getQueryData(keys.items())).toBeUndefined()
   })
 
-  it("lets go of the session's data and the tab's work once a sign-out is confirmed, saying nothing more (STY-109 D10)", async () => {
+  it("lets go of the session's data and the tab's work once a sign-out is confirmed, saying nothing more (STY-109 D10, STY-323 S5)", async () => {
     const composed = await composeSignedIn()
     composed.queryClient.setQueryData(
       [...authScopedQueryKey, "roadmaps"],
       "cached",
     )
     holdWork(composed)
+    const searcher = { personId: me.personId, tenantSlug: "dhcw" }
+    rememberSearch(searcher, "private")
+    expect(readRecentSearches(searcher)).toEqual(["private"])
     server.use(
       http.post("/api/v1/auth/sign-out", () =>
         HttpResponse.json({ status: "ok" }),
@@ -522,6 +529,7 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
       composed.queryClient.getQueryData([...authScopedQueryKey, "roadmaps"]),
     ).toBeUndefined()
     expectLetGo(composed)
+    expect(readRecentSearches(searcher)).toEqual([])
     expect(composed.heldState.getSnapshot().notice).toBeNull()
   })
 

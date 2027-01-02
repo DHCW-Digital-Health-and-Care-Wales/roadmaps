@@ -1,3 +1,5 @@
+import { useState } from "react"
+
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useAuth } from "@/features/auth/use-auth"
 import { useLanguage } from "@/i18n"
@@ -11,10 +13,20 @@ import type { SearchReads } from "./use-search-reads"
 /** The reads that find nothing themselves. */
 export const SUPPORTING_READS = ["leads", "filters"] as const
 
+/** Every read, in the order in which they are named. */
+export const ALL_READS = [...RESULT_KINDS, ...SUPPORTING_READS] as const
+
 export const missingIn = (states: SearchReads["states"]) =>
-  [...RESULT_KINDS, ...SUPPORTING_READS].filter(
-    (kind) => states[kind] === "missing",
-  )
+  ALL_READS.filter((kind) => states[kind] === "missing")
+
+/** What is read, as it is named where it couldn't be. */
+export const READ_KEYS = {
+  roadmaps: "search.roadmaps",
+  items: "search.items",
+  people: "search.people",
+  leads: "roadmaps.assignedLeads.group",
+  filters: "search.filters.title",
+} as const
 
 /** How far the reads have got, for what is found in what is in so far. */
 export interface SearchProgress {
@@ -91,4 +103,17 @@ export function useFoundResults(
     counted: !waiting && answered.items && (answered.leads || !byLead),
   }
   return { query, found, progress }
+}
+
+/**
+ * Whether the results of `asked`, a search as one text, may be shown: any while the session
+ * lasts, and then only those of the last one shown in it. The tab may be a disabled
+ * account's, or one signed out of elsewhere: the API answers those as it does an expired
+ * session, so what is held is no longer there to search (STY-320 S11).
+ */
+export function useMayShow(asked: string): boolean {
+  const connected = useAuth().state.status === "connected"
+  const [run, setRun] = useState<string | null>(null)
+  if (connected && run !== asked) setRun(asked)
+  return connected || run === asked
 }

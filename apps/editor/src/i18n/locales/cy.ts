@@ -3096,6 +3096,20 @@ export const cy = {
       nearest: "Ai <offer>{{word}}</offer> oeddech chi'n ei feddwl?",
     },
     field: "{{name}}:",
+    box: {
+      list: "Awgrymiadau chwilio",
+      shortcut: { apple: "⌘K", other: "Ctrl+K" },
+      recent: "Chwiliadau diweddar",
+      assigned: "Mapiau trywydd a neilltuwyd i chi",
+      pages: "Mynd i",
+      seeAll: "Gweld pob canlyniad",
+      seeAllCounted: "Gweld pob canlyniad ({{total, number}})",
+      missing:
+        "Doedd dim modd llwytho: {{names}}. Efallai bod rhai canlyniadau ar goll neu heb eu diweddaru.",
+      expired: "Mae eich sesiwn wedi dod i ben. Mewngofnodwch eto i chwilio.",
+      offersFound: "Hidlyddion i'w dewis: {{total, number}}.",
+      pagesFound: "Tudalennau i fynd iddyn nhw: {{total, number}}.",
+    },
     filters: {
       title: "Hidlyddion",
       hint: "Mae'r rhif wrth ymyl dewis yn dangos faint o eitemau sy'n cyfateb iddo ac i weddill eich chwiliad.",

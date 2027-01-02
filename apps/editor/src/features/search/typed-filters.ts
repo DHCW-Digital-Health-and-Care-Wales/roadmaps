@@ -48,6 +48,8 @@ export interface ReadSearch {
   readonly waiting: boolean
   /** Whether every typed filter's names are read, so an address can hold what they chose. */
   readonly allRead: boolean
+  /** Those that chose something, as typed: for a link whose page reads them afresh. */
+  readonly named: readonly string[]
   /** Those that chose something before all their names are read: see `toAddress`. */
   readonly pending: readonly PendingFilter[]
 }
@@ -108,6 +110,7 @@ export function readSearch(
   const unknown: UnknownFilter[] = []
   let waiting = false
   let allRead = true
+  const named: string[] = []
   const pending: PendingFilter[] = []
   for (const match of withStraightQuotes(typed).matchAll(TYPED)) {
     const filter = filterIn(match)
@@ -125,6 +128,7 @@ export function readSearch(
     if (ids.length > 0) {
       const added = ids.filter((id) => !isChosen(filters, key, id))
       filters = { ...filters, [key]: [...(filters[key] ?? []), ...added] }
+      named.push(filter.whole)
       if (read !== "all") pending.push({ ...filter, ids, added })
       continue
     }
@@ -142,6 +146,7 @@ export function readSearch(
       unknown,
       waiting,
       allRead,
+      named,
       pending,
     }
   }
@@ -152,6 +157,7 @@ export function readSearch(
     unknown,
     waiting,
     allRead,
+    named,
     pending,
   }
 }

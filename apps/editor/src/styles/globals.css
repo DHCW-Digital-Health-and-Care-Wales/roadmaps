@@ -410,6 +410,12 @@
   color: var(--focus-foreground);
   text-decoration: none;
   box-shadow: 0 2px 0 var(--focus-foreground);
+
+  /* The words a search found in it (`FoundText`), which would cover the fill. */
+  & [data-slot="found"] {
+    background-color: transparent;
+    color: inherit;
+  }
 }
 
 /* Cards and inputs: a 3px yellow outline outside a 2px dark inner ring

@@ -24,8 +24,8 @@ export type DraftReturnFocusTarget =
  * Held in memory only and discarded on sign-out, person-mismatch, or tenant removal.
  */
 interface DraftReturnState {
-  /** The item the page's address named, if it did: another item's is no return (STY-315). */
-  readonly itemId?: string | undefined
+  /** The visit to an item's address it left, if it was one: another is no return (STY-315). */
+  readonly itemVisit?: string | undefined
   readonly scrollY: number
   readonly focusTarget: DraftReturnFocusTarget
 }
@@ -141,8 +141,8 @@ export function createDraftSessionStore(): DraftSessionStore {
   ) => {
     const stored = returnStates.get(keyOf(tenantSlug, roadmapId))
     if (!stored) return null
-    const { itemId, scrollY, focusTarget } = stored
-    return { itemId, scrollY, focusTarget }
+    const { itemVisit, scrollY, focusTarget } = stored
+    return { itemVisit, scrollY, focusTarget }
   }
 
   return {

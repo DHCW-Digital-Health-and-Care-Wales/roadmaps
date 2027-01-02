@@ -1,4 +1,3 @@
-import type { Ref } from "react"
 import { useTranslation } from "react-i18next"
 
 import { FilterField } from "@/components/filter-field"
@@ -8,12 +7,11 @@ import { MAX_SEARCH_LENGTH } from "../search-query"
 export interface SearchFieldProps {
   value: string
   onValueChange: (value: string) => void
-  ref?: Ref<HTMLInputElement>
   /** Layout classes for the box. */
   className?: string
 }
 
-/** The box a search is typed in, in the header and on the results page. */
+/** The results page's own box. */
 export function SearchField(props: SearchFieldProps) {
   const { t } = useTranslation()
   return (

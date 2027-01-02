@@ -200,7 +200,8 @@ over an open form and the return from sign-in. Include a description still
 being typed before **Done**. A count of edits waiting to sync misses that
 input. Contrast idle expiry, offline recovery, a missed sign-out in
 another tab and revocation from a second device. For S7 and S13, verify
-that neither the page nor the query cache contains protected server data.
+that neither the page nor the query cache contains protected server data,
+nor `sessionStorage` a recent search (D19).
 If a co-lead changes the same title while Carys is signed out, recovering
 her unsynced title must still reveal the conflict. Verify that Sheets
 still uses its own renewal flow.
@@ -287,6 +288,11 @@ still uses its own renewal flow.
   edits and the original values needed to detect conflicts hidden in tab
   memory. Recheck access and fetch fresh data before restoring work.
   A failed connection alone still follows S6.
+- **D19** (agent, 2027-01-02, from the delivery of `STY-323`): D18 covers the
+  last three searches too, which the editor keeps in `sessionStorage`
+  (`features/search/recent-searches.ts`). `forgetLostRecentSearches` clears them
+  once the editor shows nobody signed in, so have it cover whatever state these
+  cases get. Recent searches still outlast a timeout (S6).
 
 ## Starting point
 

@@ -100,8 +100,16 @@ describe("readSearch", () => {
       unknown: [],
       waiting: false,
       allRead: true,
+      named: expect.any(Array) as unknown,
       pending: [],
     })
+  })
+
+  it("keeps those that name something as typed, for another page to read", () => {
+    expect(read('letters TAG:seiber tag:new -title:"by post').named).toEqual([
+      "TAG:seiber",
+      '-title:"by post"',
+    ])
   })
 
   it.each([

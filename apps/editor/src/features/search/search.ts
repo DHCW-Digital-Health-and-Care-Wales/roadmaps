@@ -20,6 +20,16 @@ export interface SearchMatch extends Pick<
   parts: readonly FoundPart[]
 }
 
+/** Each of a result's matches that its title, on screen in `shownIn`, doesn't show. */
+export function matchesBesideTitle(
+  matches: readonly SearchMatch[],
+  shownIn: ContentLanguage,
+): SearchMatch[] {
+  return matches.filter(
+    ({ field, language }) => field !== "title" || language !== shownIn,
+  )
+}
+
 export interface SearchResult<T> {
   subject: T
   /**

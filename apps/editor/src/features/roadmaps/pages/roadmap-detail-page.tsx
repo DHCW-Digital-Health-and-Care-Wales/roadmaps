@@ -58,6 +58,7 @@ import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
 import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import { useItemVisit } from "../navigation/item-visit"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
@@ -79,18 +80,24 @@ export interface RoadmapDetailPageProps {
 export function RoadmapDetailPage(props: RoadmapDetailPageProps) {
   const tenantSlug = use(RoadmapScopeContext)
   const { roadmapId, itemId } = props
+  const itemVisit = useItemVisit(itemId)
   return (
     <section>
       <RoadmapDetail
         // Each visit to an item's address looks for its roadmap again (STY-315).
-        key={itemId && `${tenantSlug ?? ""}/${roadmapId}/${itemId}`}
+        key={itemVisit && `${tenantSlug ?? ""}/${roadmapId}/${itemVisit}`}
         {...props}
+        itemVisit={itemVisit}
       />
     </section>
   )
 }
 
-function RoadmapDetail({ roadmapId, itemId }: RoadmapDetailPageProps) {
+function RoadmapDetail({
+  roadmapId,
+  itemId,
+  itemVisit,
+}: RoadmapDetailPageProps & { itemVisit: string | undefined }) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const { mode, state } = useAuth()
@@ -120,10 +127,12 @@ function RoadmapDetail({ roadmapId, itemId }: RoadmapDetailPageProps) {
       <RoadmapView
         // The view's state (dialog, outcome notice) is one roadmap's: another starts
         // afresh, as does one with the same id in another tenant (STY-142 S2), or another
-        // item's address, which the page goes to (STY-315). Private edits are held above it.
-        key={`${tenantSlug ?? ""}/${roadmap.id}/${itemId ?? ""}`}
+        // visit to an item's address, which the page goes to (STY-315). Private edits are
+        // held above it.
+        key={`${tenantSlug ?? ""}/${roadmap.id}/${itemVisit ?? ""}`}
         roadmap={roadmap}
         itemId={itemId}
+        itemVisit={itemVisit}
         listUpdatedAt={listUpdatedAt}
         listProblem={problem}
         listFetching={isFetching}
@@ -197,6 +206,8 @@ function RoadmapDetail({ roadmapId, itemId }: RoadmapDetailPageProps) {
 interface RoadmapViewProps {
   roadmap: Roadmap
   itemId: string | undefined
+  /** Which visit to the item's address this is (`useItemVisit`). */
+  itemVisit: string | undefined
   listUpdatedAt: number
   /** Why the list the roadmap came from may be out of date, if it may. */
   listProblem: AppError | null
@@ -223,6 +234,7 @@ interface RoadmapViewProps {
 function RoadmapView({
   roadmap,
   itemId,
+  itemVisit,
   listUpdatedAt,
   listProblem,
   listFetching,
@@ -310,7 +322,7 @@ function RoadmapView({
   const saveButtonRef = useRef<HTMLButtonElement>(null)
   const publicationControls = useRoadmapPublicationControls({
     roadmap,
-    itemId,
+    itemVisit,
     tenantSlug,
     draftMode,
     contentReady,

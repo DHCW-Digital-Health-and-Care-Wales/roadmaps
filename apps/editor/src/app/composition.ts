@@ -20,6 +20,7 @@ import type { AssignmentsRepositoryFor } from "@/features/assignments/assignment
 import type { MembersRepositoryFor } from "@/features/members/members-repository-context"
 import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
 import { forgetLostSearches } from "@/features/search/organisation-items"
+import { forgetLostRecentSearches } from "@/features/search/recent-searches"
 import { createI18n, resolveLanguage, syncDocumentLanguage } from "@/i18n"
 import { createGoogleAuthClient } from "@/infrastructure/google-identity"
 import {
@@ -285,6 +286,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
       : composeSheets(config, queryClient)
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
   forgetLostSearches(authClient, queryClient)
+  forgetLostRecentSearches(authClient)
   const unsubscribeScratchSync = syncScratchWithAuth(authClient, heldState)
   import.meta.hot?.dispose(() => {
     unsubscribeScratchSync()

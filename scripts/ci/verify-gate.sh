@@ -369,9 +369,22 @@ shares() {
 declare -A running=()
 work=""
 
-# Stops the stages still running. Each leads a process group, so its commands stop too.
+# Stops the stages still running, each with its process group. An interrupt comes first,
+# as Ctrl+C sends a serial run: it is what has Playwright stop the servers it started,
+# which are in groups of their own. What is left after 15 seconds is terminated.
 stop_stages() {
-  local pid
+  local pid tries=0
+  trap '' INT TERM HUP
+  for pid in "${!running[@]}"; do
+    kill -INT -- "-$pid" 2> /dev/null || unset "running[$pid]"
+  done
+  while [ "${#running[@]}" -gt 0 ] && [ "$tries" -lt 150 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+    for pid in "${!running[@]}"; do
+      kill -0 -- "-$pid" 2> /dev/null || unset "running[$pid]"
+    done
+  done
   for pid in "${!running[@]}"; do
     kill -- "-$pid" 2> /dev/null || true
   done
@@ -384,6 +397,8 @@ start_stage() {
   echo "verify-gate: ${stages[$1]} started, its output in $log until it ends"
   set -m
   {
+    # Else a command that handles an interrupt would let the stage go on to its next one.
+    trap 'exit 130' INT
     run_stage "$1"
     echo "$result" > "$work/$1"
   } > "$log" 2>&1 < /dev/null &

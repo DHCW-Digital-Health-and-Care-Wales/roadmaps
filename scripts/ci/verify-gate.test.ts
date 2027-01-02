@@ -19,7 +19,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
  * with `pnpm`, `docker`, `fuser` and the scripts it calls stubbed, each logging its call,
  * failing when its call matches `FAIL`, reading its stdin when it matches `READS_STDIN`
  * and, when it matches `HOLD`, waiting for the call `UNTIL`, then logging `released`. One
- * that matches `KILL` kills the stage that made it. Git runs without the caller's `GIT_*`
+ * that matches `KILL` kills the stage that made it, and one that matches `SERVES` starts a
+ * server in a session of its own, which it stops only on an interrupt, as Playwright
+ * does, and waits. Git runs without the caller's `GIT_*`
  * variables, so a run from a hook never reaches the real repository.
  */
 const ENV = Object.fromEntries(
@@ -100,6 +102,8 @@ beforeEach(() => {
       name,
       `#!/usr/bin/env bash\necho "${call}" >> "${calls}"\n` +
         `[ "${call}" != "\${READS_STDIN:-}" ] || cat > /dev/null\n` +
+        `[ "${call}" != "\${SERVES:-}" ] || { setsid tail -f "${calls}" &\n` +
+        `  trap "kill $!; exit 0" INT\n  echo serving >> "${calls}"\n  wait; }\n` +
         `[ "${call}" != "\${HOLD:-}" ] || { for _ in {1..200}; do\n` +
         `  grep -qxF "$UNTIL" "${calls}" && echo released >> "${calls}" && exit\n` +
         `  sleep 0.05\ndone; exit 1; }\n` +
@@ -577,24 +581,23 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).toMatch(/^ {2}infra: passed/m)
   })
 
-  it("stops the stages running under --parallel when it is stopped", async () => {
+  it("stops the stages running under --parallel, and the servers they started, when it is stopped", async () => {
     const loaded = { timeout: 20_000 }
     const [command, argv, options] = invocation(["--parallel"], {
-      HOLD: "pnpm format:check",
-      UNTIL: "never",
+      SERVES: "pnpm format:check",
     })
     const child = spawn(command, argv, options)
     const exited = new Promise((resolve) => child.on("exit", resolve))
-    const held = () =>
-      spawnSync("pgrep", ["-f", join(repo, ".bin", "pnpm")]).status === 0
+    const isRunning = () => spawnSync("pgrep", ["-f", repo]).status === 0
     try {
-      await expect.poll(loggedCalls, loaded).toContain("pnpm format:check")
-      expect(held()).toBe(true)
+      await expect.poll(loggedCalls, loaded).toContain("serving")
+      expect(isRunning()).toBe(true)
     } finally {
       child.kill("SIGTERM")
     }
 
     expect(await exited).toBe(143)
-    await expect.poll(held, loaded).toBe(false)
+    await expect.poll(isRunning, loaded).toBe(false)
+    expect(loggedCalls()).not.toContain("pnpm repo:typecheck")
   }, 60_000)
 })

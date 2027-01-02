@@ -70,8 +70,8 @@ preview ports or build outputs never race. A failed image build precludes its sc
 
 Don't retain `--parallel` on this evidence. It saved at most four and a half minutes in
 a controlled pair, and four of its seven gates failed where all seven serial ones
-passed. What failed passed when rerun alone, but someone has to read it first, and
-other worktrees wait longer meanwhile.
+passed. Every failure that was rerun alone then passed, but someone has to read it
+first, and other worktrees wait longer meanwhile.
 
 The editor's unit tests take most of either plan and already use every CPU, so little
 is left to overlap. A machine with eight or more threads might gain on the full plan,
@@ -101,7 +101,7 @@ chore's scheduler. Times are minutes and seconds, and include the retries.
 
 Discount the editor plan's first cold pair. Its serial run came first, straight after a
 trial run that had filled 4 GB of swap, and spent 11% of its time waiting for the disk.
-No other run passed 3%.
+No other run reached 4%.
 
 <!-- prettier-ignore -->
 | Mean of the runs | Editor, serial | Editor, parallel | Full, serial | Full, parallel |
@@ -133,8 +133,8 @@ The limits of the method:
   installed.
 - Other agents used the host lightly throughout.
 - A failed suite's test files ran again alone, followed by the commands its stage had
-  skipped. The first cold editor pair's root retry was not timed. The same retry took
-  1 s in the cold full run.
+  skipped. The root failure in the first cold editor pair was not rerun. The same test's
+  rerun took 1 s in the cold full run.
 - The unused trial run, a serial full plan on `386ae6e1`, took 47:23 beside this chore's
   own test runs. It failed on the compiler coverage limit and DEF-060, so a serial gate
   can fail here too when the host is busy.

@@ -66,7 +66,7 @@ different menu, so a common cause remains unconfirmed.
 
 CHO-153's benchmark ran the suite against images built from `386ae6e1`, seven times at
 Playwright's default workers on four CPUs. In two runs a dialog was absent five seconds
-after a click in the save menu, in the same file each time:
+after a click in the save menu, in the same spec each time:
 
 - The Welsh mobile menu, at line 481, in a serial gate whose load peaked at 12.1.
   It was not rerun alone.

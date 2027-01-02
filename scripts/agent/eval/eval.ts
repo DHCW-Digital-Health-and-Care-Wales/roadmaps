@@ -1,7 +1,7 @@
 /** The commands. `README.md` says when to use each. */
 import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { globSync, mkdirSync, readFileSync } from "node:fs"
+import { mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { parseArgs } from "node:util"
@@ -9,6 +9,7 @@ import { parseArgs } from "node:util"
 import { catalogue } from "./catalogue.ts"
 import { ask, mounts } from "./clis.ts"
 import { type ModelName, models, state } from "./config.ts"
+import { estimate } from "./estimate.ts"
 import { caseName, pilotedCases, results } from "./grades.ts"
 import { score } from "./judge.ts"
 import pilots from "./pilots.json" with { type: "json" }
@@ -54,7 +55,8 @@ const { values, positionals } = parseArgs({
   },
 })
 const [command = "", ...named] = positionals
-const folderOf = (run: string) => join(state, "runs", run)
+const runs = join(state, "runs")
+const folderOf = (run: string) => join(runs, run)
 
 /** Plays every case, or one behaviour's, for nothing. With `--box`, in the container that agents work in. */
 async function check() {
@@ -138,7 +140,7 @@ async function run() {
     )
   const folder = folderOf(plan.id)
   if (!values.resume) {
-    mkdirSync(join(state, "runs"), { recursive: true })
+    mkdirSync(runs, { recursive: true })
     mkdirSync(folder, { mode: 0o700 })
   }
   try {
@@ -167,6 +169,7 @@ async function resumed(id: string): Promise<Run> {
 }
 
 async function planned(): Promise<Run> {
+  checkRegistry()
   const arms = await Promise.all(values.arm.map(armOf))
   prepare(arms.map(({ model }) => model))
   const smoke = values.set === "smoke"
@@ -217,6 +220,22 @@ async function planned(): Promise<Run> {
   }
 }
 
+/** `pilotedCases` goes by a pilot's key alone, in a file that runs pin. So nothing is planned on one without its date and evidence. */
+function checkRegistry() {
+  for (const [key, record] of Object.entries<unknown>(pilots)) {
+    const [, day = ""] =
+      typeof record === "string"
+        ? (/^(\d{4}-\d\d-\d\d) \S/.exec(record) ?? [])
+        : []
+    // A date such as 30 February parses as one in March.
+    const date = new Date(day)
+    if (Number.isNaN(+date) || !date.toISOString().startsWith(day))
+      throw new Error(
+        `pilots.json needs a date and then the evidence for ${key}, such as "2027-01-02 CHO-000 Delivery"`,
+      )
+  }
+}
+
 /** A claim is about two arms, and only on cases that are known to measure their rule. */
 function checkClaim(arms: readonly Arm[], unfit: readonly CaseId[]) {
   if (arms.length !== 2)
@@ -242,22 +261,13 @@ async function armOf(name: string): Promise<Arm> {
 
 /** Says what the rest of a run may cost, going by past attempts, and asks. */
 async function isAgreed(run: Run) {
-  const { id, parallel } = run
+  const { id } = run
   const tried = attemptsIn(folderOf(id))
-  const trials = order(run).filter(
+  const owed = order(run).filter(
     (trial) => stateOf(folderOf(id), trial, tried) === "owed",
-  ).length
-  const past = globSync(folderOf("*")).flatMap(attemptsIn)
-  const cost = (key: "minutes" | "tokens" | "price") =>
-    (past.reduce((sum, one) => sum + one[key], 0) / past.length) * trials
-  const about = past.length
-    ? `about ${(cost("minutes") / (Math.min(parallel, trials) || 1)).toFixed()} minutes, ${(cost("tokens") / 1e6).toFixed(1)}M tokens and $${cost("price").toFixed()} at list price`
-    : "and no past run to tell the cost"
-  console.log(`Run ${id}: ${String(trials)} trials, ${about}.`)
-  if (past.length)
-    console.log(
-      "Timing pools all models and excludes sign-in renewal and quota waits.",
-    )
+  )
+  console.log(`Run ${id}: ${String(owed.length)} trials.`)
+  if (owed.length > 0) console.log(estimate(run, owed, runs))
   if (values.yes) return true
   const terminal = createInterface(process.stdin, process.stdout)
   const answer = await terminal.question("Go on? (y/n) ")

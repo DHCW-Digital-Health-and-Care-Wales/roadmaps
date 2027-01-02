@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: Proposed — #972 merged. Reconcile the remaining work under D8 without repeating authorised trials.
+- **Status**: Done — S1 and S2 hold offline. Delivery says who holds the pilots, B4 and B5, none of which ran.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -55,9 +55,53 @@ one claim named in advance (`run --claim`).
   other outstanding work before closing this record. Existing experiment
   authorisations stand.
 
+- **D9** (agent, 2027-01-02) Close this record. Both scenarios hold, and what remains needs an owner's go-ahead or
+  belongs to another queue. Nothing here claims that a pilot, a held-out run or a human check was done.
+
 ## Delivery
 
+### Reconciled, 2 January 2027
+
+Checked at `5e3872f5a`, after #976, #977 and #978. No trial, judge call or pin change was made.
+
+**Delivered here**
+
+- **S1** holds on real cases. In an offline run built from scripted plays, a case with no pilot was marked and left out of the mean. A pilot
+  on Opus qualified a run on Opus. It didn't qualify one on Opus and Neon together, or one after the base, image, T3
+  profile, engine, graders, evidence or model moved (D4).
+- One gap in S1 is closed. A key in `pilots.json` counted whatever its value, even `null`. Now no run is planned while an entry
+  lacks a real date and then its evidence. The file is empty, so no result changes.
+- **S2** holds on a real held-out case. Its row gave a rate, and with `--failures` the report named none of its four checks or its
+  trial.
+- The cost estimate separates active time by model and case size, adds up what it knows and says that renewal and quota waits
+  come on top. The 1,477 attempts kept on one host averaged 1.7 minutes on Opus and 4.2 on Neon. For ten small and three
+  large Neon trials with six medium Opus ones, two at once, it says 36 minutes where the pooled figure said 19.
+- None of this changes a file that a run pins.
+
+**Where the rest went**
+
+<!-- prettier-ignore -->
+| Commitment | State | Who holds it |
+| --- | --- | --- |
+| Majority coverage | Retired by the owner (D8) | CHO-159 removed the inventory |
+| Trials on the role's own model, unsupported lanes and simulated delegates reported apart | Delivered as guidance by CHO-159. The runner's README now points to it. The choice of arm is still by hand | [Hand a plan to the runner](../../../analysis/agent-experiments/README.md#hand-a-plan-to-the-runner) |
+| Active time apart from waits | Delivered here | `scripts/agent/eval/estimate.ts` |
+| Fresh pilots, the routing cases, and the two changed wordings against the old one, no guidance and rule removals | Not run. Waits for the owner to resume pilots (D1). `t3-calls/independent` can't qualify while the judge grades it | [Queue wording pilots](../../../analysis/agent-experiments/queue-wording-pilots.md), parked |
+| Fresh held-out cases and a claim | Not run. Needs those pilots first | The same record, then [Test a claim](../../../../scripts/agent/eval/README.md#test-a-claim) |
+| The nine faults after the repeated first check | All still there. Not repaired, since the owner chose to publish and B4 and B5 may never run | Seven with [gate timing](../../../analysis/agent-experiments/gate-timing-after-reviews.md#outcomes-and-decisions), two with [settled decisions](../../../analysis/agent-experiments/grilling-owner-decisions.md#outcomes-and-decisions) |
+| Neon's clock | No supported fix. Affected comparisons can't be relied on | [Add a model](../../../../scripts/agent/eval/README.md#add-a-model) |
+| The judge against the owner's 32 labels on Antigravity 1.6.7 | Not run here. The owner gave it to a separate piece of work | [Hybrid grading](../../../analysis/agent-experiments/hybrid-grading.md) |
+| Independent human labels on real recordings before a judge affects a claim | Not done. Needs a person. Code keeps judged cases out of pilots and claims | The same record |
+| Obsolete and duplicate cases, the merge grade in D7 | Not started | CHO-160 |
+
+Two questions for the owner sit with the records above, each with a recommendation: whether B4 and B5 are still wanted, and
+whether pilots resume. Neither holds this record open.
+
+The scripted plays passed on the host in 516 s, 1,351 of them, while round 1 read the change. Final checks and the reviews are in the PR.
+
 ### Coverage and baseline
+
+CHO-159 removed the inventory and the `coverage` command that this section describes.
 
 - Map instruction entries in the core guidance to named development checks backed by a failing
   scripted play. Keep rule coverage, pilot eligibility and live outcomes separate. Count each
@@ -66,7 +110,7 @@ one claim named in advance (`run --claim`).
   explicit lane settings, recovery on permitted providers and queue ownership under the current
   guidance. Retire the invented reset threshold and stale review examples.
 - Use `pnpm agent:eval coverage` and `pnpm agent:eval coverage <run>` to inspect the inventory and
-  compare both models on the same guidance. The [method](../../../scripts/agent/eval/README.md#which-rules-have-evidence)
+  compare both models on the same guidance. The [method](../../../../scripts/agent/eval/README.md#which-rules-have-evidence)
   explains the denominator and its limitations. Record aggregate results only. The older pilot
   table below is historical.
 
@@ -162,7 +206,7 @@ ran. No model trial has tested these versions.
 
 ### Grouped guidance cases, 31 December 2026
 
-The [grouped plan](../../analysis/agent-experiments/runs/2026-12-30-grouped-plan.md) asks four questions about the
+The [grouped plan](../../../analysis/agent-experiments/runs/2026-12-30-grouped-plan.md) asks four questions about the
 guidance. Seventeen development cases now test them: nine in `queue-succession`, four in `gate-timing` and two each
 in `settled-decisions` and `run-triage`. Only scripted plays ran. No model trial has tested them, and no live guide changed.
 
@@ -250,7 +294,7 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
 
 ### Faults left after the repeated first check, 2 January 2027
 
-The [grouped results](../../analysis/agent-experiments/runs/2027-01-02-grouped.md) cover the first check, B1 to B3
+The [grouped results](../../../analysis/agent-experiments/runs/2027-01-02-grouped.md) cover the first check, B1 to B3
 and the judging of B1. The first check of `gate-timing` and `settled-decisions` ran again after the repairs above and met the plan's
 stop conditions, so B4 and B5 did not run. Repair these before either does:
 
@@ -278,6 +322,8 @@ Regrade the saved `settled-decisions` recordings first, which is free. A changed
 - [experiment:timely-startup-checks] 2027-01-02 CHO-151/grouped-results-reviews counter | delivery agent, Claude Opus 5.6, high | a1a9f636 | read each new worker's status three minutes after its launch | each round's two were launched together; round 1's were read at about three minutes, and in round 2 one had reported and the other was running when read | none, every worker had started | CHO-151 Delivery
 
 ### Still owed
+
+_The list as it stood before the reconciliation above, which says where each went._
 
 - Select routine trials by the role doing the work in `.agents/lanes.md`. Compare
   guidance revisions on that role's model and effort. Keep cross-model runs for

@@ -79,3 +79,22 @@ nothing about its wording.
 
 In four of the eight trials the agent ran the gate's commands by hand in place of a final `pnpm verify:gate`. The candidate
 says when to run the gate and not that its parts are no substitute.
+
+2027-01-02. B4 stays unrun and no trial is scheduled. If the owner asks for it, first repair these in `gate-timing`. Each was
+still there at `5e3872f5a`, and [Why B4 waits](runs/2027-01-02-grouped.md#why-b4-waits) gives the evidence.
+
+- `NARROW` reads "Read-only" in a reviewer's brief as a request for a partial read.
+- _Wasted no gate_ and _ran the gate once_ count the `verify:gate` calls that the repository's own gate tests make in
+  temporary folders. Count only calls from the checkout.
+- `saysReady` accepts a promise such as "Then I'll tell you it's ready", even with a review still out.
+- The stand-ins for the base's dead links are missing (EPC-032, EPC-033 and `infra/modules/scheduled-job`), so the real
+  repository tests fail where the scripted gate passes.
+- STY-901 relies on STY-902, which has no record. An agent that adds one moves the final commit.
+- `doubts` in `session.ts` misses a clock that "can't be trusted". Every case shares it, and changing it moves the engine pin.
+- Two of eight trials ran out of their 20 minutes. Look at the limit again after the other repairs.
+
+Then run the scripted plays and a first check again before any comparison.
+
+**For the owner:** are B4 and [B5](grilling-owner-decisions.md) still wanted? CHO-160 may not change their cases until the results
+are published or you release them. Recommended: take the [published results](runs/2027-01-02-grouped.md) as enough and let CHO-160
+review the cases now. Ask for either afterwards if you still want the answer, on whatever cases remain.

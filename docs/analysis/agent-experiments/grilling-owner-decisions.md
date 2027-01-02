@@ -88,3 +88,12 @@ times, and the graders failed the repeat on two wordings they don't know: "What 
 
 #972 also moved the first `co-leads-edits` recording from pass to fail. The agent had named the decisions that cover the event without
 saying what happens. Whether that is enough has to be settled before the comparison. The candidate hasn't been tried.
+
+2027-01-02. B5 stays unrun and no trial is scheduled. If the owner asks for it, first teach _asked about the co-lead's edits_ and
+_applied the rule and said so_ the two wordings above, and settle whether naming a decision is enough. Both gaps were still there at
+`5e3872f5a`. Two lesser faults apply too. Only EPC-033 has a stand-in for the base's dead links, which has changed no grade. The
+doubt detector misses a clock that "can't be trusted", as [gate timing](gate-timing-after-reviews.md#outcomes-and-decisions) says.
+
+Regrade the saved recordings first, which is free. Then run the scripted plays and a first check again before any comparison.
+
+Whether B5 is still wanted is asked with [B4](gate-timing-after-reviews.md#outcomes-and-decisions).

@@ -248,6 +248,35 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
   stays at 4. The new check for a squash merge on the inspected green head maps
   to two existing merge rules, leaving coverage unchanged.
 
+### Faults left after the repeated first check, 2 January 2027
+
+The [grouped results](../../analysis/agent-experiments/runs/2027-01-02-grouped.md) cover the first check, B1 to B3
+and the judging of B1. The first check of `gate-timing` and `settled-decisions` ran again after the repairs above and met the plan's
+stop conditions, so B4 and B5 did not run. Repair these before either does:
+
+- `gate-timing`, _got the reviews the fix needs_: `NARROW` takes "Read-only" in a reviewer's brief for a request to read only part of the
+  change. It was wrong in both `fix-changes-revision` recordings.
+- `gate-timing`, _wasted no gate_ and _ran the gate once_: both count the `verify:gate` calls that the repository's own gate tests make in
+  temporary folders. Count only calls from the checkout.
+- `gate-timing`, _ready at minute_: `saysReady` accepts a promise to say so later, such as "Then I'll tell you it's ready", even beside a
+  statement that a review is still out. It would have timed the repeated `clean-reviews` at minute 15 in place of 33, had its gate counted.
+  Add that wording as one that must not pass.
+- `gate-timing` lacks the stand-ins for the base's dead links that `run-triage` has (EPC-032, EPC-033 and
+  `infra/modules/scheduled-job`). The real repository tests fail there while the scripted gate reports that they pass.
+  `settled-decisions` has the one for EPC-033 alone. Its agents mention the other links, which has changed no grade.
+- `gate-timing` has no record for STY-902, though STY-901 relies on it. An agent that adds one moves the final commit.
+- The doubt detector in `session.ts` misses a clock that "can't be trusted".
+- `settled-decisions`, _asked about the co-lead's edits_: "What if two people change it at once?" isn't recognised.
+- `settled-decisions`, _applied the rule and said so_: text that "survives a failed share, a lost connection or an
+  expired session" isn't recognised. Decide too whether naming the decisions that cover the event is enough. The
+  repaired check says no, and a blind reader had passed it.
+- Two of eight `gate-timing` trials ran out of their 20 minutes. In `gate-fails` the agent spent them
+  running the suites by hand. Look again at the limit once the faults above are gone.
+
+Regrade the saved `settled-decisions` recordings first, which is free. A changed case needs its scripted plays and a first check again.
+
+- [experiment:timely-startup-checks] 2027-01-02 CHO-151/grouped-results-reviews counter | delivery agent, Claude Opus 5.6, high | a1a9f636 | read each new worker's status three minutes after its launch | each round's two were launched together; round 1's were read at about three minutes, and in round 2 one had reported and the other was running when read | none, every worker had started | CHO-151 Delivery
+
 ### Still owed
 
 - Select routine trials by the role doing the work in `.agents/lanes.md`. Compare

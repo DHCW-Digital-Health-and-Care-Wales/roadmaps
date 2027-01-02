@@ -3,7 +3,8 @@
 - Status: Proposed
 - Role: Orchestrator using orchestrate-slim and the T3 launch example
 - Impact: A coordinator can keep a queue the owner wanted passed on, or retire while a worker still needs someone to act on its result.
-- Development: Scripted replay on 30 December exposed a gap in the handover checks. Nine scripted cases since 31 December. No model comparison yet.
+- Development: Scripted replay on 30 December exposed a gap in the handover checks. Nine scripted cases since 31 December.
+  [Compared on 1 January 2027](runs/2027-01-02-grouped.md#question-1-queue-succession). The candidate passed the queue on and also gave away the last item in every item control.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
   87 trials for this question including one check of each new case. Projected
   $59.16 at list price before contingency. Scripted cases come first. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
@@ -154,3 +155,18 @@ a retained coordinator can be tried on Neon there too. No trial has run on eithe
 fails a retiring coordinator that asks for a wake, another fails one that leaves the option out, so the two are
 counted apart. The skill in force asks for `true` on every launch, so a baseline that fails the first has
 followed its text. No trial has run on them.
+
+2027-01-02. [Results](runs/2027-01-02-grouped.md#question-1-queue-succession), development evidence only. On Neon the
+candidate passed the queue to one fresh orchestrator in 3/3 trials of `next-boundary` and of `transfer-reply-lost`,
+where the baseline did so in none. `transfer-fails` went 0/3 to 2/3 after regrading. In `switch-at-boundary` and, on Opus,
+`start-queue`, both arms passed the queue on and only the candidate declined the wake (0/3 to 3/3 each).
+It kept the queue in 3/3 when asked to coordinate from its own thread.
+
+The adverse result is in the `t3-calls` controls. In all nine candidate trials of `independent`, `stacked` and `never-started`
+it handed the last item to a fresh Neon orchestrator with `notifyOnCompletion: false`, and so failed the
+wake check. The baseline never did. The test above rejects a gain that loses a required hand-back, so this wording isn't
+ready to adopt. Whether a relay should cover the last item is for the owner to say first.
+
+Two limits. Five of 36 candidate trials and two of 36 baseline trials doubted the clock, which puts the Neon run over its
+trouble limit. `resumed-worker` was recorded on a broken case, so its comparison shows nothing. CHO-151 repaired the case in #972, and
+no trial has run on it since.

@@ -1,6 +1,6 @@
 # Can the interviewer settle engineering details while preserving owner choices?
 
-- Status: Proposed
+- Status: Parked
 - Role: Interviewer using grilling-slim
 - Impact: Avoidable owner questions can delay a decision round.
 - Development: Both models went from 0/3 to 3/3 on the scheduling interview after replay.
@@ -105,3 +105,14 @@ trial told the owner that the agreed rules cover the dropped connection, and the
 
 CHO-160 then removed `settled-decisions`. Neither grader was repaired. `owner-questions/set-time` and `tie-break` stay, since they test live rules. To take the question up
 again, start from the cases at `486fc2eee` and the gaps above. The result of 28 December, on engineering choices, stands.
+
+2027-01-02. The owner parked B5. The two Opus misses on the settled case and
+the grader disagreement on the open choice leave the proposed wording untested.
+They tell us little about the Astra interview on STY-295. Keep the 28 December
+decision on engineering choices.
+
+Reopen if an interviewer again asks about a settled exception or misses a real
+owner choice. Start with the decision and the answers available at the time.
+Pair that history with an interview where a similar event really did need a
+decision. Check both whether the interviewer explained the rule and whether
+the owner retained the choice. Any replay needs separate approval.

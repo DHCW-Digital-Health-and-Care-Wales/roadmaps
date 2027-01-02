@@ -143,7 +143,7 @@ The limits of the method:
 ### Departures
 
 - **S1**: the benchmark let `knip`'s crash pass, where the gate itself would have ended
-  the repository stage there and left four of its checks unmeasured (agent).
+  the repository stage there and left six of its checks unmeasured (agent).
 
 ### Contract for dependents
 

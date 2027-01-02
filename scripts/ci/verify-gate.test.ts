@@ -5,6 +5,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -20,10 +21,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
  * with `pnpm`, `docker`, `fuser` and the scripts it calls stubbed, each logging its call,
  * failing when its call matches `FAIL`, reading its stdin when it matches `READS_STDIN`
  * and, when it matches `HOLD`, waiting for the call `UNTIL`, then logging `released`. One
- * that matches `KILL` kills the stage that made it, and one that matches `SERVES` starts a
- * server in a session of its own, which it stops only on an interrupt, as Playwright
- * does, and waits. Git runs without the caller's `GIT_*`
- * variables, so a run from a hook never reaches the real repository.
+ * that matches `KILL` kills the stage that made it, then logs `survived` if it lives five
+ * seconds more. One that matches `SERVES` starts a server in a session of its own, which
+ * it stops only on an interrupt, as Playwright does, and waits. Git runs without the
+ * caller's `GIT_*` variables, so a run from a hook never reaches the real repository.
  */
 const ENV = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
@@ -103,12 +104,12 @@ beforeEach(() => {
       name,
       `#!/usr/bin/env bash\necho "${call}" >> "${calls}"\n` +
         `[ "${call}" != "\${READS_STDIN:-}" ] || cat > /dev/null\n` +
-        `[ "${call}" != "\${SERVES:-}" ] || { setsid tail -f "${calls}" &\n` +
+        `[ "${call}" != "\${SERVES:-}" ] || { setsid timeout 60 tail -f "${calls}" &\n` +
         `  trap "kill $!; exit 0" INT\n  echo serving >> "${calls}"\n  wait; }\n` +
         `[ "${call}" != "\${HOLD:-}" ] || { for _ in {1..200}; do\n` +
         `  grep -qxF "$UNTIL" "${calls}" && echo released >> "${calls}" && exit\n` +
         `  sleep 0.05\ndone; exit 1; }\n` +
-        `[ "${call}" != "\${KILL:-}" ] || kill -KILL "$PPID"\n` +
+        `[ "${call}" != "\${KILL:-}" ] || { kill -KILL "$PPID"; sleep 5; echo survived >> "${calls}"; }\n` +
         `[ "${call}" != "\${FAIL:-}" ] || exit 1\n`,
       0o755,
     )
@@ -573,7 +574,12 @@ describe("verify-gate.sh", () => {
     },
   )
 
-  it("fails a stage that ends under --parallel without a result, and scans no image after it", () => {
+  /** A wait for processes, which a busy host can hold up for seconds. */
+  const loaded = { timeout: 20_000 }
+  /** Whether any process of this test's gate is running. */
+  const isRunning = () => spawnSync("pgrep", ["-f", repo]).status === 0
+
+  it("fails a stage that ends under --parallel without a result, stopping its command and scanning no image", async () => {
     commit("package.json")
 
     const run = gate(["--parallel"], { KILL: "pnpm image:verify" })
@@ -582,23 +588,18 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).toMatch(/^ {2}full-stack: failed: stopped before/m)
     expect(run.stdout).toMatch(/^ {2}image-deps: skipped/m)
     expect(run.stdout).toMatch(/^ {2}infra: passed/m)
-  })
-
-  /** A wait for processes, which a busy host can hold up for seconds. */
-  const loaded = { timeout: 20_000 }
-  /** Whether any process of this test's gate is running. */
-  const isRunning = () => spawnSync("pgrep", ["-f", repo]).status === 0
-  const start = (env: Record<string, string>) => {
-    const [command, argv, options] = invocation(["--parallel"], env)
-    const child = spawn(command, argv, options)
-    return {
-      child,
-      exited: new Promise((resolve) => child.on("exit", resolve)),
-    }
-  }
+    // What the stage was running is stopped before anything that shares with it starts.
+    await expect.poll(isRunning, loaded).toBe(false)
+    expect(run.calls).not.toContain("survived")
+    expect(loggedCalls()).not.toContain("survived")
+  }, 60_000)
 
   it("stops the stages running under --parallel, and the servers they started, when it is stopped", async () => {
-    const { child, exited } = start({ SERVES: "pnpm format:check" })
+    const [command, argv, options] = invocation(["--parallel"], {
+      SERVES: "pnpm format:check",
+    })
+    const child = spawn(command, argv, options)
+    const exited = new Promise((resolve) => child.on("exit", resolve))
     try {
       await expect.poll(loggedCalls, loaded).toContain("serving")
       expect(isRunning()).toBe(true)
@@ -611,19 +612,36 @@ describe("verify-gate.sh", () => {
     expect(loggedCalls()).not.toContain("pnpm repo:typecheck")
   }, 60_000)
 
-  it("starts no more of a stage's commands under --parallel once the gate is killed", async () => {
-    const { child, exited } = start({ HOLD: "pnpm format:check", UNTIL: "go" })
-    try {
-      await expect.poll(loggedCalls, loaded).toContain("pnpm format:check")
-    } finally {
-      child.kill("SIGKILL")
-    }
-    await exited
+  // The gate ignores an interrupt, as one a script starts in the background does, and so
+  // do its commands: the one under way then ends by itself.
+  it.each(["SIGTERM", "SIGKILL"] as const)(
+    "starts no more of a stage's commands under --parallel after a %s",
+    async (signal) => {
+      const [command, argv, options] = invocation(["--parallel"], {
+        HOLD: "pnpm format:check",
+        UNTIL: "go",
+      })
+      const child = spawn(
+        "bash",
+        ["-c", 'trap "" INT; exec "$0" "$@"', command, ...argv],
+        options,
+      )
+      try {
+        await expect.poll(loggedCalls, loaded).toContain("pnpm format:check")
+      } finally {
+        child.kill(signal)
+      }
+      const isStopping = () =>
+        child.signalCode !== null ||
+        !readdirSync(repo).some((name) => name.startsWith("tmp."))
+      await expect.poll(isStopping, loaded).toBe(true)
 
-    appendFileSync(calls, "go\n")
+      appendFileSync(calls, "go\n")
 
-    await expect.poll(isRunning, loaded).toBe(false)
-    expect(loggedCalls()).toContain("released")
-    expect(loggedCalls()).not.toContain("pnpm repo:typecheck")
-  }, 60_000)
+      await expect.poll(isRunning, loaded).toBe(false)
+      expect(loggedCalls()).toContain("released")
+      expect(loggedCalls()).not.toContain("pnpm repo:typecheck")
+    },
+    60_000,
+  )
 })

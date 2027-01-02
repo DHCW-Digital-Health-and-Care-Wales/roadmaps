@@ -309,14 +309,19 @@ results=()
 failed=false
 full_stack_failed=false
 
+# The stages running under --parallel, each one's index by its process ID, and where they
+# keep their output and results.
+declare -A running=()
+work=""
+
 # run_stage <index>: runs a stage's commands in order, up to its first failure, and leaves
 # what the summary says of it in `result`.
 run_stage() {
   local command outcome=passed started=$SECONDS
   echo "== ${stages[$1]}"
   while IFS= read -r command; do
-    # A stage in the background outlives a gate killed outright: start nothing more.
-    kill -0 $$ 2> /dev/null || exit 1
+    # Under --parallel, start nothing more once the gate is stopping or was killed.
+    [ -z "$work" ] || { [ -d "$work" ] && kill -0 $$ 2> /dev/null; } || exit 1
     if ! run "$command"; then
       outcome="failed: $command"
       break
@@ -366,31 +371,32 @@ shares() {
   esac
 }
 
-# The stages running under --parallel, each one's index by its process ID, and where they
-# keep their output and results.
-declare -A running=()
-work=""
-
-# Stops the stages still running, each with its process group. An interrupt comes first,
-# as Ctrl+C sends a serial run: it is what has Playwright stop the servers it started,
-# which are in groups of their own. What is left after 15 seconds is terminated.
-stop_stages() {
-  local pid tries=0
-  trap '' INT TERM HUP
-  for pid in "${!running[@]}"; do
-    kill -INT -- "-$pid" 2> /dev/null || unset "running[$pid]"
-  done
-  while [ "${#running[@]}" -gt 0 ] && [ "$tries" -lt 150 ]; do
-    sleep 0.1
-    tries=$((tries + 1))
-    for pid in "${!running[@]}"; do
-      kill -0 -- "-$pid" 2> /dev/null || unset "running[$pid]"
+# stop_groups <process ID>...: ends these stages' process groups, returning once they are
+# gone. An interrupt comes first, as Ctrl+C sends a serial run: it is what has Playwright
+# stop the servers it started, which are in groups of their own. A group still there
+# after 15 seconds is terminated, and after 15 more killed.
+stop_groups() {
+  local signal pid tries left
+  for signal in INT TERM KILL; do
+    for pid in "$@"; do
+      kill -s "$signal" -- "-$pid" 2> /dev/null || true
+    done
+    for ((tries = 0; tries < 150; tries++)); do
+      left=false
+      for pid in "$@"; do
+        ! kill -0 -- "-$pid" 2> /dev/null || left=true
+      done
+      [ "$left" = true ] || return 0
+      sleep 0.1
     done
   done
-  for pid in "${!running[@]}"; do
-    kill -- "-$pid" 2> /dev/null || true
-  done
+}
+
+# Stops the stages still running. Without its directory, none starts another command.
+stop_stages() {
+  trap '' INT TERM HUP
   rm -rf "$work"
+  stop_groups "${!running[@]}"
 }
 
 # start_stage <index>: runs a stage in the background, in a process group of its own.
@@ -399,8 +405,6 @@ start_stage() {
   echo "verify-gate: ${stages[$1]} started, its output in $log until it ends"
   set -m
   {
-    # Else a command that handles an interrupt would let the stage go on to its next one.
-    trap 'exit 130' INT
     run_stage "$1"
     echo "$result" > "$work/$1"
   } > "$log" 2>&1 < /dev/null &
@@ -432,11 +436,15 @@ run_parallel() {
     [ "${#running[@]}" -gt 0 ] || break
     wait -n -p pid "${!running[@]}" || true
     i="${running[$pid]}"
+    # A stage that was killed, or could not write its result, leaves none. Its command may
+    # still be running, so nothing that shares with it starts until that has stopped.
+    result="$(cat "$work/$i" 2> /dev/null || true)"
+    if [[ ! "$result" =~ ^(passed|failed) ]]; then
+      stop_groups "$pid"
+      result="failed: stopped before it ended"
+    fi
     unset "running[$pid]"
     cat "$work/${stages[$i]}.log"
-    # A stage that was killed, or could not write its result, leaves none.
-    result="$(cat "$work/$i" 2> /dev/null || true)"
-    [[ "$result" =~ ^(passed|failed) ]] || result="failed: stopped before it ended"
     record "$i" "$result"
   done
 }

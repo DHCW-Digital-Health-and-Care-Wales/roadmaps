@@ -17,10 +17,11 @@ an unadvertised trial. Done is the option removed, or a measurement that justifi
 
 ## Measurement
 
-CHO-153's Delivery holds the full results. In the controlled pairs, parallel runs were 22
-seconds to four and a half minutes shorter with retries included. Four of seven failed,
-against none of seven serial runs. The editor's unit tests take most of either plan and
-already use every CPU, so a gain on a larger machine is possible but unmeasured.
+CHO-153's Delivery holds the full results. Six of its seven pairs are controlled, and there
+parallel runs were 22 seconds to four and a half minutes shorter with retries included. In
+the other, 9½ minutes shorter, swapping had slowed the serial run. Four of the seven
+parallel gates failed, and no serial one did. The editor's unit tests take most of either
+plan and already use every CPU, so a gain on a larger machine is possible but unmeasured.
 
 ## Acceptance criteria
 

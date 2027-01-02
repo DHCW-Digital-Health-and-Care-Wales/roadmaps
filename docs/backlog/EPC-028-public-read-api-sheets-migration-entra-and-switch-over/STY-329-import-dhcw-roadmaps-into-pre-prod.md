@@ -39,22 +39,31 @@ _Not acceptance criteria — candidate scope to grill:_
 
 - **The job**: a Cloud Run Job in `pre-prod` that runs the production image's
   `roadmaps-import-sheets` as the migration service account, added to `policy-check`'s
-  expected jobs. Settle how its arguments are fixed and each run is traced to its operator
-  (`TM-57`, `TM-58`), and its start right under `STY-268`'s tiers.
-- **How it reads the Sheet**: `api-migrate`'s subnet has no route to the internet, so a job
-  there can't fetch the Sheet. Settle whether it reads an archived export (`--input-dir`),
-  which also records exactly what was imported, or gets a way out to Google Sheets.
+  expected jobs. ADR-019 gives each platform job its own service account and database role, and
+  no security setting from its environment, so settle whether this job meets that or needs an
+  amendment. Settle how its arguments are fixed and each run is traced to its operator
+  (`TM-57`, `TM-58`).
+- **Starting it**: a start right that can't reach `api-migrate` (`STY-268` S1), and an alert on
+  each run. `STY-328` removes the job and that right after the real import.
+- **Phase 1 sign-off**: update `identity-threat-model.md` for the job, never §7, and put its
+  reopen rule to the owner: has the job been reviewed, or is it not material? `STY-328` can't
+  import until the owner has recorded the answer.
+- **How it reads the Sheet**: the subnet `api-migrate` uses reaches only the database, not
+  the internet or Google's storage, and the image holds no CSVs, so either source needs a new
+  path. An archived export (`--input-dir`) is the likelier one, as it records exactly what was
+  imported. Fetching the Sheet needs a way out to the internet, which amends ADR-021 for an
+  identity that can act as the schema's owner. For an export, settle how the files reach the
+  job, who can write them, how they are tied to the dry run that checked them, and how long
+  they are kept. `CHO-149`'s pack needs these answers.
 - **Rehearsal**: an import can't be repeated or undone in a tenant, and no command deletes
   one. Prove a real write with the example CSVs (`fixtures/sheets`) in a disposable tenant
   before `STY-269`'s last reset, which removes it, and ideally before `STY-313`'s access
-  review, so that review covers this job's grants. If this story is later than that reset,
-  settle another way at grilling.
-- **Before the real import**: a dry run of the export refuses nothing, or only what Q1
-  accepts, and gives no `text.invisible_character` warning (`CHO-080`); `pre-prod` runs the
-  changes _Owner decisions waiting_ sets before any real-data import (`DEF-065`, `STY-272`,
-  `CHO-134`); and `CHO-149`'s signed-off pack covers the import.
-- **Runbook**: the run, its checks, and recovery from a wrong import with `STY-266`'s
-  point-in-time recovery, which also rolls back any other change made since.
+  review, so that review covers this job. That tenant's Admin invitation is synthetic and
+  never accepted, as the hosting runbook requires before real data. If this story is later
+  than that reset, settle another way at grilling.
+- **Runbook**: the run, the checks before and after it (`STY-328` step 4), and recovery from a
+  wrong import with `STY-266`'s point-in-time recovery, which also rolls back any other change
+  made since.
 
 ## Decisions
 

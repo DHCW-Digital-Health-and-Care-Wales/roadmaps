@@ -158,7 +158,8 @@ An import can bring in more families or tags than the API lets an organisation a
 It warns with `family.over_limit_additions_refused_until_raised` or
 `tag.over_limit_additions_refused_until_raised`, and imports them all.
 
-At [switch-over](../../docs/backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
+In `pre-prod` before DHCW's colleagues join (`STY-329`), and in `prod` at
+[switch-over](../../docs/backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
 run `roadmaps-import-sheets` once per organisation as a Cloud Run Job from the
 production image. Use the migration service account with `ROADMAPS_MIGRATION_DATABASE_URL`
 set. Rehearse with `--dry-run` and a private `--report-path` before writing.

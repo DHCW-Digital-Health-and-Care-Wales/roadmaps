@@ -610,6 +610,7 @@ flowchart LR
   S265 --> S329["STY-329 (EPC-028): import DHCW's roadmaps into pre-prod"]
   S266 --> S329
   S268 --> S329
+  S329 --> C149
   S329 --> S328
   S121 --> S122["STY-122: prod jobs, purges, export & alerting"]
   S269 --> S122
@@ -748,7 +749,7 @@ flowchart LR
   commands on real accounts, imports DHCW's roadmaps and invites colleagues. It also waits for
   the Phase 1 DPIA sign-off (`CHO-149`) and for `EPC-028`'s `STY-329`, which builds the import
   job and rehearses it, ideally before `STY-269`'s last reset. It doesn't wait for `STY-310`
-  or for DHCW security monitoring (`STY-328` D3–D6).
+  or for DHCW security monitoring (`STY-328` D3–D7).
 - **`STY-260`, `STY-270`, `STY-309`, `STY-261` and `STY-310` bring `pre-prod` platform
   jobs, Python wrapper, custom roles/log view, live CLI/reset proof and `prod` invocation
   decision forward**:
@@ -779,7 +780,7 @@ flowchart LR
     Cloud Run invocation / IAP path and executes the deferred anonymous public-read, live
     Cloud CDN `200` cache-hit / `?x=1`/`?x=2` normalisation, >5-minute TTL wipe and
     `STY-258` D10 raw-path proofs, gating `STY-121`'s `prod` application stack, `STY-122`
-    and `EPC-028` without blocking any `pre-prod` editor work (`STY-261`, `STY-312`,
+    and `EPC-028` (except `STY-329`) without blocking any `pre-prod` editor work (`STY-261`, `STY-312`,
     `STY-265`–`STY-269`, `STY-313`, `STY-314`) or `prod`'s initial bootstrap controls
     (`STY-312`, `STY-268`).
 - **`STY-122` before real data in `prod` and production cut-over**: carries cross-epic hard
@@ -812,7 +813,8 @@ flowchart LR
   so `STY-268` separates policy/cross-tenant refusals from ordinary `404`s and alerts on
   new-person invitation redemptions alongside platform jobs.
 - **`CHO-149` before `STY-328` and `STY-122`** (hard-depending on `STY-261` for live
-  `RunJob` `--email` capture and `STY-266` grilling, preferred on `STY-269`): produces the
+  `RunJob` `--email` capture and on `STY-266`'s and `STY-329`'s grilling, preferred on
+  `STY-269`): produces the
   public-safe Phase 1 DPIA input pack for DHCW Information Governance sign-off gating
   `prod` real data and `prod`'s locked export (not `pre-prod`'s temporary test tenant in
   `STY-269`), and `pre-prod`'s lasting `dhcw` tenant in `STY-328`.

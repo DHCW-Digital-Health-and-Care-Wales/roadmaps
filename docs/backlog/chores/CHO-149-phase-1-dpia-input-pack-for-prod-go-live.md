@@ -12,6 +12,9 @@
   details capture `--email`),
   `STY-266`
   (hard for grilling — settles backup and PITR log retention),
+  `STY-329`
+  (hard for grilling — settles how `pre-prod`'s import reads the Google Sheet and keeps any
+  export of it; D6),
   `STY-269`
   (preferred — settles test-period backup handling; `STY-267` and `STY-268` are already
   grilled)

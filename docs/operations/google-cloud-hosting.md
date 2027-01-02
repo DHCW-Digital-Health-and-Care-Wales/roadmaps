@@ -2789,8 +2789,9 @@ host, private evidence, baseline comparison and cleanup even on failure as for
 operator and browser credentials out of agent reach throughout (zero browser session
 on any agent host). Keep real data out until `STY-312`, `STY-266`, `STY-265`, `STY-267`,
 `STY-268`, `STY-314` and `STY-313` pass: `STY-261`'s synthetic invitations (one
-disposable smoke tenant, never accepted, zero people, zero real data) and `STY-269`'s
-real test tenant (once those real-data gates pass) are permitted under temporary IAP
+disposable smoke tenant, never accepted, zero people, zero real data), `STY-269`'s real test
+tenant (once those real-data gates pass) and `STY-328`'s lasting `dhcw` tenant (once
+`CHO-149` is signed off too, `STY-328` D3, D5) are permitted under temporary IAP
 (`STY-261` D11, `STY-309` D4–D5). Always complete a
 **fresh IAP sign-in on the editor host immediately _before_ opening any invitation link**
 — if opened without an active IAP session, IAP redirects the browser to Google sign-in
@@ -2893,7 +2894,8 @@ and application-default credentials on exit or pause (`STY-261` D5).
 while `pre-prod` holds **zero real data** (either before `STY-269` step 4, or after
 `STY-269` step 6's clean reset and before `STY-328` creates `dhcw`). Retiring temporary IAP
 while real data sits in `pre-prod` requires explicit owner acceptance before exposing
-untested edge paths.
+untested edge paths. `dhcw` keeps temporary IAP (`STY-328` D5), so restore it on both hosts,
+as step 2 below describes, before `STY-328` creates that tenant.
 
 For Path A, first confirm with the organisation administrators and a Cloud Run
 `validateOnly` update that both services can set `invoker_iam_disabled = true`.

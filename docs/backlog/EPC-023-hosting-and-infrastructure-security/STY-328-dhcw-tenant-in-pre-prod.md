@@ -32,19 +32,25 @@ Q1–Q4 are answered in D3–D6.
 - **Q5 (old drafts and saved text)**: Real drafting now starts before two things planned ahead
   of `EPC-028`'s switch-over. A Product Lead's private draft stays until they save or discard
   it, rather than expiring after 30 untouched days (`STY-194`). Text saved by mistake, such as
-  a person's details, stays in the roadmap's history until someone corrects the database by
-  hand, since no command removes it (`content:redact`). Does either come first?
+  a person's details, stays in the roadmap's history, since no command removes it
+  (`content:redact`). Every member can read it there, and anyone who may publish can publish
+  the older version that holds it. Does either come first?
   - (a) Neither: accept both as missing for now (recommended) — `CHO-149`'s pack states them,
-    an operator follows the manual procedure `EPC-028` describes if text must go, and both
-    stay due before switch-over.
-  - (b) Both first — `STY-194` is grilled and delivered, and a new story builds
-    `content:redact`, before colleagues are invited.
+    and both stay due before switch-over. If text must go, an operator corrects the live
+    database by hand with emergency access (`ADR-015` _STY-184_, _STY-224_, _STY-281_ and
+    _STY-288 amendments_). This story writes and rehearses those hosted steps before
+    colleagues are invited, because the runbook has none yet.
+  - (b) Both first — before colleagues are invited, `STY-194` is grilled and delivered, with
+    `pre-prod`'s schedule for it brought forward from `STY-122`, and a new story builds
+    `content:redact`.
 - **Q6 (who gets past the temporary Google sign-in)**: D5 keeps temporary IAP on. Whom does
   its allow-list name? Everyone still needs an invitation to open the tenant.
   - (a) The whole `wales.nhs.uk` domain (recommended) — an Admin's invitation is enough to
-    bring in a colleague. Anyone with a Google account in that Workspace can reach the
-    sign-in page and read what the tenant publishes. The hosting runbook's checks on the
-    domain come first (_Temporary IAP on the two pre-prod hosts_).
+    bring in a colleague. Every account in that Google Workspace, its secondary domains
+    included, can then reach both hosts signed out of the app and read what the tenant
+    publishes, before the independent penetration test, which ADR-018 sets only before
+    switch-over. The hosting runbook's checks on the domain come first (_Temporary IAP on the
+    two pre-prod hosts_).
   - (b) Named people — only they get past it, but each newcomer waits for an operator to
     apply a change to `pre-prod` before their invitation works.
 
@@ -56,22 +62,42 @@ _Not acceptance criteria — candidate scope to grill, in this order:_
    and its PAM entitlement are gone (`STY-269` D3, D5), and that nobody holds a standing
    `cloudsql.instances.restoreBackup`, `cloudsql.backupRuns.get`, `cloudsql.instances.clone`,
    `cloudsql.instances.export` or `projectIamAdmin`, inherited grants included. Test-period
-   backups and job executions were handled as `STY-269` questions 2 and 5 settled.
+   backups and job executions were handled as `STY-269` questions 2 and 5 settled. Temporary
+   IAP is on for both hosts, back on if `STY-310`'s proofs turned it off: its allow-list is the
+   one Q6 settles, and a signed-out request to either host gets no further than IAP. An
+   access review has covered `STY-329`'s job: its service account's grants, its start right
+   and where its input is kept. That is `STY-313`'s review if the job existed by then, and
+   otherwise a repeat of that part.
 2. **Create the tenant**: run `roadmaps-create-tenant` with the slug `dhcw`, trace that run to
    its operator from `STY-267`'s locked export, and confirm both people received its alert.
    The first and backup Admins are recorded privately, never here. `STY-269`'s last reset
-   removed every tester, so each of them needs a new invitation.
+   removed every tester, so each of them needs a new invitation, opened straight after a
+   fresh IAP sign-in (`STY-269` D6).
 3. **Prove promotion and the person commands on real accounts**: the first Admin invites the
    backup Admin as a Viewer, and a platform Admin invitation then promotes them (`STY-262`
    S5). Against Phase 1 accounts that hold one identity each, prove a `lookup-person` hit,
    `disable-person`, `enable-person` and `remove-identity`'s last-identity refusal, by
    `--person-id` once it is known, because Google Cloud's logs keep `--email` (`CHO-149` D4).
    `remove-identity`'s success on a linked account runs in `EPC-028`.
-4. **Import DHCW's roadmaps** with `STY-329`'s job, and check the result against its dry run.
-   Until then only the Admins are members, and they add nothing: one product family or tag
-   shuts the import out for good (`STY-165` S2).
+4. **Import DHCW's roadmaps** with `STY-329`'s job. Until it has run, only the Admins are
+   members, and they add nothing: one product family or tag shuts the import out for good
+   (`STY-165` S2). The Sheet stays in use, so dry-run what will be imported just before the
+   write. Go ahead only if:
+   - the dry run refuses nothing beyond what `STY-329` Q1 accepts, and gives no
+     `text.invisible_character` warning (`CHO-080`);
+   - `pre-prod` runs the changes `EPC-028` sets before any real-data import (`DEF-065`,
+     `STY-272`, `CHO-134`);
+   - `CHO-149`'s signed-off pack covers the import;
+   - the owner has recorded `STY-329`'s job as reviewed, or as not material to the Phase 1
+     sign-off (D7); and
+   - a backup has just been taken.
+
+   Check the result against the dry run before inviting anyone, then remove the job and its
+   start right.
+
 5. **Invite colleagues**, telling them to sign in to IAP before opening the invitation link
-   (`STY-269` D6), and that the roadmaps are a copy. What they change does not reach DHCW's
+   (`STY-269` D6), and that the roadmaps are a copy. If someone opens the link first, an Admin
+   revokes that invitation and sends a new one. What they change does not reach DHCW's
    public site, whose source stays Google Sheets until `EPC-028`, and nothing planned carries
    it to `prod`.
 
@@ -88,18 +114,22 @@ agent session can reach (`STY-121` D2).
   over real history stays in `STY-122`, which runs it once that history has built up.
 - **D3** (owner, 2027-01-02, Q1 (a)): wait for the Phase 1 DPIA sign-off (`CHO-149`), over
   letting a small named group in first, because colleagues' names, email addresses and
-  sign-ins stay here and no command deletes a person. `CHO-149` can be prepared now.
+  sign-ins stay here and no command deletes a person. `CHO-149` is prepared early to shorten
+  the wait.
 - **D4** (owner, 2027-01-02, Q2 (a)): import DHCW's roadmaps, then invite colleagues, over
   colleagues adding them by hand or the tenant staying empty until `EPC-028`. `STY-329`
   brings the import forward. Until it has run, only the Admins join, and they add nothing.
 - **D5** (owner, 2027-01-02, Q3 (a)): keep temporary IAP on here and don't wait for `STY-310`.
-  `STY-310`'s proofs that need IAP off therefore run before this tenant exists, or over its
-  data only with the owner's explicit acceptance.
-- **D6** (owner, 2027-01-02, Q4 (a)): until `STY-122`, accept that `pre-prod`'s alerts reach
-  the owner and a second person, and that the operator's own access requests are approved
-  automatically (`STY-268` D2, D7), for this lasting tenant too. This is not material to the
-  2026-12-15 Phase 1 sign-off (`identity-threat-model.md` §7, reopen rule). The owner asks
-  DHCW now where its alerts should go.
+  `STY-310`'s proofs that need IAP off therefore run before this tenant exists, with IAP back
+  on before it is created, or over its data only with the owner's explicit acceptance.
+- **D6** (owner, 2027-01-02, Q4 (a)): accept `STY-268` D2 and D7's cover for this lasting tenant
+  until `STY-122`, which has no date. Someone who took over the operator's account could
+  approve their own access, alerts to the owner and a second person would be the only warning,
+  and no reset could undo it. The owner asks DHCW now where its alerts should go.
+- **D7** (owner, 2027-01-02, Q4 (a)): D6's alert and approval cover is not material to the
+  2026-12-15 Phase 1 sign-off (`identity-threat-model.md` §7, reopen rule): the tenant holds
+  staff names, email addresses and roadmaps, and no patient data. The question covered nothing
+  else, so the owner judges `STY-329`'s job separately (step 4).
 
 ## Out of scope
 

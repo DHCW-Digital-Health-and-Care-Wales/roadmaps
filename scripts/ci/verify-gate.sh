@@ -416,7 +416,7 @@ start_stage() {
 
 # Runs two stages at once, which already keep a machine with 4 threads busy (CHO-153).
 run_parallel() {
-  local i pid taken shared result
+  local i pid taken shared word free result
   work="$(mktemp -d)"
   trap stop_stages EXIT
   trap 'exit 130' INT
@@ -424,16 +424,19 @@ run_parallel() {
   while true; do
     # What the running stages share, then what each one left waiting does, so that none
     # listed after it takes its turn.
-    taken="$(for i in "${running[@]}"; do shares "$i"; done)"
+    taken=$'\n'"$(for i in "${running[@]}"; do shares "$i"; done)"$'\n'
     for i in "${!stages[@]}"; do
       [ -z "${results[$i]:-}" ] && [[ " ${running[*]} " != *" $i "* ]] || continue
       skipped "$i" && continue
       shared="$(shares "$i")"
-      if [ "${#running[@]}" -lt 2 ] \
-        && { [ -z "$shared" ] || ! grep -qxF "$shared" <<< "$taken"; }; then
+      free=true
+      for word in $shared; do
+        [[ "$taken" != *$'\n'"$word"$'\n'* ]] || free=false
+      done
+      if [ "$free" = true ] && [ "${#running[@]}" -lt 2 ]; then
         start_stage "$i"
       fi
-      taken+=$'\n'"$shared"
+      taken+="$shared"$'\n'
     done
     [ "${#running[@]}" -gt 0 ] || break
     wait -n -p pid "${!running[@]}" || true

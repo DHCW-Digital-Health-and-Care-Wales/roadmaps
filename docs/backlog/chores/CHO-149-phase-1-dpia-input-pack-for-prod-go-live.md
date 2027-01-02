@@ -1,9 +1,8 @@
 # CHO-149: Prepare Phase 1 DPIA input pack for `prod` go-live sign-off
 
 - **Status**: Needs grilling — created from `STY-267` grilling (2026-12-24, R1–R2, with
-  Opus); gates `prod` real data (`STY-122` / `EPC-028`) and, unless the owner settles
-  otherwise there, `pre-prod`'s lasting `dhcw` tenant (`STY-328`), not its test tenant
-  (`STY-269`)
+  Opus); gates `prod` real data (`STY-122` / `EPC-028`) and `pre-prod`'s lasting
+  `dhcw` tenant (`STY-328` D3), not its test tenant (`STY-269`)
 - **Type**: Chore + Docs
 - **Area**: Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -13,6 +12,9 @@
   details capture `--email`),
   `STY-266`
   (hard for grilling — settles backup and PITR log retention),
+  `STY-329`
+  (hard for grilling — settles how `pre-prod`'s import reads the Google Sheet and keeps any
+  export of it; D6),
   `STY-269`
   (preferred — settles test-period backup handling; `STY-267` and `STY-268` are already
   grilled)
@@ -132,10 +134,13 @@ memberships).
   unless the owner settles otherwise there. The pack therefore also covers that tenant as it
   will run until `STY-122`: who receives its alerts, how operator access is approved, its
   IAP allow-list, and that no command deletes a person.
+- **D6** (owner, 2027-01-02, `STY-328` D3 and D4): `STY-328` waits for this sign-off, and the
+  pack covers importing DHCW's roadmaps from Google Sheets into that tenant (`STY-329`), which
+  S2 leaves to `EPC-028`. Only `prod`'s import stays there.
 
 ## Out of scope
 
 - Blocking `pre-prod`'s temporary test tenant (`STY-269`) or `STY-267`'s `pre-prod` bucket
   lock (covered by owner acceptance under D1).
-- Phase 2 Entra ID, identity linking, Google Sheets import and hosted tracing updates
-  (revisited in `STY-122` and `EPC-028`).
+- Phase 2 Entra ID, identity linking, `prod`'s Google Sheets import and hosted tracing
+  updates (revisited in `STY-122` and `EPC-028`).

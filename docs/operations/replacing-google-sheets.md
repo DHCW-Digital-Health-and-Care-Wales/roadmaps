@@ -137,9 +137,11 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    owner-recorded DHCW cyber security Phase 1 sign-off in the sign-off table of
    [docs/analysis/identity-threat-model.md](../analysis/identity-threat-model.md) §7 (and
    hosted Entra waits for Phase 2), and real data additionally waits for the custom
-   domain and its load balancer, the edge rate limits and the independent penetration
-   test (ADR-016, ADR-018, ADR-020).
-   Import the live spreadsheet only once a dry run (`apps/api/README.md`, _Import a
+   domain and its load balancer and the edge rate limits (ADR-016, ADR-020). The
+   independent penetration test comes before the deployed editor switches to the API
+   (ADR-018).
+   Import the live spreadsheet, into `pre-prod` (`STY-328`, with `STY-329`'s job) or at
+   switch-over, only once a dry run (`apps/api/README.md`, _Import a
    spreadsheet_) reports no `text.invisible_character` warning (`CHO-080`):
    `roadmaps-import-sheets --tenant-slug <slug> --sheet-id <id> --dry-run --report-path <file>`.
    Each warning names a family's or tag's name holding a character that can't be seen,

@@ -100,3 +100,6 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `STY-328`, straight after `STY-269`. Amends D1, under which this story created it. The live
   person-command and member-promotion proofs move with it, and the restore drill over real
   history stays here (agent, `STY-328` D2).
+- **D5** (owner, 2027-01-02, `STY-328` D6): D2's alert cover also stands for the lasting `dhcw`
+  tenant until this story lands. The owner asks DHCW now where alerts should go (question 1
+  above), rather than once `STY-121` is delivered.

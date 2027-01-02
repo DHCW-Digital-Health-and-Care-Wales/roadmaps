@@ -2,7 +2,7 @@
 
 - **Status**: Needs grilling — promoted on owner direction that IAP is likely to remain
   active in `pre-prod` and `prod` (2026-12-30, `STY-265` grilling R1 #11 & R2 #3); gates
-  `STY-121`'s `prod` application stack, `STY-122` and `EPC-028`
+  `STY-121`'s `prod` application stack, `STY-122` and `EPC-028` (except `STY-329`, D5)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -140,6 +140,12 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
 - **D3** (agent, 2027-01-01): D1's second window to retire `pre-prod`'s temporary IAP, after
   `STY-269`'s reset, closes when `STY-328` creates the lasting `dhcw` tenant. `STY-328`
   settles whether it waits for this story, and whether IAP stays on there.
+- **D4** (owner, 2027-01-02, `STY-328` D5): `STY-328` doesn't wait for this story, and
+  `pre-prod` keeps temporary IAP on both hosts once it holds `dhcw`.
+- **D5** (agent, 2027-01-02, from D4): the proofs here that need IAP off run before `STY-328`
+  creates that tenant, and end by turning it back on, or run over its data only with the
+  owner's explicit acceptance (D1). D1's gate on `EPC-028` leaves out `STY-329`, which
+  `STY-328` needs.
 
 ## Out of scope
 

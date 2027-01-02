@@ -140,6 +140,10 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
 - **D3** (agent, 2027-01-01): D1's second window to retire `pre-prod`'s temporary IAP, after
   `STY-269`'s reset, closes when `STY-328` creates the lasting `dhcw` tenant. `STY-328`
   settles whether it waits for this story, and whether IAP stays on there.
+- **D4** (owner, 2027-01-02, `STY-328` D5): `STY-328` doesn't wait for this story, and
+  `pre-prod` keeps temporary IAP once it holds `dhcw`. The proofs here that need IAP off run
+  before `STY-328` creates that tenant, or over its data only with the owner's explicit
+  acceptance (D1).
 
 ## Out of scope
 

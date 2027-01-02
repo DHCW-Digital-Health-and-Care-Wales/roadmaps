@@ -4,10 +4,10 @@ How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod`
 ADR-021), are set up by hand before Terraform manages them, and what has been changed in
 them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
 [`infra/`](../../infra/README.md) they run; `STY-126` ran them live in `dev`. `STY-240`
-adds delegated DNS before `STY-255`–`STY-258`, `STY-264`–`STY-269` and `STY-328` complete
-`pre-prod` and `STY-121` and `STY-122` complete `prod`. Where it says what a story builds, that
-control does not exist until the story is delivered. The Sheets OAuth client the editor
-uses today is a separate project, set up in [Google Cloud setup and
+adds delegated DNS before `STY-255`–`STY-258`, `STY-264`–`STY-269`, `STY-328` and `STY-329`
+complete `pre-prod` and `STY-121` and `STY-122` complete `prod`. Where it says what a story
+builds, that control does not exist until the story is delivered. The Sheets OAuth client the
+editor uses today is a separate project, set up in [Google Cloud setup and
 troubleshooting](google-cloud-setup.md).
 
 ## What stays out of this runbook
@@ -3852,7 +3852,8 @@ for the custom domain's edge (ADR-020), guard rails, recovery, promotion, purges
 security-event export, alerting, editor egress and access review: `STY-312`, `STY-266`,
 `STY-265`, `STY-267`, `STY-268`, `STY-314` and `STY-313` in `pre-prod`, `STY-121` and
 `STY-122` in `prod` (EPC-023, _Sequencing_). `STY-255`–`STY-258`, `STY-264`–`STY-269`,
-`STY-312`–`STY-314`, `STY-328`, `STY-121` and `STY-122` add the rest of each project's steps.
+`STY-312`–`STY-314`, `STY-328`, `STY-329`, `STY-121` and `STY-122` add the rest of each
+project's steps.
 
 ## Changes made by hand
 

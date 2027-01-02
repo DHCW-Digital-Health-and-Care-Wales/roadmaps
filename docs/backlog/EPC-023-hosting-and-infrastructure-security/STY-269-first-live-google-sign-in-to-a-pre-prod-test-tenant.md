@@ -140,6 +140,9 @@ agent session can reach (`STY-121` D2).
 - **D9** (agent, 2027-01-01, from `STY-328` D1): `STY-328` creates `dhcw` straight after this
   story, in place of `STY-122`. D1–D3 stand: `dhcw` is not created until testing ends, the
   last reset has run, and the clean backup and reset role are retired.
+- **D10** (agent, 2027-01-02, from `STY-328` D4): before step 6, check whether `STY-329` has
+  rehearsed its roadmap import. Its disposable tenant goes with that reset, and no command
+  deletes one afterwards. This story doesn't wait for it.
 
 ## Out of scope
 

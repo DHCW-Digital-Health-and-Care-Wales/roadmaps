@@ -29,8 +29,8 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
 - Data protection assessment sign-off confirming retention periods (ADR-018 Option 17;
   Phase 1 input pack tracked in
   `CHO-149` gating `prod`
-  go-live in `STY-122`, updated here for Phase 2 Entra, Sheets import and zero-membership
-  person retention)
+  go-live in `STY-122` and covering `pre-prod`'s import (`STY-329`), updated here for Phase 2
+  Entra, `prod`'s Sheets import and zero-membership person retention)
 - Before cut-over: ship `content:redact` (`EPC-026`), or accept the manual procedure — a
   `'migration'` data fix for earlier saved snapshot content and an owner-level database fix
   for `change_sets.note` and the `change_summaries` of an item or the product details
@@ -101,15 +101,16 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    independent penetration test; once `pre-prod`/`prod` Cloud SQL exists (`EPC-023`
    `STY-121`), provision and run the temporary `roadmaps-import-sheets` Cloud Run Job under
    the migration SA (settling live fetch vs archived CSV export, egress, and `TM-57`/`TM-58`
-   argument-control and execution attribution; `STY-328` settles whether `pre-prod`'s
-   import comes forward); switch the
+   argument-control and execution attribution; `STY-329` settles these for `pre-prod`, whose
+   job comes forward and which `STY-328` runs, leaving `prod`'s here); switch the
    deployed editor off GitHub Pages/Sheets and
    switch `apps/public-site` to make the public read API its default and only data source;
    record superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011,
    ADR-012, ADR-013, ADR-014; remove Sheets copy (including the data-source branches in
    `failure-messages` (`DEF-046`) and all of `publish-timing-key` (`DEF-058`)), editor `google-sheets/`,
    `google-identity/` and `VITE_DATA_SOURCE` switch, all temporary Sheets importer artefacts
-   (`apps/api/src/roadmaps_api/sheets_import/`, `[project.scripts]` `roadmaps-import-sheets`,
+   (the import jobs, `apps/api/src/roadmaps_api/sheets_import/`,
+   `[project.scripts]` `roadmaps-import-sheets`,
    root and API `pnpm api:import-sheets` scripts, `tools.seed --access-only`, the `--help`
    check in `scripts/container/verify-image.sh`, the `apps/api/README.md` import runbook,
    and a retirement migration dropping `STY-165`'s temporary `roadmaps_owner` exact-slug
@@ -166,7 +167,8 @@ independent penetration test (ADR-018).
 Follows [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) and
 [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) (except `STY-163` and
-`STY-159`, which follow `STY-161`). Within this epic, `STY-157` comes first, then
+`STY-159`, which follow `STY-161`, and `STY-329`, which fills `pre-prod`'s `dhcw` tenant for
+`STY-328` and doesn't wait for `prod`). Within this epic, `STY-157` comes first, then
 `STY-160`, `STY-161` and `STY-158`, then `STY-164` and `STY-165`. Entra ID and identity
 linking, Google sign-in retirement, the penetration test, production cut-over and Sheets
 removal follow, split into stories when grilled. The Entra spike can run earlier once

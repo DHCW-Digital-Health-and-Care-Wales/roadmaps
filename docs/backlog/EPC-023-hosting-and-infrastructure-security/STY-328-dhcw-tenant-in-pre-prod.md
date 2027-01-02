@@ -1,7 +1,7 @@
 # STY-328: DHCW's own tenant in `pre-prod`
 
-- **Status**: Needs grilling — split from `STY-122` so that it does not wait for `prod`
-  (owner, 2027-01-01)
+- **Status**: Needs grilling — Q1–Q4 answered (owner, 2027-01-02, D3–D6); Q5 and Q6, which
+  those answers raised, remain
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -9,9 +9,8 @@
   `STY-269` (hard — ends testing with the last reset, then retires the clean backup and
   reset role, so that no reset can reach this tenant),
   `STY-268` (hard — operator start rights and alerts),
-  `CHO-149` (hard unless Q1 settles otherwise — Phase 1 DPIA sign-off),
-  `STY-310` (preferred — settles `pre-prod`'s long-term IAP posture before it holds data
-  that lasts; Q3)
+  `CHO-149` (hard — Phase 1 DPIA sign-off; D3),
+  `STY-329` (hard — the job that imports DHCW's roadmaps, rehearsed; D4)
 - **Binding ADRs**: ADR-015, ADR-018, ADR-019 §Platform operators, §STY-104 / STY-259
   amendments & §STY-269 amendments, ADR-020, ADR-021
 - **Delivered**: _(PR link in merge history)_
@@ -20,71 +19,34 @@
 
 Creates the real `dhcw` tenant in `pre-prod` and invites DHCW's Admins and colleagues to
 it, once testing on `STY-269`'s temporary tenant ends. It is the first tenant there that is
-never reset. It also proves the commands that act on a person, and the promotion of a member
-to Admin, on real accounts. It waits for every gate that `STY-269` waits for, but not for
-`prod`, nor for what `STY-122` adds later: DHCW security monitoring and the restore drill
-over real history. Google Sheets stays the source of DHCW's public roadmaps until `EPC-028`.
+never reset, and is filled from Google Sheets before colleagues join. It also proves the
+commands that act on a person, and the promotion of a member to Admin, on real accounts. It
+waits for the data protection sign-off (`CHO-149`), but not for `prod`, nor for what
+`STY-122` adds later: DHCW security monitoring and the restore drill over real history.
+Google Sheets stays the source of DHCW's public roadmaps until `EPC-028`.
 
 ## Open questions
 
-- **Q1 (data protection)**: Does a tenant that lasts wait for the Phase 1 DPIA sign-off
-  (`CHO-149`)? `CHO-149` D1 lets `STY-269` go ahead without it because that tenant is
-  temporary and holds a few known testers. Here, colleagues' names, email addresses and
-  sign-ins stay, and no command deletes a person.
-  - (a) Yes (recommended) — `CHO-149` only prefers to follow `STY-269`, so it can be prepared
-    earlier to shorten the wait.
-  - (b) Not for a small named group — extends `CHO-149` D1 to those people here; wider
-    invitations wait for the sign-off. Only the Admins' care holds the group to those names:
-    an Admin can invite any DHCW address, which is stored at once. An IAP allow-list (Q3 (a))
-    that names people, checked before the first invitation, stops anyone else opening the
-    editor.
-- **Q2 (roadmaps)**: How do DHCW's roadmaps get into the tenant? The importer refuses a
-  tenant that already holds any roadmap, product family, category, organisation or tag
-  (`STY-165` S2), and `EPC-028` holds the hosted job that runs it. One product family added
-  by an Admin, or one tag by a Product Lead, shuts the import out from then on, and no
-  command empties or deletes a tenant.
-  - (a) Import first, then invite colleagues (recommended) — a new story brings `EPC-028`'s
-    import job forward for `pre-prod`, with the checks `EPC-028` sets before any real-data
-    import, and `CHO-149`'s pack grows to cover it. Until it has run, only the Admins
-    join, and they add nothing. Colleagues then open DHCW's real roadmaps, as a copy that
-    does not follow later Sheets edits.
-  - (b) Start empty and let colleagues add roadmaps by hand — soonest, but amends `STY-122`
-    D1 and `STY-269` D1, and `EPC-028` tries its import in another tenant.
-  - (c) Keep the tenant to its Admins, who add nothing, until `EPC-028`.
+Q1–Q4 are answered in D3–D6.
 
-  (a) and (b) both start real drafting before two things planned ahead of `EPC-028`: private
-  drafts that expire after 30 days (`STY-194`, scheduled by `STY-122`), and a way to redact
-  saved content (`content:redact`, or the manual procedure `EPC-028` describes). Choosing
-  either also settles whether each comes first or is accepted as missing for now.
-
-- **Q3 (temporary IAP)**: Does `pre-prod` keep temporary IAP once it holds this tenant, and
-  does this story wait for `STY-310`? `STY-310` retires IAP there only while `pre-prod` holds
-  no real data, unless the owner explicitly accepts otherwise, and this tenant's data never
-  leaves.
-  - (a) Keep it, without waiting (recommended) — each person signs in to IAP before opening
-    an invitation link, as `STY-269` D6 has testers do. Its allow-list names either each
-    person, which takes an apply for every newcomer, or the whole `wales.nhs.uk` domain,
-    which leaves the app's invitations as the only limit.
-    `STY-310`'s proofs that need IAP off then run before this tenant exists, or over its data
-    with the owner's explicit acceptance. Leaving them for `prod` means amending `STY-310`
-    D1, which has `prod`'s application wait for them.
-  - (b) Retire it first — `STY-310` becomes a hard dependency, and retires it between
-    `STY-269`'s last reset and this story. Anyone on the internet can then read what
-    colleagues publish in this tenant.
-- **Q4 (security cover until `STY-122`)**: `STY-268` settled `pre-prod`'s alerts and
-  operator approvals while its only real data was to be a short test. Here more people join,
-  their data stays, a reset can no longer undo a compromise, and `STY-122` has no date. Until
-  it lands, alerts reach the owner and a second person rather than DHCW security monitoring,
-  and the operator's own requests for access are approved automatically (`STY-268` D2, D7).
-  Does the owner accept that, and is it material to the 2026-12-15 Phase 1 sign-off
-  (`identity-threat-model.md` §7, reopen rule)?
-  - (a) Accept it until `STY-122`, as not material, and ask DHCW now where its alerts should
-    go (recommended) — the tenant holds staff names, email addresses and roadmaps, and no
-    patient data. Someone who took over the operator's account could still approve their own
-    access, and those two people's alerts would be the only warning.
-  - (b) Send `pre-prod`'s alerts to DHCW security monitoring first — a new story, split from
-    `STY-122`, that needs DHCW's answer but nothing from `prod`.
-  - (c) Ask DHCW cyber security before this story starts.
+- **Q5 (old drafts and saved text)**: Real drafting now starts before two things planned ahead
+  of `EPC-028`'s switch-over. A Product Lead's private draft stays until they save or discard
+  it, rather than expiring after 30 untouched days (`STY-194`). Text saved by mistake, such as
+  a person's details, stays in the roadmap's history until someone corrects the database by
+  hand, since no command removes it (`content:redact`). Does either come first?
+  - (a) Neither: accept both as missing for now (recommended) — `CHO-149`'s pack states them,
+    an operator follows the manual procedure `EPC-028` describes if text must go, and both
+    stay due before switch-over.
+  - (b) Both first — `STY-194` is grilled and delivered, and a new story builds
+    `content:redact`, before colleagues are invited.
+- **Q6 (who gets past the temporary Google sign-in)**: D5 keeps temporary IAP on. Whom does
+  its allow-list name? Everyone still needs an invitation to open the tenant.
+  - (a) The whole `wales.nhs.uk` domain (recommended) — an Admin's invitation is enough to
+    bring in a colleague. Anyone with a Google account in that Workspace can reach the
+    sign-in page and read what the tenant publishes. The hosting runbook's checks on the
+    domain come first (_Temporary IAP on the two pre-prod hosts_).
+  - (b) Named people — only they get past it, but each newcomer waits for an operator to
+    apply a change to `pre-prod` before their invitation works.
 
 ## Rough shape of the work
 
@@ -105,8 +67,13 @@ _Not acceptance criteria — candidate scope to grill, in this order:_
    `disable-person`, `enable-person` and `remove-identity`'s last-identity refusal, by
    `--person-id` once it is known, because Google Cloud's logs keep `--email` (`CHO-149` D4).
    `remove-identity`'s success on a linked account runs in `EPC-028`.
-4. **Invite colleagues** as Q1–Q3 settle, telling them that `pre-prod` does not change DHCW's
-   public site: Google Sheets stays its source until `EPC-028`.
+4. **Import DHCW's roadmaps** with `STY-329`'s job, and check the result against its dry run.
+   Until then only the Admins are members, and they add nothing: one product family or tag
+   shuts the import out for good (`STY-165` S2).
+5. **Invite colleagues**, telling them to sign in to IAP before opening the invitation link
+   (`STY-269` D6), and that the roadmaps are a copy. What they change does not reach DHCW's
+   public site, whose source stays Google Sheets until `EPC-028`, and nothing planned carries
+   it to `prod`.
 
 Any account used here that also operates or approves deploys signs in only from a browser no
 agent session can reach (`STY-121` D2).
@@ -119,10 +86,24 @@ agent session can reach (`STY-121` D2).
 - **D2** (agent, 2027-01-01): the live person-command and promotion proofs move here too,
   because they need this tenant's real accounts and nothing from `prod`. The restore drill
   over real history stays in `STY-122`, which runs it once that history has built up.
+- **D3** (owner, 2027-01-02, Q1 (a)): wait for the Phase 1 DPIA sign-off (`CHO-149`), over
+  letting a small named group in first, because colleagues' names, email addresses and
+  sign-ins stay here and no command deletes a person. `CHO-149` can be prepared now.
+- **D4** (owner, 2027-01-02, Q2 (a)): import DHCW's roadmaps, then invite colleagues, over
+  colleagues adding them by hand or the tenant staying empty until `EPC-028`. `STY-329`
+  brings the import forward. Until it has run, only the Admins join, and they add nothing.
+- **D5** (owner, 2027-01-02, Q3 (a)): keep temporary IAP on here and don't wait for `STY-310`.
+  `STY-310`'s proofs that need IAP off therefore run before this tenant exists, or over its
+  data only with the owner's explicit acceptance.
+- **D6** (owner, 2027-01-02, Q4 (a)): until `STY-122`, accept that `pre-prod`'s alerts reach
+  the owner and a second person, and that the operator's own access requests are approved
+  automatically (`STY-268` D2, D7), for this lasting tenant too. This is not material to the
+  2026-12-15 Phase 1 sign-off (`identity-threat-model.md` §7, reopen rule). The owner asks
+  DHCW now where its alerts should go.
 
 ## Out of scope
 
-- `prod`'s controls and first real sign-in, DHCW security monitoring (unless Q4 settles
-  otherwise), hosted tracing, `security.txt` and the restore drill over real history
-  (`STY-122`).
+- `prod`'s controls and first real sign-in, DHCW security monitoring, hosted tracing,
+  `security.txt` and the restore drill over real history (`STY-122`).
+- Building and rehearsing the import job (`STY-329`).
 - The public site's switch to the API, and Microsoft sign-in (`EPC-028`).

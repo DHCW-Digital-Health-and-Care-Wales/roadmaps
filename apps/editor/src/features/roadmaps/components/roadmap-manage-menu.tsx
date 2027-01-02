@@ -1,5 +1,6 @@
 import {
   ChevronDownIcon,
+  HistoryIcon,
   PencilIcon,
   RefreshCwIcon,
   UsersIcon,
@@ -41,6 +42,13 @@ export interface AssignedLeadsEntry {
   onShow: (from: HTMLElement | null) => void
 }
 
+/** Opens the roadmap's history, from the header's own button for it or from Manage. */
+export interface RoadmapHistoryOpener {
+  /** Holds whichever of them opens it now, where focus returns. */
+  ref: RefObject<HTMLButtonElement | null>
+  onOpenHistory: (from: HTMLElement | null) => void
+}
+
 export interface RoadmapManageMenuProps {
   /** A read is in flight: Refresh is busy, and Manage spins. */
   fetching: boolean
@@ -50,6 +58,11 @@ export interface RoadmapManageMenuProps {
    * who may not change the roadmap, whose Manage leaves it out (STY-139 S2).
    */
   onEdit?: ((from: HTMLElement | null) => void) | undefined
+  /**
+   * "History", when Manage offers it: narrower than a tablet, where the header has no button
+   * of its own for it (STY-316 S13).
+   */
+  history?: RoadmapHistoryOpener | undefined
   /** Publishing or unpublishing the roadmap, when Manage offers it. */
   publishedState: PublishedStateTrigger | null
   reviewDraftMenuLink?: ReactElement | undefined
@@ -69,7 +82,8 @@ export interface RoadmapManageMenuProps {
 /**
  * "Manage", in a roadmap's header, for a member who may change something about the
  * roadmap (STY-306); it always shows the word. It holds "Edit product details", which
- * opens the roadmap dialog (STY-065 S5), Refresh, which reads the page's roadmap data
+ * opens the roadmap dialog (STY-065 S5), History where the header has no button for it
+ * (STY-316 S13), Refresh, which reads the page's roadmap data
  * again, and "Unpublish roadmap", or "Review draft" ("Publish roadmap" in Sheets) once
  * stuck (STY-052 D6, STY-059 D7), "Assigned leads" for a member who may manage them
  * (STY-180), and, where it is given `viewChoice`, the View group's Cards and Compact,
@@ -83,6 +97,7 @@ export function RoadmapManageMenu({
   fetching,
   onRefresh,
   onEdit,
+  history,
   publishedState,
   reviewDraftMenuLink,
   viewChoice,
@@ -91,7 +106,8 @@ export function RoadmapManageMenu({
 }: RoadmapManageMenuProps) {
   const { t } = useTranslation()
   const { held: editingHeld } = useEditingHold()
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  const ownTriggerRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = history?.ref ?? ownTriggerRef
   const refresh = useSessionAction(onRefresh)
   const askPublishedState = useSessionAction(() => {
     publishedState?.ask(triggerRef.current)
@@ -100,6 +116,9 @@ export function RoadmapManageMenu({
     // It writes nothing, so it never asks to reconnect.
     edit: (from: HTMLElement | null) => {
       onEdit?.(from)
+    },
+    history: (from: HTMLElement | null) => {
+      history?.onOpenHistory(from)
     },
     refresh,
     publishedState: askPublishedState,
@@ -149,6 +168,16 @@ export function RoadmapManageMenu({
           >
             <PencilIcon aria-hidden="true" />
             {t("roadmaps.editDetails")}
+          </DropdownMenuItem>
+        )}
+        {history && (
+          <DropdownMenuItem
+            onClick={() => {
+              choose("history")
+            }}
+          >
+            <HistoryIcon aria-hidden="true" />
+            {t("roadmaps.snapshots.history.trigger")}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem

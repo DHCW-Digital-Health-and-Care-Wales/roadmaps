@@ -17,7 +17,7 @@ import {
   type Theme,
 } from "../fixtures/look"
 import { escapeFrom } from "../fixtures/keyboard"
-import { openMenu } from "../fixtures/menus"
+import { chooseFromItemMenu, itemMenuButton, openMenu } from "../fixtures/menus"
 import {
   BETHAN,
   CARYS,
@@ -1052,6 +1052,30 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
+    test("an item's menu, Move's choices in it, and the address of its link to copy by hand (STY-316)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.addInitScript(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error("no"))
+      })
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      const button = itemMenuButton(page, "Book GP appointments")
+      const menu = await openMenu(button)
+      await expectAccessible(page, theme)
+      await menu.getByRole("menuitem", { name: "Move", exact: true }).click()
+      await expect(menu.getByRole("menuitem", { name: "Back" })).toBeFocused()
+      await expectAccessible(page, theme)
+      await escapeFrom(menu)
+
+      await chooseFromItemMenu(page, "Book GP appointments", "Copy link")
+      await expect(
+        page.getByRole("dialog", { name: "Couldn't copy the link" }),
+      ).toBeVisible()
+      await expectAccessible(page, theme)
+    })
+
     test("an item's history, from its card on a saved version (STY-282)", async ({
       page,
       api,
@@ -1416,11 +1440,13 @@ for (const [language, history, jump, headings] of [
   ["en", "History", "Jump to", ["Now", "Next", "Later"]],
   ["cy", "Hanes", "Neidio i", ["Nawr", "Nesaf", "Hwyrach"]],
 ] as const) {
+  // A reader's: anyone who has Manage finds it there (STY-316 S13).
   test(`sticky History leaves room for the current section at 375px in ${language} (STY-294 S2)`, async ({
     page,
     api,
   }) => {
     api.signIn()
+    api.readOnly("nhs-wales-app")
     await useLanguage(page, language)
     await page.setViewportSize({ width: 375, height: 600 })
     await page.goto("./#/dhcw/roadmaps/nhs-wales-app")

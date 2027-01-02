@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type RefObject, useState } from "react"
 
 import type { SnapshotHistoryFilter } from "@/domain/roadmap/roadmap-snapshot"
 
@@ -15,6 +15,8 @@ export function useSnapshotHistoryPanel(
   tenantSlug: string | null,
   roadmapId: string,
   available: boolean,
+  /** What opens it now, as the page's layout may have put another control in its place. */
+  openerRef?: RefObject<HTMLElement | null>,
 ) {
   const { draftSession } = useHeldState()
   const [open, setOpen] = useState(false)
@@ -27,7 +29,7 @@ export function useSnapshotHistoryPanel(
     roadmapId,
     value: draftSession.readHistoryFilter(tenantSlug, roadmapId),
   }))
-  const returnFocus = usePanelReturnFocus()
+  const returnFocus = usePanelReturnFocus(openerRef)
 
   if (
     filterState.tenantSlug !== tenantSlug ||

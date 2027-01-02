@@ -20,6 +20,7 @@ import { roleName } from "@/features/auth/role-name"
 import { useSessionAction } from "@/features/auth/session-action"
 import { FormField } from "@/features/roadmaps/components/form-field"
 import { formatDateAndTime } from "@/i18n/format-date-time"
+import { copyText } from "@/lib/copy-text"
 
 interface ShareProps {
   issued: IssuedInvitation
@@ -191,16 +192,10 @@ function CopyButton({
     }
   }, [feedback])
   const copy = useSessionAction(() => {
-    async function write() {
-      try {
-        await navigator.clipboard.writeText(text)
-        setFeedback("copied")
-      } catch {
-        select()
-        setFeedback("manual")
-      }
-    }
-    void write()
+    void copyText(text).then((copied) => {
+      if (!copied) select()
+      setFeedback(copied ? "copied" : "manual")
+    })
   })
   return (
     <div className="flex flex-wrap items-center gap-2">

@@ -7,13 +7,19 @@ import { cn } from "@/lib/utils"
 export interface DisclosureTriggerProps {
   /** Whether the `Collapsible` it is in is open. */
   open: boolean
+  id?: string | undefined
   children: ReactNode
 }
 
 /** A quiet disclosure's button: a line of link text with a chevron, inside a `Collapsible`. */
-export function DisclosureTrigger({ open, children }: DisclosureTriggerProps) {
+export function DisclosureTrigger({
+  open,
+  id,
+  children,
+}: DisclosureTriggerProps) {
   return (
     <CollapsibleTrigger
+      id={id}
       render={
         <button
           type="button"

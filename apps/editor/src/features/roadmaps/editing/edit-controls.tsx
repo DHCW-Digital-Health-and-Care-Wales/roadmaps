@@ -210,6 +210,8 @@ export interface EditControlsProps {
   mark?: ReactNode
   /** A control between Remove and Edit, such as an item's Move menu (STY-031). */
   move?: ReactNode
+  /** A control after Edit, such as the product details' History (STY-316). */
+  history?: ReactNode
   onEdit: () => void
   /** "Undo changes" or "Undo removal" was chosen. */
   onDrop: () => void
@@ -240,7 +242,7 @@ export function PendingMarks({
 
 /**
  * `PendingMarks`; then "Undo changes" or "Undo removal" while something can be dropped,
- * then `remove`, `move` and Edit.
+ * then `remove`, `move`, Edit and `history`.
  */
 export function EditControls({
   subject,
@@ -254,6 +256,7 @@ export function EditControls({
   remove,
   mark,
   move,
+  history,
   onEdit,
   onDrop,
 }: EditControlsProps) {
@@ -280,6 +283,7 @@ export function EditControls({
           button={editButton}
           onEdit={onEdit}
         />
+        {history}
       </div>
     </div>
   )

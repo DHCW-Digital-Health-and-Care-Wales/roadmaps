@@ -17,6 +17,7 @@ import { renderWithProviders } from "@/test/render-with-providers"
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
+import { chooseFromItemMenu } from "../testing/item-menu"
 import {
   createControlledScratchRepository,
   loaded,
@@ -599,9 +600,7 @@ describe("STY-187 API-mode Save to shared draft, conflict review and standalone 
     )
     await user.click(within(addDialog).getByRole("button", { name: "Cancel" }))
 
-    await user.click(
-      main().getByRole("button", { name: "Remove Book GP appointments" }),
-    )
+    await chooseFromItemMenu(user, "Book GP appointments", "Remove")
     const removeDialog = await screen.findByRole("dialog", {
       name: "Remove “Book GP appointments”?",
     })

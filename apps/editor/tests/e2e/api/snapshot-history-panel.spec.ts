@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test"
 
 import { clickOutside } from "../fixtures/dialogs"
+import { openMenu } from "../fixtures/menus"
 import { NHS_WALES_APP_DRAFT_SNAPSHOT } from "./fixtures/fake-api"
 import { expect, test } from "./fixtures/test"
 
@@ -66,7 +67,17 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
 
     const main = page.getByRole("main")
-    await main.getByRole("button", { name: "History", exact: true }).click()
+    // On a phone it is in Manage (STY-316 S13).
+    const opener = main.getByRole("button", {
+      name: width < 768 ? "Manage" : "History",
+      exact: true,
+    })
+    const openHistory = async () => {
+      if (width >= 768) return opener.click()
+      const menu = await openMenu(opener)
+      await menu.getByRole("menuitem", { name: "History" }).click()
+    }
+    await openHistory()
     const panel = page.getByRole("dialog", { name: "Version history" })
     await expect(
       panel.getByRole("button", { name: "Load older versions" }),
@@ -100,7 +111,7 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await expect(panel).toBeHidden()
 
     // Reopen from the draft: active container restores scrollTop AND focus stays in viewport.
-    await main.getByRole("button", { name: "History", exact: true }).click()
+    await openHistory()
     const reopened = page.getByRole("dialog", { name: "Version history" })
     await expect(
       reopened.getByRole("list", { name: "Saved versions" }),
@@ -111,12 +122,10 @@ for (const { label, width, height, expectedOwner, pinnedFilter } of [
     await expect(reopened.locator(":focus")).toHaveCount(1)
     await expect(reopened.locator(":focus")).toBeInViewport({ ratio: 1 })
 
-    // Closing returns focus to the draft header's History trigger.
+    // Closing returns focus to what opened it.
     await page.keyboard.press("Escape")
     await expect(reopened).toBeHidden()
-    await expect(
-      main.getByRole("button", { name: "History", exact: true }),
-    ).toBeFocused()
+    await expect(opener).toBeFocused()
   })
 }
 
@@ -225,7 +234,7 @@ test("preserves a saved scroll position of 0 and focuses a visible top row when 
 })
 
 for (const width of [375, 1280]) {
-  test(`returning from a version at ${String(width)}px keeps sticky History in view (STY-294 S2)`, async ({
+  test(`returning from a version at ${String(width)}px keeps what opens its history in view (STY-294 S2, STY-316 S13)`, async ({
     page,
     api,
   }) => {
@@ -258,8 +267,12 @@ for (const width of [375, 1280]) {
     await back.click()
 
     await expect(now).toBeVisible()
-    await expect(history).toBeFocused()
-    await expect(history).toBeInViewport({ ratio: 1 })
+    const opener =
+      width === 1280
+        ? history
+        : main.getByRole("button", { name: "Manage", exact: true })
+    await expect(opener).toBeFocused()
+    await expect(opener).toBeInViewport({ ratio: 1 })
     if (width === 1280) {
       await expect(header).toHaveAttribute("data-stuck", "true")
       expect(await page.evaluate(() => window.scrollY)).toBe(offset)

@@ -17,6 +17,7 @@ import { isPlainClick } from "@/lib/plain-click"
 
 import type { DraftReturnFocusTarget } from "./draft-session-store"
 import { useHeldState } from "./held-state-context"
+import { useReturnToControl } from "./use-return-to-control"
 
 type AppRouter = ReturnType<typeof useRouter>
 type AppRouteId = RouteIds<RegisteredRouter["routeTree"]>
@@ -108,6 +109,8 @@ function historyWillPin(button: Element, pinning: boolean): boolean {
  * - On return, restores focus to the trigger and the saved scroll position once
  *   items and organisations render, adjusting for a link that moved. If the trigger
  *   went away or is hidden in a pinned header, show and focus the heading at the top.
+ * - After a history of an item or of the product details, the trigger is the control with
+ *   the `id` recorded (`useReturnToControl`, STY-316).
  * - On leaving the draft for a snapshot or a comparison of the same roadmap (via click,
  *   history panel selection, or browser Forward), keeps `saveInputs` and history
  *   filter/position and records return state; on leaving for any other route, clears them
@@ -129,6 +132,7 @@ export function useDraftSnapshotReturn({
   const pinning = usePinning()
   const recordedReturnRef = useRef(false)
   const pendingScrollYRef = useRef<number | null>(null)
+  const soughtIdRef = useRef<string | null>(null)
   // Read as the page mounts: the effect below takes it.
   const [returning] = useState(() =>
     returnsTo(itemVisit, draftSession.peekReturnState(tenantSlug, roadmapId)),
@@ -137,6 +141,11 @@ export function useDraftSnapshotReturn({
   useEffect(() => {
     const returned = draftSession.takeReturnState(tenantSlug, roadmapId)
     if (!returned || !returnsTo(itemVisit, returned)) return
+    if (typeof returned.focusTarget === "object") {
+      soughtIdRef.current = returned.focusTarget.id
+      pendingScrollYRef.current = returned.scrollY
+      return
+    }
     const trigger = (() => {
       switch (returned.focusTarget) {
         case "view-published-version":
@@ -172,6 +181,14 @@ export function useDraftSnapshotReturn({
     triggerRef,
   ])
 
+  // Between taking the return state above and the scroll below, as its effects run in order.
+  const { controlRef, keepInView } = useReturnToControl({
+    soughtIdRef,
+    pendingScrollYRef,
+    contentReady,
+    headingRef,
+  })
+
   useEffect(() => {
     if (!contentReady || pendingScrollYRef.current === null) return
     let unsubscribe: (() => void) | undefined
@@ -185,6 +202,10 @@ export function useDraftSnapshotReturn({
       // Product details remounts closed and the viewport may have changed size.
       // Either can leave the focused control above the restored viewport.
       const active = document.activeElement
+      if (active && active === controlRef.current) {
+        keepInView()
+        return
+      }
       if (
         active &&
         (active === triggerRef.current ||
@@ -210,6 +231,8 @@ export function useDraftSnapshotReturn({
     return undefined
   }, [
     contentReady,
+    controlRef,
+    keepInView,
     pinning,
     reviewTriggerRef,
     router,
@@ -270,6 +293,11 @@ export function useDraftSnapshotReturn({
     saveTarget("snapshots")
   }
 
+  /** From the history of an item or of the product details, back to the control with `id`. */
+  const recordContentHistoryVisit = (id: string | undefined) => {
+    saveTarget(id === undefined ? "heading" : { id })
+  }
+
   // A save notice clears on leave and Manage closes. Return to the visible title.
   const recordTransientVisit = (event: MouseEvent) => {
     if (event.defaultPrevented || !isPlainClick(event)) return
@@ -282,6 +310,7 @@ export function useDraftSnapshotReturn({
     recordTriggerVisit,
     recordReviewVisit,
     recordHistoryVisit,
+    recordContentHistoryVisit,
     recordTransientVisit,
   }
 }

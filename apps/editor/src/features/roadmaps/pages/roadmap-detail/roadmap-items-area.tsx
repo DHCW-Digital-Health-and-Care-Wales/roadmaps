@@ -18,6 +18,7 @@ interface RoadmapItemsAreaProps extends Pick<
   | "itemDialog"
   | "movedMark"
   | "itemLink"
+  | "savedItems"
   | "action"
   | "onItemRemoved"
   | "viewSwitch"

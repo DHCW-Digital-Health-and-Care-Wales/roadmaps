@@ -4,6 +4,7 @@ import type { UserEvent } from "@testing-library/user-event"
 import type { Language } from "@/i18n"
 
 import { expectDialogClosed } from "./edit-dialog"
+import { chooseFromItemMenu } from "./item-menu"
 
 /** The removal dialog's names (STY-049 S1), in each language. */
 export const REMOVAL = {
@@ -56,12 +57,20 @@ export async function confirmRemoval(
   {
     choice = "confirm",
     language = "en",
+    fromMenu = false,
   }: {
     choice?: "confirm" | "notDoing"
     language?: Language
+    /** From its menu, as in API mode. */
+    fromMenu?: boolean
   } = {},
 ) {
-  const dialog = await askToRemove(user, title, language)
+  if (fromMenu) {
+    await chooseFromItemMenu(user, title, REMOVAL[language].remove, language)
+  }
+  const dialog = fromMenu
+    ? removalDialog(title, language)
+    : await askToRemove(user, title, language)
   await user.click(
     dialog.getByRole("button", { name: REMOVAL[language][choice] }),
   )

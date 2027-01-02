@@ -8,7 +8,9 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { AuthContext } from "@/features/auth/auth-context"
 import { ReconnectRequestContext } from "@/features/auth/session-action"
 import { createFakeAuthClient } from "@/features/auth/testing/fake-auth-client"
+import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { connected } from "@/test/connected-state"
+import { matchMediaQueries } from "@/test/media-query"
 import { renderWithI18n } from "@/test/render-with-i18n"
 
 import type { PublishedStateTrigger } from "../editing/published-state-action"
@@ -31,6 +33,7 @@ interface HeaderRenderOptions {
   readonly hasPrivateEdits?: boolean | undefined
   readonly publishedState?: PublishedStateTrigger
   readonly assignedLeads?: RoadmapHeaderProps["assignedLeads"]
+  readonly history?: RoadmapHeaderProps["history"]
 }
 
 function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
@@ -39,6 +42,7 @@ function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
     hasPrivateEdits,
     publishedState = TRIGGER,
     assignedLeads,
+    history,
   } = options
   return (
     <AuthContext value={createFakeAuthClient(connected)}>
@@ -54,6 +58,7 @@ function headerTree(roadmap: Roadmap, options: HeaderRenderOptions = {}) {
           hasPrivateEdits={hasPrivateEdits}
           publicationActions={publicationActions}
           assignedLeads={assignedLeads}
+          history={history}
           fetching={false}
           onRefresh={() => undefined}
           onEditRoadmap={() => undefined}
@@ -269,7 +274,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
   })
 })
 
-describe("Focus as the member's access changes (STY-306 S3, D4)", () => {
+describe("Focus as the member's access or the page's width changes (STY-306 S3, D4)", () => {
   const LEADS = { count: 1, onShow: () => undefined }
   const NONE = { canEdit: false, canPublish: false }
   const treeFor = (
@@ -298,6 +303,28 @@ describe("Focus as the member's access changes (STY-306 S3, D4)", () => {
       expect(button("Refresh")).toHaveFocus()
     },
   )
+
+  it("stays in Manage's open menu, which still says it is open, as History leaves it for the header (STY-316 S13)", async () => {
+    const user = userEvent.setup()
+    const tree = () =>
+      headerTree(createTestRoadmap("ndr", "National Data Resource"), {
+        assignedLeads: LEADS,
+        history: { ref: createRef(), onOpenHistory: () => undefined },
+      })
+    const { rerender } = renderWithI18n(tree())
+    const manage = button("Manage")
+    await user.click(manage)
+    await expectOpeningFocus(() => screen.getByRole("menu"))
+
+    matchMediaQueries(TABLET_WIDTH)
+    rerender(tree())
+
+    expect(screen.queryByRole("menuitem", { name: "History" })).toBeNull()
+    expect(manage).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByRole("menu")).toContainElement(
+      document.activeElement as HTMLElement,
+    )
+  })
 
   it("goes from the open menu to Refresh", async () => {
     const user = userEvent.setup()

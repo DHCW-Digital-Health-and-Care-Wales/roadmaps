@@ -15,6 +15,7 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
 import { ItemDialog } from "../dialogs/item-dialog"
 import { EditableItem, type ItemControl } from "../editing/editable-item"
+import type { ItemMenuReading } from "../editing/item-menu"
 import { travelNames } from "../editing/item-travel"
 import type { MarkMoved, MovedMark, PageMovedMark } from "../editing/moved-mark"
 import {
@@ -34,13 +35,23 @@ import {
   type Positioned,
   type RoadmapItemGroups,
 } from "../group-roadmap-items"
+import type { OpenHistory } from "../history/use-history-panel"
+import { useCopyItemLink } from "../hooks/use-copy-item-link"
 import type { ItemsView } from "../hooks/use-items-view"
 import { jumpTargetHeadingId } from "../placement-navigation/jump-targets"
 import { AddItemButton } from "./add-item-button"
 import { CardGrid } from "./card-grid"
 import { CompactList } from "./compact-list"
+import { LinkRefusedDialog } from "./link-refused-dialog"
 import { SectionHeadingRow } from "./section-heading-row"
 import { StatusPanel } from "./status-panel"
+
+/** What the page does with a saved item, for anyone who can read it (STY-316). */
+interface SavedItems {
+  openHistory: OpenHistory
+  /** The item's own address, whole, to share. */
+  addressOf: (itemId: string) => string
+}
 
 export interface RoadmapItemsProps {
   roadmapId: string
@@ -67,6 +78,8 @@ export interface RoadmapItemsProps {
   movedMark: PageMovedMark
   /** The item marked as the one the page's address names, if any (STY-315). */
   itemLink: TargetLink | null
+  /** What every saved item's menu opens (STY-316); none in Google Sheets mode. */
+  savedItems: SavedItems | undefined
   /** Whether the roadmap's changes are published or saved, as Remove's question says. */
   action: PublishAction
   /** A new item was removed, its card or row with it: focus needs somewhere to go (S6). */
@@ -105,6 +118,9 @@ export interface RoadmapItemsProps {
  * quick add, no item controls and no dialogs; a placement with no items says so under
  * its heading, which stays for the placement navigation, and a roadmap with none says
  * what will show, with no "Add an item" (STY-139 S2, D3).
+ *
+ * In API mode each saved item's menu opens its history and copies its link, for everyone who
+ * reads it (`savedItems`, STY-316).
  */
 export function RoadmapItems({
   roadmapId,
@@ -117,6 +133,7 @@ export function RoadmapItems({
   itemDialog,
   movedMark,
   itemLink,
+  savedItems,
   action,
   onItemRemoved,
   viewSwitch,
@@ -138,6 +155,20 @@ export function RoadmapItems({
       setSaid((last) => ({ serial: (last?.serial ?? 0) + 1, text }))
     },
   }
+  const itemLinks = useCopyItemLink(cardHandlers.announce)
+  const readingOf: ReadingOf | undefined =
+    savedItems &&
+    (({ key, newItemId, shown: { id, title } }) => {
+      if (newItemId !== undefined || id === null) return undefined
+      return {
+        onOpenHistory: (from) => {
+          savedItems.openHistory({ kind: "item", id, title }, from)
+        },
+        onCopyLink: (from) =>
+          itemLinks.copy(key, savedItems.addressOf(id), from),
+        copied: itemLinks.copied?.key === key ? itemLinks.copied : undefined,
+      }
+    })
   const removalDialog = useRemovalDialog({
     roadmapId,
     canEdit,
@@ -197,6 +228,7 @@ export function RoadmapItems({
       cardHandlers={cardHandlers}
       mark={movedMark.mark}
       itemLink={itemLink}
+      readingOf={readingOf}
       travelNames={names}
       onMovedByMenu={movedByMenu}
       onEdit={itemDialog.edit}
@@ -297,6 +329,7 @@ export function RoadmapItems({
           {...removalDialog.drawn.props}
         />
       )}
+      <LinkRefusedDialog {...itemLinks.dialog} />
     </>
   )
 }
@@ -319,6 +352,9 @@ interface FocusRequest {
   control: ItemControl
 }
 
+/** What an item's menu offers everyone, once the item is saved. */
+type ReadingOf = (pageItem: PageItem) => ItemMenuReading | undefined
+
 interface ItemListProps {
   roadmapId: string
   items: readonly RoadmapItem[]
@@ -339,6 +375,8 @@ interface ItemListProps {
   /** The item moved last, if one is marked. */
   mark: MovedMark | null
   itemLink: TargetLink | null
+  /** None in Google Sheets mode, whose items have no menu. */
+  readingOf: ReadingOf | undefined
   /** Each item's view transition name, by card key (`travelNames`, STY-072). */
   travelNames: ReadonlyMap<string, string>
   onMovedByMenu: MarkMoved
@@ -365,6 +403,7 @@ function ItemList({
   cardHandlers,
   mark,
   itemLink,
+  readingOf,
   travelNames,
   onMovedByMenu,
   onEdit,
@@ -388,6 +427,8 @@ function ItemList({
           organisations={organisations}
           view={view}
           canEdit={canEdit}
+          hasMenu={readingOf !== undefined}
+          reading={readingOf?.(pageItem)}
           position={position}
           order={orderOf(ordered, stopAt.get(position), stops.length)}
           onAnnounce={cardHandlers.announce}

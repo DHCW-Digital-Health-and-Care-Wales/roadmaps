@@ -1245,6 +1245,11 @@ export const cy = {
       refreshFailed: "Doedd dim modd adnewyddu'r hanes hwn",
       expired: "Mewngofnodwch eto i lwytho'r hanes hwn.",
       unavailable: "Dydy'r hanes hwn ddim ar gael.",
+      privateEdits: {
+        item: "Fydd eich golygiadau preifat i'r eitem hon ddim yn cael eu rhestru nes i chi eu cadw i'r drafft a rennir.",
+        product:
+          "Fydd eich golygiadau preifat i fanylion y cynnyrch ddim yn cael eu rhestru nes i chi eu cadw i'r drafft a rennir.",
+      },
     },
     review: {
       title: "Adolygu'r newidiadau",
@@ -1723,6 +1728,17 @@ export const cy = {
       row: {
         show: "Dangos gweddill {{item}}",
         hide: "Cuddio gweddill {{item}}",
+      },
+      menu: {
+        name: "Rhagor ar gyfer <item />",
+        more: "Rhagor",
+        back: "Yn ôl",
+        linkCopied: "Wedi copïo'r ddolen",
+        copyRefused: {
+          title: "Doedd dim modd copïo'r ddolen",
+          description: "Copïwch y cyfeiriad hwn yn lle hynny.",
+          address: "Cyfeiriad yr eitem hon",
+        },
       },
       cut: {
         more: "Dangos mwy",

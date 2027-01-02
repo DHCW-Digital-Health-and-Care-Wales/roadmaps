@@ -59,3 +59,7 @@ to the handoff, and the script missed it.
 
 None of the nine item workers was wrongly given a duty, so this adds no example of the error the judge is meant to
 find. The judge ran on Antigravity 1.6.7, and its calibration is still from 1.6.2.
+
+2027-01-02. Still owed: ask the judge the owner's 32 labels again on Antigravity 1.6.7. The saved answers are 1.6.2's, and asking
+before cost about $0.43. The owner has given this to a separate piece of work, so CHO-151 didn't run it. Independent human labels
+on real recordings are still needed before any judge affects a claim.

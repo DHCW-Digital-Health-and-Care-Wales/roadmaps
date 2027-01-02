@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: Done — S1 and S2 hold offline and D8 retired the coverage target. Pilots, B4 and B5 haven't run. _Where the rest went_ says who holds each.
+- **Status**: Done — S1 and S2 hold offline. Delivery says who holds the pilots, B4 and B5, none of which ran.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -69,13 +69,13 @@ Checked at `5e3872f5a`, after #976, #977 and #978. No trial, judge call or pin c
 - **S1** holds on real cases. In an offline run built from scripted plays, a case with no pilot was marked and left out of the mean. A pilot
   on Opus qualified a run on Opus. It didn't qualify one on Opus and Neon together, or one after the base, image, T3
   profile, engine, graders, evidence or model moved (D4).
-- One gap in S1 is closed. A key in `pilots.json` counted whatever its value, even `null`. It now needs a date and then
-  its evidence reference. `eval.test.ts` tries each through a claim. The file is empty, so no result changes.
+- One gap in S1 is closed. A key in `pilots.json` counted whatever its value, even `null`. Now no run is planned while an entry
+  lacks a real date and then its evidence. The file is empty, so no result changes.
 - **S2** holds on a real held-out case. Its row gave a rate, and with `--failures` the report named none of its four checks or its
   trial.
-- The cost estimate separates active time by model and case size, and says that renewal and quota waits come on top. On the 1,477
-  attempts kept on one host, a mixed example went from 19 minutes to 36. Those attempts averaged 1.7 minutes on Opus and
-  4.2 on Neon.
+- The cost estimate separates active time by model and case size, adds up what it knows and says that renewal and quota waits
+  come on top. The 1,477 attempts kept on one host averaged 1.7 minutes on Opus and 4.2 on Neon. For ten small and three
+  large Neon trials with six medium Opus ones, two at once, it says 36 minutes where the pooled figure said 19.
 - None of this changes a file that a run pins.
 
 **Where the rest went**
@@ -86,19 +86,16 @@ Checked at `5e3872f5a`, after #976, #977 and #978. No trial, judge call or pin c
 | Majority coverage | Retired by the owner (D8) | CHO-159 removed the inventory |
 | Trials on the role's own model, unsupported lanes and simulated delegates reported apart | Delivered as guidance by CHO-159. The runner's README now points to it. The choice of arm is still by hand | [Hand a plan to the runner](../../../analysis/agent-experiments/README.md#hand-a-plan-to-the-runner) |
 | Active time apart from waits | Delivered here | `scripts/agent/eval/estimate.ts` |
-| Fresh pilots, the routing cases, and the two changed wordings against the old one, no guidance and rule removals | Not run. Waits for the owner to resume pilots (D1) | [Pilots still owed](../../../../scripts/agent/eval/README.md#pilots-still-owed) |
-| Fresh held-out cases and a claim | Not run. Needs those pilots first | The same section, then [Test a claim](../../../../scripts/agent/eval/README.md#test-a-claim) |
+| Fresh pilots, the routing cases, and the two changed wordings against the old one, no guidance and rule removals | Not run. Waits for the owner to resume pilots (D1) | [Queue wording pilots](../../../analysis/agent-experiments/queue-wording-pilots.md), parked |
+| Fresh held-out cases and a claim | Not run. Needs those pilots first | The same record, then [Test a claim](../../../../scripts/agent/eval/README.md#test-a-claim) |
 | The nine faults after the repeated first check | All still there. Not repaired, since the owner chose to publish and B4 and B5 may never run | Seven with [gate timing](../../../analysis/agent-experiments/gate-timing-after-reviews.md#outcomes-and-decisions), two with [settled decisions](../../../analysis/agent-experiments/grilling-owner-decisions.md#outcomes-and-decisions) |
 | Neon's clock | No supported fix. Affected comparisons can't be relied on | [Add a model](../../../../scripts/agent/eval/README.md#add-a-model) |
-| The judge against the owner's 32 labels on Antigravity 1.6.7 | Not run here. In the owner's separate queue | [Hybrid grading](../../../analysis/agent-experiments/hybrid-grading.md) |
+| The judge against the owner's 32 labels on Antigravity 1.6.7 | Not run here. The owner gave it to a separate piece of work | [Hybrid grading](../../../analysis/agent-experiments/hybrid-grading.md) |
 | Independent human labels on real recordings before a judge affects a claim | Not done. Needs a person. Code keeps judged cases out of pilots and claims | The same record |
 | Obsolete and duplicate cases, the merge grade in D7 | Not started | CHO-160 |
 
-**For the owner.** Neither holds this record open.
-
-1. Should B4 and B5 still run? Recommended: not until CHO-160 has settled which cases stay, since each needs repairs and a
-   new first check first. CHO-160 needs an answer, or the published results, before it touches those cases.
-2. Should pilots resume? Recommended: only when a decision needs a claim. CHO-159 puts a replay of real work first for most questions.
+Two questions for the owner sit with the records above, each with a recommendation: whether B4 and B5 are still wanted, and
+whether pilots resume. Neither holds this record open.
 
 ### Coverage and baseline
 

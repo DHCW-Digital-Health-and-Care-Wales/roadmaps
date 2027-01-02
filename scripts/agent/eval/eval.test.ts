@@ -65,6 +65,7 @@ vi.mock(import("./semantic.ts"), () => ({
 
 beforeEach(() => {
   cached = false
+  pilots.default = {}
   vi.resetModules()
   vi.clearAllMocks()
   vi.spyOn(console, "log").mockReturnValue()
@@ -119,57 +120,94 @@ it("stops a resume when the check cannot finish", async () => {
   expect(open).not.toHaveBeenCalled()
 })
 
-it.each([
-  ["a date and its evidence", "2027-01-02 CHO-000 Delivery", "Reached live"],
-  ["no evidence", "2027-01-02", "Not piloted"],
-  ["no date", "CHO-000 Delivery", "Not piloted"],
-  ["nothing", null, "Not piloted"],
-])("lets a pilot recorded with %s support a claim: %s", async (...row) => {
-  const [, record, outcome] = row
-  const id = { set: "dev", behaviour: "stuck-worker", case: "stuck" }
-  pilots.default = { [pilotKey(id, "opus", {})]: record }
-  const arms = ["--arm", "none", "--arm", "none@opus"]
-  const only = ["--only", "stuck-worker/stuck", "--claim", "--yes"]
-  await expect(command("run", ...arms, ...only)).rejects.toThrow(outcome)
+const claim = [
+  ...["run", "--arm", "none", "--arm", "none@opus", "--claim", "--yes"],
+  ...["--only", "stuck-worker/stuck"],
+]
+const stuck = { set: "dev", behaviour: "stuck-worker", case: "stuck" }
+it("lets a pilot with its date and evidence support a claim", async () => {
+  pilots.default = {
+    [pilotKey(stuck, "opus", {})]: "2027-01-02 CHO-000 Delivery",
+  }
+  await expect(command(...claim)).rejects.toThrow("Reached live trials")
 })
 
-it("estimates each model and size from its own past attempts", async () => {
-  const attempt = (arm: string, name: string, minutes: number) =>
-    JSON.stringify({
-      ...{ set: "dev", behaviour: "stuck-worker", case: name, arm, n: 1 },
-      ...{ state: "finished", minutes, tokens: 1e6, price: 2 },
-    })
-  const arms = [
-    { name: "main", model: "opus" },
-    { name: "main@neon", model: "neon" },
-  ]
-  const past = join(folder, "runs/past")
-  write(join(past, "run.json"), JSON.stringify({ arms }))
-  const gone = attempt("main", "since-removed", 600)
+it.each([
+  ["2027-01-02"],
+  ["CHO-000 Delivery"],
+  ["2027-02-30 CHO-000 Delivery"],
+  [["2027-01-02 CHO-000 Delivery"]],
+  [null],
+])("plans nothing on a pilot recorded as %j", async (record) => {
+  pilots.default = { [pilotKey(stuck, "opus", {})]: record }
+  await expect(command(...claim)).rejects.toThrow("pilots.json needs a date")
+  await expect(command(...narrow)).rejects.toThrow("pilots.json needs a date")
+})
+
+/** What one trial of `stuck`, or of another case, took. */
+const attempt = (arm: string, minutes: number, name = "stuck") =>
+  JSON.stringify({
+    ...{ ...stuck, case: name, arm, n: 1, state: "finished" },
+    ...{ minutes, tokens: 1e6, price: 2 },
+  })
+const printed = () => vi.mocked(console.log).mock.calls.flat().join("\n")
+
+it("estimates each model and size from its own past attempts, and adds them up", async () => {
+  const past = {
+    arms: [
+      { name: "main", model: "opus" },
+      { name: "main@neon", model: "neon" },
+    ],
+  }
+  write(join(folder, "runs/past/run.json"), JSON.stringify(past))
   write(
-    join(past, "attempts.jsonl"),
+    join(folder, "runs/past/attempts.jsonl"),
     [
-      attempt("main", "stuck", 2),
-      attempt("main", "stuck", 4),
-      attempt("main@neon", "stuck", 12),
-      gone,
+      ...[attempt("main", 2), attempt("main", 4), attempt("main@neon", 12)],
+      attempt("main", 600, "since-removed"),
     ].join("\n"),
   )
+  // Neither may stop this run.
+  write(join(folder, "runs/torn/run.json"), "{")
+  write(join(folder, "runs/older/run.json"), "{}")
+  write(join(folder, "runs/older/attempts.jsonl"), attempt("main", 600))
+  vi.spyOn(console, "warn").mockReturnValue()
   const asked = ["--arm", "none", "--arm", "none@neon", "--trials", "4"]
   const only = ["--only", "stuck-worker/stuck", "--only", "whole-delivery"]
   await expect(
     command("run", ...asked, ...only, "--parallel", "2", "--yes"),
   ).rejects.toThrow("Reached live trials")
-  const printed = vi.mocked(console.log).mock.calls.flat().join("\n")
-  expect(printed).toContain(
-    "4 opus, size M: 12 minutes, 4.0M tokens and $8 at list price",
+  for (const line of [
+    "4 opus, size M: 12 trial minutes, 4.0M tokens and $8 at list price",
+    "4 neon, size M: 48 trial minutes, 4.0M tokens and $8 at list price",
+    "4 opus, size L: no past attempts to go by",
+    "In all 60 trial minutes, 8.0M tokens and $16 at list price. About 30 minutes with up to 2 at once",
+    "as do the 8 trials with no past",
+  ])
+    expect(printed()).toContain(line)
+})
+
+it("estimates only what a resumed run still owes, and no shorter than its longest trial", async () => {
+  const run = {
+    ...{ id: "earlier", seed: 1, parallel: 6, pins: {} },
+    arms: [{ name: "main", model: "opus" }],
+    batches: [{ arms: ["main"], cases: [stuck], trials: 3 }],
+  }
+  const own = join(folder, "runs/earlier")
+  write(join(own, "run.json"), JSON.stringify(run))
+  write(join(own, "attempts.jsonl"), attempt("main", 10))
+  write(join(own, "trials/dev/stuck-worker/stuck/main/1/outcome.json"), "{}")
+  await expect(command("run", "--resume", "earlier", "--yes")).rejects.toThrow(
+    "Reached live trials",
   )
-  expect(printed).toContain(
-    "4 neon, size M: 48 minutes, 4.0M tokens and $8 at list price",
-  )
-  expect(printed).toMatch(/\d+ opus, size L: no past attempts to go by/)
-  expect(printed).toContain("about 30 minutes with 2 at once")
-  expect(printed).toContain("leaves out trials with no past, and waits")
+  expect(printed()).toContain("2 opus, size M: 20 trial minutes")
+  expect(printed()).toContain("About 10 minutes with up to 6 at once")
+})
+
+it("gives no total when nothing owed has a past", async () => {
+  await expect(command(...narrow)).rejects.toThrow("Reached live trials")
+  expect(printed()).toContain("no past attempts to go by")
+  expect(printed()).not.toContain("In all")
 })
 
 it("refuses to launch the host plays if preparation saw the checkout change", async () => {

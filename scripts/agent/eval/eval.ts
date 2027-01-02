@@ -55,7 +55,8 @@ const { values, positionals } = parseArgs({
   },
 })
 const [command = "", ...named] = positionals
-const folderOf = (run: string) => join(state, "runs", run)
+const runs = join(state, "runs")
+const folderOf = (run: string) => join(runs, run)
 
 /** Plays every case, or one behaviour's, for nothing. With `--box`, in the container that agents work in. */
 async function check() {
@@ -139,7 +140,7 @@ async function run() {
     )
   const folder = folderOf(plan.id)
   if (!values.resume) {
-    mkdirSync(join(state, "runs"), { recursive: true })
+    mkdirSync(runs, { recursive: true })
     mkdirSync(folder, { mode: 0o700 })
   }
   try {
@@ -168,6 +169,7 @@ async function resumed(id: string): Promise<Run> {
 }
 
 async function planned(): Promise<Run> {
+  checkRegistry()
   const arms = await Promise.all(values.arm.map(armOf))
   prepare(arms.map(({ model }) => model))
   const smoke = values.set === "smoke"
@@ -198,7 +200,7 @@ async function planned(): Promise<Run> {
     throw new Error("To run a text against itself, name it main and main@opus")
   const batches = [{ arms: arms.map(({ name }) => name), cases, trials }]
   const pins = await pinsOf({ arms, batches })
-  const piloted = pilotedCases(cases, asked, pins, recorded(pilots))
+  const piloted = pilotedCases(cases, asked, pins, pilots)
   if (values.claim)
     checkClaim(
       arms,
@@ -218,13 +220,21 @@ async function planned(): Promise<Run> {
   }
 }
 
-/** A key counts only with the date of its pilot and then where its evidence is. */
-const recorded = (registry: object) =>
-  Object.fromEntries(
-    Object.entries(registry).filter(([, record]) =>
-      /^\d{4}-\d\d-\d\d \S/.test(String(record)),
-    ),
-  )
+/** `pilotedCases` goes by a pilot's key alone, in a file that runs pin. So nothing is planned on one without its date and evidence. */
+function checkRegistry() {
+  for (const [key, record] of Object.entries<unknown>(pilots)) {
+    const [, day = ""] =
+      typeof record === "string"
+        ? (/^(\d{4}-\d\d-\d\d) \S/.exec(record) ?? [])
+        : []
+    // A date such as 30 February parses as one in March.
+    const date = new Date(day)
+    if (Number.isNaN(+date) || !date.toISOString().startsWith(day))
+      throw new Error(
+        `pilots.json needs a date and then the evidence for ${key}, such as "2027-01-02 CHO-000 Delivery"`,
+      )
+  }
+}
 
 /** A claim is about two arms, and only on cases that are known to measure their rule. */
 function checkClaim(arms: readonly Arm[], unfit: readonly CaseId[]) {
@@ -257,7 +267,7 @@ async function isAgreed(run: Run) {
     (trial) => stateOf(folderOf(id), trial, tried) === "owed",
   )
   console.log(`Run ${id}: ${String(owed.length)} trials.`)
-  console.log(estimate(run, owed, folderOf("")))
+  console.log(estimate(run, owed, runs))
   if (values.yes) return true
   const terminal = createInterface(process.stdin, process.stdout)
   const answer = await terminal.question("Go on? (y/n) ")

@@ -94,3 +94,7 @@ still there at `5e3872f5a`, and [Why B4 waits](runs/2027-01-02-grouped.md#why-b4
 - Two of eight trials ran out of their 20 minutes. Look at the limit again after the other repairs.
 
 Then run the scripted plays and a first check again before any comparison.
+
+**For the owner:** is B4 still wanted? CHO-160 may not change these cases until their results are published or you release
+them. Recommended: take the [published results](runs/2027-01-02-grouped.md) as enough and let CHO-160 review the cases now. Ask for
+B4 afterwards if you still want the answer, on whatever cases remain.

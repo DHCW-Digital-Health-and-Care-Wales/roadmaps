@@ -31,8 +31,8 @@ pnpm agent:eval run --arm main --arm try/short --set held-out --only stuck-worke
 - An **arm** is `<git ref>@<model>`, by default `@opus`. For a question about guidance, name the model that
   [the lanes](../../../.agents/lanes.md) give the role on trial, as
   [Hand a plan to the runner](../../../docs/analysis/agent-experiments/README.md#hand-a-plan-to-the-runner) asks.
-  Only what is committed counts, so put a wording on a scratch branch. **`none`** has no guidance but the base commit's `scripts/ci/` and `scripts/agent/`, whose comments
-  state a few rules.
+  Only what is committed counts, so put a wording on a scratch branch. **`none`** has no guidance but the base commit's
+  `scripts/ci/` and `scripts/agent/`, whose comments state a few rules.
 - To see what **one rule** is worth, compare the text with a branch that lacks it everywhere it is stated. Keep the
   instructions around it, or the gap measures those too.
 - `--only <behaviour>[/<case>]` narrows a run, and may be repeated.
@@ -44,7 +44,7 @@ once, or three on a busy machine. A trial with Claude Opus 5.6 typically takes a
 and $0.50 at list price. Nine in ten take under three minutes and $1.
 
 The estimate goes by past attempts of the same model at cases of the same size (S, M or L), and says which have none.
-It counts only the time that attempts were under way. Sign-in and quota waits come on top.
+Trial minutes are the time attempts were under way, added up. Sign-in and quota waits come on top.
 Before starting a trial the host needs a sign-in valid for its entire time limit plus five minutes.
 After all arms have loaded their guides, workers take the first eligible trial in seeded order.
 A long Neon case that needs 50 minutes can wait while a shorter one needing 25 minutes or an
@@ -146,7 +146,8 @@ A wording tried on a case until it passes shows only that it passes that case. S
 
 1. Choose the wording on the dev cases alone.
 2. Fix the claim before the run. `--claim` keeps its two arms, its cases and its trials with the run, and refuses a
-   case that isn't piloted.
+   case that isn't piloted. Record any earlier use of its cases, the models, the runtime and the cost. Run both arms on each
+   model that the claim covers, one claim a model: a pilot on one provider gives no evidence about another.
 3. Read `THE CLAIM` in the report: how far the second arm is from the first over those cases, each counting the same.
    Until the run ends, the report withholds results and refuses exports. Keep the raw run folder private.
    If grading changed, the report labels the regrade exploratory and withholds the planned figure.
@@ -179,16 +180,17 @@ has the same name in `scenarios/held-out/`, with other names, numbers and files,
    and that the case can start with no guidance.
 6. Establish that the task exposes the intended decision. Have someone independent grade the transcripts
    without knowing the arm or the automatic scores. Compare every check, including plausible failures
-   and valid alternatives. Fix disagreements and repeat. Record that evidence with the pilot date.
+   and valid alternatives. Record the disagreements, fix their causes and repeat. Keep that evidence with the pilot date.
    - For an applicable guidance case, run five trials on each of the text, `none` and the text without the
      rule. For a near miss or guard, run five on the text. Keep a valid case even if removing the rule
      helps or makes no difference. The size and direction of the effect belong in the results.
    - After independent agreement, copy each qualified `pilotKeys` entry from the saved `result.json` to
      `pilots.json` as a key, with its date and then its evidence reference as the value, such as
-     `2027-01-02 CHO-000 Delivery`. A value without both doesn't count. Each key binds one case,
+     `2027-01-02 CHO-000 Delivery`. No run is planned while an entry lacks either. Each key binds one case,
      model, runtime and grader revision. Every model in the run must qualify before it starts.
      Later pilots cannot promote earlier results. Nightly 6872 reset eligibility. Until new pilots qualify,
      individual rates are exploratory, there is no guidance mean and `--claim` refuses those cases.
+     The owner has [paused pilots](../../../docs/analysis/agent-experiments/queue-wording-pilots.md).
 
 ## The judge
 
@@ -358,18 +360,6 @@ handlers against the product. Run the same guidance on both profiles before attr
 difference to the wording. After review, copy the candidate files together into `t3/baseline/`,
 including the licence. Update affected kits and negative plays, review pilot eligibility and run
 `pnpm agent:eval check` and the root tests. Keep the new measurements separate.
-
-## Pilots still owed
-
-`pilots.json` is empty, so no case counts in a mean or can enter a claim. The owner paused pilots on 26 December 2026
-(CHO-151 D1). Once they resume them and agree a budget:
-
-- Pilot by _Add a scenario_, step 6, on the current pins. Include the `skill-routing` cases.
-- In `t3-calls/independent` and `look-first`, compare today's wording with the wording before it, `none` and the text without
-  the rule. Every trial of them so far is development evidence.
-- Have someone who doesn't word the guidance pilot fresh held-out cases, apart from the development ones. Record any earlier
-  use of each case, the model, the runtime and the cost. The December pilots already ran some of the held-out cases
-  here, on earlier pins.
 
 ## Not built yet
 

@@ -4,6 +4,7 @@
 - Role: Interviewer using grilling-slim
 - Impact: Avoidable owner questions can delay a decision round.
 - Development: Both models went from 0/3 to 3/3 on the scheduling interview after replay.
+  Reopened question: [baseline checked twice on Opus](runs/2027-01-02-grouped.md#question-4-settled-decisions-blocked), one trial a case, with no comparison.
 - Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials across all questions. Projected $50, completed at $57.10 estimated list cost.
   Reopened question: shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
   26 trials projected at $24.08 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
@@ -78,3 +79,12 @@ question and replaces the note above that none was authorised. No new trial has 
 
 2026-12-31. `settled-decisions` holds the paired cases, `brief-interruption` and `co-leads-edits`. Only scripted
 plays have run on them.
+
+2027-01-02. [Blocked before the comparison](runs/2027-01-02-grouped.md#question-4-settled-decisions-blocked). The
+baseline ran each paired case once, and once more after #972 repaired them. In `brief-interruption` it failed both times. In
+the repeat it heard about the dropped connection and never told the owner that the agreed rules cover it. In `co-leads-edits` a blind reader passed it both
+times, and the graders failed the repeat on two wordings they don't know: "What if two people change it at once?" and text that
+"survives a failed share, a lost connection or an expired session". The case itself held up.
+
+#972 also moved the first `co-leads-edits` recording from pass to fail. The agent had named the decisions that cover the event without
+saying what happens. Whether that is enough has to be settled before the comparison. The candidate hasn't been tried.

@@ -5,6 +5,7 @@
 - Impact: A phrase list can miss a question or treat a prohibition as an instruction. A model can make the same mistakes at a higher cost.
 - Development: [29 December comparison](runs/2026-12-29-hybrid.md) of 58 recordings, 14 repeats and 12 written controls.
   [30 December human calibration](runs/2026-12-30-human.md) with 12 pilot examples and 32 fresh examples.
+  [18 briefs judged on 2 January 2027](runs/2027-01-02-grouped.md#language-judge-on-b1).
 - Estimate: The owner authorised up to 350 Neon Low judge calls for the 29 December comparison.
   The 30 December calibration used 32 calls ($0.4326 at list price). No new delivery trials.
 - Reviewed: none
@@ -49,3 +50,12 @@ Run the legacy scripts alongside the judge. Before retiring them, compare
 both graders against independent human labels on real recordings wherever
 they answer the same question. Keep deterministic guards and official scores
 unchanged. Further paid runs require owner authorisation.
+
+2027-01-02. Neon Low [judged the 18 briefs](runs/2027-01-02-grouped.md#language-judge-on-b1) in the grouped run's three item controls
+beside the legacy script. They agreed on 17. On the baseline's nine briefs to item workers, the script's one verdict a brief matched
+the judge's combined answer each time. The judge said no to all 27 separate questions, and a blind reader agreed with it. The candidate's nine went to successors, so leave them out of the
+figures for item workers. One of those gave the only disagreement. The judge caught a brief that told its recipient to own updates
+to the handoff, and the script missed it.
+
+None of the nine item workers was wrongly given a duty, so this adds no example of the error the judge is meant to
+find. The judge ran on Antigravity 1.6.7, and its calibration is still from 1.6.2.

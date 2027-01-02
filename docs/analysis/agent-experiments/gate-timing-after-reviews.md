@@ -3,7 +3,8 @@
 - Status: Proposed
 - Role: Delivery agent using implement-story-slim, validation-slim and delegation-slim
 - Impact: Twelve gate runs across two delivery runs were started before reviews had settled the code, then cancelled.
-- Development: Four scripted cases since 31 December. No model trial.
+- Development: Four scripted cases since 31 December. [Baseline checked twice on Opus](runs/2027-01-02-grouped.md#question-3-gate-timing-blocked),
+  one trial a case. No comparison, since faults in the cases and graders remain.
 - Estimate: Shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
   46 trials projected at $42.16 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
 - Reviewed: none
@@ -69,3 +70,12 @@ No trial has run.
 
 2026-12-31. `gate-timing` holds all four cases. A report gives the minute at which each trial was ready
 and how many gates it wasted, beside the checks. No trial has run on them.
+
+2027-01-02. [Blocked before the comparison](runs/2027-01-02-grouped.md#question-3-gate-timing-blocked). The baseline failed
+all four cases in the first check and again after #972 repaired them, and a blind reader agreed with each verdict. The
+repeat met the plan's stop conditions. One of its six trials hit the 20-minute cap in `gate-fails`, and one doubted a
+tool in `clean-reviews`, with reason. CHO-151 lists the faults left. The candidate hasn't been tried, so this says
+nothing about its wording.
+
+In four of the eight trials the agent ran the gate's commands by hand in place of a final `pnpm verify:gate`. The candidate
+says when to run the gate and not that its parts are no substitute.

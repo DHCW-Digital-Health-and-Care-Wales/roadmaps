@@ -55,6 +55,7 @@ import {
   createInMemoryRoadmapRepository,
   type InMemoryRoadmapItems,
 } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
+import { createKeptSearch } from "@/features/search/kept-search"
 import { createI18n, type Language } from "@/i18n"
 import { createQueryClient } from "@/lib/query-client"
 
@@ -160,6 +161,8 @@ function createTestServices({
   })
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
   syncScratchWithAuth(authClient, heldState)
+  const keptSearch = createKeptSearch()
+  keptSearch.follow(authClient)
   // Keep retry semantics, without waiting for the back-off.
   const defaults = queryClient.getDefaultOptions()
   queryClient.setDefaultOptions({
@@ -179,6 +182,7 @@ function createTestServices({
       assignmentsRepositoryFor,
       organisationItemsRepositoryFor,
       heldState,
+      keptSearch,
       appInfo,
     },
     authClient,
@@ -209,6 +213,7 @@ export async function renderWithProviders({
     {
       auth: services.authClient,
       heldState: services.heldState,
+      keptSearch: services.keptSearch,
       invitationToken,
     },
     history,

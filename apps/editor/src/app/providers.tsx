@@ -32,6 +32,7 @@ import {
 } from "@/features/roadmaps/roadmap-repository-context"
 import { SnapshotsRepositoryProvider } from "@/features/roadmaps/snapshots-repository-context"
 import { WriteHoldProvider } from "@/features/roadmaps/write-hold/write-hold-provider"
+import type { KeptSearch } from "@/features/search/kept-search"
 import { OrganisationItemsRepositoryProvider } from "@/features/search/organisation-items-repository-context"
 
 /** What the providers need: built by `composeApp()`, or by tests with fakes. */
@@ -55,6 +56,8 @@ export interface AppServices {
   readonly organisationItemsRepositoryFor: OrganisationItemsRepositoryFor
   /** The pending edits, the write hold and what else the tab holds for its session. */
   readonly heldState: HeldState
+  /** The search the tab keeps while someone signs in; always empty in Sheets mode (STY-321). */
+  readonly keptSearch: KeptSearch
   readonly appInfo: AppInfo
 }
 

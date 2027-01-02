@@ -80,7 +80,8 @@ export function tenantLinks(tenantSlug: string) {
      * Two saved versions compared, started from the shared draft, which its address says
      * so that **Stop comparing** goes back there for whoever opens it (STY-278 D2, D7):
      * `snapshotId` is the latest draft as the reader started, `otherSnapshotId` what it is
-     * compared with. All of it is in the path, since a sign-in keeps nothing else.
+     * compared with. All of it is in the path, since that is all a sign-in keeps of an
+     * address, except for a search's (STY-321).
      */
     comparison: (
       roadmapId: string,

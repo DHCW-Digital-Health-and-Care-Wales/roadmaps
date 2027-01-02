@@ -3059,6 +3059,8 @@ export const cy = {
     label: "Chwilio mapiau trywydd, eitemau a phobl",
     clear: "Clirio'r chwiliad",
     hint: "Dewch o hyd i fapiau trywydd ac eitemau yn ôl y geiriau ynddyn nhw, a phobl yn ôl enw, yn Gymraeg neu'n Saesneg. Gallwch hefyd ddefnyddio'r hidlyddion ar eu pen eu hunain.",
+    notKept:
+      "Os gwnaethoch chi ddilyn dolen i chwiliad, agorwch hi eto. Doedd eich porwr ddim yn gallu cadw'r chwiliad tra oeddech chi'n mewngofnodi.",
     count_zero: "Dim canlyniadau",
     count_one: "{{count, number}} canlyniad",
     count_two: "{{count, number}} ganlyniad",

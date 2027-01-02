@@ -26,6 +26,7 @@ import { createHashHistory } from "@tanstack/react-router"
 import { createInvitationTokenStore } from "@/features/auth/invitation-token"
 import { createFakeAuthClient } from "@/features/auth/testing/fake-auth-client"
 import { createAppHeldState } from "@/features/roadmaps/editing/held-state"
+import { createKeptSearch } from "@/features/search/kept-search"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 
@@ -83,6 +84,7 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
       const router = createAppRouter({
         auth: createFakeAuthClient(connected, { mode: "api" }),
         heldState: createAppHeldState(new QueryClient()),
+        keptSearch: createKeptSearch(),
         invitationToken: createInvitationTokenStore(),
       })
       expect(router.matchRoutes(path).at(-1)?.routeId).toBe(routeId)

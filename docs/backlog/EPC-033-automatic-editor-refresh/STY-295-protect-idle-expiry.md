@@ -201,7 +201,7 @@ being typed before **Done**. A count of edits waiting to sync misses that
 input. Contrast idle expiry, offline recovery, a missed sign-out in
 another tab and revocation from a second device. For S7 and S13, verify
 that neither the page nor the query cache contains protected server data,
-nor `sessionStorage` a recent search (D19).
+nor `sessionStorage` a recent or kept search, or a person's ID (D19).
 If a co-lead changes the same title while Carys is signed out, recovering
 her unsynced title must still reveal the conflict. Verify that Sheets
 still uses its own renewal flow.
@@ -292,7 +292,10 @@ still uses its own renewal flow.
   last three searches too, which the editor keeps in `sessionStorage`
   (`features/search/recent-searches.ts`). `forgetLostRecentSearches` clears them
   once the editor shows nobody signed in, so have it cover whatever state these
-  cases get. Recent searches still outlast a timeout (S6).
+  cases get. Recent searches still outlast a timeout (S6). The same goes for
+  `createKeptSearch`'s `follow` (`features/search/kept-search.ts`, `STY-321`),
+  which then drops a search kept through signing in, the ID of the person last
+  signed in and whose results pages the tab has had open.
 
 ## Starting point
 

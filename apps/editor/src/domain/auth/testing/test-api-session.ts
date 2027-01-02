@@ -46,6 +46,22 @@ export function createTestApiSession(
   }
 }
 
+/** A session in two organisations, `dhcw` first and then `cwm-aur` (test code only). */
+export function createTestApiSessionInTwo(): ApiSession {
+  const { memberships } = createTestApiSession()
+  return createTestApiSession({
+    memberships: [
+      ...memberships,
+      ...memberships.map((each) => ({
+        ...each,
+        tenantId: "a1b2c3d4-0000-4000-8000-000000000099",
+        tenantSlug: "cwm-aur",
+        name: { en: "Cwm Aur", cy: "Cwm Aur" },
+      })),
+    ],
+  })
+}
+
 /** An API mode `connected` state for `session` (test code only). */
 export function apiConnected(
   session: ApiSession = createTestApiSession(),

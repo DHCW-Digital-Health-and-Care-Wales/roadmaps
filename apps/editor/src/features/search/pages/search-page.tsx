@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { InfoIcon } from "lucide-react"
+import { useState, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
+import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { Button } from "@/components/ui/button"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { useAuth } from "@/features/auth/use-auth"
@@ -9,6 +11,7 @@ import { useAuth } from "@/features/auth/use-auth"
 import { SearchField } from "../components/search-field"
 import { SearchResults } from "../components/search-results"
 import type { Filters } from "../filters"
+import type { KeptSearchRefusal } from "../kept-search"
 import { rememberSearch } from "../recent-searches"
 import {
   addressOf,
@@ -34,6 +37,8 @@ export interface SearchPageProps {
   /** The words in the page's address, and its filters. */
   words: string
   filters: Filters
+  /** Where a sign-in came back to in a browser that couldn't keep a search (STY-321). */
+  refusal: KeptSearchRefusal
 }
 
 /**
@@ -54,7 +59,12 @@ export function SearchPage(props: SearchPageProps) {
   )
 }
 
-function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
+function PersonSearch({
+  tenantSlug,
+  words,
+  filters,
+  refusal,
+}: SearchPageProps) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const openSearch = useOpenSearch(tenantSlug)
@@ -64,6 +74,10 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
   const reads = useSearchReads(tenantSlug, searches)
   const { names, read } = useReadSearch(reads)
   const changeFilters = useChangeFilters(tenantSlug, read)
+  const refusedFor = useSyncExternalStore(
+    refusal.subscribe,
+    refusal.getSnapshot,
+  )
   const edited = wordsIn(typed) !== wordsIn(words)
   useSettledAddress(tenantSlug, words, filters, read, edited)
   const isStillHere = useStillHere(tenantSlug, words, filters)
@@ -146,11 +160,18 @@ function PersonSearch({ tenantSlug, words, filters }: SearchPageProps) {
             // As someone starts on other words, and not at each letter.
             if (!edited) check()
             setTyped(next)
+            refusal.dismiss()
           }}
           className="flex-1"
         />
         <Button type="submit">{t("search.title")}</Button>
       </form>
+      {/* Under the box, which mustn't move as the first letter takes the notice away. */}
+      {refusedFor === tenantSlug && (
+        <DismissibleNotice role="note" variant="info" Icon={InfoIcon}>
+          {t("search.notKept")}
+        </DismissibleNotice>
+      )}
       <SearchResults
         tenantSlug={tenantSlug}
         reads={reads}

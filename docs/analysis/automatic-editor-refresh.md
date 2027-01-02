@@ -14,8 +14,7 @@ extends idle time across tabs. See STY-295 for warnings and recovery.
 
 In API mode **Save to shared draft** stands alone. No split button or
 **Save and publish** prompt. A publisher can follow **Review the version
-you saved** in the confirmation banner to review that exact save (comparing
-with the active publication, or opening the full save if unpublished).
+you saved** in the confirmation banner to review that exact save.
 Publishing is a separate choice.
 
 When Rhys saves a shared draft, Carys sees the change quietly while browsing.

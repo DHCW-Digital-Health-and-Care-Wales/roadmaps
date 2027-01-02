@@ -172,8 +172,8 @@ update (ADR-012, STY-035). In API mode, to make a saved **snapshot** of the shar
 **draft** the active **publication** shown on the public site after its next update
 (ADR-015). **Review changes** compares a saved draft with the published version
 before **Publish this draft…**. Without an active publication, **Review draft** opens
-the saved version in full. After saving, the banner opens that exact save (using the
-same labels today, and **Review the version you saved** once STY-311 lands).
+the saved version in full. The same links after saving open that exact save
+(becoming **Review the version you saved** in STY-311 _(planned)_).
 A version opened in full, including from **History**, offers **Publish this version…**.
 In API mode, **Save and publish** merges private edits into the shared draft and
 publishes the result atomically (STY-217). STY-311 _(planned)_ retires this

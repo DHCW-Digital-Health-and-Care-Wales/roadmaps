@@ -36,9 +36,10 @@ Verified at `386ae6e1`:
 - `grep -rn -i "cynharach" apps/editor/src/ apps/editor/tests/ apps/public-site/src/`
   — 1 catalogue site with `fersiwn`: `apps/editor/src/i18n/locales/cy.ts:1149`
   (`roadmaps.snapshots.kind.earlier: "Fersiwn cynharach"`), plus 1 E2E test
-  assertion at `apps/editor/tests/e2e/api/accessibility.spec.ts:2180`. (The two
-  other hits in `cy.ts` — `un cynharach` for `dyddiad` and `cadwad cynharach` —
-  follow masculine nouns and are correct.)
+  assertion at `apps/editor/tests/e2e/api/accessibility.spec.ts:2180`. (The
+  remaining three hits — `un cynharach` for `dyddiad` in `cy.ts:2003` and
+  `roadmap-detail-page-last-updated.test.tsx:381`, plus `cadwad cynharach` in
+  `cy.ts:2379` — follow masculine nouns and are correct.)
 - `grep -rn "snapshots\.kind" apps/editor/src/` — 3 user-facing sites consume
   `roadmaps.snapshots.kind.earlier`:
   `apps/editor/src/features/roadmaps/components/framed-paper-snapshot.tsx:190`,

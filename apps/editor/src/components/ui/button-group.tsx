@@ -7,7 +7,7 @@
 // no bar) so a split button keeps an unbroken bottom bar across both halves and the
 // separator.
 //
-// Two grouping mechanisms coexist intentionally until CHO-112 reconciles them:
+// Two grouping mechanisms coexist intentionally until STY-311 retires ButtonGroup:
 // - `ButtonGroup` (`components/ui/button-group.tsx`) groups adjacent controls (such as
 //   `SplitButton` in `components/layout/split-button.tsx`).
 // - `Button`'s `join` variant axis (`components/ui/button.tsx`) squares edges for

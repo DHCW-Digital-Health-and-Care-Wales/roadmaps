@@ -1,6 +1,6 @@
 # CHO-112: Reconcile `ButtonGroup` and `Button join` edge-joining mechanisms in the editor
 
-- **Status**: Superseded — STY-311 S5 retires `SplitButton` and `ButtonGroup` and holds `SegmentedSwitch` as the sole `Button join` user
+- **Status**: Superseded — STY-311 S7 retires `SplitButton` and `ButtonGroup` and holds `SegmentedSwitch` as the sole `Button join` user
 - **Type**: Chore + Refactor
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -57,7 +57,7 @@ affected Playwright E2E specs pass
   `ButtonGroup`, `ButtonGroupSeparator` and `Separator`, and carries S1's
   remaining requirement (verifying `SegmentedSwitch` keeps its `Button
 join` appearance and focus fill as the single settled edge-joining rule)
-  in STY-311 S5. Superseded by STY-311.
+  in STY-311 S7. Superseded by STY-311.
 
 ## Out of scope
 

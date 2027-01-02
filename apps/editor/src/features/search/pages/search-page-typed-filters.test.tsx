@@ -621,6 +621,22 @@ describe("While the names are read", () => {
     },
   )
 
+  it("finds all that a typed filter names with one offered under the header's box, from an old list (S7, STY-323 S8)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    matchMediaQueries(DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH)
+    const { user, address, setListed } = await open("?q=letters")
+    await itemsFound(2)
+    await user.type(headerBox(), 'roadmap:"nhs wales app" security')
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    setListed({ roadmaps: [APP, { ...BOOKING, title: APP.title }] })
+
+    await user.click(await row(/^Tag: Cyber security/))
+
+    await waitFor(() => {
+      expect(address().search).toEqual({ roadmap: "app,booking", tag: "cyber" })
+    })
+  })
+
   it("keeps what may name more in a search the page offers meanwhile (S4)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     matchMediaQueries(DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH)

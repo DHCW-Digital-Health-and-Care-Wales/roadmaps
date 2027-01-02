@@ -69,13 +69,13 @@ export function forgetLostRecentSearches(
   authClient: Pick<AuthClient, "getSnapshot" | "subscribe">,
 ): () => void {
   const check = () => {
-    if (isNobodys(authClient.getSnapshot())) forgetRecentSearches()
+    if (hasLostSearches(authClient.getSnapshot())) forgetRecentSearches()
   }
   check()
   return authClient.subscribe(check)
 }
 
-function isNobodys(state: AuthState): boolean {
+function hasLostSearches(state: AuthState): boolean {
   if (isSignedOut(state)) return true
   const session = apiSessionOf(state)
   if (!session) return false

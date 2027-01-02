@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router"
 import { SearchIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useRef } from "react"
 import { useTranslation } from "react-i18next"
@@ -10,10 +11,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { useMediaQuery, WIDER_THAN_A_PHONE } from "@/lib/use-media-query"
-import { useVisibleHeight } from "@/lib/use-visible-height"
 
-import { useHistoryStep } from "../search-address"
 import { searchShortcut } from "../search-shortcut"
 import { ListedBox, type SearchBoxProps } from "./search-box"
 
@@ -35,22 +33,22 @@ export function SearchDialog({
   const buttonRef = useRef<HTMLButtonElement>(null)
   // Read as it closes, and cleared only as it opens.
   const leftRef = useRef(false)
-  const visible = useVisibleHeight()
-  const wider = useMediaQuery(WIDER_THAN_A_PHONE)
 
-  // Back, pressed with it open, changes the page that it hides.
-  const step = useHistoryStep()
-  const stepRef = useRef(step)
+  // Back, pressed with it open, changes the page that it hides. That page may also search
+  // for what its own box holds, as opening this takes focus from there.
+  const { history } = useRouter()
   const leave = useEffectEvent(() => {
     if (!open) return
     leftRef.current = true
     onOpenChange(false)
   })
-  useEffect(() => {
-    if (stepRef.current === step) return
-    stepRef.current = step
-    leave()
-  }, [step])
+  useEffect(
+    () =>
+      history.subscribe(({ action: { type } }) => {
+        if (type !== "PUSH" && type !== "REPLACE") leave()
+      }),
+    [history],
+  )
 
   return (
     <>
@@ -77,12 +75,6 @@ export function SearchDialog({
       >
         <DialogContent
           position="top"
-          // Above a phone's keyboard, and clear of a wider screen's edges.
-          style={
-            visible === null
-              ? undefined
-              : { maxHeight: wider ? visible - 32 : visible }
-          }
           closeLabel={t("common.close")}
           showCloseButton={false}
           finalFocus={() => !leftRef.current && (buttonRef.current ?? false)}

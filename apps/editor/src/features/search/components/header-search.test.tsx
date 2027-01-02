@@ -183,6 +183,39 @@ describe("The box over the page (STY-323 S9)", () => {
     expect(box()).toHaveValue("letters")
   })
 
+  it("stays open as the page's own box, left for it, searches for what was typed there", async () => {
+    const { user, address } = await openSearch({
+      path: "/dhcw/search?q=letters",
+    })
+    await user.type(main().getByRole("searchbox"), " hospital")
+
+    await user.keyboard("{Control>}k{/Control}")
+
+    await waitFor(() => {
+      expect(address().search).toEqual({ q: "letters hospital" })
+    })
+    expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument()
+    expect(box()).toHaveFocus()
+  })
+
+  it("has no row chosen once it is emptied by keyboard", async () => {
+    const { user, address } = await openSearch({ path: "/dhcw/families" })
+    await user.click(opener())
+    await user.keyboard("letters")
+    await row(/^Hospital letters/)
+    await user.keyboard("{ArrowDown}{Tab}")
+    expect(screen.getByRole("button", { name: "Clear search" })).toHaveFocus()
+
+    await user.keyboard("{Enter}")
+    expect(box()).toHaveFocus()
+    expect(box()).toHaveValue("")
+    await user.keyboard("{Enter}")
+
+    await waitFor(() => {
+      expect(address().pathname).toBe("/dhcw/search")
+    })
+  })
+
   it("stays clear of a phone's keyboard, which covers the page without resizing it", async () => {
     const keyboard = Object.assign(new EventTarget(), {
       scale: 1,

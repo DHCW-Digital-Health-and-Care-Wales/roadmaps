@@ -128,8 +128,8 @@ export function useStillHere(
 /**
  * Puts the filters typed in an address's words under their own keys once their names are
  * read (STY-326 S1), in the same step of the browser's history: Enter in the header's box
- * sends its text as typed, and a link may hold any. Not once the page's own box is `edited`: what was typed there may
- * be gone from it.
+ * sends its text as typed, and a link may hold any. Not once the page's own box is
+ * `edited`: what was typed there may be gone from it.
  */
 export function useSettledAddress(
   tenantSlug: string,

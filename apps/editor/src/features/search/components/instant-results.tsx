@@ -3,10 +3,9 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 
-import { filterAddress, toggled } from "../filters"
+import { filterAddress } from "../filters"
 import { addressOf } from "../search-address"
 import { wordsIn } from "../search-query"
-import { type ReadSearch, toAddress } from "../typed-filters"
 import { useReadSearch } from "../use-choice-names"
 import {
   ALL_READS,
@@ -41,7 +40,9 @@ export interface InstantResultsProps extends Pick<
  * rules, its typed filters included, with the filters its words name (S8), the pages it
  * names (S4), and the way to all the results. As that page does, it shows what it has while
  * a read is loading or missing and names that one (S7), and runs no new search once the
- * session has ended. Draw it only once something is typed, as it reads the items (S6).
+ * session has ended. Its links leave typed filters as typed, as Enter does: the names here
+ * may have been read some time ago, and the page checks them first. Draw it only once
+ * something is typed, as it reads the items (S6).
  */
 export function InstantResults({
   tenantSlug,
@@ -58,10 +59,6 @@ export function InstantResults({
   const mayShow = useMayShow(addressOf(asked.text, asked.filters))
   const noneTitle = useNoneTitle(asked.words, found.filtered)
   const links = tenantLinks(tenantSlug)
-  const searchLink = (text: string, filters: ReadSearch["filters"]) => {
-    const to = toAddress(asked, text, filters)
-    return links.search(to.text, filterAddress(to.filters))
-  }
   const resultRows = useResultRows({ tenantSlug, typed, query, found })
   const saying = useSaying(progress, found, asked.words, [])
 
@@ -85,9 +82,9 @@ export function InstantResults({
                     .slice(0, LISTED_OFFERS)
                     .map(({ key, id, name, count }) => ({
                       key: `offer ${key} ${id}`,
-                      link: searchLink(
-                        query.typedWithout,
-                        toggled(asked.filters, key, id),
+                      link: links.search(
+                        [...asked.named, query.typedWithout].join(" ").trim(),
+                        filterAddress({ [key]: [id] }),
                       ),
                       mark: <ListFilterIcon aria-hidden="true" />,
                       title: (
@@ -121,7 +118,6 @@ export function InstantResults({
           mayShow && total !== 0
             ? {
                 key: "all",
-                // As Enter does, for the page to read by names it has just checked.
                 link: links.search(wordsIn(typed)),
                 mark: <SearchIcon aria-hidden="true" />,
                 title:

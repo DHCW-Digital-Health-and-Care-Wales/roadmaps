@@ -12,11 +12,12 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **The page goes to the item only if focus is on `<main>` or nowhere** when its reads are in, so as
   not to take it from a reader already using the page. A search panel or drawer that puts focus back
   on its own button after a result is chosen stops the page going to the item.
-- **Choosing the address already open does nothing**, since the page goes to its item once. So does
-  an item chosen on a saved version the reader opened from that same item's address: it counts as
-  going back, which returns them to where they were. A result on the results page is safe from both,
-  as opening that page closes the roadmap's. One chosen over the roadmap's own page (`STY-323`)
-  needs its own answer.
+- **Following a link to the address already open does nothing**, since the page goes to its item
+  once. So does one to an item from a saved version the reader opened at that same item's address: it
+  counts as going back, which returns them to where they were. Give a link that can be followed over
+  the roadmap's own page `state: freshItemVisit` (`navigation/item-visit.ts`), and `replace` where
+  the address is the same, as `use-result-rows.tsx` does (`STY-323`). `useItemVisit` then tells one
+  visit from another, in `RoadmapView`'s `key` and in what `use-snapshot-return.ts` returns to.
 - **The shared draft's page has two routes.** Code that asks whether the reader is on it lists both
   route IDs, as `DRAFT_ROUTE_IDS` in `use-snapshot-return.ts` does; the item's has an underscore its
   address doesn't (`$roadmapId_`).
@@ -51,18 +52,19 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **Read what was typed, or an address's `q`, through `readSearch` (`typed-filters.ts`), never
   `parseSearch` alone** (`STY-326`). `useReadSearch(reads)` (`use-choice-names.ts`) gives
   `read(typed, filters)` by the names held, and `useFoundResults(reads, names, asked)`
-  (`use-found-results.ts`) what that finds, with its `progress`. The list under the box
-  (`STY-323`) needs the two alone: its total is `progress.total`, which is `null` while
-  none can be given, and it says nothing matches only where `progress.nothing`.
-- **The header's box has no names, so it sends `q` as typed**, and the results page's
-  `useSettledAddress` puts its filters under their own keys, replacing the address. Once `STY-323`
-  has the reads under the box, it may still send `q` so. Anything else that leads to a changed
+  (`use-found-results.ts`) what that finds, with its `progress`. The list under the header's box and the results page both work from the two. The total
+  to show is `progress.total`, which is `null` while none can be given, and nothing matches only
+  where `progress.nothing`.
+- **The header's box sends typed filters as typed**, by Enter, **See all** and an offered filter
+  (`ReadSearch.named`), and the results page's `useSettledAddress` puts them under their own keys,
+  replacing the address. The list under the box has the names, but may have checked them some time
+  ago. Anything else that leads to a changed
   search goes through `toAddress` (`typed-filters.ts`), as `SearchLink` does: a typed filter
   stays as typed until all its names are read, or an entry not yet read is lost (`STY-326` S4). A link to a filtered search takes `text`
   and `filters`, never `words`, which drops the name of a filter that named nothing. An offered filter and the
   nearest word are the exceptions, as they take the place of the words.
-- **Results while typing (`STY-323`) need nothing of their own**: a short word finds the words it
-  starts, and a phrase whose quote is open may end part-way through one.
+- **A search is read the same half typed**: a short word finds the words it starts, and a phrase
+  whose quote is open may end part-way through one.
 - **The sidebar's box is a filter in code too** (`NavigationFilter…`, with its copy under
   `roadmaps.navigation.filter`). The search's is under `search`. `FilterField`
   (`components/filter-field.tsx`) serves both: `purpose="search"` gives it the magnifying glass.
@@ -102,7 +104,8 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   whether it is read, being checked again, loading or missing. `searches` counts the searches made,
   and the reads are checked as it goes up: a letter typed is none. "Nothing matches" waits for all
   five. Mounting it reads the organisation's items, so call it only on the results page or once a
-  search has started (S9): in `STY-323`, at the first letter typed and not as the box takes focus.
+  search has started (S9), as the header's box does by drawing `InstantResults` only when something
+  is typed: reads of them are how use is measured (`STY-323` S6).
 - **The items are in the query cache**, under `searchKeysFor(tenantSlug).items()`
   (`organisation-items.ts`): a map of `{ revision, items }` by `Roadmap.itemsLocation`. Keep
   whatever else a search holds under `searchKeysFor(tenantSlug)`, and a sign-out, another person,
@@ -124,10 +127,18 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   list current while the page is open.
 - **The header's box** is `features/search/components/header-search.tsx`, in `AppShell`'s
   `headerSearch`: inline from 1,280 px, and opened by a button below that. It stays mounted either
-  way, and choosing leaves focus on `<main>`, never back on the button. Results while typing
-  (`STY-323`) go in it.
+  way, holds what is typed, and choosing leaves focus on `<main>`, never back on the button. Its list
+  (`STY-323`) is `EmptyBoxRows` before anything is typed and `InstantResults` after, each giving
+  `BoxRow`s to `BoxRows`: a new kind of row is another `BoxRow`, with its link, and its `searched` if
+  choosing it is a search to offer again. `components/ui/autocomplete.tsx` is the list itself.
+- **The last three searches are in `sessionStorage`** (`features/search/recent-searches.ts`,
+  `STY-323` S5), for one person in one organisation. `rememberSearch` is for a search someone makes,
+  not for a link they open. `forgetLostRecentSearches` clears them whenever the session isn't that
+  person's, signed out included, so a search that `STY-321` keeps through signing in needs a key and a
+  lifetime of its own.
 - **A person's result links to the Members page** through `tenantLinks(…).members`, in
-  `PersonResultCard` (`components/result-card.tsx`), which `STY-327` points at the person.
+  `PersonResultCard` (`components/result-card.tsx`) and under the box in `use-result-rows.tsx`, both of
+  which `STY-327` points at the person. `result-facts.ts` has what the two say alike.
 - **`openSearch` (`features/search/testing/open-search.ts`) renders the editor over an organisation to
   search**, with reads a test can count and change, and `FakeApi` answers the items read.
 - **Filters are `Filters` (`features/search/filters.ts`)**: under each key, the IDs
@@ -148,11 +159,11 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   whether it is retired or national, and `apart`, what tells it from another shown by the same name
   (`toldApart`): show one through `NamedChoice` (`components/choice-label.tsx`). `offersFor(query,
 names, filters, leaves)` (`choice-names.ts`) finds the choices that typed words name. `idsCalled`
-  finds those a typed value names in full. The list under the box (`STY-323`) offers
-  `findResults(…).offers` as the page does. An offer takes the place of the words, but for those
+  finds those a typed value names in full. `findResults(…).offers` has them, of which the
+  list under the box shows two. An offer takes the place of the words, but for those
   left out with `-` (`SearchQuery.typedWithout`).
 - **Tags come from the items as well as the list**, as the API's list has no retired ones. An item
   with a tag or organisation that isn't in its list has the list read again, once, before a tag is
   called retired.
 - **A page lists 50 results of a kind at once** (`components/result-lists.tsx`), which is most of
-  what keeps 3,000 items quick. `STY-323` lists fewer.
+  what keeps 3,000 items quick. The list under the box has at most ten.

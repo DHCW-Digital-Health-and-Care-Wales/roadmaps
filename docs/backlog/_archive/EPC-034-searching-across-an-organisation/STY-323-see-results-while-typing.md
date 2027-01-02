@@ -1,9 +1,9 @@
 # STY-323: See results while typing
 
-- **Status**: Proposed — the behaviour, and what the empty box offers, are agreed
+- **Status**: Done — the header's box lists results as someone types and places to go before, in API mode
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Epic**: [EPC-034-searching-across-an-organisation](../../EPC-034-searching-across-an-organisation/README.md)
 - **Depends on**: STY-320 (hard), STY-322 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018
 - **Delivered**: _(PR link in merge history)_
@@ -104,3 +104,68 @@ move, the list can be scrolled by keyboard, and all of it has Welsh copy.
 
 - Reading typed filters under the box: whichever of this story and `STY-326` comes second.
 - A command palette, and acting on a result (epic, _Out of scope_).
+
+## Delivery
+
+The header's box opens a list at focus: recent searches, assigned roadmaps and **Go to** while it is
+empty, and results once something is typed. Below 1,280 px the header's button opens both over the
+page, filling a phone's screen.
+
+### Departures
+
+None from the scenarios. Choices they leave open:
+
+- **How many are listed**: three roadmaps, two offered filters, five items and two people, in the
+  results page's order of kinds. **See all** stays in view at the list's foot.
+- **"The roadmaps the member leads" are those assigned to them**, all of them and not the first few,
+  under the heading **Roadmaps assigned to you**, as the Roadmaps page says it.
+- **Go to has Roadmaps, Families, categories and organisations, and Members**, the sidebar's pages,
+  each of which every role may open.
+- **Enter, See all and an offered filter send typed filters as they were typed**, and the results page
+  reads them by names it has just checked. The names under the box may have been checked some time
+  ago.
+- **A search counts as recent when someone makes it**: with Enter, by choosing a row found by it, or
+  from the sidebar's **Search everything**. A link to a search, a page chosen from **Go to** and the
+  panel's filters don't.
+- **Choosing an item whose page is already open goes to it again**, from a saved version too, with no
+  step added to the browser's history for the same address. Choosing a roadmap already open closes
+  the list and puts focus on the page.
+- **Ctrl+K does nothing on a Mac**, where it cuts text, or while a menu is open.
+- **The browser's Back closes the search on a narrow window**, as it changes the page underneath.
+  What was typed stays in the box.
+- **The list is not Base UI's popup**, which hides the rest of the page, the box's own clear button
+  included, from a screen reader. It is a plain element under the box.
+
+Known and left:
+
+- If the row the arrow keys are on goes as results change, the highlight moves to the row now there.
+- A browser that reopens a closed tab may bring back its recent searches, as it does the tab's other
+  storage.
+
+### Also fixed
+
+`autoComplete` and `spellCheck` are set on the box itself, so that a later Base UI can't leave what is
+typed to the browser's form history or a spelling service.
+
+### Contract for dependents
+
+See the epic's
+[delivery notes](../../EPC-034-searching-across-an-organisation/delivery-notes.md).
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `search-box.test.tsx` (order, numbers, why each was found, **See all**), `search-page-typed-filters.test.tsx` (**See all** by names just checked) |
+| S2 | `header-search.test.tsx` (Enter, focus on the page, an item already open and from a saved version), `search-box.test.tsx` (arrows, Escape, a click outside), `api/search.spec.ts` (in a browser) |
+| S3 | `search-shortcut.test.tsx`, `api/search.spec.ts` (a real dialog) |
+| S4 | `search-box.test.tsx` (the groups, a Viewer's, and a page's name in either language), `recent-searches.test.ts` (the last three) |
+| S5 | `recent-searches.test.ts`, `composition.test.ts` (sign-out), `header-search.test.tsx` (organisation), `search-box.test.tsx` (person, with the list open), `api/search.spec.ts` (nothing sent) |
+| S6 | `search-box.test.tsx`, `api/search.spec.ts` (no items read before a letter) |
+| S7 | `search-box.test.tsx` (loading, missing and an ended session) |
+| S8 | `search-box.test.tsx` |
+| S9 | `search-box.test.tsx` (what is said), `header-search.test.tsx` (a phone's keyboard, Back), `api/search.spec.ts` (320 px in Welsh, and the list scrolled by keyboard), `api/accessibility.spec.ts` (both themes) |
+| `STY-326` S7 | `search-box.test.tsx` (the list), `search-page-typed-filters.test.tsx` (both boxes and **See all**) |
+
+A phone's own keyboard was simulated, not tried on a phone. Nobody has tried it with a screen reader.

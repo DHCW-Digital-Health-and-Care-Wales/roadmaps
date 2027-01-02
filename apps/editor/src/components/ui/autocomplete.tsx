@@ -8,8 +8,8 @@
 // scrolls: a list its box controls needs no tab stop of its own. `AutocompleteContent` is
 // plain, not Base UI's popup: while that is open it hides the rest of the page from a screen
 // reader, the box's own clear button included, though all of it can still take focus. It
-// belongs to a box near the top of the page, so it needs no positioning. Upstream's trigger, chips,
-// indicator and empty text are left out (knip).
+// belongs to a box near the top of the page, so it needs no positioning. Upstream's
+// trigger, chips, indicator and empty text are left out (knip).
 import type * as React from "react"
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete"
 

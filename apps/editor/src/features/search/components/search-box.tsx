@@ -1,5 +1,5 @@
 import { SearchIcon, XIcon } from "lucide-react"
-import { type ReactNode, type Ref, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -27,7 +27,7 @@ export interface SearchBoxProps extends Pick<BoxRowsProps, "onChoose"> {
   onOpenChange: (open: boolean) => void
   /** Enter was pressed with no row chosen. */
   onSearch: () => void
-  ref: Ref<HTMLInputElement>
+  ref: RefObject<HTMLInputElement | null>
 }
 
 /**
@@ -169,7 +169,13 @@ export function ListedBox({
                   {t(shortcut.labelKey)}
                 </kbd>
               ) : (
-                <AutocompleteClear>
+                <AutocompleteClear
+                  onClick={() => {
+                    // First, as Base UI chooses a row again as the box takes focus, and
+                    // then clears that.
+                    ref.current?.focus()
+                  }}
+                >
                   <XIcon aria-hidden="true" />
                   <span className="sr-only">{t("search.clear")}</span>
                 </AutocompleteClear>

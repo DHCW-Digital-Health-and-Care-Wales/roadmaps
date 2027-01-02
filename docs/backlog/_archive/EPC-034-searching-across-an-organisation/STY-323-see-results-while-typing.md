@@ -113,7 +113,8 @@ page, filling a phone's screen.
 
 ### Departures
 
-None from the scenarios. Choices they leave open:
+One, from S5: recent searches outlast a sign-out made elsewhere, until the tab learns of it (_Known
+and left_ below). Choices the scenarios leave open:
 
 - **How many are listed**: three roadmaps, two offered filters, five items and two people, in the
   results page's order of kinds. **See all** stays in view at the list's foot.
@@ -130,7 +131,8 @@ None from the scenarios. Choices they leave open:
 - **Choosing an item whose page is already open goes to it again**, from a saved version too, with no
   step added to the browser's history for the same address. Choosing a roadmap already open closes
   the list and puts focus on the page.
-- **Ctrl+K does nothing on a Mac**, where it cuts text, or while a menu is open.
+- **Ctrl+K does nothing on a Mac**, where it cuts text, or while a menu is open. The box shows the
+  shortcut at any width, but not where the main pointer is a finger, as on a phone.
 - **The browser's Back closes the search on a narrow window**, as it changes the page underneath.
   What was typed stays in the box.
 - **The list is not Base UI's popup**, which hides the rest of the page, the box's own clear button
@@ -138,6 +140,10 @@ None from the scenarios. Choices they leave open:
 
 Known and left:
 
+- **Recent searches outlast a sign-out made elsewhere** (S5): in another tab, on another device, or by
+  an account being disabled. The API answers as it does for an expired session, which keeps what the
+  page holds, as `STY-320` left the items themselves. They go once the tab reloads with nobody signed
+  in, another person signs in, or the tab closes. `STY-295` D19 clears them.
 - If the row the arrow keys are on goes as results change, the highlight moves to the row now there.
 - A browser that reopens a closed tab may bring back its recent searches, as it does the tab's other
   storage.

@@ -133,8 +133,9 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   choosing it is a search to offer again. `components/ui/autocomplete.tsx` is the list itself.
 - **The last three searches are in `sessionStorage`** (`features/search/recent-searches.ts`,
   `STY-323` S5), for one person in one organisation. `rememberSearch` is for a search someone makes,
-  not for a link they open. `forgetLostRecentSearches` clears them whenever the session isn't that
-  person's, signed out included, so a search that `STY-321` keeps through signing in needs a key and a
+  not for a link they open. `forgetLostRecentSearches` clears them once the session is known not to be
+  that person's, signed out here included, but not while it has expired, which is also how a sign-out
+  elsewhere looks (`STY-295` D19). So a search that `STY-321` keeps through signing in needs a key and a
   lifetime of its own.
 - **A person's result links to the Members page** through `tenantLinks(…).members`, in
   `PersonResultCard` (`components/result-card.tsx`) and under the box in `use-result-rows.tsx`, both of

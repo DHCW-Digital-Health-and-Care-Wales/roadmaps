@@ -111,7 +111,7 @@ test("goes straight to an item by keyboard from the list under the box, and offe
   await box.click()
   await expect(options.first()).toHaveText("app")
   expect(itemReads()).toHaveLength(1)
-  expect(sent.filter((each) => /[?&/"]app["&]|recent/i.test(each))).toEqual([])
+  expect(sent.filter((each) => /\bapp\b|recent/i.test(each))).toEqual([])
 })
 
 test("keeps the box open, its words and focus as the window is narrowed, and leaves the shortcut alone in a dialog (STY-323 S2, S3)", async ({
@@ -173,6 +173,8 @@ test("on a 320px phone in Cymraeg, fills the screen with its box and list, and n
   await expect(box).toBeInViewport({ ratio: 1 })
   const close = screen.getByRole("button", { name: "Cau" })
   await expect(close).toBeInViewport({ ratio: 1 })
+  // For a narrow window of a computer: a touch screen has no such key.
+  await expect(screen.getByText("Ctrl+K")).toBeInViewport({ ratio: 1 })
   await expect(options.last()).toHaveText("Aelodau")
   expect(await scrollsSideways(page)).toBe(false)
   await close.click()

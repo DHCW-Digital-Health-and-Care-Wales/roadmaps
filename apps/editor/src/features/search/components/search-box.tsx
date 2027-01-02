@@ -164,7 +164,7 @@ export function ListedBox({
               {typed === "" ? (
                 <kbd
                   aria-hidden="true"
-                  className="me-1 rounded-sm border px-1.5 font-sans whitespace-nowrap max-sm:hidden"
+                  className="me-1 rounded-sm border px-1.5 font-sans whitespace-nowrap pointer-coarse:hidden"
                 >
                   {t(shortcut.labelKey)}
                 </kbd>

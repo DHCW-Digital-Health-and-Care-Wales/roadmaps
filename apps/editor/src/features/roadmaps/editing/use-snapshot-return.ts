@@ -69,10 +69,11 @@ export interface DraftSnapshotReturnOptions {
   /** Which visit to an item's address this is, if it is one (`useAddressVisit`, STY-315). */
   readonly itemVisit: string | undefined
   /**
-   * The page is saying that it doesn't have that item: going back to the item's address is then
-   * no return but a visit like any other, which says so again, and with focus (STY-319).
+   * The page has done with taking the reader to that item. Until then, as while it says that it
+   * doesn't have it, going back to the item's address is no return but a visit like any other,
+   * which goes there or says so again, and with focus (STY-319).
    */
-  readonly itemMissingRef: RefObject<boolean>
+  readonly itemSettledRef: RefObject<boolean>
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
@@ -125,7 +126,7 @@ export function useDraftSnapshotReturn({
   tenantSlug,
   roadmapId,
   itemVisit,
-  itemMissingRef,
+  itemSettledRef,
   contentReady,
   triggerRef,
   reviewTriggerRef,
@@ -259,7 +260,7 @@ export function useDraftSnapshotReturn({
       ) {
         if (!recordedReturnRef.current) {
           draftSession.saveReturnState(tenantSlug, roadmapId, {
-            itemVisit: itemMissingRef.current ? undefined : itemVisit,
+            itemVisit: itemSettledRef.current ? itemVisit : undefined,
             scrollY: window.scrollY,
             focusTarget: "heading",
           })
@@ -272,14 +273,14 @@ export function useDraftSnapshotReturn({
       }
       draftSession.forgetRoadmap(tenantSlug, roadmapId)
     },
-    [draftSession, itemMissingRef, itemVisit, roadmapId, router, tenantSlug],
+    [draftSession, itemSettledRef, itemVisit, roadmapId, router, tenantSlug],
   )
 
   const saveTarget = (focusTarget: DraftReturnFocusTarget) => {
     if (tenantSlug === null) return
     recordedReturnRef.current = true
     draftSession.saveReturnState(tenantSlug, roadmapId, {
-      itemVisit: itemMissingRef.current ? undefined : itemVisit,
+      itemVisit: itemSettledRef.current ? itemVisit : undefined,
       scrollY: focusTarget === "heading" ? 0 : window.scrollY,
       focusTarget,
     })

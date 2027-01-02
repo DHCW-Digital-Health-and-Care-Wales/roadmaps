@@ -41,6 +41,8 @@ export interface LinkedTarget {
   readonly link: TargetLink | null
   /** The page has nothing that the address names. */
   readonly missing: boolean
+  /** It has gone to it, or the reader has dismissed what it says of one that is missing. */
+  readonly settled: boolean
   readonly dismissMissing: () => void
 }
 
@@ -132,6 +134,7 @@ export function useLinkedTarget({
   return {
     link: marked ? { key, ref, arriving } : null,
     missing: absent && key === undefined && !readFailed,
+    settled: outcome === "reached" || outcome === "dismissed",
     dismissMissing: () => {
       setOutcome("dismissed")
     },

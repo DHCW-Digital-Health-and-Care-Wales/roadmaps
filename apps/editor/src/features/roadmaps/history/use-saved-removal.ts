@@ -24,17 +24,23 @@ export function useSavedRemoval(
   roadmap: Pick<Roadmap, "id" | "itemsLocation">,
   itemId: string,
 ): SavedRemoval | null | undefined {
-  const { query, problem, connected } = useHistory(roadmap, {
+  const { query, problem, notFound, connected } = useHistory(roadmap, {
     kind: "item",
     id: itemId,
   })
-  const [failed, setFailed] = useState(false)
-  // Older saves that the open panel can't read leave the newest as it was.
-  const failedNow = connected && problem !== null && !query.isFetchNextPageError
-  if (failedNow && !failed) setFailed(true)
-  if (query.isSuccess && failed) setFailed(false)
-  if (failed) return null
   const page = query.data?.pages[0]
+  // The newest saves held as a read of them failed, if any were. Reading them again gives another
+  // page, where reading older ones, as the open panel can, leaves it as it was.
+  const [unread, setUnread] = useState<{ page: typeof page } | null>(null)
+  // A read under way still has the error of the one before, which may have been of older saves.
+  const failed =
+    connected &&
+    problem !== null &&
+    !query.isFetching &&
+    !query.isFetchNextPageError
+  const knownUnread = unread !== null && unread.page === page
+  if (failed && !knownUnread) setUnread({ page })
+  if (notFound || knownUnread) return null
   if (!page) return undefined
   const newest = page.status === "loaded" ? page.page.saves[0] : undefined
   if (newest?.change.kind !== "removed") return null

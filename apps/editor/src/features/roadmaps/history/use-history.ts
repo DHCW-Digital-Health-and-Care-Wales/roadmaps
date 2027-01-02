@@ -52,11 +52,13 @@ export function useHistory(
         ? (lastPage.page.nextBeforeRevision ?? undefined)
         : undefined,
     gcTime: 0,
+    // Each read gives pages of its own, which is how `useSavedRemoval` tells one from another.
+    structuralSharing: false,
     enabled: connected && repository !== null && personId !== null,
   })
   const problem = useRoadmapsProblem(query.error)
   const notFound =
     query.data?.pages.some(({ status }) => status === "not-found") ?? false
   useSessionCheck(connected && notFound, query.dataUpdatedAt, 0)
-  return { query, problem, connected }
+  return { query, problem, notFound, connected }
 }

@@ -328,11 +328,11 @@ function RoadmapView({
   const addItemButtonRef = useRef<HTMLButtonElement>(null)
   const viewSwitchRef = useRef<HTMLDivElement>(null)
   const saveButtonRef = useRef<HTMLButtonElement>(null)
-  const itemMissingRef = useRef(false)
+  const itemSettledRef = useRef(false)
   const publicationControls = useRoadmapPublicationControls({
     roadmap,
     itemVisit,
-    itemMissingRef,
+    itemSettledRef,
     tenantSlug,
     draftMode,
     contentReady,
@@ -361,8 +361,8 @@ function RoadmapView({
     displaced: movedMark.mark !== null,
   })
   useEffect(() => {
-    itemMissingRef.current = linkedItem.missing
-  }, [linkedItem.missing])
+    itemSettledRef.current = linkedItem.settled
+  }, [linkedItem.settled])
   const itemDialog = useItemDialog({
     roadmap,
     items: items.data,

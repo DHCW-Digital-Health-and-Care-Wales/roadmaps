@@ -24,10 +24,11 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   save that removed it. The line about private edits shows only for an item the page still has. Back
   from a version chosen there, `useDraftSnapshotReturn` finds the control to focus by its `id`
   (`editing/return-controls.ts`), or goes to the title.
-- **Going back from a saved version to a missing item's address is a fresh visit**, which shows the
-  notice again with focus, whatever led to the version (`STY-319`): `use-snapshot-return.ts` leaves
-  the visit out of the return state while `itemMissingRef` is set. The roadmap's own address still
-  opens where the reader was.
+- **Going back from a saved version to an item's address is a fresh visit until `useLinkedTarget` has
+  `settled`** (`STY-319`): it went to the item, or the reader dismissed the notice of a missing one. So
+  Back shows that notice again with focus, whatever led to the version: `use-snapshot-return.ts`
+  leaves the visit out of the return state until `itemSettledRef` is set. The roadmap's own address
+  still opens where the reader was.
 - **An item's … menu is `ItemMenu` (`editing/item-menu.tsx`)**, in API mode alone: `editing` is what
   a member who may change the roadmap is offered, and `reading` what everyone is, once the item is
   saved. Its button's `id` is `itemMenuId(pageItem.key)`, and it takes focus from any

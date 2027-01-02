@@ -295,6 +295,27 @@ describe("Its history (S2)", () => {
     await backToNotice()
   })
 
+  it("goes back to the notice though the reader left before the page had read its items", async () => {
+    const { router, repository } = await visitVersion()
+    const read = repository.listRoadmapItems.bind(repository)
+    repository.listRoadmapItems = () =>
+      deferred<Awaited<ReturnType<typeof read>>>().promise
+    act(() => {
+      router.history.back()
+    })
+    await main().findByRole("heading", { level: 3, name: "Alpha" })
+    act(() => {
+      router.history.forward()
+    })
+    await main().findByRole("link", { name: "Back to shared draft" })
+    repository.listRoadmapItems = read
+    act(() => {
+      router.history.back()
+    })
+
+    await findNotice()
+  })
+
   it("goes back to the notice from a version that the roadmap's own history led to", async () => {
     matchMediaQueries(TABLET_WIDTH)
     const { user, router } = await openRemoved()
@@ -369,6 +390,80 @@ describe("No removal to tell of (S3, S4)", () => {
     listItemHistory.mockResolvedValue(history(removal()))
     await refreshRoadmap(user)
     await findNotice()
+  })
+
+  describe("with the panel open on a history that goes on", () => {
+    async function openLongHistory() {
+      const newest = history(removal())
+      const opened = await openRemoved({
+        read: () =>
+          Promise.resolve(
+            newest.status === "loaded"
+              ? { ...newest, page: { ...newest.page, nextBeforeRevision: 9 } }
+              : newest,
+          ),
+      })
+      await findNotice()
+      const panel = await openHistory(opened)
+      return {
+        ...opened,
+        loadOlder: async () => {
+          await opened.user.click(
+            await within(panel).findByRole("button", {
+              name: "Load older versions",
+            }),
+          )
+        },
+        closePanel: () => opened.user.keyboard("{Escape}"),
+        read: (times: number) =>
+          waitFor(() => {
+            expect(opened.listItemHistory).toHaveBeenCalledTimes(times)
+            expect(opened.queryClient.isFetching()).toBe(0)
+          }),
+      }
+    }
+
+    it("still names nobody once older saves are read after the newest couldn't be", async () => {
+      const { queryClient, listItemHistory, loadOlder, read, closePanel } =
+        await openLongHistory()
+      listItemHistory.mockRejectedValueOnce(new AppError("invalid-response"))
+      await act(() => queryClient.invalidateQueries())
+      await read(2)
+
+      listItemHistory.mockResolvedValue(history(ADDED))
+      await loadOlder()
+      await read(3)
+      await closePanel()
+      await findNotice(MISSING)
+      expect(removalNotice()).toBeNull()
+    })
+
+    it.each([
+      {
+        what: "goes where older saves are refused",
+        answer: () => Promise.resolve<Outcome>({ status: "not-found" }),
+        text: MISSING,
+      },
+      {
+        what: "stays where older saves can't be read",
+        answer: () => Promise.reject(new AppError("invalid-response")),
+        text: REMOVED,
+      },
+    ])("$what", async ({ answer, text }) => {
+      const opened = await openLongHistory()
+      opened.listItemHistory.mockImplementation(answer)
+      await opened.loadOlder()
+      await opened.read(2)
+      await opened.closePanel()
+      await findNotice(text)
+
+      opened.listItemHistory.mockReturnValue(deferred<Outcome>().promise)
+      await refreshRoadmap(opened.user)
+      await waitFor(() => {
+        expect(opened.listItemHistory).toHaveBeenCalledTimes(3)
+      })
+      await findNotice(text)
+    })
   })
 })
 

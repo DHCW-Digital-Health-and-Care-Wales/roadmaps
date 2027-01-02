@@ -21,8 +21,8 @@ interface RoadmapPublicationControlsOptions {
   readonly roadmap: Roadmap
   /** Which visit to an item's address this is, if it is one (`useAddressVisit`). */
   readonly itemVisit: string | undefined
-  /** The page is saying that it doesn't have that item. */
-  readonly itemMissingRef: RefObject<boolean>
+  /** The page has done with taking the reader to that item. */
+  readonly itemSettledRef: RefObject<boolean>
   readonly tenantSlug: string | null
   readonly draftMode: boolean
   readonly contentReady: boolean
@@ -37,7 +37,7 @@ interface RoadmapPublicationControlsOptions {
 export function useRoadmapPublicationControls({
   roadmap,
   itemVisit,
-  itemMissingRef,
+  itemSettledRef,
   tenantSlug,
   draftMode,
   contentReady,
@@ -70,7 +70,7 @@ export function useRoadmapPublicationControls({
     tenantSlug,
     roadmapId: roadmap.id,
     itemVisit,
-    itemMissingRef,
+    itemSettledRef,
     contentReady,
     triggerRef: viewPublishedLinkRef,
     reviewTriggerRef: reviewLinkRef,

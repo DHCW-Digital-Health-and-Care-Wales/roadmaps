@@ -1,9 +1,9 @@
 # STY-319: A link to a removed item says what became of it
 
-- **Status**: Proposed — the notice is agreed, and the history panel it opens is on the live page (`STY-316`)
+- **Status**: Done
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-034-searching-across-an-organisation](README.md)
+- **Epic**: [EPC-034-searching-across-an-organisation](../../EPC-034-searching-across-an-organisation/README.md)
 - **Depends on**: STY-315 (hard), STY-316 (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §History, ADR-019
 - **Delivered**: _(PR link in merge history)_
@@ -82,3 +82,48 @@ and nothing scrolls sideways.
 
 - Putting a removed item back: `STY-190`.
 - An item typed in again after its removal is a new item, and the old link stays with the old one.
+
+## Delivery
+
+In API mode the address of an item a colleague has removed opens the roadmap with a notice of who
+removed it and when, and its **History**. Google Sheets mode has no such address and draws what it
+drew before.
+
+### Departures
+
+None. Choices the scenarios leave open:
+
+- **Where the person's name can't be shown, the sentence turns round**: "… was removed on 12 May 2026.
+  Removed by: Name unavailable", with the history panel's own words for it.
+- **Closing the panel gives focus to the notice's History button**, or to the roadmap's title if the
+  notice has gone meanwhile.
+- **Back from a saved version, the notice shows again with focus**, by whatever way the reader reached
+  the version, as it still says why the item isn't there. **Back to shared draft** opens the roadmap's
+  own address, as it does from anywhere.
+- **Nothing shows while the history is read**, or while the session has ended, so that one notice never
+  turns into another.
+- **A history whose newest save isn't a removal gives the plain notice** (S3), as the item may be on
+  its way back. So does a **Refresh** that can't read the history again, until one can.
+- **A notice that comes late leaves focus alone** if the reader has gone to a control or scrolled on.
+- **The day is given without the time**, which the history has.
+
+### Contract for dependents
+
+See the epic's
+[delivery notes](../../EPC-034-searching-across-an-organisation/delivery-notes.md).
+
+### Scenario evidence
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | `roadmap-detail-page-removed-item.test.tsx` (what it says, to a Viewer and where no name can be shown, focus and dismissal) |
+| S2 | `roadmap-detail-page-removed-item.test.tsx` (the panel, focus back, and the way back from a version) |
+| S3 | `roadmap-detail-page-linked-item.test.tsx` (an item never saved here), `roadmap-detail-page-removed-item.test.tsx` (a newest save that isn't a removal) |
+| S4 | `roadmap-detail-page-removed-item.test.tsx` (a slow, failed or interrupted read, and a failed **Refresh**) |
+| S5 | `roadmap-detail-page-removed-item.test.tsx` (an item removed privately, or back meanwhile) |
+| S6 | `roadmap-detail-page-removed-item.test.tsx` (Welsh, and a title with none), `api/linked-item.spec.ts` (320 px in Welsh, with focus) |
+
+### Observations
+
+<!-- prettier-ignore -->

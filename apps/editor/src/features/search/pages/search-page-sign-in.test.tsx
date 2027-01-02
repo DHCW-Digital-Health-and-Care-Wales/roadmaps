@@ -27,6 +27,14 @@ async function load(path: string, authState: AuthState = { status: "ready" }) {
   return openSearch({ path, render: { authState } })
 }
 
+/** Follows a link signed out, and leaves for the provider. */
+async function leaveToSignIn(path: string) {
+  const loaded = await load(path)
+  const { keptSearch } = loaded.router.options.context
+  keptSearch.startSignIn(path.replace(/\?.*/, ""))
+  return loaded
+}
+
 const signedInTo = (path: string, personId?: string) =>
   load(
     path,
@@ -47,7 +55,7 @@ afterEach(() => {
 
 describe("A shared search, signed out (STY-321 S1, S4)", () => {
   it("opens after signing in, its words and filters as they were, once and as no search of theirs", async () => {
-    const signIn = await load(SEARCH)
+    const signIn = await leaveToSignIn(SEARCH)
     expect(signIn.address().pathname).toBe("/sign-in")
     expect(signIn.address().search).toEqual({ returnTo: "/dhcw/search" })
 
@@ -156,7 +164,7 @@ describe("A shared search, signed out (STY-321 S1, S4)", () => {
 
   it("isn't another person's, whose session had not expired there", async () => {
     await signedInTo("/dhcw/families")
-    await load(SEARCH)
+    await leaveToSignIn(SEARCH)
 
     const { address } = await signedInTo(CALLBACK, "another-person")
 
@@ -206,7 +214,7 @@ describe("A shared search, signed out (STY-321 S1, S4)", () => {
   })
 
   it("is let go where its organisation is not one of the person's", async () => {
-    await load("/cwm-aur/search?q=letters")
+    await leaveToSignIn("/cwm-aur/search?q=letters")
 
     await signedInTo("/auth/callback?returnTo=%2Fcwm-aur%2Fsearch")
 
@@ -270,6 +278,18 @@ describe("A browser that won't keep it (STY-321 S5)", () => {
       })
       expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
     }
+  })
+
+  it("says nothing on coming back from another site to the page as the browser kept it", async () => {
+    refuseStorage()
+    await signedInTo(CALLBACK)
+    expect(main().getByText(NOTICE)).toBeInTheDocument()
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide"))
+    })
+
+    expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
   })
 
   it("says nothing where the browser keeps things and there was no search", async () => {

@@ -172,6 +172,17 @@ describe("When it goes (STY-321 S4)", () => {
     expect(stored()).toBeNull()
   })
 
+  it("isn't used by the sign-in of a link opened before it", () => {
+    const { kept } = loadTab()
+    kept.keep(at({ q: "letters" }))
+    kept.startSignIn(RESULTS)
+    // Opened over the provider's page, which the browser's Back then returns to.
+    kept.keep(at({ q: "other" }))
+
+    expect(kept.findAfterSignIn(RESULTS, ALEX)).toBeNull()
+    expect(stored()).toBeNull()
+  })
+
   it("goes once the tab is back at the sign-in page, its sign-in started and not before", () => {
     const { kept } = loadTab()
     kept.keep(at({ q: "letters" }))
@@ -235,6 +246,9 @@ describe("When it goes (STY-321 S4)", () => {
     authClient.reportUnauthenticated()
 
     authClient.setState({ status: "connecting" })
+    authClient.setState({ status: "error", error: "session-check-failed" })
+    // They may still be signed in.
+    expect(sessionStorage.getItem(LAST_PERSON_STORAGE_KEY)).toContain(ALEX)
     authClient.setState({ status: "ready" })
 
     expect(Object.values(sessionStorage).join()).not.toContain(ALEX)

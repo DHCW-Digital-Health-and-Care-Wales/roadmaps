@@ -79,7 +79,10 @@ export interface KeptSearch {
    * may be asked for more than once, as the router may start a page again before it is open.
    */
   readonly find: (path: string, personId: string) => SearchLink | null
-  /** The provider has sent the tab back to `path`: `find`, and notes a browser that keeps none. */
+  /**
+   * The provider has sent the tab back to `path`: `find`, for a search whose sign-in had
+   * started, and notes a browser that keeps none.
+   */
   readonly findAfterSignIn: (
     path: string,
     personId: string,
@@ -117,6 +120,10 @@ export function createKeptSearch(): KeptSearch {
 
   const forget = () => {
     removeStored(KEPT_SEARCH_STORAGE_KEY)
+  }
+
+  const dismissRefusal = () => {
+    refusal.setSnapshot(null)
   }
 
   const find: KeptSearch["find"] = (path, personId) => {
@@ -170,6 +177,10 @@ export function createKeptSearch(): KeptSearch {
     find,
     findAfterSignIn(path, personId) {
       refusal.setSnapshot(isRefused() ? tenantOfResults(path) : null)
+      // The browser may keep the page as it is, to show again on coming back to it.
+      window.addEventListener("pagehide", dismissRefusal, { once: true })
+      // A link opened since, on the way back to the provider, isn't what this was for.
+      if (readKept()?.started === false) forget()
       return find(path, personId)
     },
     arrive({ pathname, state }, personId) {
@@ -180,9 +191,7 @@ export function createKeptSearch(): KeptSearch {
     refusal: {
       getSnapshot: refusal.getSnapshot,
       subscribe: refusal.subscribe,
-      dismiss() {
-        refusal.setSnapshot(null)
-      },
+      dismiss: dismissRefusal,
     },
     follow(authClient) {
       let held: string | undefined
@@ -193,13 +202,13 @@ export function createKeptSearch(): KeptSearch {
           const kept = readKept()
           if (kept) writeKept({ ...kept, started: false })
         }
-        // It names nobody, yet a sign-out asked for before it may still be answered.
-        if (state.status === "connecting") return
         const personId = heldApiSessionOf(state)?.personId
         if (personId === held) return
+        // Nobody is named, yet a sign-out asked for before this may still be answered.
+        if (personId === undefined && !isSignedOut(state)) return
         if (personId !== undefined) {
           writeStored(LAST_PERSON_STORAGE_KEY, personId)
-        } else if (isSignedOut(state)) {
+        } else {
           forget()
           removeStored(LAST_PERSON_STORAGE_KEY)
           forgetWhoOpened()

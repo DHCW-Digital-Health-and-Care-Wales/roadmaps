@@ -32,12 +32,13 @@ test("signs in, then glides to the item below the screen and focuses it (S1, S2)
   expect(api.returnPaths).toEqual([address(107).slice("./#".length)])
 })
 
-test("on a 320px phone in Cymraeg, without motion, shows the row open and clear of the pinned bar, then a notice at the top for an item that isn't there (S6, S8)", async ({
+test("on a 320px phone in Cymraeg, without motion, shows the row open and clear of the pinned bar, then a notice at the top for an item that isn't there (S6, S8), and for one removed since (STY-319 S6)", async ({
   page,
   api,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   api.signIn()
+  api.draftAhead("nhs-wales-app")
   api.readOnly("nhs-wales-app")
   await useLanguage(page, "cy")
   await page.addInitScript(() => {
@@ -60,5 +61,14 @@ test("on a 320px phone in Cymraeg, without motion, shows the row open and clear 
   await expect(
     page.getByText("Dydy'r eitem hon ddim ar y map trywydd hwn"),
   ).toBeInViewport({ ratio: 1 })
+  expect(await scrollsSideways(page)).toBe(false)
+
+  await page.goto(address(103))
+  const notice = page
+    .getByRole("main")
+    .getByRole("status")
+    .filter({ hasText: "Tynnodd Carys Evans “Anfon neges at eich practis”" })
+  await expect(notice).toBeFocused()
+  await expect(notice).toBeInViewport({ ratio: 1 })
   expect(await scrollsSideways(page)).toBe(false)
 })

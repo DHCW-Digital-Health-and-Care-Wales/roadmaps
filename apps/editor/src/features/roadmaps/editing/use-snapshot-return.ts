@@ -269,11 +269,14 @@ export function useDraftSnapshotReturn({
     [draftSession, itemVisit, roadmapId, router, tenantSlug],
   )
 
-  const saveTarget = (focusTarget: DraftReturnFocusTarget) => {
+  const saveTarget = (
+    focusTarget: DraftReturnFocusTarget,
+    visit = { itemVisit },
+  ) => {
     if (tenantSlug === null) return
     recordedReturnRef.current = true
     draftSession.saveReturnState(tenantSlug, roadmapId, {
-      itemVisit,
+      ...visit,
       scrollY: focusTarget === "heading" ? 0 : window.scrollY,
       focusTarget,
     })
@@ -293,9 +296,15 @@ export function useDraftSnapshotReturn({
     saveTarget("snapshots")
   }
 
-  /** From the history of an item or of the product details, back to the control with `id`. */
+  /**
+   * From the history of an item or of the product details, back to the control with `id`. An
+   * item no longer on the page has none: the roadmap's own address then opens at the title, and
+   * an item's own is no return but a visit like any other, which says again, and with focus,
+   * what became of it (STY-319).
+   */
   const recordContentHistoryVisit = (id: string | undefined) => {
-    saveTarget(id === undefined ? "heading" : { id })
+    if (id === undefined) saveTarget("heading", { itemVisit: undefined })
+    else saveTarget({ id })
   }
 
   // A save notice clears on leave and Manage closes. Return to the visible title.

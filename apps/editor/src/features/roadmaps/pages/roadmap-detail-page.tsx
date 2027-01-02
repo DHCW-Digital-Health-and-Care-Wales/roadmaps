@@ -4,7 +4,6 @@ import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
 import { use, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { useLinkedTarget } from "@/components/layout/linked-target"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -68,6 +67,7 @@ import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-v
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
 import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
 import { ContentHistoryPanel } from "./roadmap-detail/content-history-panel"
+import { MissingItemNotice } from "./roadmap-detail/missing-item-notice"
 import { RoadmapItemsArea } from "./roadmap-detail/roadmap-items-area"
 import { useRoadmapPublicationControls } from "./roadmap-detail/use-roadmap-publication-controls"
 
@@ -234,7 +234,8 @@ interface RoadmapViewProps {
  * the items show under their headings, and a view chosen keeps the placement the page
  * was in at the top of the screen (STY-067 S3, S11). It holds the moved mark too, which
  * any move sets, the dialog's included (STY-071), and, at an item's address, goes to the
- * item and marks it, or says that the roadmap doesn't have it (STY-315). In API mode it opens
+ * item and marks it, or says that the roadmap doesn't have it (STY-315), or who removed it
+ * (STY-319). In API mode it opens
  * the history of an item or of the product details, and gives each item's address to share
  * (STY-316).
  */
@@ -247,7 +248,6 @@ function RoadmapView({
   listFetching,
   refetchList,
 }: RoadmapViewProps) {
-  const { t } = useTranslation()
   const router = useRouter()
   const queryClient = useQueryClient()
   const keys = useRoadmapKeys()
@@ -307,7 +307,8 @@ function RoadmapView({
     leads.refetch(JOIN_READ)
   }
 
-  const contentHistory = useHistoryPanel()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const contentHistory = useHistoryPanel(headingRef)
   const leadsPanel = useLeadsPanel(leads.canManageLeads)
   // Says the person unassigned themselves, until dismissed: on this page only, as the view
   // is keyed by its address (D7).
@@ -325,7 +326,6 @@ function RoadmapView({
     itemsView,
     setItemsView,
   )
-  const headingRef = useRef<HTMLHeadingElement>(null)
   const addItemButtonRef = useRef<HTMLButtonElement>(null)
   const viewSwitchRef = useRef<HTMLDivElement>(null)
   const saveButtonRef = useRef<HTMLButtonElement>(null)
@@ -395,16 +395,13 @@ function RoadmapView({
               retrying={listFetching}
             />
           )}
-          {linkedItem.missing && (
-            <DismissibleNotice
-              role="status"
-              variant="info"
-              Icon={MapPinOffIcon}
+          {linkedItem.missing && itemId !== undefined && (
+            <MissingItemNotice
+              roadmap={roadmap}
+              itemId={itemId}
+              onOpenHistory={contentHistory.open}
               onDismiss={linkedItem.dismissMissing}
-              className="max-w-2xl"
-            >
-              <p>{t("roadmaps.items.linkedMissing")}</p>
-            </DismissibleNotice>
+            />
           )}
           {left && (
             <LeftRoadmapNotice

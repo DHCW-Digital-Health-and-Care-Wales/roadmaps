@@ -11,16 +11,20 @@ import { snapshotKeysFor } from "../hooks/snapshot-queries"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { useSnapshotsRepository } from "../snapshots-repository-context"
-import type { HistorySubject } from "./use-history-panel"
+
+/** What to read the history of: an item's title is for its heading alone. */
+type HistoryOf =
+  { readonly kind: "item"; readonly id: string } | { readonly kind: "product" }
 
 /**
  * Reads the saves that changed an item or the product details, keeping the pages already
- * loaded while the session is expired. Each opening reads them afresh, and nothing is kept
- * once the panel closes. A refused read checks the session, as `useRoadmapSnapshots` does.
+ * loaded while the session is expired. Nothing is kept once what shows them closes, so each
+ * opening reads them afresh, or has what a removed item's notice has just read (STY-319). A
+ * refused read checks the session, as `useRoadmapSnapshots` does.
  */
 export function useHistory(
   roadmap: Pick<Roadmap, "id" | "itemsLocation">,
-  subject: HistorySubject,
+  subject: HistoryOf,
 ) {
   const tenantSlug = use(RoadmapScopeContext)
   const repository = useSnapshotsRepository(tenantSlug)

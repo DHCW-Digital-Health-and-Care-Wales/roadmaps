@@ -29,7 +29,7 @@ export function useSnapshotHistoryPanel(
     roadmapId,
     value: draftSession.readHistoryFilter(tenantSlug, roadmapId),
   }))
-  const returnFocus = usePanelReturnFocus(openerRef)
+  const returnFocus = usePanelReturnFocus({ standInRef: openerRef })
 
   if (
     filterState.tenantSlug !== tenantSlug ||

@@ -9,17 +9,23 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   person does** (`STY-315`, `STY-327`): when the page goes there, its mark, and when it is `missing`.
   It counts on the page being drawn afresh for each visit, by its `key`, and decides only after a read
   of its own, so what the page already held never decides it. Put every read that can move the target
-  in `drawn`, a repeated one too. The item's "isn't on this roadmap" notice is its page's own, which
-  `STY-319` extends.
+  in `drawn`, a repeated one too.
+- **`MissingItemNotice` (`pages/roadmap-detail/missing-item-notice.tsx`) is what the page shows for
+  an item it is `missing`** (`STY-319`): who removed it and when, from `useSavedRemoval`
+  (`history/use-saved-removal.ts`), or only that it isn't there, where its history can't be read or
+  its newest save isn't a removal. It shows nothing until it knows which. It reads the history only
+  once the items have been read without the item, so keep it behind `missing`. It and the panel it
+  opens share one read.
 - **`RoadmapView` (`roadmap-detail-page.tsx`) has one history panel of its own** (`STY-316`), for an
   item or the product details: `contentHistory`, from `useHistoryPanel()`.
   `contentHistory.open({ kind: "item", id, title }, from)` opens it from any control and gives focus
   back to `from`, or, where that has gone, to whatever has its `id`. The item needn't be on the
-  roadmap: the panel then goes by the `title` it is given, and `STY-319` must supply that of a
-  removed item. The line about private edits shows only for an item the page still has. Back from a
-  version chosen there, `useDraftSnapshotReturn` finds the control to focus by its `id`
-  (`editing/return-controls.ts`), or goes to the title: a removed item has no control of its own, so
-  `STY-319` decides where its panel leads back to.
+  roadmap: the panel then goes by the `title` it is given, which for a removed item is that of the
+  save that removed it. The line about private edits shows only for an item the page still has. Back
+  from a version chosen there, `useDraftSnapshotReturn` finds the control to focus by its `id`
+  (`editing/return-controls.ts`), or goes to the title. An item the page no longer has gives no
+  `id`: going back to an item's address is then a fresh visit, which shows a removed item's notice
+  again, and the roadmap's own address opens at its title (`STY-319`).
 - **An item's … menu is `ItemMenu` (`editing/item-menu.tsx`)**, in API mode alone: `editing` is what
   a member who may change the roadmap is offered, and `reading` what everyone is, once the item is
   saved. Its button's `id` is `itemMenuId(pageItem.key)`, and it takes focus from any

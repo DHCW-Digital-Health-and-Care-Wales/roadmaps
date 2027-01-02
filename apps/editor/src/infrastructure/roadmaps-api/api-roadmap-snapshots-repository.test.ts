@@ -685,7 +685,11 @@ describe("ApiRoadmapSnapshotsRepository", () => {
         save(3),
       ])
       const [removed, edited, added] = saves.map(({ change }) => change)
-      expect(removed).toEqual({ kind: "removed", placement: "next" })
+      expect(removed).toEqual({
+        kind: "removed",
+        placement: "next",
+        title: { en: item.title.en, cy: item.title.cy ?? "" },
+      })
       expect(edited).toMatchObject({
         kind: "edited",
         route: { from: "next", to: "now" },

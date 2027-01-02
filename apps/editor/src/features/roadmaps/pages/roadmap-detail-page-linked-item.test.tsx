@@ -30,6 +30,7 @@ import {
 } from "../editing/testing/controlled-scratch-repository"
 import { ITEMS_VIEW_STORAGE_KEY } from "../hooks/use-items-view"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { createInMemorySnapshotsRepository } from "../testing/in-memory-snapshots-repository"
 import {
   card,
   main,
@@ -110,6 +111,9 @@ async function openItem({
     authState: apiConnected(createTestApiSession()),
     repository,
     scratchRepositoryFor: () => scratch.repository,
+    // An item it has no history of was never saved here (STY-319 S3).
+    snapshotsRepositoryFor: () =>
+      createInMemorySnapshotsRepository({ snapshots: [] }),
   })
   await main().findByRole("heading", { level: 3, name: "Alpha" })
   return {

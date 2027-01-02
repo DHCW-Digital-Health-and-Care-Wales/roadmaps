@@ -1732,6 +1732,14 @@ export const en = {
         "This roadmap's items aren't in the expected format in the spreadsheet. Ask the spreadsheet owner to check them.",
       /** In place of going to the item the address names, once the items are read without it. */
       linkedMissing: "This item isn't on this roadmap",
+      /**
+       * In its place, where a colleague has removed the item since (STY-319): `unnamed` where
+       * their name can't be shown, `<name />` then being what the history says instead.
+       */
+      linkedRemoved: {
+        by: "<name /> removed “<title />” on <time />",
+        unnamed: "“<title />” was removed on <time />. Removed by: <name />",
+      },
       /** A roadmap with none, in a panel that holds "Add an item" (STY-046 S8). */
       empty: {
         title: "No items yet",

@@ -35,6 +35,7 @@ function attemptsOf(file: string) {
   }
 }
 
+const UNKNOWN = "at a cost not known"
 const bill = (tokens: number, price: number) =>
   `${(tokens / 1e6).toFixed(1)}M tokens and $${price.toFixed()} at list price`
 
@@ -60,7 +61,7 @@ export function estimate(
     const minutes = `${label}: ${(each * length).toFixed()} trial minutes`
     // One that broke before its bill came was not free.
     const costed = like.filter(({ tokens }) => tokens > 0)
-    if (costed.length === 0) return `${minutes}, at a cost not known`
+    if (costed.length === 0) return `${minutes}, ${UNKNOWN}`
     const tokens = mean(costed.map((one) => one.tokens)) * length
     const price = mean(costed.map((one) => one.price)) * length
     billed += length
@@ -82,7 +83,7 @@ export function estimate(
   ]
   return [
     ...lines,
-    `  In all ${all.minutes.toFixed()} trial minutes, ${bill(all.tokens, all.price)}. About ${elapsed.toFixed()} minutes with up to ${String(run.parallel)} at once.`,
+    `  In all ${all.minutes.toFixed()} trial minutes, ${billed > 0 ? bill(all.tokens, all.price) : UNKNOWN}. About ${elapsed.toFixed()} minutes with up to ${String(run.parallel)} at once.`,
     `  Not counted: ${onTop.join(", ")}.`,
   ].join("\n")
 }

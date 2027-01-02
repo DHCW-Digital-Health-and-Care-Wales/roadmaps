@@ -214,7 +214,8 @@ it("does not take past attempts that were never billed for free ones", async () 
   await expect(command("run", "--arm", "none", ...only)).rejects.toThrow(
     "Reached live trials",
   )
-  expect(printed()).toContain("60 trial minutes, at a cost not known")
+  expect(printed()).toContain("In all 60 trial minutes, at a cost not known")
+  expect(printed()).not.toContain("$")
   expect(printed()).toContain("the cost of 3 trial(s)")
 })
 

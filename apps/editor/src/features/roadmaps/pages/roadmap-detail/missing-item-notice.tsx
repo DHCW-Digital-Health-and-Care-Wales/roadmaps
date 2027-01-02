@@ -8,7 +8,10 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { formatDateAndTime } from "@/i18n/format-date-time"
 
 import { ContentText } from "../../components/content-text"
-import { formatSnapshotAuthor } from "../../format-snapshot-author"
+import {
+  formatSnapshotAuthor,
+  snapshotAuthorName,
+} from "../../format-snapshot-author"
 import { HistoryButton } from "../../history/history-button"
 import type { OpenHistory } from "../../history/use-history-panel"
 import {
@@ -61,7 +64,7 @@ export function MissingItemNotice({
   )
 }
 
-/** It takes focus as it shows, unless the reader has gone to a control by then. */
+/** It takes focus as it shows, unless the reader has gone to a control or scrolled on by then. */
 function RemovedItemNotice({
   itemId,
   removal: { title, author, removedAt },
@@ -71,9 +74,8 @@ function RemovedItemNotice({
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (focusIsUntaken()) focusPageTarget(ref.current)
+    if (focusIsUntaken() && window.scrollY <= 0) focusPageTarget(ref.current)
   }, [])
-  const named = author.kind === "person" && Boolean(author.displayName?.trim())
   return (
     <DismissibleNotice
       ref={ref}
@@ -87,7 +89,7 @@ function RemovedItemNotice({
       <div className="wrap-anywhere">
         <Trans
           i18nKey={
-            named
+            snapshotAuthorName(author)
               ? "roadmaps.items.linkedRemoved.by"
               : "roadmaps.items.linkedRemoved.unnamed"
           }

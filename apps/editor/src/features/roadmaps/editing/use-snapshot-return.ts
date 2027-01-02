@@ -68,6 +68,11 @@ export interface DraftSnapshotReturnOptions {
   readonly roadmapId: string
   /** Which visit to an item's address this is, if it is one (`useAddressVisit`, STY-315). */
   readonly itemVisit: string | undefined
+  /**
+   * The page is saying that it doesn't have that item: going back to the item's address is then
+   * no return but a visit like any other, which says so again, and with focus (STY-319).
+   */
+  readonly itemMissingRef: RefObject<boolean>
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean
   readonly triggerRef: RefObject<HTMLAnchorElement | null>
@@ -120,6 +125,7 @@ export function useDraftSnapshotReturn({
   tenantSlug,
   roadmapId,
   itemVisit,
+  itemMissingRef,
   contentReady,
   triggerRef,
   reviewTriggerRef,
@@ -253,7 +259,7 @@ export function useDraftSnapshotReturn({
       ) {
         if (!recordedReturnRef.current) {
           draftSession.saveReturnState(tenantSlug, roadmapId, {
-            itemVisit,
+            itemVisit: itemMissingRef.current ? undefined : itemVisit,
             scrollY: window.scrollY,
             focusTarget: "heading",
           })
@@ -266,17 +272,14 @@ export function useDraftSnapshotReturn({
       }
       draftSession.forgetRoadmap(tenantSlug, roadmapId)
     },
-    [draftSession, itemVisit, roadmapId, router, tenantSlug],
+    [draftSession, itemMissingRef, itemVisit, roadmapId, router, tenantSlug],
   )
 
-  const saveTarget = (
-    focusTarget: DraftReturnFocusTarget,
-    visit = { itemVisit },
-  ) => {
+  const saveTarget = (focusTarget: DraftReturnFocusTarget) => {
     if (tenantSlug === null) return
     recordedReturnRef.current = true
     draftSession.saveReturnState(tenantSlug, roadmapId, {
-      ...visit,
+      itemVisit: itemMissingRef.current ? undefined : itemVisit,
       scrollY: focusTarget === "heading" ? 0 : window.scrollY,
       focusTarget,
     })
@@ -297,14 +300,11 @@ export function useDraftSnapshotReturn({
   }
 
   /**
-   * From the history of an item or of the product details, back to the control with `id`. An
-   * item no longer on the page has none: the roadmap's own address then opens at the title, and
-   * an item's own is no return but a visit like any other, which says again, and with focus,
-   * what became of it (STY-319).
+   * From the history of an item or of the product details, back to the control with `id`, or to
+   * the title for an item no longer on the page, which has none.
    */
   const recordContentHistoryVisit = (id: string | undefined) => {
-    if (id === undefined) saveTarget("heading", { itemVisit: undefined })
-    else saveTarget({ id })
+    saveTarget(id === undefined ? "heading" : { id })
   }
 
   // A save notice clears on leave and Manage closes. Return to the visible title.

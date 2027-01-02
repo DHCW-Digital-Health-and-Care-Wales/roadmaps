@@ -17,12 +17,12 @@ export type HistorySubject =
 export type OpenHistory = (subject: HistorySubject, from: HTMLElement) => void
 
 /**
- * Which history the side panel shows, `null` while it is closed. `goneRef` takes focus as it
+ * Which history the side panel shows, `null` while it is closed. `fallbackRef` takes focus as it
  * closes where the button that opened it is no longer on the page.
  */
-export function useHistoryPanel(goneRef?: RefObject<HTMLElement | null>) {
+export function useHistoryPanel(fallbackRef?: RefObject<HTMLElement | null>) {
   const [subject, setSubject] = useState<HistorySubject | null>(null)
-  const returnFocus = usePanelReturnFocus({ goneRef })
+  const returnFocus = usePanelReturnFocus(fallbackRef)
   const open: OpenHistory = (chosen, from) => {
     returnFocus.openedFrom(from)
     setSubject(chosen)

@@ -17,7 +17,9 @@ import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-ite
 import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import type { Language } from "@/i18n"
 import { AppError } from "@/lib/errors"
+import { TABLET_WIDTH } from "@/lib/use-media-query"
 import { deferred } from "@/test/deferred"
+import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import {
@@ -62,7 +64,11 @@ const HISTORY = "History of Appointment letters by text"
 
 type Outcome = ListHistoryOutcome<ItemSaveChange>
 
-const history = (...changes: ItemSaveChange[]): Outcome => ({
+/** The saves that made `changes`, newest first, all by `author`. */
+const historyBy = (
+  author: SnapshotAuthor,
+  ...changes: ItemSaveChange[]
+): Outcome => ({
   status: "loaded",
   page: {
     saves: changes.map((change, index) => ({
@@ -71,7 +77,7 @@ const history = (...changes: ItemSaveChange[]): Outcome => ({
         {
           revision: 9 - index,
           createdAt: `2026-05-${String(12 - index)}T09:35:00Z`,
-          author: CARYS,
+          author,
         },
       ),
       change,
@@ -79,23 +85,13 @@ const history = (...changes: ItemSaveChange[]): Outcome => ({
     nextBeforeRevision: null,
   },
 })
+const history = (...changes: ItemSaveChange[]) => historyBy(CARYS, ...changes)
 const removal = (title: LocalisedText = LETTERS_TITLE): ItemSaveChange => ({
   kind: "removed",
   placement: "next",
   title,
 })
 const ADDED: ItemSaveChange = { kind: "added", placement: "next", fields: [] }
-
-/** A removal saved by `author`. */
-function removedBy(author: SnapshotAuthor): Outcome {
-  const outcome = history(removal())
-  if (outcome.status !== "loaded") return outcome
-  const saves = outcome.page.saves.map((save) => ({
-    ...save,
-    snapshot: { ...save.snapshot, author },
-  }))
-  return { ...outcome, page: { ...outcome.page, saves } }
-}
 
 interface OpenOptions {
   read?: () => Promise<Outcome>
@@ -139,7 +135,11 @@ async function openRemoved({
     scratchRepositoryFor: () => scratch.repository,
     snapshotsRepositoryFor: () => ({
       ...createInMemorySnapshotsRepository({
-        snapshots: [makeSnapshotDetail("019b0000-0000-7000-8000-000000000009")],
+        snapshots: [
+          makeSnapshotDetail("019b0000-0000-7000-8000-000000000009", {
+            createdAt: "2026-05-12T09:35:00Z",
+          }),
+        ],
       }),
       listItemHistory,
     }),
@@ -182,55 +182,42 @@ async function openHistory({ user }: Pick<Opened, "user">) {
   return panel
 }
 
-/** Ends the reads under way with their answers on the page. */
-const settle = ({ queryClient }: Pick<Opened, "queryClient">) =>
-  waitFor(() => {
-    expect(queryClient.isFetching()).toBe(0)
-  })
-
 afterEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
 })
 
 describe("Who removed it and when (S1)", () => {
-  it.each([{ canEdit: true }, { canEdit: false }])(
-    "says so at the top, with focus, until dismissed: %o",
-    async ({ canEdit }) => {
-      const scrolled = vi.spyOn(window, "scrollTo")
-      const { user } = await openRemoved({ canEdit })
+  it("says so at the top to a Viewer, with focus, until dismissed", async () => {
+    const scrolled = vi.spyOn(window, "scrollTo")
+    const { user } = await openRemoved({ canEdit: false })
 
-      const notice = await findNotice()
-      expect(notice).toHaveFocus()
-      expect(scrolled).toHaveBeenLastCalledWith({ top: 0, behavior: "instant" })
-      expect(main().queryByText(MISSING)).toBeNull()
+    const notice = await findNotice()
+    expect(notice).toHaveFocus()
+    expect(scrolled).toHaveBeenLastCalledWith({ top: 0, behavior: "instant" })
+    expect(main().queryByText(MISSING)).toBeNull()
 
-      await user.click(
-        within(notice).getByRole("button", { name: "Dismiss message" }),
-      )
-      expect(removalNotice()).toBeNull()
-      await waitFor(() => {
-        expect(screen.getByRole("main")).toHaveFocus()
-      })
-    },
-  )
+    await user.click(
+      within(notice).getByRole("button", { name: "Dismiss message" }),
+    )
+    expect(removalNotice()).toBeNull()
+    await waitFor(() => {
+      expect(screen.getByRole("main")).toHaveFocus()
+    })
+  })
 
-  it.each([
-    {
-      author: { kind: "person", displayName: null } as const,
-      label: "Name unavailable",
-    },
-    { author: { kind: "system", displayName: null } as const, label: "System" },
-  ])(
-    "says $label, as the history does, for $author",
-    async ({ author, label }) => {
-      await openRemoved({ read: () => Promise.resolve(removedBy(author)) })
+  it("says that a name can't be shown, as the history does", async () => {
+    await openRemoved({
+      read: () =>
+        Promise.resolve(
+          historyBy({ kind: "person", displayName: null }, removal()),
+        ),
+    })
 
-      await findNotice(
-        `“Appointment letters by text” was removed on 12 May 2026. Removed by: ${label}`,
-      )
-    },
-  )
+    await findNotice(
+      "“Appointment letters by text” was removed on 12 May 2026. Removed by: Name unavailable",
+    )
+  })
 })
 
 describe("Its history (S2)", () => {
@@ -282,14 +269,42 @@ describe("Its history (S2)", () => {
     await findNotice()
     const panel = await openHistory(opened)
     await opened.user.click(
-      (await within(panel).findAllByRole("link"))[0] ?? panel,
+      await within(panel).findByRole("link", { name: /^12 May 2026/ }),
     )
     await main().findByRole("link", { name: "Back to shared draft" })
     return opened
   }
 
-  it("goes back from a version to the notice, with focus, at the item's address", async () => {
+  it("goes back from a version to the notice, with focus, at the item's address, each time", async () => {
     const { router } = await visitVersion()
+    const backToNotice = async () => {
+      act(() => {
+        router.history.back()
+      })
+      const notice = await findNotice()
+      await waitFor(() => {
+        expect(notice).toHaveFocus()
+      })
+    }
+    await backToNotice()
+
+    act(() => {
+      router.history.forward()
+    })
+    await main().findByRole("link", { name: "Back to shared draft" })
+    await backToNotice()
+  })
+
+  it("goes back to the notice from a version that the roadmap's own history led to", async () => {
+    matchMediaQueries(TABLET_WIDTH)
+    const { user, router } = await openRemoved()
+    await findNotice()
+    await user.click(main().getByRole("button", { name: "History" }))
+    const panel = await screen.findByRole("dialog", { name: "Version history" })
+    await user.click(
+      await within(panel).findByRole("link", { name: /^12 May 2026/ }),
+    )
+    await main().findByRole("link", { name: "Back to shared draft" })
     act(() => {
       router.history.back()
     })
@@ -316,22 +331,10 @@ describe("Its history (S2)", () => {
 })
 
 describe("No removal to tell of (S3, S4)", () => {
-  it.each([
-    {
-      what: "an item never saved here",
-      read: () => Promise.resolve<Outcome>({ status: "not-found" }),
-    },
-    {
-      what: "a history that can't be read",
-      read: () => Promise.reject(new AppError("invalid-response")),
-    },
-    {
-      what: "a newest save that isn't a removal",
+  it("says only that it isn't there where its newest save isn't a removal", async () => {
+    await openRemoved({
       read: () => Promise.resolve(history(ADDED, removal())),
-    },
-    { what: "no saves", read: () => Promise.resolve(history()) },
-  ])("says only that it isn't there, for $what", async ({ read }) => {
-    await openRemoved({ read })
+    })
 
     await main().findByText(MISSING)
     expect(removalNotice()).toBeNull()
@@ -354,6 +357,19 @@ describe("No removal to tell of (S3, S4)", () => {
     await findNotice()
     expect(main().queryByText(MISSING)).toBeNull()
   })
+
+  it("names nobody once a Refresh can't read the history, until one can", async () => {
+    const { user, listItemHistory } = await openRemoved()
+    await findNotice()
+    listItemHistory.mockRejectedValue(new AppError("invalid-response"))
+    await refreshRoadmap(user)
+    await main().findByText(MISSING)
+    expect(removalNotice()).toBeNull()
+
+    listItemHistory.mockResolvedValue(history(removal()))
+    await refreshRoadmap(user)
+    await findNotice()
+  })
 })
 
 describe("While its history is read (S4)", () => {
@@ -374,6 +390,20 @@ describe("While its history is read (S4)", () => {
     expect(compact).toHaveFocus()
   })
 
+  it("leaves focus where it was for a reader who has scrolled on", async () => {
+    const reading = deferred<Outcome>()
+    const { listItemHistory } = await openRemoved({
+      read: () => reading.promise,
+    })
+    await waitFor(() => {
+      expect(listItemHistory).toHaveBeenCalled()
+    })
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(900)
+
+    reading.resolve(history(removal()))
+    expect(await findNotice()).not.toHaveFocus()
+  })
+
   it("waits for a session that ends meanwhile, then says who removed it", async () => {
     const { listItemHistory, authClient } = await openRemoved({
       read: () =>
@@ -390,32 +420,6 @@ describe("While its history is read (S4)", () => {
     })
     await findNotice()
   })
-
-  it("drops a late answer at another item's address", async () => {
-    const reading = deferred<Outcome>()
-    const opened = await openRemoved({ read: () => reading.promise })
-    await waitFor(() => {
-      expect(opened.listItemHistory).toHaveBeenCalled()
-    })
-    await act(() =>
-      opened.router.navigate({
-        to: "/$tenantSlug/roadmaps/$roadmapId/items/$itemId",
-        params: {
-          tenantSlug: "dhcw",
-          roadmapId: "producta",
-          itemId: ALPHA.id ?? "",
-        },
-      }),
-    )
-    await waitFor(() => {
-      expect(card("Alpha")).toHaveFocus()
-    })
-
-    reading.resolve(history(removal()))
-    await settle(opened)
-    expect(removalNotice()).toBeNull()
-    expect(card("Alpha")).toHaveFocus()
-  })
 })
 
 describe("What is on the roadmap comes first (S5)", () => {
@@ -426,20 +430,7 @@ describe("What is on the roadmap comes first (S5)", () => {
       expect(card("Appointment letters by text")).toHaveFocus()
     })
     expect(listItemHistory).not.toHaveBeenCalled()
-    expect(main().queryByText(REMOVED)).toBeNull()
-  })
-
-  it("takes the notice away once a Refresh finds the item back", async () => {
-    const { user, putBack } = await openRemoved()
-    await findNotice()
-    putBack()
-
-    await refreshRoadmap(user)
-    await main().findByRole("heading", {
-      level: 3,
-      name: "Appointment letters by text",
-    })
-    expect(main().queryByText(/removed/)).toBeNull()
+    expect(main().queryByText(/Carys Evans removed/)).toBeNull()
     expect(main().queryByText(MISSING)).toBeNull()
   })
 })

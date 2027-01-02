@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, useRouter } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
-import { use, useRef, useState } from "react"
+import { use, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useLinkedTarget } from "@/components/layout/linked-target"
@@ -235,9 +235,8 @@ interface RoadmapViewProps {
  * was in at the top of the screen (STY-067 S3, S11). It holds the moved mark too, which
  * any move sets, the dialog's included (STY-071), and, at an item's address, goes to the
  * item and marks it, or says that the roadmap doesn't have it (STY-315), or who removed it
- * (STY-319). In API mode it opens
- * the history of an item or of the product details, and gives each item's address to share
- * (STY-316).
+ * (STY-319). In API mode it opens the history of an item or of the product details, and gives
+ * each item's address to share (STY-316).
  */
 function RoadmapView({
   roadmap,
@@ -329,9 +328,11 @@ function RoadmapView({
   const addItemButtonRef = useRef<HTMLButtonElement>(null)
   const viewSwitchRef = useRef<HTMLDivElement>(null)
   const saveButtonRef = useRef<HTMLButtonElement>(null)
+  const itemMissingRef = useRef(false)
   const publicationControls = useRoadmapPublicationControls({
     roadmap,
     itemVisit,
+    itemMissingRef,
     tenantSlug,
     draftMode,
     contentReady,
@@ -359,6 +360,9 @@ function RoadmapView({
     // The moved mark takes its place.
     displaced: movedMark.mark !== null,
   })
+  useEffect(() => {
+    itemMissingRef.current = linkedItem.missing
+  }, [linkedItem.missing])
   const itemDialog = useItemDialog({
     roadmap,
     items: items.data,

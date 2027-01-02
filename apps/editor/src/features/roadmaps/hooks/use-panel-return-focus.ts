@@ -1,21 +1,13 @@
 import { type RefObject, useRef } from "react"
 
-interface PanelReturnFocusOptions {
-  /** What opens the panel now, where the opener may have been drawn again since. */
-  readonly standInRef?: RefObject<HTMLElement | null> | undefined
-  /** Where focus goes once what opened the panel has gone for good. */
-  readonly goneRef?: RefObject<HTMLElement | null> | undefined
-}
-
 /**
  * Where focus goes as a panel closes: back to what opened it, unless it leads elsewhere.
- * An opener drawn again since, in another layout, is found by its `id`, or is what
- * `standInRef` holds.
+ * An opener drawn again since, in another layout, is found by its `id`. Where there is none,
+ * focus goes to what `fallbackRef` holds.
  */
-export function usePanelReturnFocus({
-  standInRef,
-  goneRef,
-}: PanelReturnFocusOptions = {}) {
+export function usePanelReturnFocus(
+  fallbackRef?: RefObject<HTMLElement | null>,
+) {
   const openerRef = useRef<HTMLElement | null>(null)
   const leavingRef = useRef(false)
   return {
@@ -32,9 +24,8 @@ export function usePanelReturnFocus({
       const opener = openerRef.current
       if (opener?.isConnected) return opener
       return (
-        standInRef?.current ??
         (opener && document.getElementById(opener.id)) ??
-        goneRef?.current ??
+        fallbackRef?.current ??
         true
       )
     },

@@ -17,7 +17,8 @@ interface ReturnToControlOptions {
  * Gives focus back to the control with the `id` sought, as soon as the page has it: a page
  * whose items can't be read may have it all the same. The items are read again meanwhile, so
  * the control may be drawn anew elsewhere or go: focus follows it, or goes to the heading, at
- * the top. It ends once the reader's focus goes to anything else (STY-316).
+ * the top. It ends, and leaves the page where it is, once the reader scrolls or their focus
+ * goes to anything else (STY-316).
  */
 export function useReturnToControl({
   soughtIdRef,
@@ -63,24 +64,29 @@ export function useReturnToControl({
   })
 
   useEffect(() => {
-    const endOnceTaken = () => {
-      if (
-        !controlRef.current ||
-        focusIsUntaken() ||
-        document.activeElement === controlRef.current
-      ) {
-        return
-      }
+    const end = () => {
+      if (!controlRef.current) return
       soughtIdRef.current = null
       controlRef.current = null
+      pendingScrollYRef.current = null
       stopScrollRef.current?.()
+    }
+    const endOnceTaken = () => {
+      if (focusIsUntaken() || document.activeElement === controlRef.current) {
+        return
+      }
+      end()
     }
     document.addEventListener("focusin", endOnceTaken)
+    window.addEventListener("wheel", end, { passive: true })
+    window.addEventListener("touchmove", end, { passive: true })
     return () => {
       document.removeEventListener("focusin", endOnceTaken)
+      window.removeEventListener("wheel", end)
+      window.removeEventListener("touchmove", end)
       stopScrollRef.current?.()
     }
-  }, [soughtIdRef])
+  }, [soughtIdRef, pendingScrollYRef])
 
   return { controlRef, keepInView }
 }

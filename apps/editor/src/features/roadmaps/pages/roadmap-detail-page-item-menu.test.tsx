@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -177,6 +177,11 @@ async function visitVersion(
 
 const backToDraft = () =>
   main().getByRole("link", { name: "Back to shared draft" })
+
+const tooltips = () =>
+  [...document.querySelectorAll('[data-slot="tooltip-content"]')].map(
+    ({ textContent }) => textContent,
+  )
 
 const isTicked = (title: string) =>
   itemMenuButton(title).querySelector(".lucide-check") !== null
@@ -524,6 +529,39 @@ describe("Back from a version chosen in an item's History (STY-316 S2, STY-229 S
     })
   })
 
+  it("doesn't scroll a reader who has gone on from Product details before the items are read", async () => {
+    const { user, repository, queryClient } = await openPage()
+    const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue()
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(640)
+    const details = await openProductDetails(user)
+    await user.click(
+      within(details).getByRole("button", {
+        name: "History of the product details",
+      }),
+    )
+    await visitVersion(user, await historyPanel("Product details history"))
+    queryClient.removeQueries({
+      queryKey: roadmapKeysFor("dhcw").items("producta"),
+    })
+    const reading = deferred<RoadmapItem[]>()
+    vi.spyOn(repository, "listRoadmapItems").mockReturnValue(reading.promise)
+    await user.click(backToDraft())
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Product details" }),
+      ).toHaveFocus()
+    })
+    await user.tab()
+    scrollTo.mockClear()
+
+    reading.resolve([BOOKING, REMINDERS])
+    await main().findByRole("heading", { level: 3, name: "GP booking" })
+    expect(scrollTo).not.toHaveBeenCalledWith({
+      top: 640,
+      behavior: "instant",
+    })
+  })
+
   describe("after the items are read again", () => {
     /** Back from a version of the item's, as `items` are still to be read. */
     async function goBack(view: ItemsView = "cards") {
@@ -571,13 +609,25 @@ describe("Back from a version chosen in an item's History (STY-316 S2, STY-229 S
       expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: "instant" })
     })
 
-    it("leaves a reader who has gone on to something else", async () => {
+    it.each([
+      {
+        how: "moved focus on",
+        goOn: (user: User) => user.tab(),
+      },
+      {
+        how: "scrolled",
+        goOn: () => {
+          fireEvent.wheel(window)
+        },
+      },
+    ])("leaves a reader who has $how", async ({ goOn }) => {
       const { user, read, scrollTo } = await goBack()
-      await user.tab()
-      const gone = document.activeElement
+      await goOn(user)
       await read([REMINDERS])
       await waitFor(() => {
-        expect(gone).not.toBeInTheDocument()
+        expect(
+          main().queryByRole("heading", { level: 3, name: "GP booking" }),
+        ).toBeNull()
       })
       expect(scrollTo).not.toHaveBeenCalled()
       expect(
@@ -604,6 +654,25 @@ describe("Copy link (STY-316 S3)", () => {
       expect(isTicked("Reminders")).toBe(true)
     })
     expect(isTicked("GP booking")).toBe(false)
+  })
+
+  it("leaves the tick alone on an item drawn anew elsewhere, where the words would cover Edit", async () => {
+    matchMediaQueries(TABLET_WIDTH, DESKTOP_WIDTH)
+    const { user } = await openPage({ view: "compact" })
+    await moveToLater(user, "GP booking")
+    await chooseFromItemMenu(user, "GP booking", "Copy link")
+    await waitFor(() => {
+      expect(tooltips()).toEqual(["Link copied"])
+    })
+    await chooseFromItemMenu(user, "GP booking", "Undo changes")
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Edit GP booking" }),
+      ).toHaveFocus()
+    })
+    expect(titlesUnder("Now")).toContain("GP booking")
+    expect(isTicked("GP booking")).toBe(true)
+    expect(tooltips()).toEqual([])
   })
 
   it("shows the address, selected to copy by hand, where the browser refuses", async () => {

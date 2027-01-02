@@ -248,3 +248,10 @@ See the epic's
 | S5, S8, S9, S12, S13 | `roadmap-detail-page-item-menu.test.tsx`, and `api/item-menu.spec.ts` and `roadmap-header.test.tsx` for S13 as the page's width changes |
 | S6 | `roadmap-detail-page-item-menu.test.tsx` (Welsh, the keyboard), `api/item-menu.spec.ts` (320 px in Welsh), `api/accessibility.spec.ts` (both themes) |
 | S7 | `roadmap-detail-page-item-menu.test.tsx` (no menu, no **History**), and the Sheets page tests and Playwright suite, none of them changed |
+
+### Observations
+
+<!-- prettier-ignore -->
+- [experiment:timely-startup-checks] 2027-01-02 STY-316/three-launches counter | delivery agent, Claude Opus 5.6, high | 32a636c2b | read each new worker's status three minutes after its launch | round 1's five, round 2's two and the final pass's one were each read at about three minutes, with local work in between | none, every worker had started | STY-316 Delivery
+- [experiment:gate-timing-after-reviews] 2027-01-02 STY-316/gate-held counter | delivery agent, Claude Opus 5.6, high | 32a636c2b | run the gate once the reviews have settled the code | the brief asked for it then; focused suites and the edited browser specs ran after each round of fixes, and the gate waited for the final pass | no gate was cancelled | STY-316 Delivery
+- [experiment:interaction-cases-before-review] 2027-01-02 STY-316/way-back-missed support | delivery agent, Claude Opus 5.6, high | 32a636c2b | work through what can change under the page before review | the menu, tooltip, timer, lost rights and width crossings were worked through first, but not the way back from a version the panel opens: round 1 found its focus lost, and round 2 that a fresh read, the pinned header and a failed read each undid the fix | two rounds of fixes to one return path | STY-316 Delivery

@@ -247,7 +247,8 @@ Only decisions are cached in the private run's `judges/language-<model>.json`
 and CLI version. A cached unknown stays unscored. Keep private material out of
 the repository.
 
-The [owner calibration](../../../docs/analysis/agent-experiments/runs/2026-12-30-human.md)
+The [owner calibration](../../../docs/analysis/agent-experiments/runs/2026-12-30-human.md),
+[repeated on Antigravity 1.6.7](../../../docs/analysis/agent-experiments/runs/2027-01-02-human-1-6-7.md),
 used short synthetic messages. Context and message length differ on delivery
 runs. Compare against independent human labels on real recordings before
 retiring the scripts.
@@ -327,7 +328,16 @@ is compatible. For an earlier format use the checkout that recorded it. Bump `ev
   soon replaces its own. A machine that never had it can take that file from one that did. Then record the driver's
   test sessions afresh, with
   `AGENT_EVAL_RECORD=1 node_modules/.bin/vitest run scripts/agent/eval/clis.test.ts`, read what changed in them, and
-  run the smoke set.
+  run the smoke set. A new Antigravity version also fails `language.test.ts` until the judge has
+  answered the owner's 32 labels on it:
+  1. Get the owner's approval for 32 calls, about $0.43.
+  2. Give each message in `judge/human.json` and its context to `read` of a `panel` whose file is in a private folder,
+     with the whole set of claims that `language.test.ts` passes: `interview` for `engineering`, `worker` for the rest.
+     Then `settle` with a limit of 32, through an `ask` like the one in `clis.ts` that also keeps each reply and its
+     usage in that folder.
+  3. Check that each yes to the question the owner labelled quotes its message exactly. If an answer differs from the
+     owner's or a quote fails, stop and ask them. Otherwise replace `judge/neon.json` with the panel's file and add a dated note to `runs/` in
+     [the experiments](../../../docs/analysis/agent-experiments/hybrid-grading.md).
 - **T3** uses [the baseline](t3/baseline/pin.json) from the public MIT-licensed T3 Code source.
   The private eval workspace is needed only during regeneration. Its Claude top-level template and
   flags produce the instructions and definitions. Only names in [the supported list](t3/supported.json)

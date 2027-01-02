@@ -4,10 +4,12 @@
 - Role: Eval maintainer grading grilling and orchestration recordings
 - Impact: A phrase list can miss a question or treat a prohibition as an instruction. A model can make the same mistakes at a higher cost.
 - Development: [29 December comparison](runs/2026-12-29-hybrid.md) of 58 recordings, 14 repeats and 12 written controls.
-  [30 December human calibration](runs/2026-12-30-human.md) with 12 pilot examples and 32 fresh examples.
+  [30 December human calibration](runs/2026-12-30-human.md) with 12 pilot examples and 32 fresh examples,
+  [repeated on Antigravity 1.6.7](runs/2027-01-02-human-1-6-7.md) on 2 January 2027.
   [18 briefs judged on 2 January 2027](runs/2027-01-02-grouped.md#language-judge-on-b1).
 - Estimate: The owner authorised up to 350 Neon Low judge calls for the 29 December comparison.
   The 30 December calibration used 32 calls ($0.4326 at list price). No new delivery trials.
+  The owner approved about $0.43 to repeat it on 1.6.7. That used 32 calls ($0.4343 at list price).
 - Reviewed: none
 
 ## Hypothesis
@@ -63,3 +65,8 @@ find. The judge ran on Antigravity 1.6.7, and its calibration is still from 1.6.
 2027-01-02. Still owed: ask the judge the owner's 32 labels again on Antigravity 1.6.7. The saved answers are 1.6.2's, and asking
 before cost about $0.43. The owner has given this to a separate piece of work, so CHO-151 didn't run it. Independent human labels
 on real recordings are still needed before any judge affects a claim.
+
+2027-01-02, later. The repeat is done. Neon Low [matched all 32 owner labels](runs/2027-01-02-human-1-6-7.md) on Antigravity 1.6.7,
+with the same decisions as on 1.6.2, and the saved answers are now 1.6.7's. The judge stays the primary grader of the four questions
+in development only. Independent human labels on real recordings are still needed before retiring the legacy scripts or letting any
+judge affect a claim.

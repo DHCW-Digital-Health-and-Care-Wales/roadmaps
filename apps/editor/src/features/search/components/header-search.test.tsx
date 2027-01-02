@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   apiConnected,
   createTestApiSession,
+  createTestApiSessionInTwo,
 } from "@/domain/auth/testing/test-api-session"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { DESKTOP_WIDTH, WIDE_DESKTOP_WIDTH } from "@/lib/use-media-query"
@@ -348,26 +349,9 @@ describe("A result for what is already on screen (S6, STY-323 S2)", () => {
 })
 
 describe("Another organisation or person (S11)", () => {
-  const twoTenants = () => {
-    const session = createTestApiSession()
-    const [dhcw] = session.memberships
-    if (!dhcw) throw new Error("No membership")
-    return createTestApiSession({
-      memberships: [
-        dhcw,
-        {
-          ...dhcw,
-          tenantId: "a1b2c3d4-0000-4000-8000-000000000099",
-          tenantSlug: "cwm-aur",
-          name: { en: "Cwm Aur", cy: "Cwm Aur" },
-        },
-      ],
-    })
-  }
-
   it("drops what was typed, every item held and the searches made, on any page of the other organisation", async () => {
     const { user, router, queryClient } = await openWide({
-      render: { authState: apiConnected(twoTenants()) },
+      render: { authState: apiConnected(createTestApiSessionInTwo()) },
     })
     await main().findByRole("heading", { name: "Items (2)" })
     await user.type(box(), "letters{Enter}")

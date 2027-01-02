@@ -294,8 +294,8 @@ still uses its own renewal flow.
   once the editor shows nobody signed in, so have it cover whatever state these
   cases get. Recent searches still outlast a timeout (S6). The same goes for
   `createKeptSearch`'s `follow` (`features/search/kept-search.ts`, `STY-321`),
-  which then drops a search kept through signing in and the ID of the person
-  last signed in.
+  which then drops a search kept through signing in, the ID of the person last
+  signed in and whose results pages the tab has had open.
 
 ## Starting point
 

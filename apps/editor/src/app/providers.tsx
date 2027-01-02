@@ -56,7 +56,7 @@ export interface AppServices {
   readonly organisationItemsRepositoryFor: OrganisationItemsRepositoryFor
   /** The pending edits, the write hold and what else the tab holds for its session. */
   readonly heldState: HeldState
-  /** The search the tab keeps while someone signs in; none in Sheets mode (STY-321). */
+  /** The search the tab keeps while someone signs in; always empty in Sheets mode (STY-321). */
   readonly keptSearch: KeptSearch
   readonly appInfo: AppInfo
 }

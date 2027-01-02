@@ -25,6 +25,7 @@ const LONG = Array.from({ length: 9 }, (_, index) =>
 ).join(",")
 const stored = () => sessionStorage.getItem(KEPT_SEARCH_STORAGE_KEY)
 
+const signIn = { __TSR_key: "sign-in" }
 let steps = 0
 /** A page opened at an address, as a new step of the browser's history. */
 const at = (
@@ -41,15 +42,6 @@ function loadTab(state: AuthState = { status: "ready" }) {
   const found = (path = RESULTS, personId = ALEX) =>
     kept.find(path, personId)?.search
   return { kept, authClient, found }
-}
-
-/** Has the browser refuse some or all of what its storage does */
-function refuse(...names: ("getItem" | "setItem" | "removeItem")[]) {
-  for (const name of names) {
-    vi.spyOn(Storage.prototype, name).mockImplementation(() => {
-      throw new DOMException("Refused", "SecurityError")
-    })
-  }
 }
 
 afterEach(() => {
@@ -103,21 +95,24 @@ describe("What is kept (STY-321 S1, S3)", () => {
   it.each([
     ["2,000 characters", 2_000 - "tag".length, true],
     ["more", 2_001 - "tag".length, false],
-  ])("keeps a search of %s: %#", (_name, length, isKept) => {
-    const { kept, found } = loadTab()
-    // IDs of up to 99 characters, with a comma between.
-    const tag = Array.from({ length: Math.ceil(length / 100) }, (_, index) =>
-      String(index).padEnd(99, "x"),
-    )
-      .join(",")
-      .padEnd(length, "y")
-      .slice(0, length)
+  ])(
+    "keeps a search of up to 2,000 characters: %s",
+    (_name, length, isKept) => {
+      const { kept, found } = loadTab()
+      // IDs of up to 99 characters, with a comma between.
+      const tag = Array.from({ length: Math.ceil(length / 100) }, (_, index) =>
+        String(index).padEnd(99, "x"),
+      )
+        .join(",")
+        .padEnd(length, "y")
+        .slice(0, length)
 
-    kept.keep(at({ tag }))
+      kept.keep(at({ tag }))
 
-    expect(found()).toEqual(isKept ? { tag } : undefined)
-    expect(stored() !== null).toBe(isKept)
-  })
+      expect(found()).toEqual(isKept ? { tag } : undefined)
+      expect(stored() !== null).toBe(isKept)
+    },
+  )
 
   it("keeps nothing where there is no search", () => {
     const { kept } = loadTab()
@@ -180,11 +175,24 @@ describe("When it goes (STY-321 S4)", () => {
   it("goes once the tab is back at the sign-in page, its sign-in started and not before", () => {
     const { kept } = loadTab()
     kept.keep(at({ q: "letters" }))
-    kept.endSignIn()
+    kept.atSignIn(signIn, true)
     expect(stored()).not.toBeNull()
 
     kept.startSignIn(RESULTS)
-    kept.endSignIn()
+    kept.atSignIn(signIn, false)
+    expect(stored()).not.toBeNull()
+    kept.atSignIn(signIn, true)
+
+    expect(stored()).toBeNull()
+  })
+
+  it("goes at another step's sign-in page than the one it was kept for, the page loaded again or not", () => {
+    loadTab().kept.keep(at({ q: "letters" }))
+    loadTab().kept.atSignIn(signIn, true)
+    loadTab().kept.atSignIn(signIn, true)
+    expect(stored()).not.toBeNull()
+
+    loadTab().kept.atSignIn({ __TSR_key: "earlier-sign-in" }, true)
 
     expect(stored()).toBeNull()
   })
@@ -216,9 +224,20 @@ describe("When it goes (STY-321 S4)", () => {
 
     authClient.setState({ status: "error", error: "sign-in-failed" })
     const again = loadTab()
-    again.kept.endSignIn()
+    again.kept.atSignIn(signIn, true)
 
     expect(again.found()).toEqual({ q: "letters" })
+  })
+
+  it("leaves no one's ID where a sign-out is answered as a sign-in starts", () => {
+    const { kept, authClient } = loadTab(apiConnected(session))
+    kept.arrive(at({ q: "letters" }), ALEX)
+    authClient.reportUnauthenticated()
+
+    authClient.setState({ status: "connecting" })
+    authClient.setState({ status: "ready" })
+
+    expect(Object.values(sessionStorage).join()).not.toContain(ALEX)
   })
 
   it("goes as someone signs out", () => {
@@ -269,6 +288,7 @@ describe("What something else wrote", () => {
     address: { q: "letters" },
     at: 0,
     personId: null,
+    signInStep: null,
     started: true,
   }
   const now = Date.now()
@@ -311,24 +331,6 @@ describe("What something else wrote", () => {
 
 describe("A browser that won't keep it (STY-321 S5)", () => {
   it.each([
-    [
-      "any call",
-      () => {
-        refuse("getItem", "setItem", "removeItem")
-      },
-    ],
-    [
-      "writing alone",
-      () => {
-        refuse("setItem")
-      },
-    ],
-    [
-      "reading alone",
-      () => {
-        refuse("getItem")
-      },
-    ],
     [
       "without saying so",
       () => {

@@ -137,15 +137,15 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **`KeptSearch` (`features/search/kept-search.ts`) keeps a shared search while someone signs in**
   (`STY-321`), in the tab's `sessionStorage`, as `returnTo` is sent to the API and a search's words
   never are. The router's context has it. `keep` runs as a page sends someone to sign-in,
-  `findAfterSignIn` at the callback, and `arrive` lets it go once any page for someone signed in
-  opens. Finding it leaves it there, as the router may run a guard twice, but for another person or
+  `atSignIn` ties it to that sign-in page's step of the tab's history, `findAfterSignIn` finds it at
+  the callback, and `arrive` lets it go once any page for someone signed in opens. Finding it leaves it there, as the router may run a guard twice, but for another person or
   page drops it. A guard the tab has left still runs on, so each checks its `abortController` before
   it touches the search (`stateIfHere`). `follow`, from `composition.ts`, drops it on a sign-out. A
   way to sign in that skips the API auth client's `onSignInStart` could leave one sign-in's search
   to another.
 - **Two more keys say whose a search is**: `roadmaps.search.last-person`, who was last signed in
   here, until they sign out, and `roadmaps.search.opened`, the history steps someone signed in had a
-  results page open at. Back to one of those after a sign-out keeps nothing, as it is no link
+  results page open at (`opened-steps.ts`). Back to one of those after a sign-out keeps nothing, as it is no link
   followed. All of these go through `features/search/tab-storage.ts`, as the recent searches do.
 - **It knows a results page by its path**, `RESULTS_PATH`, as the sign-in has nothing else. Another
   page whose query should survive, or a new path for this one, changes that. An address's own path

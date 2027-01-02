@@ -185,19 +185,21 @@ export async function requireTenant({
  * Sign-in (D11). Already signed in, it goes where the sign-in would have returned, unless
  * a refusal is to be read or it was opened to sign in again in a new tab. A refusal, or
  * coming back here with a sign-in started, ends that sign-in, and the search kept for it
- * goes (STY-321 S4); one that is still leaving, or couldn't start, keeps it.
+ * goes (STY-321 S4), as it does at another sign-in page than its own; one that is still
+ * leaving, or couldn't start, keeps it.
  */
 export async function signInGate({
   search,
+  location,
   ...args
-}: GateArgs & { readonly search: SignInSearch }) {
+}: GateArgs & Pick<GuardArgs, "location"> & { readonly search: SignInSearch }) {
   const { context } = args
   requireMode(context, "api")
   const state = await stateIfHere(args)
   if (!state) return
   const isLeaving = state.status === "connecting" || state.status === "error"
   if (search.error !== undefined) context.keptSearch.forget()
-  else if (!isLeaving) context.keptSearch.endSignIn()
+  else context.keptSearch.atSignIn(location.state, !isLeaving)
   if (
     state.status === "connected" &&
     search.error === undefined &&

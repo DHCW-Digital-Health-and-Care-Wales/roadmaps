@@ -6,6 +6,7 @@ import type { AuthState } from "@/domain/auth/auth-client"
 import {
   apiConnected,
   createTestApiSession,
+  createTestApiSessionInTwo,
 } from "@/domain/auth/testing/test-api-session"
 
 import { KEPT_SEARCH_STORAGE_KEY } from "../kept-search"
@@ -128,6 +129,31 @@ describe("A shared search, signed out (STY-321 S1, S4)", () => {
     expect(stored()).not.toContain("other")
   })
 
+  it("isn't used from an earlier link's sign-in page, gone back to", async () => {
+    const { authClient, address, router } = await load("/dhcw/search")
+    act(() => {
+      router.history.push("/dhcw/search?q=second")
+    })
+    await waitFor(() => {
+      expect(stored()).toContain("second")
+    })
+    act(() => {
+      router.history.back()
+    })
+    await waitFor(() => {
+      expect(stored()).toBeNull()
+    })
+
+    act(() => {
+      authClient.setState(apiConnected(createTestApiSession()))
+    })
+
+    await waitFor(() => {
+      expect(address().pathname).toBe("/dhcw/search")
+    })
+    expect(address().search).toEqual({})
+  })
+
   it("isn't another person's, whose session had not expired there", async () => {
     await signedInTo("/dhcw/families")
     await load(SEARCH)
@@ -219,6 +245,31 @@ describe("A browser that won't keep it (STY-321 S5)", () => {
 
     await signedInTo("/dhcw/search")
     expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
+  })
+
+  it("says nothing on coming back from another organisation's results page", async () => {
+    refuseStorage()
+    const { router, address } = await load(
+      CALLBACK,
+      apiConnected(createTestApiSessionInTwo()),
+    )
+    expect(main().getByText(NOTICE)).toBeInTheDocument()
+
+    for (const move of [
+      () => {
+        router.history.push("/cwm-aur/search")
+      },
+      () => {
+        router.history.back()
+      },
+    ]) {
+      const from = address().pathname
+      act(move)
+      await waitFor(() => {
+        expect(address().pathname).not.toBe(from)
+      })
+      expect(main().queryByText(NOTICE)).not.toBeInTheDocument()
+    }
   })
 
   it("says nothing where the browser keeps things and there was no search", async () => {

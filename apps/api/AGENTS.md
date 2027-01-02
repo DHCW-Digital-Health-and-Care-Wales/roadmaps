@@ -126,6 +126,11 @@ the root, unversioned (ADR-017's amendments).
   (`pnpm worktree:setup` runs it); `pnpm api:dev`, `pnpm api:migrate` and
   `pnpm api:test` start and bootstrap the slot's database themselves, in Docker, and
   `pnpm api:dev` migrates it first.
+- Query the slot's running database (`pnpm api:db:up` starts it) from the root with
+  `docker compose --project-name <project> exec -T db psql --username=roadmaps --dbname=roadmaps --command='…'`,
+  its project being `API_DB_PROJECT` in `.env.worktree`, or `roadmaps-api` in a main
+  checkout without that file. `roadmaps` is the superuser, so row-level security does not
+  apply; there is no `postgres` role.
 - Run Python through uv from `apps/api` (`uv run --locked …`); add a dependency with
   `uv add`, which resolves only releases a week old.
 - Test seams, lowest first (`docs/operations/testing-standards-slim.md`): a pure helper,

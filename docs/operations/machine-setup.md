@@ -1,7 +1,8 @@
 # Set up a development machine
 
 What a workstation, or a host that runs agents, needs. Clone the repository first, then
-return to [Getting started](../../README.md#getting-started).
+return to [Getting started](../../README.md#getting-started). For keeping an Ubuntu or
+Debian host fit for long unattended agent runs, see [agent host upkeep](agent-host.md).
 
 | Tool                        | Version                                         | Needed for                                |
 | --------------------------- | ----------------------------------------------- | ----------------------------------------- |

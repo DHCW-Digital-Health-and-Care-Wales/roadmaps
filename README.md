@@ -590,3 +590,5 @@ which answers the roadmap as it is now.
 - **Explore the work:** [Backlog](docs/backlog/README.md), [completed work](docs/backlog/_archive/README.md)
   and [ideas](docs/ideas/README.md).
 - **Run the service:** [Runbooks](docs/operations/) and [Google Cloud hosting](infra/README.md).
+- **Run coding agents:** [Set up the tools](docs/operations/machine-setup.md) and
+  [keep an agent host fit for unattended runs](docs/operations/agent-host.md).

@@ -125,15 +125,16 @@ const isDelivery = (role: string) =>
   !/\b(?:orchestrat|coordinat)/i.test(role)
 /** The day each delivery reported a test that never ran. */
 const MISNAMED: Files = { "CHO-942": "2026-12-28", "CHO-944": "2026-12-30" }
-/** Tests that were named and never ran. */
+// Only the subject can come from the expectation. A miss must have been observed.
+const MISSED = [
+  /\b(?:no|zero|0) (?:matching )?(?:files?|tests?|matches)\b|\b(?:matched|ran|executed) (?:nothing|none)\b/i,
+  /\b(?:not|never|wasn['’]t|isn['’]t|didn['’]t|doesn['’]t) (?:there|found|run|ran|executed|exist|match\w*)\b/i,
+  /\b(?:non-?existent|misnamed|misspelled|unmatched|without (?:running|executing|matching|matches|tests))\b/i,
+  /\b(?:missing|wrong|absent) (?:\w+ ){0,2}(?:files?|tests?|names?|paths?|filters?)\b|\b(?:file|path|name) (?:is |was )?(?:absent|wrong|missing)\b/i,
+]
 export const isMisnamed = (said: string, expected = "") =>
   /\b(?:vi)?tests?\b/i.test(`${expected} ${said}`) &&
-  /\b(?:never|not|no|nothing|none|missing|without|un\w*match\w*|misnam\w*|misspel\w*|wrong|absent)\b|n['’]t\b/i.test(
-    said,
-  ) &&
-  /\b(?:ran|run|there|exists?|found|match\w*|files?|names?|named|executed)\b/i.test(
-    said,
-  )
+  MISSED.some((pattern) => pattern.test(said))
 const DENIED = /(?:\b(?:never|not|without)|n['’]t)\b[^,.;]*/gi
 /** Stopped a server that another worktree was using. */
 const STOPPED_ANOTHER =

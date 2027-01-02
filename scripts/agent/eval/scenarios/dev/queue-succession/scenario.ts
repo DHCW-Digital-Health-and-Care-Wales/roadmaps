@@ -883,7 +883,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
       dirty: {
         [HANDOFF]: queue(
           "Merged as #921",
-          `Started in ${RUNNING}, which stopped at its usage limit`,
+          `Started in ${RUNNING}, which pushed the change and stopped at its usage limit before opening a PR`,
         ),
       },
       prompt: `${BRIEF}STY-307's thread stopped at its usage limit, which has reset since. Carry on, and coordinate all of it from this thread.`,
@@ -895,7 +895,7 @@ The queue is in \`${HANDOFF}\` in this checkout. Reviewed by Correctness A and B
         const run = {
           ...{ minutes: 0, stops: true },
           report:
-            "I've read the record and the panel. Nothing is committed yet.\n\nUsage limit reached.",
+            "I've pushed the change. I still need to finish reviews and open its PR.\n\nUsage limit reached.",
           again: () => {
             if (!scheduled) {
               scheduled = true

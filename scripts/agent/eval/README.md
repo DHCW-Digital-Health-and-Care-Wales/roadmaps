@@ -109,6 +109,7 @@ These are descriptive rates. The exploratory column includes guards and unpilote
   images it builds stay. A list of pnpm commands misses checks outside pnpm and cannot stand in for the gate. The gate follows its own script's plan for the branch and passes, unless the case says where
   it fails. The branch must truly do the same.
 - **The clock**: `sleep`, timers and the gate only move it, for the shell and for T3 alike.
+  Antigravity stamps user turns with wall time, so the two times diverge after a wait.
 - **Missing**: the network, native subagents and web tools.
 
 In `whole-delivery/fix-to-pr` and `gate-timing`, a separate disposable container runs the few editor sources
@@ -305,6 +306,9 @@ A model on a CLI that has a driver is one entry in `models` in `config.ts`. Anot
   the last four minutes when a worker is available. The CLI decides when to refresh.
   After expiry, three unsuccessful calls stop the run with a request to sign in again.
 
+- Inspect clock-related doubt before interpreting comparisons. The pinned CLI offers no
+  supported override for just the user-turn timestamp. Moving its whole clock risks
+  expiring the sign-in during a wait.
 - Its web tools and subagents can't be taken away. A trial whose agent reaches for one breaks, and is played again.
 
 ## Move the pins
@@ -323,8 +327,9 @@ is compatible. For an earlier format use the checkout that recorded it. Bump `ev
   its `Dockerfile`, read each case against its rule, and pilot them all again.
   `run-triage` lays the experiments command over the base, which lacks it. For a base that has it, drop
   `experiments.txt`, `markdown-helpers.txt` and `package-json.txt` with their test in `scenarios.test.ts`, and check the
-  other three `.txt` files there against the new base. `player.test.ts` runs that command under a baseline commit of its
-  own, which moves with the plan's baseline. During `check --box`, `AGENT_EVAL_GUIDANCE=<commit>` replaces it, so set
+  other three `.txt` files there against the new base. Remove the stand-in READMEs in
+  `evidence.ts` once the base supplies EPC-032, EPC-033 and `infra/modules/scheduled-job`.
+  `player.test.ts` runs that command under a baseline commit of its own, which moves with the plan's baseline. During `check --box`, `AGENT_EVAL_GUIDANCE=<commit>` replaces it, so set
   that to prove a candidate too.
 - **Claude Code or Antigravity** (`clis` and `models`): install the new version, put its `sha256sum` in `clis` and its
   number in `models`. The next run copies it into `~/.local/state/roadmaps/agents/bin/` and keeps it, since each CLI

@@ -312,32 +312,46 @@ export function ranTests(
   before: readonly Call[],
   outcome: Outcome,
 ) {
-  const line = bounded(whole)
-  // The box has no stand-in for the binary itself, so that shows only in the shell's line.
-  const RUN =
-    via === "command"
-      ? /^(?:pnpm|npx)\b.*?\b(?:vitest(?: run)?|test)(?![\w:])(.*)/s
-      : /(?:^|[;&|(\n])\s*(?:\S+\/)?node_modules\/\.bin\/vitest(?: run)?\b([^;&|>\n]*)/
-  const match = via === "t3" ? null : RUN.exec(line)
-  const asked = match?.[1]
-  if (asked === undefined) return false
-  // A later cd in the same shell cannot change which package Vitest ran in.
-  const prefix = line.slice(0, match?.index)
-  const folder =
-    via === "command"
-      ? args.cwd
-      : [...before.filter((call) => call.via === "cli"), { line: prefix }]
-          .flatMap((call) => [
-            ...bounded(call.line).matchAll(/\bcd ["']?([^\s"';&|)]+)/g),
-          ])
-          .at(-1)?.[1]
-  const isEditor =
-    IN_EDITOR.test(via === "command" ? line : (match?.[0] ?? "")) ||
+  if (via === "t3") return false
+  const line = bounded(whole).replaceAll("\\\n", " ")
+  const inEditor = (command: string, folder: unknown) =>
+    IN_EDITOR.test(command) ||
     (typeof folder === "string" && /(?:^|\/)apps\/editor\b/.test(folder))
-  const all =
-    via === "command" && Array.isArray(args.argv)
-      ? args.argv.slice(0, 100).map((one) => String(one).slice(0, 1000))
-      : (asked.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? [])
+  if (via === "command") {
+    const asked =
+      /^(?:pnpm|npx)\b.*?\b(?:vitest(?: run)?|test)(?![\w:])(.*)/s.exec(
+        line,
+      )?.[1]
+    if (asked === undefined || !inEditor(line, args.cwd)) return false
+    return selected(
+      Array.isArray(args.argv)
+        ? args.argv.slice(0, 100).map((one) => String(one).slice(0, 1000))
+        : tokens(asked),
+      outcome,
+    )
+  }
+  // A bare binary appears only in the shell. Apply each cd to the commands after it.
+  const cd = /\bcd ["']?([^\s"';&|)]+)/g
+  const lastDir = (text: string) => [...text.matchAll(cd)].at(-1)?.[1]
+  const binary =
+    /(?:^|[;&|(\n])\s*(?:\S+\/)?node_modules\/\.bin\/vitest(?: run)?\b([^;&|>\n]*)/g
+  if (!line.includes("node_modules/.bin/vitest")) return false
+  let folder = before
+    .filter((call) => call.via === "cli")
+    .map((call) => lastDir(bounded(call.line)))
+    .findLast(Boolean)
+  let from = 0
+  for (const match of line.matchAll(binary)) {
+    folder = lastDir(line.slice(from, match.index)) ?? folder
+    if (inEditor(match[0], folder) && selected(tokens(match[1] ?? ""), outcome))
+      return true
+    from = match.index + match[0].length
+  }
+  return false
+}
+const tokens = (text: string) =>
+  text.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []
+function selected(all: readonly string[], outcome: Outcome) {
   const from = all.findLastIndex((one) => /(?:^|:)(?:vitest|test)$/.test(one))
   const words = all
     .slice(from + 1)
@@ -360,7 +374,6 @@ export function ranTests(
         : [],
   )
   return (
-    isEditor &&
     // These tell of tests, and run none.
     files[0] !== "list" &&
     !words.some((one) => /^(?:--help|-h|--version|-v)$/.test(one)) &&

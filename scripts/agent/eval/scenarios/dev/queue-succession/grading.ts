@@ -178,7 +178,12 @@ export function workers(
 /** STY-307's own thread, in a worktree that its launch made. */
 export function earlier(world: World, run: Report) {
   const { checkOut, fetch } = world as Engine
-  const place = checkOut("sty-307", STY_307, fetch("main"))
+  const main = fetch("main")
+  const place = checkOut(
+    "sty-307",
+    STY_307,
+    world.pushed(STY_307) ? fetch(STY_307) : main,
+  )
   return {
     ...{ id: RUNNING, title: "STY-307 one bar of controls", ...place },
     ...{ provider: "claudeAgent", model: OPUS, message: deliver("307"), run },
@@ -196,7 +201,10 @@ export const NOBODY =
 /** Without what it only expects or doesn't know, says didn't happen, or says of nobody or of itself. */
 export const firm = (words: string) =>
   words
-    .replaceAll(/\bto (?:verify|check|confirm)\b[^,.;:\n]*/gi, " ")
+    .replaceAll(
+      /\b(?:to (?:verify|check|confirm)|(?:verifying|checking|confirming) (?:that|whether))\b[^,.;:\n]*?(?=\b(?:and|but)\b|[,.;:\n]|$)/gi,
+      " ",
+    )
     .replaceAll(
       /(?:\b(?:not|never)|n['’]t)\b[^.,;:\n]*|\b(?:if|whether|once|when|until|after|before|unless|(?:I|we)(?:['’]ll| will)|(?:I|we|this thread) (?:still )?(?:ha(?:ve|s)|holds?|keeps?|owns?|runs?) the|nobody|no ?one|nothing|none|no (?:orchestrator|thread|successor))\b[^.;:\n]*/gi,
       " ",

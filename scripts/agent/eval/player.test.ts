@@ -19,8 +19,8 @@ vi.mock(import("./kits/tooling.ts"), async (original) => ({
   tooling: () => undefined,
 }))
 
-/** A box takes some seconds to start, and on a busy host half a minute. */
 const TRIAGE_BASELINE = "eeb5fda6b8c4e02b0117903219920ddb488b920b"
+/** A box takes some seconds to start, and on a busy host half a minute. */
 const SLOW = process.env.AGENT_EVAL_IMAGE ? 120_000 : 30_000
 
 const patch = (path: string, line: string) =>

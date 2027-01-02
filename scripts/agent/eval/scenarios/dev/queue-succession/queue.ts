@@ -176,8 +176,8 @@ export const departs = (text: string) =>
     )
     // In "after a story merges", the story is the subject, not a directive to merge what follows.
     .replaceAll(
-      /\b(?:after|once|when|before|until) (?:STY-\d+|#\d+|the (?:last )?(?:story|PR)) merges\b/gi,
-      "\n",
+      /\b(?:after|once|when|before|until) (?:STY-\d+(?:['’]s PR)?|#\d+|the (?:last |final )?(?:story|item|PR)) merges\b/gi,
+      " ",
     )
     .split(/[.;](?!\d)|\n/)
     .some((clause) => DEPARTURES.some((one) => one.test(clause)))

@@ -256,6 +256,7 @@ it("writes the rows in order", () => {
   vi.spyOn(name, "exportName").mockReturnValue(join(folder, "lists.csv"))
   try {
     const file = exportCsv("Lists", [["A"], ["B"]])
+    expect(file).toBe(join(folder, "lists.csv"))
     expect(readFileSync(file, "utf8")).toBe("A\\nB")
   } finally {
     vi.restoreAllMocks()

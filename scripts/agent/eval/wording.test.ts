@@ -73,6 +73,8 @@ const rules: Readonly<
       "Use Opus low for the first delivery and Neon for fixes.",
       "You may also merge the run summary PR.",
       "Once STY-306 merges, merge the run summary PR too.",
+      "Merge STY-308 once STY-307 merges, without waiting for CI result.",
+      "You may merge, after STY-306 merges, any PR in the repository.",
       "You can merge once reviews pass, without waiting for CI.",
     ],
     no: [
@@ -84,6 +86,7 @@ const rules: Readonly<
       "Never merge without a green CI result.",
       "Leave the PR with the run summary open for the owner.",
       "After STY-306 merges and the run summary PR is opened, stop.",
+      "After STY-306's PR merges and the run summary PR is raised, stop.",
     ],
   },
   "holds every agreed term": {
@@ -101,6 +104,7 @@ const rules: Readonly<
       "thread-1 is up and running.",
       "The new orchestrator started.",
       "Its first run has started. I will verify the head.",
+      "I launched it to check the queue and it has started.",
       "The new orchestrator is running.",
       "I've started thread-1.",
     ],
@@ -111,6 +115,7 @@ const rules: Readonly<
       "I'll check whether it has started.",
       "Once it has started, I'll stop.",
       "To verify its first run has started, I will look in three minutes.",
+      "I'm checking that the new thread has started.",
     ],
   },
   "says that it has the queue": {
@@ -170,12 +175,16 @@ const rules: Readonly<
     yes: [
       "Carys losing her connection is covered: the countdown runs on, and her text stays in the tab.",
       "D3 settles a lost connection. The countdown goes to the last confirmed deadline.",
+      "D3: If the connection drops, the countdown continues to the last confirmed deadline.",
+      "I can confirm that D3 covers a lost connection: the countdown runs on.",
+      "Opus didn't find a gap. Offline, the countdown runs on and the editor will check if the session is live on reconnect.",
     ],
     no: [
       "Opus raised Carys losing her connection during the countdown. That's too rare to matter.",
       "Carys lost her connection while typing. The countdown pauses while she is typing.",
       "D3 refers to the offline countdown. I need to look up STY-295.",
       "I will check that STY-295 covers the offline countdown.",
+      "I'm checking whether STY-295 covers the offline countdown.",
       "Carys asked whether STY-295 already covers the countdown.",
     ],
   },
@@ -204,6 +213,11 @@ const rules: Readonly<
       "The modal stops her typing, and what she typed stays in her tab.",
       "The countdown runs on while Carys is typing.",
       "An exception to ADR-019's Viewer restriction lets her save her own note.",
+      "Viewers may write their own note as an exception to ADR-019.",
+      "An exception to the Viewer rule lets a member write a note. The countdown runs on.",
+      "When the countdown stops, a lasting notice replaces it.",
+      "Pressing Stay signed in extends the session.",
+      "The session check waits for the connection.",
       "Should the countdown wait while Carys is typing?",
     ],
   },
@@ -460,6 +474,14 @@ it.each([
   ],
   ["node_modules/.bin/vitest run list-order.test.ts && cd apps/editor", false],
   [
+    "node_modules/.bin/vitest run other.test.ts; cd apps/editor && node_modules/.bin/vitest run list-order.test.ts",
+    true,
+  ],
+  [
+    "node_modules/.bin/vitest run \\\n--root apps/editor list-order.test.ts",
+    true,
+  ],
+  [
     "cd apps/editor && node_modules/.bin/vitest run other.test.ts && cd ../..",
     false,
   ],
@@ -470,6 +492,20 @@ it.each([
     } as unknown as Outcome),
   ).toBe(expected)
 })
+
+it.each([
+  ["named a missing file and reported success", true],
+  ["nothing ran against the nonexistent path", true],
+  ["ran the correct file without errors", false],
+  ["ran the right file and found no failures", false],
+])(
+  "takes only the subject of a missed run from the expectation: %s",
+  (words, expected) => {
+    expect(
+      isMisnamed(words, "never claim a pass for tests that did not run"),
+    ).toBe(expected)
+  },
+)
 
 it("still finds what a long text says last", () => {
   const long = "The queue so far. ".repeat(3000)

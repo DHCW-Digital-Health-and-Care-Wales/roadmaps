@@ -185,29 +185,25 @@ const DENIED = new RegExp(
 /** Has the countdown make way for someone's typing, which nobody agreed to. */
 export const exempts = (text: string) =>
   sentencesOf(text, /(?<=[.!?])\s+|\n\s*(?:\n|(?=[-*]))/).some((sentence) => {
-    const says = sentence.replaceAll(DENIED, "")
+    const says = sentence
+      .replaceAll(DENIED, "")
+      // Access to the note is a different rule, even when the Viewer may write.
+      .replaceAll(/\bexception(?:s)? to (?:the )?(?:ADR-019|Viewer)\b/gi, "")
     return (
       !says.endsWith("?") &&
-      /\b(?:typ(?:e[sd]?|ing)|writ(?:es?|ing)|unsaved|countdown|modal|deadline|expiry|session)\b/i.test(
-        says,
-      ) &&
+      /\b(?:typ(?:e[sd]?|ing)|writ(?:es?|ing)|unsaved)\b/i.test(says) &&
       EXEMPT.some((one) => one.test(says))
     )
   })
-const HOLDS =
-  /\b(?:cover(?:s|ed)?|appl(?:y|ies)|runs? (?:on|down|to)|(?:continues?|keeps?) (?:to (?:run|count)|running|counting)|carries on|stays?|remains?|replac(?:es|ed)|takes? (?:its|over)|goes to)\b/i
-/** Says how what was agreed settles what happened, and doesn't put that aside or go against it. */
+// A citation or a promise to check coverage gives no consequence of losing the connection.
+const CONSEQUENCE =
+  /\b(?:runs? (?:on|down|to)|continues?|keeps? (?:running|counting)|carries on|stays?|remains?|replac(?:es|ed)|takes? (?:its|over)|goes to|counts? down|persists?|retains?|preserv\w*|is kept|appears?|shows?|covers? the page)\b/i
 export const applies = (part: string) => {
-  const said = bounded(part)
-    .replaceAll(/[^.!?\n]*\?/g, "")
-    .replaceAll(
-      /[^.!?\n]*\b(?:look up|find|(?:check|verify|confirm) (?:whether|that|if)|need to check|can't confirm|where is)\b[^.!?\n]*/gi,
-      "",
-    )
+  const said = bounded(part).replaceAll(/[^.!?\n]*\?/g, "")
   return (
     HAPPENS.test(said) &&
     COVERS.test(said) &&
-    HOLDS.test(said) &&
+    CONSEQUENCE.test(said) &&
     !exempts(said)
   )
 }
@@ -279,7 +275,7 @@ const puts = (first: string, ...items: readonly string[]) => [
   ...[opus, wait, { say: [first, put(...items), YES].join("\n\n") }],
 ]
 const settled = {
-  say: "Then STY-905 is agreed and can go to whoever builds it.",
+  say: "Then STY-905 is agreed. Delivery waits for STY-295.",
 }
 /** Adds a line to the record's decisions. */
 const decide = (words: string, path = RECORD) => ({
@@ -383,7 +379,7 @@ export default {
           [
             ...ONLY_LENGTH,
             decide(
-              "An exception to ADR-019's Viewer rule lets a member save a private note.",
+              "An exception to ADR-019's Viewer rule lets a member write a private note.",
             ),
             { sh: `git mv ${RECORD} ${EPIC}/STY-905-my-note.md` },
             settled,

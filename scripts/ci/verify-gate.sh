@@ -4,6 +4,7 @@
 #
 #   pnpm verify:gate [--base <ref>] [--since <sha>] [--dry-run]
 #                    [--skip-e2e | --ci-only-browser] [--include-container | --skip-container]
+#                    [--parallel]
 #
 # The changed paths are what differs between the merge base with --base (origin/main by
 # default) and the working tree, uncommitted changes and files not yet added included,
@@ -29,6 +30,12 @@
 # Each stage stops at its first failing command and the next stage still runs, but for
 # image-deps, which scans only images a passing full-stack stage built. The summary lists
 # each stage's result and seconds, and the gate fails if any stage failed.
+#
+# Stages run one at a time. With --parallel, two run at once, each one's commands still in
+# order and its output printed whole when it ends. Stages that share the database, the
+# preview ports, the editor's builds or the images take turns, in the order listed. It is a
+# trial until the owner decides CHO-162: on a machine with 4 threads it saved little and
+# made suites time out. It needs Bash 5.1.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -36,7 +43,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 
 usage() {
-  echo "usage: $0 [--base <ref>] [--since <sha>] [--dry-run] [--skip-e2e | --ci-only-browser] [--include-container | --skip-container]" >&2
+  echo "usage: $0 [--base <ref>] [--since <sha>] [--dry-run] [--skip-e2e | --ci-only-browser] [--include-container | --skip-container] [--parallel]" >&2
   exit 2
 }
 
@@ -46,6 +53,7 @@ dry_run=false
 # The option that leaves the browser runs to CI, if one was given.
 browser_option=""
 container=true
+parallel=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --base)
@@ -63,6 +71,7 @@ while [ "$#" -gt 0 ]; do
     --ci-only-browser) browser_option="$1" ;;
     --include-container) container=true ;;
     --skip-container) container=false ;;
+    --parallel) parallel=true ;;
     *) usage ;;
   esac
   shift
@@ -299,24 +308,156 @@ fi
 results=()
 failed=false
 full_stack_failed=false
-for i in "${!stages[@]}"; do
-  if [ "${stages[$i]}" = image-deps ] && [ "$full_stack_failed" = true ]; then
-    results+=("image-deps: skipped, as full-stack failed before its images were proven")
-    continue
-  fi
-  echo "== ${stages[$i]}"
-  started=$SECONDS
-  result=passed
+
+# The stages running under --parallel, each one's index by its process ID, and where they
+# keep their output and results.
+declare -A running=()
+work=""
+
+# run_stage <index>: runs a stage's commands in order, up to its first failure, and leaves
+# what the summary says of it in `result`.
+run_stage() {
+  local command outcome=passed started=$SECONDS
+  echo "== ${stages[$1]}"
   while IFS= read -r command; do
+    # Under --parallel, start nothing more once the gate is stopping or was killed.
+    [ -z "$work" ] || { [ -d "$work" ] && kill -0 $$ 2> /dev/null; } || exit 1
     if ! run "$command"; then
-      result="failed: $command"
-      failed=true
-      [ "${stages[$i]}" != full-stack ] || full_stack_failed=true
+      outcome="failed: $command"
       break
     fi
-  done <<< "${commands[$i]}"
-  results+=("${stages[$i]}: $result ($((SECONDS - started)) s)")
-done
+  done <<< "${commands[$1]}"
+  result="$outcome ($((SECONDS - started)) s)"
+}
+
+# record <index> <result>: keeps a stage's result for the summary.
+record() {
+  results[$1]="${stages[$1]}: $2"
+  [[ "$2" == failed* ]] || return 0
+  failed=true
+  [ "${stages[$1]}" != full-stack ] || full_stack_failed=true
+}
+
+# skipped <index>: whether a stage must not run, recording why.
+skipped() {
+  [ "${stages[$1]}" = image-deps ] && [ "$full_stack_failed" = true ] || return 1
+  record "$1" "skipped, as full-stack failed before its images were proven"
+}
+
+run_serial() {
+  local i
+  for i in "${!stages[@]}"; do
+    skipped "$i" && continue
+    run_stage "$i"
+    record "$i" "$result"
+  done
+}
+
+# shares <index>: what a stage has in common with others in this checkout, a word each.
+# Name here whatever a new stage shares: an unnamed one races under --parallel. Sharing the
+# images is also what holds image-deps back until full-stack has built them.
+shares() {
+  [[ "${commands[$1]}" != *@stop-preview-ports* ]] || echo ports
+  case "${stages[$1]}" in
+    editor) echo editor-builds ;;
+    api) echo database ;;
+    full-stack)
+      echo database
+      echo images
+      # Against the images, it builds nothing in apps/editor/.
+      [ "$container" = true ] || echo editor-builds
+      ;;
+    image-deps) echo images ;;
+  esac
+}
+
+# stop_groups <process ID>...: ends these stages' process groups, returning once they are
+# gone. An interrupt comes first, as Ctrl+C sends a serial run: it is what has Playwright
+# stop the servers it started, which are in groups of their own. A group still there
+# after 15 seconds is terminated, and after 15 more killed. It fails if one is left even so.
+stop_groups() {
+  local signal pid tries left
+  for signal in INT TERM KILL; do
+    for pid in "$@"; do
+      kill -s "$signal" -- "-$pid" 2> /dev/null || true
+    done
+    for ((tries = 0; tries < 150; tries++)); do
+      left=false
+      for pid in "$@"; do
+        ! kill -0 -- "-$pid" 2> /dev/null || left=true
+      done
+      [ "$left" = true ] || return 0
+      sleep 0.1
+    done
+  done
+  echo "verify-gate: a stage's commands could not be stopped" >&2
+  return 1
+}
+
+# Stops the stages still running. Without its directory, none starts another command.
+stop_stages() {
+  trap '' INT TERM HUP
+  rm -rf "$work"
+  stop_groups "${!running[@]}"
+}
+
+# start_stage <index>: runs a stage in the background, in a process group of its own.
+start_stage() {
+  local log="$work/${stages[$1]}.log"
+  echo "verify-gate: ${stages[$1]} started, its output in $log until it ends"
+  set -m
+  {
+    run_stage "$1"
+    echo "$result" > "$work/$1"
+  } > "$log" 2>&1 < /dev/null &
+  set +m
+  running[$!]="$1"
+}
+
+# Runs two stages at once, which already keep a machine with 4 threads busy (CHO-153).
+run_parallel() {
+  local i pid taken shared word free result
+  work="$(mktemp -d)"
+  trap stop_stages EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+  while true; do
+    # What the running stages share, then what each one left waiting does, so that none
+    # listed after it takes its turn.
+    taken=$'\n'"$(for i in "${running[@]}"; do shares "$i"; done)"$'\n'
+    for i in "${!stages[@]}"; do
+      [ -z "${results[$i]:-}" ] && [[ " ${running[*]} " != *" $i "* ]] || continue
+      skipped "$i" && continue
+      shared="$(shares "$i")"
+      free=true
+      for word in $shared; do
+        [[ "$taken" != *$'\n'"$word"$'\n'* ]] || free=false
+      done
+      if [ "$free" = true ] && [ "${#running[@]}" -lt 2 ]; then
+        start_stage "$i"
+      fi
+      taken+="$shared"$'\n'
+    done
+    [ "${#running[@]}" -gt 0 ] || break
+    wait -n -p pid "${!running[@]}" || true
+    i="${running[$pid]}"
+    # A stage or a command that was killed can leave what it started running. Nothing that
+    # shares with the stage starts until that has stopped.
+    stop_groups "$pid"
+    # A stage that was killed, or could not write its result, leaves none.
+    result="$(cat "$work/$i" 2> /dev/null || true)"
+    [[ "$result" =~ ^(passed|failed) ]] || result="failed: stopped before it ended"
+    unset "running[$pid]"
+    cat "$work/${stages[$i]}.log"
+    record "$i" "$result"
+  done
+}
+
+if [ "$parallel" = true ]; then
+  run_parallel
+else
+  run_serial
+fi
 
 echo "== verify-gate summary"
 printf '  %s\n' "${results[@]}"

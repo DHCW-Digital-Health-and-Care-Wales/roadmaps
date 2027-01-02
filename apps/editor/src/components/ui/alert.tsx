@@ -4,11 +4,13 @@
 // with a header band), `warning` is the warning callout (DHCW's yellow border on a pale
 // yellow body) and `destructive` is the error summary (a 4px red border). The layout is a
 // flex row, not upstream's grid: an icon, an `AlertContent` holding the title and
-// description, and an `AlertAction` that wraps below on a phone. `AlertTitle` can render as
-// a heading (`as`, then at `text-heading-m`), for a notice that is a page's only content. Each variant sets its own
-// icon colour, so nothing forces `currentColor` on a feature's icon. `role` defaults to
-// `alert` and can be `note` for a notice that must not interrupt (the status badge has
-// already announced it). `data-variant` carries the variant, as the menu item's does.
+// description, and an `AlertAction` that wraps below on a phone, ordered last so that a
+// dismiss button after it stays in the corner (DEF-095). `AlertTitle` can render as a
+// heading (`as`, then at `text-heading-m`), for a notice that is a page's only content.
+// Each variant sets its own icon colour, so nothing forces `currentColor` on a feature's
+// icon. `role` defaults to `alert` and can be `note` for a notice that must not interrupt
+// (the status badge has already announced it). `data-variant` carries the variant, as the
+// menu item's does.
 // Carries `outline-none focus-visible:focus-ring` so notices focused programmatically
 // (`tabIndex={-1}`) show DHCW's focus ring without call-site overrides.
 import * as React from "react"
@@ -106,7 +108,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="alert-action"
       className={cn(
-        "shrink-0 self-center max-sm:w-full max-sm:pl-7",
+        "shrink-0 self-center max-sm:order-last max-sm:w-full max-sm:pl-7",
         className,
       )}
       {...props}

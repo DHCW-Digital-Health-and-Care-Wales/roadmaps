@@ -1,6 +1,6 @@
 # DEF-095: The dismiss button drops to the bottom left of the saved-draft notice on a phone
 
-- **Status**: In progress — `fix/shared-draft-dismiss-position`
+- **Status**: Done — the action takes the last row on a phone (D1); archived
 - **Severity**: Low — the button still works, but sits on a row of its own below the
   notice's text, away from the corner where every other notice has it
 - **Area**: Features/UI
@@ -63,3 +63,26 @@ onto a third row. From 640 px nothing wraps.
 
 - **D1** (owner, 2027-01-02, reported with a phone screenshot): fix now — the × belongs
   at the top right.
+
+## Delivery
+
+`AlertAction` is ordered last below `sm`, so the dismiss button keeps its place on the
+first row beside the text. The DOM and Tab order stay text, action, dismiss, as on a
+wider screen.
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+No lasting test: `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_) keeps
+position checks to accessibility and reachability, and the button was always reachable.
+A throwaway full-stack Playwright spec saved a roadmap against the real API and measured
+the notice before and after.
+
+<!-- prettier-ignore -->
+| Scenario | Held by |
+| --- | --- |
+| S1 | Measured and captured at 375 px (English light and dark, Welsh), 320 px (Welsh) and 639 px; captures in the PR |
+| S2 | Measured at 640 px and 1280 px: every box the same before and after |

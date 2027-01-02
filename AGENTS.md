@@ -44,9 +44,10 @@ writes_).
 - Before a PR, run the checks `docs/operations/validation-slim.md` sets
   for the kind of change.
 - Never poll a long command (a build, test suite, gate or eval): run it in one blocking
-  call, or in the background and let its completion wake you. If it outlasts one call and
-  the turn must stay open (`docs/operations/validation-slim.md`), background it and block
-  until it exits, giving each wait the longest limit your tool allows.
+  call. If it outlasts one, background it and block until it exits, giving each wait the
+  longest limit your tool allows. For anything but a local check
+  (`docs/operations/validation-slim.md`), you may instead end the turn and let its
+  completion wake you.
 - In a shared checkout, or a scratch directory whose `node_modules` links to it, run
   binaries from the `node_modules/.bin/` of the package that declares them (the editor's
   in `apps/editor/`): `pnpm exec` there can reinstall and prune the shared `node_modules`.

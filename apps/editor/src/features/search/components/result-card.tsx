@@ -34,7 +34,7 @@ const NAMED_LEADS = { max: 2 }
 type ResultLink =
   | ReturnType<ReturnType<typeof tenantLinks>["roadmap"]>
   | ReturnType<ReturnType<typeof tenantLinks>["item"]>
-  | ReturnType<typeof tenantLinks>["members"]
+  | ReturnType<ReturnType<typeof tenantLinks>["member"]>
 
 /** A result: its mark, its title as a heading and a link, and what is under it. */
 function ResultCard({
@@ -225,7 +225,7 @@ export function PersonResultCard({
           className="mt-0.5 size-5 shrink-0 text-muted-foreground"
         />
       }
-      link={links.members}
+      link={links.member(person.personId)}
       title={
         <FoundText
           text={person.displayName}

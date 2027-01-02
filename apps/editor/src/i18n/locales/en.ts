@@ -33,6 +33,13 @@ export const en = {
     tryAgain: "Try again",
     /** A page notice's close button, read by assistive technology. */
     dismiss: "Dismiss message",
+    /** The item or person the page's address names (STY-315, STY-327). */
+    linked: {
+      /** Marks it. */
+      label: "From your link",
+      /** Its name as it takes focus, for assistive technology. */
+      name: "{{name}}, from your link",
+    },
     /** The languages content is written in, beside their `EN` and `CY` tags (STY-274). */
     contentLanguages: { en: "English", cy: "Welsh" },
     /**
@@ -594,6 +601,8 @@ export const en = {
     },
     /** After the signed-in person's own name. */
     you: "(you)",
+    /** For a link to someone whose membership has ended or to nobody, alike (STY-327 S3). */
+    linkedMissing: "This link doesn't lead to anyone who is a member now.",
     columns: {
       member: "Member",
       role: "Role",
@@ -1715,15 +1724,8 @@ export const en = {
       /** In place of `errors.invalid-data`, which is about the roadmap list. */
       invalidData:
         "This roadmap's items aren't in the expected format in the spreadsheet. Ask the spreadsheet owner to check them.",
-      /** The item the page's address names (STY-315). */
-      linked: {
-        /** Marks it, in place of the moved mark's label. */
-        label: "From your link",
-        /** Its name as it takes focus, for assistive technology. */
-        name: "{{item}}, from your link",
-        /** In place of going to it, once the roadmap's items are read without it. */
-        missing: "This item isn't on this roadmap",
-      },
+      /** In place of going to the item the address names, once the items are read without it. */
+      linkedMissing: "This item isn't on this roadmap",
       /** A roadmap with none, in a panel that holds "Add an item" (STY-046 S8). */
       empty: {
         title: "No items yet",

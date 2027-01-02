@@ -19,7 +19,7 @@ const publicationLinkClasses = cn(
 
 interface RoadmapPublicationControlsOptions {
   readonly roadmap: Roadmap
-  /** Which visit to an item's address this is, if it is one (`useItemVisit`). */
+  /** Which visit to an item's address this is, if it is one (`useAddressVisit`). */
   readonly itemVisit: string | undefined
   readonly tenantSlug: string | null
   readonly draftMode: boolean

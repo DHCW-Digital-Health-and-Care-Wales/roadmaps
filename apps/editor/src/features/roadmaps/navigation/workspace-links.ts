@@ -35,9 +35,9 @@ const sheetsLinks = {
 
 /**
  * A tenant's workspace's pages, under `/$tenantSlug` (STY-109 D3, D12), including
- * API-only tenant routes (`members`, STY-113 D18; `snapshot`, STY-229 S2; `comparison`,
- * STY-278; `snapshotComparison`, STY-286; `item`, STY-315; `search`, STY-320) that
- * Sheets mode has none of. Within the current workspace, link through
+ * API-only tenant routes (`members`, STY-113 D18; `member`, STY-327; `snapshot`,
+ * STY-229 S2; `comparison`, STY-278; `snapshotComparison`, STY-286; `item`, STY-315;
+ * `search`, STY-320) that Sheets mode has none of. Within the current workspace, link through
  * `useWorkspaceLinks()` (narrowing API-only routes with `"<route>" in links`). Use
  * `tenantLinks(tenantSlug)` when naming another tenant (as Account names each
  * membership's, STY-170 D22) or on a page that already holds its route's slug.
@@ -53,6 +53,12 @@ export function tenantLinks(tenantSlug: string) {
       to: "/$tenantSlug/members",
       params: { tenantSlug },
     }),
+    /** One of the tenant's members, whom that page goes to (STY-327). */
+    member: (personId: string) =>
+      linkOptions({
+        to: "/$tenantSlug/members/$personId",
+        params: { tenantSlug, personId },
+      }),
     roadmap: (roadmapId: string) =>
       linkOptions({
         to: "/$tenantSlug/roadmaps/$roadmapId",

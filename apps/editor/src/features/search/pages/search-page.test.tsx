@@ -20,6 +20,7 @@ import {
   openSearch,
   resultOf,
   results,
+  SIAN,
   TEXTS,
 } from "../testing/open-search"
 import { SETTLING_MS } from "../use-saying"
@@ -80,7 +81,7 @@ describe("The results (S3, S4, S5, S6)", () => {
     expect(led).toHaveAttribute("href", "/dhcw/roadmaps/booking")
     expect(sian.getByRole("link", { name: "Siân Letters" })).toHaveAttribute(
       "href",
-      "/dhcw/members",
+      `/dhcw/members/${SIAN.personId}`,
     )
 
     // Nor is anything read or asked for written to the browser's storage (S9).

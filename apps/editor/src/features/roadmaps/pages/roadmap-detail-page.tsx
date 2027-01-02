@@ -58,7 +58,7 @@ import { useRoadmapLeads } from "../hooks/use-roadmap-leads"
 import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
-import { useItemVisit } from "../navigation/item-visit"
+import { useAddressVisit } from "../navigation/address-visit"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 import { useKeepInViewOnViewChange } from "../placement-navigation/use-keep-in-view"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
@@ -80,7 +80,7 @@ export interface RoadmapDetailPageProps {
 export function RoadmapDetailPage(props: RoadmapDetailPageProps) {
   const tenantSlug = use(RoadmapScopeContext)
   const { roadmapId, itemId } = props
-  const itemVisit = useItemVisit(itemId)
+  const itemVisit = useAddressVisit(itemId)
   return (
     <section>
       <RoadmapDetail
@@ -206,7 +206,7 @@ function RoadmapDetail({
 interface RoadmapViewProps {
   roadmap: Roadmap
   itemId: string | undefined
-  /** Which visit to the item's address this is (`useItemVisit`). */
+  /** Which visit to the item's address this is (`useAddressVisit`). */
   itemVisit: string | undefined
   listUpdatedAt: number
   /** Why the list the roadmap came from may be out of date, if it may. */
@@ -393,7 +393,7 @@ function RoadmapView({
               onDismiss={linkedItem.dismissMissing}
               className="max-w-2xl"
             >
-              <p>{t("roadmaps.items.linked.missing")}</p>
+              <p>{t("roadmaps.items.linkedMissing")}</p>
             </DismissibleNotice>
           )}
           {left && (

@@ -5,18 +5,22 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
 - **An item's address** is `/$tenantSlug/roadmaps/$roadmapId/items/$itemId` (`STY-315`), API mode
   only. Link to it through `item(roadmapId, itemId)` in `tenantLinks`
   (`navigation/workspace-links.ts`).
-- **`useLinkedItem` (`editing/linked-item.ts`) decides what an item's address does**: when the page
-  goes to the item, its mark, and the "isn't on this roadmap" notice, which `STY-319` extends from
-  its `missing`. It counts on `RoadmapView` being drawn afresh for each address, by its `key`, and
-  decides only after a Refresh of its own, so what the page already held never decides it.
+- **`useLinkedTarget` (`components/layout/linked-target.ts`) decides what the address of an item or a
+  person does** (`STY-315`, `STY-327`): when the page goes there, its mark, and when it is `missing`.
+  It counts on the page being drawn afresh for each visit, by its `key`, and decides only after a read
+  of its own, so what the page already held never decides it. `useLinkedItem`
+  (`editing/linked-item.ts`) is an item's, whose "isn't on this roadmap" notice `STY-319` extends.
+- **A person's address** is `/$tenantSlug/members/$personId` (`STY-327`), API mode only, through
+  `member(personId)` in `tenantLinks`. It names them by ID alone. Its notice is the same for a former
+  member and an ID nobody has, and names nobody: keep it so if more is ever said there.
 - **The page goes to the item only if focus is on `<main>` or nowhere** when its reads are in, so as
   not to take it from a reader already using the page. A search panel or drawer that puts focus back
   on its own button after a result is chosen stops the page going to the item.
 - **Following a link to the address already open does nothing**, since the page goes to its item
   once. So does one to an item from a saved version the reader opened at that same item's address: it
   counts as going back, which returns them to where they were. Give a link that can be followed over
-  the roadmap's own page `state: freshItemVisit` (`navigation/item-visit.ts`), and `replace` where
-  the address is the same, as `use-result-rows.tsx` does (`STY-323`). `useItemVisit` then tells one
+  the roadmap's own page `state: freshVisit` (`navigation/address-visit.ts`), and `replace` where
+  the address is the same, as `use-result-rows.tsx` does (`STY-323`). `useAddressVisit` then tells one
   visit from another, in `RoadmapView`'s `key` and in what `use-snapshot-return.ts` returns to.
 - **The shared draft's page has two routes.** Code that asks whether the reader is on it lists both
   route IDs, as `DRAFT_ROUTE_IDS` in `use-snapshot-return.ts` does; the item's has an underscore its
@@ -149,10 +153,9 @@ What agents delivering or reviewing this epic's stories need. See `docs/AGENTS.m
   followed. All of these go through `features/search/tab-storage.ts`, as the recent searches do.
 - **It knows a results page by its path**, `RESULTS_PATH`, as the sign-in has nothing else. Another
   page whose query should survive, or a new path for this one, changes that. An address's own path
-  survives already, which is why a person's address (`STY-327`) has no need of this.
-- **A person's result links to the Members page** through `tenantLinks(…).members`, in
-  `PersonResultCard` (`components/result-card.tsx`) and under the box in `use-result-rows.tsx`, both of
-  which `STY-327` points at the person. `result-facts.ts` has what the two say alike.
+  survives already, as an item's and a person's do.
+- **A result is drawn twice**: as a card (`components/result-card.tsx`) and as a row under the box
+  (`use-result-rows.tsx`). `result-facts.ts` has what the two say alike.
 - **`openSearch` (`features/search/testing/open-search.ts`) renders the editor over an organisation to
   search**, with reads a test can count and change, and `FakeApi` answers the items read.
 - **Filters are `Filters` (`features/search/filters.ts`)**: under each key, the IDs

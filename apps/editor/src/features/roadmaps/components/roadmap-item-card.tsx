@@ -1,5 +1,6 @@
 import type { FocusEventHandler, ReactNode } from "react"
 
+import { LINKED_TARGET_CLASSES } from "@/components/layout/linked-target"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { cn } from "@/lib/utils"
@@ -8,7 +9,7 @@ import { CardTopRow } from "./card-top-row"
 import { ContentText } from "./content-text"
 import { HorizonFlag } from "./horizon-flag"
 import { ItemFields } from "./item-fields"
-import { ITEM_TARGET_CLASSES, type ItemTarget } from "./item-target"
+import type { ItemTarget } from "./item-target"
 import { STRUCK_TEXT_CLASSES } from "./struck-text"
 
 export interface RoadmapItemCardProps {
@@ -75,7 +76,7 @@ export function RoadmapItemCard({
         marked
           ? "relative z-1 shadow-moved-mark [view-transition-class:moved-item]"
           : "shadow-card-bar",
-        target && ITEM_TARGET_CLASSES,
+        target && LINKED_TARGET_CLASSES,
       )}
       ref={target?.ref}
       tabIndex={target && -1}

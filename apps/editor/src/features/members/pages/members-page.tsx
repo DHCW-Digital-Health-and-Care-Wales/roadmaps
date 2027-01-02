@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { UsersIcon } from "lucide-react"
+import { UserXIcon, UsersIcon } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import { useLinkedTarget } from "@/components/layout/linked-target"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
@@ -14,6 +16,7 @@ import { RoadmapsErrorState } from "@/features/roadmaps/components/roadmaps-erro
 import { StatusPanel } from "@/features/roadmaps/components/status-panel"
 import { JOIN_READ } from "@/features/roadmaps/hooks/roadmap-queries"
 import { useRoadmapsProblem } from "@/features/roadmaps/hooks/use-roadmaps-problem"
+import { useAddressVisit } from "@/features/roadmaps/navigation/address-visit"
 import { useWorkspaceTenant } from "@/features/roadmaps/navigation/workspace-links"
 
 import { ListLoadError } from "../components/list-load-error"
@@ -27,28 +30,44 @@ import { useMemberRoadmaps } from "../use-member-roadmaps"
 
 const TITLE_ID = "members-title"
 
+export interface MembersPageProps {
+  /** The person the address names, whom the page goes to (STY-327). */
+  personId?: string | undefined
+}
+
 /**
  * `/$tenantSlug/members` (STY-178), in API mode: who is in the tenant, with their roles
  * and the roadmaps they lead (STY-182), and, to a member who may manage members, their
  * emails, last sign-in and any disabled account (ADR-019 Option 9). Handles loading,
  * failure and an expired session, as the families page does, with Refresh once
- * something has been read, which reads the members, assignments and roadmaps again.
+ * something has been read, which reads the members, assignments and roadmaps again. At a
+ * person's address under it, it goes to them and marks them, or says alike of a former
+ * member and of an ID nobody has that nobody there is a member now (STY-327).
  */
-export function MembersPage() {
+export function MembersPage({ personId }: MembersPageProps) {
   const tenant = useWorkspaceTenant()
   const session = heldApiSessionOf(useAuth().state)
-  // Start a fresh panel for every tenant and person, retaining it through expiry.
+  const visit = useAddressVisit(personId)
+  // Start a fresh panel for every tenant and reader, retaining it through expiry, and for
+  // every visit to a person's address, which the page goes to.
   return (
     tenant && (
       <MemberDirectory
-        key={JSON.stringify([tenant.tenantSlug, session?.personId])}
+        key={JSON.stringify([tenant.tenantSlug, session?.personId, visit])}
         tenant={tenant}
+        linkedPersonId={personId}
       />
     )
   )
 }
 
-function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
+function MemberDirectory({
+  tenant,
+  linkedPersonId,
+}: {
+  tenant: TenantMembership
+  linkedPersonId: string | undefined
+}) {
   const { t } = useTranslation()
   const { state } = useAuth()
   const connected = state.status === "connected"
@@ -79,6 +98,19 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
     connected,
     onRevoke: changes.revoke,
     changing: changes.busy,
+  })
+  const linked = useLinkedTarget({
+    named: linkedPersonId !== undefined,
+    key: members.data?.find(({ personId }) => personId === linkedPersonId)
+      ?.personId,
+    // What loads above the person, or in the rows before them, would move them.
+    drawn:
+      members.data !== undefined &&
+      !memberRoadmaps.loading &&
+      lists.invitations?.isLoading !== true,
+    connected,
+    readAfresh: () => members.refetch(),
+    readFailed: members.isError,
   })
   // The claim supplies the subtitle during loading. A denial overrides it.
   const claims = useTenantPermission(tenant.tenantSlug, "members:manage")
@@ -117,6 +149,7 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
           <MemberList
             noPending={controls.noPending}
             members={members.data}
+            link={linked.link}
             manages={manages && !lists.refused}
             personId={session?.personId}
             labelledBy={TITLE_ID}
@@ -200,6 +233,17 @@ function MemberDirectory({ tenant }: { tenant: TenantMembership }) {
         )}
       </div>
       <div className="mt-8 flex flex-col gap-6">
+        {linked.missing && (
+          <DismissibleNotice
+            role="status"
+            variant="info"
+            Icon={UserXIcon}
+            onDismiss={linked.dismissMissing}
+            className="max-w-2xl"
+          >
+            <p>{t("members.linkedMissing")}</p>
+          </DismissibleNotice>
+        )}
         {changes.notice}
         {content()}
       </div>

@@ -9,7 +9,7 @@ import { UNPUBLISHED_DRAFT_CUE } from "@/features/roadmaps/components/change-cue
 import { ContentText } from "@/features/roadmaps/components/content-text"
 import { RoadmapSwatch } from "@/features/roadmaps/components/roadmap-swatch"
 import { FoundText } from "@/features/roadmaps/navigation/found-text"
-import { freshItemVisit } from "@/features/roadmaps/navigation/item-visit"
+import { freshVisit } from "@/features/roadmaps/navigation/address-visit"
 import { tenantLinks } from "@/features/roadmaps/navigation/workspace-links"
 import { searchableText } from "@/features/roadmaps/searchable-text"
 import { useLanguage } from "@/i18n"
@@ -94,8 +94,8 @@ export function useResultRows({
       link: itemResultLink(links, { item, roadmap }),
       ...(item.id !== null && {
         options: {
-          state: freshItemVisit,
-          // Its own page again is no step to go back from.
+          state: freshVisit,
+          // Its own address again is no step to go back from.
           replace: here.roadmapId === roadmap.id && here.itemId === item.id,
         },
       }),
@@ -126,7 +126,11 @@ export function useResultRows({
 
   const personRow = ({ subject: person }: PersonResult): BoxRow => ({
     key: `person ${person.personId}`,
-    link: links.members,
+    link: links.member(person.personId),
+    options: {
+      state: freshVisit,
+      replace: here.personId === person.personId,
+    },
     mark: <CircleUserRoundIcon aria-hidden="true" />,
     title: (
       <FoundText

@@ -1,4 +1,3 @@
-import { LinkIcon } from "lucide-react"
 import {
   type FocusEvent,
   type RefObject,
@@ -8,7 +7,8 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Badge } from "@/components/ui/badge"
+import { LinkedLabel } from "@/components/layout/linked-label"
+import type { TargetLink } from "@/components/layout/linked-target"
 import { scrollBetweenBars } from "@/components/layout/scroll-between-bars"
 import { undoRemoval } from "@/domain/roadmap/item-removal"
 import { localise } from "@/domain/roadmap/localised-text"
@@ -31,7 +31,6 @@ import {
 } from "./edit-controls"
 import { useEditingHold } from "./editing-hold-context"
 import { travel } from "./item-travel"
-import type { ItemLink } from "./linked-item"
 import { MoveMenu } from "./move-menu"
 import { MovedLabel } from "./moved-label"
 import type { MarkMoved, MovedMark } from "./moved-mark"
@@ -70,7 +69,7 @@ export interface EditableItemProps {
   /** The moved mark, when the item carries it (STY-071). */
   mark?: MovedMark | undefined
   /** Its link, when it is the item the page's address names, and marked so (STY-315). */
-  link?: ItemLink | undefined
+  link?: TargetLink | undefined
   /**
    * The view transition name its card or row travels by after a move from its Move
    * menu (`travelNames`, STY-072); none for an item that shows at once where it lands.
@@ -329,16 +328,11 @@ export function EditableItem({
     mark ? (
       <MovedLabel move={mark.move} shortens={shortens} />
     ) : (
-      link && (
-        <Badge variant="success">
-          <LinkIcon data-icon="inline-start" aria-hidden="true" />
-          {t("roadmaps.items.linked.label")}
-        </Badge>
-      )
+      link && <LinkedLabel />
     )
   const target = link && {
-    ref: link.itemRef,
-    label: t("roadmaps.items.linked.name", { item: title }),
+    ref: link.ref,
+    label: t("common.linked.name", { name: title }),
   }
   const moveMenu = (iconOnly: boolean) => (
     <MoveMenu

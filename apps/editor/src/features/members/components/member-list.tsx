@@ -2,6 +2,11 @@ import type { TFunction } from "i18next"
 import { useRef, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { LinkedLabel } from "@/components/layout/linked-label"
+import {
+  LINKED_TARGET_CLASSES,
+  type TargetLink,
+} from "@/components/layout/linked-target"
 import {
   ListCell,
   ListRowHeader,
@@ -50,6 +55,8 @@ export interface MemberListProps {
    * yet stands out for them to act on (STY-169 D8, `1B1`).
    */
   cuesUnassigned?: boolean
+  /** The member the page's address names, by their `personId`, marked so (STY-327). */
+  link?: TargetLink | null
 }
 
 /** A member's assigned roadmaps as a row or card shows them, and whether all show. */
@@ -61,8 +68,23 @@ interface RoadmapsShown {
   readonly cue: (member: Member) => boolean
 }
 
-/** A row or card's mark for a member who leads no roadmap yet (`1B1`). */
-const cueClasses = "border-l-4 border-l-status-info-border"
+/**
+ * A row or card's mark: for the member the page's address names (STY-327), or else one who
+ * leads no roadmap yet (`1B1`). Each is also said in words.
+ */
+function markClasses(linked: boolean, cued: boolean | undefined) {
+  if (linked) return "border-l-4 border-l-status-success-border"
+  return cued && "border-l-4 border-l-status-info-border"
+}
+
+/** What lets the page focus the row or card of the member its address names. */
+function targetProps({ ref }: TargetLink, member: Member, t: TFunction) {
+  return {
+    ref,
+    tabIndex: -1,
+    "aria-label": t("common.linked.name", { name: member.displayName }),
+  }
+}
 
 /**
  * Whether the page has room for the table of a member who may manage members, two columns
@@ -76,9 +98,10 @@ const hasRoomForManagedTable = {
 /** The parts of a row or card, with the roadmaps shown in place of how to read them. */
 type MemberRowsProps = Omit<
   MemberListProps,
-  "assignedRoadmaps" | "cuesUnassigned"
+  "assignedRoadmaps" | "cuesUnassigned" | "link"
 > & {
   roadmaps: RoadmapsShown | undefined
+  link: TargetLink | null
 }
 
 /**
@@ -99,6 +122,7 @@ export function MemberList({
   busy = false,
   assignedRoadmaps,
   cuesUnassigned = false,
+  link = null,
 }: MemberListProps) {
   const listRef = useRef<HTMLDivElement>(null)
   const roomToManage = useMeasure(
@@ -141,6 +165,7 @@ export function MemberList({
             onManage={manage}
             busy={busy}
             roadmaps={roadmaps}
+            link={link}
           />
         ) : (
           <MemberCards
@@ -150,6 +175,7 @@ export function MemberList({
             onManage={manage}
             busy={busy}
             roadmaps={roadmaps}
+            link={link}
           />
         ))}
     </div>
@@ -192,6 +218,7 @@ function MemberTable({
   onManage,
   busy = false,
   roadmaps,
+  link,
 }: MemberRowsProps) {
   const { t } = useTranslation()
   return (
@@ -205,35 +232,50 @@ function MemberTable({
         ...(onManage ? [t("members.columns.actions")] : []),
       ]}
     >
-      {members.map((member) => (
-        <tr key={member.personId}>
-          <ListRowHeader className={cn(roadmaps?.cue(member) && cueClasses)}>
-            <MemberName member={member} you={member.personId === personId} />
-            {member.management && (
-              <MemberEmails management={member.management} />
+      {members.map((member) => {
+        const linked = link?.key === member.personId ? link : null
+        return (
+          <tr
+            key={member.personId}
+            className={cn(linked && LINKED_TARGET_CLASSES)}
+            {...(linked && targetProps(linked, member, t))}
+          >
+            <ListRowHeader
+              className={cn(
+                markClasses(linked !== null, roadmaps?.cue(member)),
+              )}
+            >
+              <MemberName
+                member={member}
+                you={member.personId === personId}
+                linked={linked !== null}
+              />
+              {member.management && (
+                <MemberEmails management={member.management} />
+              )}
+            </ListRowHeader>
+            <ListCell>
+              <RoleBadge role={member.role} />
+            </ListCell>
+            {roadmaps && (
+              <ListCell>
+                <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
+              </ListCell>
             )}
-          </ListRowHeader>
-          <ListCell>
-            <RoleBadge role={member.role} />
-          </ListCell>
-          {roadmaps && (
-            <ListCell>
-              <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
-            </ListCell>
-          )}
-          {manages && (
-            <ListCell className="whitespace-nowrap">
-              {member.management &&
-                lastSignInText(member.management, t, "column")}
-            </ListCell>
-          )}
-          {onManage && (
-            <ListCell>
-              <ManageButton member={member} busy={busy} onManage={onManage} />
-            </ListCell>
-          )}
-        </tr>
-      ))}
+            {manages && (
+              <ListCell className="whitespace-nowrap">
+                {member.management &&
+                  lastSignInText(member.management, t, "column")}
+              </ListCell>
+            )}
+            {onManage && (
+              <ListCell>
+                <ManageButton member={member} busy={busy} onManage={onManage} />
+              </ListCell>
+            )}
+          </tr>
+        )
+      })}
     </ListTable>
   )
 }
@@ -245,45 +287,55 @@ function MemberCards({
   onManage,
   busy = false,
   roadmaps,
+  link,
 }: Omit<MemberRowsProps, "manages">) {
   const { t } = useTranslation()
   return (
     <ul aria-labelledby={labelledBy} className="flex flex-col gap-3">
-      {members.map((member) => (
-        <li
-          key={member.personId}
-          className={cn(
-            "flex flex-col gap-3 border bg-card p-4 text-card-foreground",
-            roadmaps?.cue(member) && cueClasses,
-          )}
-        >
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <MemberName member={member} you={member.personId === personId} />
-            <RoleBadge role={member.role} />
-          </div>
-          {member.management && (
-            <div className="flex flex-col gap-0.5">
-              <MemberEmails management={member.management} />
-              <span className="text-body-xs text-muted-foreground">
-                {lastSignInText(member.management, t, "card")}
-              </span>
+      {members.map((member) => {
+        const linked = link?.key === member.personId ? link : null
+        return (
+          <li
+            key={member.personId}
+            className={cn(
+              "flex flex-col gap-3 border bg-card p-4 text-card-foreground",
+              linked && LINKED_TARGET_CLASSES,
+              markClasses(linked !== null, roadmaps?.cue(member)),
+            )}
+            {...(linked && targetProps(linked, member, t))}
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <MemberName
+                member={member}
+                you={member.personId === personId}
+                linked={linked !== null}
+              />
+              <RoleBadge role={member.role} />
             </div>
-          )}
-          {roadmaps && (
-            <dl className="flex flex-col gap-1.5">
-              <dt className="text-body-xs font-bold text-muted-foreground">
-                {t("members.columns.assignedRoadmaps")}
-              </dt>
-              <dd>
-                <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
-              </dd>
-            </dl>
-          )}
-          {onManage && (
-            <ManageButton member={member} busy={busy} onManage={onManage} />
-          )}
-        </li>
-      ))}
+            {member.management && (
+              <div className="flex flex-col gap-0.5">
+                <MemberEmails management={member.management} />
+                <span className="text-body-xs text-muted-foreground">
+                  {lastSignInText(member.management, t, "card")}
+                </span>
+              </div>
+            )}
+            {roadmaps && (
+              <dl className="flex flex-col gap-1.5">
+                <dt className="text-body-xs font-bold text-muted-foreground">
+                  {t("members.columns.assignedRoadmaps")}
+                </dt>
+                <dd>
+                  <MemberRoadmapsCell member={member} roadmaps={roadmaps} />
+                </dd>
+              </dl>
+            )}
+            {onManage && (
+              <ManageButton member={member} busy={busy} onManage={onManage} />
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -345,10 +397,15 @@ interface MemberNameProps {
   member: Member
   /** The member is the signed-in person. */
   you: boolean
+  /** The member is the one the page's address names. */
+  linked: boolean
 }
 
-/** A member's name, "(you)" for the signed-in person, and a disabled account's tag. */
-function MemberName({ member, you }: MemberNameProps) {
+/**
+ * A member's name, "(you)" for the signed-in person, a disabled account's tag and the mark of
+ * the one the page's address names.
+ */
+function MemberName({ member, you, linked }: MemberNameProps) {
   const { t } = useTranslation()
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -366,6 +423,7 @@ function MemberName({ member, you }: MemberNameProps) {
       {member.management?.disabled === true && (
         <Badge variant="warning">{t("members.disabled")}</Badge>
       )}
+      {linked && <LinkedLabel />}
     </span>
   )
 }

@@ -30,6 +30,7 @@ import {
   openSearch,
   row,
   rows,
+  SIAN,
   TEXTS,
 } from "../testing/open-search"
 
@@ -441,7 +442,7 @@ describe("With the keyboard (S2)", () => {
 
     await user.keyboard("{Enter}")
     await waitFor(() => {
-      expect(address().pathname).toBe("/dhcw/members")
+      expect(address().pathname).toBe(`/dhcw/members/${SIAN.personId}`)
     })
   })
 

@@ -538,8 +538,10 @@ for (const theme of THEMES) {
     }) => {
       api.signIn(BETHAN)
       api.addUnassignedLead()
-      await page.goto("./#/dhcw/members")
+      // Huw Owen's own address, which marks them (STY-327).
+      await page.goto("./#/dhcw/members/9c4d2e18-6b7a-4c3d-8e5f-1a2b3c4d5e60")
       const main = page.getByRole("main")
+      await expect(main.getByText("From your link")).toBeVisible()
       await expect(main.getByText("Account disabled")).toBeVisible()
       await expect(main.getByRole("columnheader")).toHaveText([
         "Member",

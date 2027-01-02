@@ -65,7 +65,7 @@ function isOnRoadmapRoute(
 export interface DraftSnapshotReturnOptions {
   readonly tenantSlug: string | null
   readonly roadmapId: string
-  /** Which visit to an item's address this is, if it is one (`useItemVisit`, STY-315). */
+  /** Which visit to an item's address this is, if it is one (`useAddressVisit`, STY-315). */
   readonly itemVisit: string | undefined
   /** Wait until items and organisations are rendered before applying saved `scrollY`. */
   readonly contentReady: boolean

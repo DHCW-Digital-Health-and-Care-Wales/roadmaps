@@ -31,11 +31,13 @@ over real history. Google Sheets stays the source of DHCW's public roadmaps unti
   (`CHO-149`)? `CHO-149` D1 lets `STY-269` go ahead without it because that tenant is
   temporary and holds a few known testers. Here, colleagues' names, email addresses and
   sign-ins stay, and no command deletes a person.
-  - (a) Yes (recommended) — `CHO-149` only prefers to follow `STY-269`, so preparing it
-    earlier keeps this story from waiting on it.
+  - (a) Yes (recommended) — `CHO-149` only prefers to follow `STY-269`, so it can be prepared
+    earlier to shorten the wait.
   - (b) Not for a small named group — extends `CHO-149` D1 to those people here; wider
-    invitations wait for the sign-off. Any Admin can invite more people, so only an IAP
-    allow-list of named people (Q3 (a)) holds the group to those names.
+    invitations wait for the sign-off. Only the Admins' care holds the group to those names:
+    an Admin can invite any DHCW address, which is stored at once. An IAP allow-list (Q3 (a))
+    that names people, checked before the first invitation, stops anyone else opening the
+    editor.
 - **Q2 (roadmaps)**: How do DHCW's roadmaps get into the tenant? The importer refuses a
   tenant that already holds any roadmap, product family, category, organisation or tag
   (`STY-165` S2), and `EPC-028` holds the hosted job that runs it. One product family added
@@ -59,10 +61,13 @@ over real history. Google Sheets stays the source of DHCW's public roadmaps unti
   does this story wait for `STY-310`? `STY-310` retires IAP there only while `pre-prod` holds
   no real data, unless the owner explicitly accepts otherwise, and this tenant's data never
   leaves.
-  - (a) Keep it, without waiting (recommended) — each person must be on its allow-list, and
-    signs in to IAP before opening an invitation link, as `STY-269` D6 has testers do.
-    `STY-310`'s proofs that need IAP off then run first in `prod`, or here over this tenant's
-    data with the owner's explicit acceptance.
+  - (a) Keep it, without waiting (recommended) — each person signs in to IAP before opening
+    an invitation link, as `STY-269` D6 has testers do. Its allow-list names either each
+    person, which takes an apply for every newcomer, or the whole `wales.nhs.uk` domain,
+    which leaves the app's invitations as the only limit.
+    `STY-310`'s proofs that need IAP off then run before this tenant exists, or over its data
+    with the owner's explicit acceptance. Leaving them for `prod` means amending `STY-310`
+    D1, which has `prod`'s application wait for them.
   - (b) Retire it first — `STY-310` becomes a hard dependency, and retires it between
     `STY-269`'s last reset and this story. Anyone on the internet can then read what
     colleagues publish in this tenant.

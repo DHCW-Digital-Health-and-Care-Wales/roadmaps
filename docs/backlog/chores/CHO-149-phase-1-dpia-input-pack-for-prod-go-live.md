@@ -1,7 +1,9 @@
 # CHO-149: Prepare Phase 1 DPIA input pack for `prod` go-live sign-off
 
 - **Status**: Needs grilling — created from `STY-267` grilling (2026-12-24, R1–R2, with
-  Opus); gates `prod` real data (`STY-122` / `EPC-028`), not `pre-prod` (`STY-269`)
+  Opus); gates `prod` real data (`STY-122` / `EPC-028`) and, unless the owner settles
+  otherwise there, `pre-prod`'s lasting `dhcw` tenant (`STY-328`), not its test tenant
+  (`STY-269`)
 - **Type**: Chore + Docs
 - **Area**: Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -27,8 +29,8 @@ audit logs, alert emails and PAM justifications) to DHCW's Data Protection Impac
 (DPIA), with no backlog item tracking it. Done produces a public-repo-safe Phase 1 DPIA
 input pack summarising all Google Workspace Phase 1 data flows, lawful basis inputs,
 retention windows and technical controls ready for DHCW Information Governance sign-off
-ahead of `prod` real data (`STY-122` / `EPC-028`), leaving internal tickets and signed
-approvals in DHCW's private governance record.
+ahead of `prod` real data (`STY-122` / `EPC-028`) and `pre-prod`'s lasting `dhcw` tenant
+(`STY-328`), leaving internal tickets and signed approvals in DHCW's private governance record.
 
 ## Measurement
 
@@ -127,7 +129,9 @@ memberships).
   (`.../executions/{exec}/tasks/{task}`) also exposes resolved override `args`.
 - **D5** (agent, 2027-01-01): D1's exemption covers `STY-269`'s temporary tenant only.
   `STY-328`, which creates the lasting `dhcw` tenant in `pre-prod`, waits for this sign-off
-  unless the owner settles otherwise there.
+  unless the owner settles otherwise there. The pack therefore also covers that tenant as it
+  will run until `STY-122`: who receives its alerts, how operator access is approved, its
+  IAP allow-list, and that no command deletes a person.
 
 ## Out of scope
 

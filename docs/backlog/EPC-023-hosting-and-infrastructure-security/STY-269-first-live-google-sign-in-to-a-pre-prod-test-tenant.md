@@ -137,12 +137,12 @@ agent session can reach (`STY-121` D2).
   never granted to routine operators) is now required before real tester emails enter
   `pre-prod`.
 
-- **D9** (owner, 2027-01-01, `STY-328` D1): `STY-328` creates `dhcw` straight after this
+- **D9** (agent, 2027-01-01, from `STY-328` D1): `STY-328` creates `dhcw` straight after this
   story, in place of `STY-122`. D1–D3 stand: `dhcw` is not created until testing ends, the
   last reset has run, and the clean backup and reset role are retired.
 
 ## Out of scope
 
-- The `dhcw` tenant, live member promotion and live person commands (`STY-328`). Until those
-  run, `disable-person` has never succeeded live, so its first use could be in an incident.
+- The `dhcw` tenant, live member promotion and live person commands (`STY-328`). Unless
+  question 4 proves `disable-person` here, its first live use could be in an incident.
 - Importing roadmaps and Microsoft sign-in (`EPC-028`).

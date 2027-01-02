@@ -604,6 +604,7 @@ flowchart LR
   S268 --> S121
   S268 --> S328["STY-328: dhcw tenant in pre-prod"]
   S269 --> S328
+  C149 --> S328
   S121 --> S122["STY-122: prod jobs, purges, export & alerting"]
   S269 --> S122
   S328 --> S122
@@ -738,8 +739,9 @@ flowchart LR
     (`STY-122`), not `pre-prod`'s temporary test tenant.
 - **`STY-328` after `STY-269`, without waiting for `prod`**: creates the lasting `dhcw`
   tenant in `pre-prod`, which is never reset, invites colleagues, and proves member
-  promotion and the person commands on real accounts. Its open questions settle whether it
-  also waits for the Phase 1 DPIA sign-off (`CHO-149`) or an early Sheets import.
+  promotion and the person commands on real accounts. It also waits for the Phase 1 DPIA
+  sign-off (`CHO-149`) unless the owner settles otherwise there, and it settles whether an
+  early Sheets import, `STY-310`'s IAP decision or DHCW security monitoring comes first.
 - **`STY-260`, `STY-270`, `STY-309`, `STY-261` and `STY-310` bring `pre-prod` platform
   jobs, Python wrapper, custom roles/log view, live CLI/reset proof and `prod` invocation
   decision forward**:
@@ -802,11 +804,11 @@ flowchart LR
   `authz.refused` and `platform.person_created` structured JSON security events on stdout
   so `STY-268` separates policy/cross-tenant refusals from ordinary `404`s and alerts on
   new-person invitation redemptions alongside platform jobs.
-- **`CHO-149` before `STY-122`** (hard-depending on `STY-261` for live
+- **`CHO-149` before `STY-328` and `STY-122`** (hard-depending on `STY-261` for live
   `RunJob` `--email` capture and `STY-266` grilling, preferred on `STY-269`): produces the
   public-safe Phase 1 DPIA input pack for DHCW Information Governance sign-off gating
   `prod` real data and `prod`'s locked export (not `pre-prod`'s temporary test tenant in
-  `STY-269`; `STY-328` Q1 asks whether it also gates the lasting `dhcw` tenant there).
+  `STY-269`; `STY-328` settles whether its lasting `dhcw` tenant there can go first).
 - Can run alongside [EPC-024](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   external `NS` propagation (`STY-240`) and the `pre-prod`/`prod` organisation-policy
   preflight are complete (2026-12-23, answers held privately; `DEF-077`

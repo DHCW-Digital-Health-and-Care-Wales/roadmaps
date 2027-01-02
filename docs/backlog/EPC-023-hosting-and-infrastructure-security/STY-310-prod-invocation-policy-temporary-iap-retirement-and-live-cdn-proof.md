@@ -138,8 +138,8 @@ max-age=300`), Cloud CDN cache hit, and `?x=1`/`?x=2` query-string normalisation
   `policy-check`, while `public-site` sync changes under IAP (e.g. GCP-to-GitHub push or
   scoped key) remain TBC and deferred to grilling this story ahead of `prod`.
 - **D3** (agent, 2027-01-01): D1's second window to retire `pre-prod`'s temporary IAP, after
-  `STY-269`'s reset, closes when `STY-328` creates the lasting `dhcw` tenant. This story does
-  not block `STY-328`, whose Q3 asks whether IAP stays on there.
+  `STY-269`'s reset, closes when `STY-328` creates the lasting `dhcw` tenant. `STY-328`
+  settles whether it waits for this story, and whether IAP stays on there.
 
 ## Out of scope
 

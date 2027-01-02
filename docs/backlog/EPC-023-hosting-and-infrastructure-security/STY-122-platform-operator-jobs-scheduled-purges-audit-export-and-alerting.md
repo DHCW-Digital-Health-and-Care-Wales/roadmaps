@@ -96,6 +96,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   real data and confirms `prod`'s `audit-logs` retention before locking; `prod` uses PAM
   (`projectIamAdmin` + `bootstrap-apply`) from day 1 and confirms `approvers` before real
   data.
-- **D4** (owner, 2027-01-01, `STY-328` D1): the `dhcw` tenant in `pre-prod`, with the live
-  person-command and member-promotion proofs, moves to `STY-328`, straight after `STY-269`,
-  so that it does not wait for `prod`. Amends D1, under which this story created it.
+- **D4** (owner, 2027-01-01, `STY-328` D1): the `dhcw` tenant in `pre-prod` moves to
+  `STY-328`, straight after `STY-269`. Amends D1, under which this story created it. The live
+  person-command and member-promotion proofs move with it, and the restore drill over real
+  history stays here (agent, `STY-328` D2).

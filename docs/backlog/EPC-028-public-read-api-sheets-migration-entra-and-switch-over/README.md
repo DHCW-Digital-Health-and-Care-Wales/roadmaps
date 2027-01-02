@@ -101,8 +101,8 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    independent penetration test; once `pre-prod`/`prod` Cloud SQL exists (`EPC-023`
    `STY-121`), provision and run the temporary `roadmaps-import-sheets` Cloud Run Job under
    the migration SA (settling live fetch vs archived CSV export, egress, and `TM-57`/`TM-58`
-   argument-control and execution attribution; `STY-328` Q2 asks whether `pre-prod`'s import
-   comes forward); switch the
+   argument-control and execution attribution; `STY-328` settles whether `pre-prod`'s
+   import comes forward); switch the
    deployed editor off GitHub Pages/Sheets and
    switch `apps/public-site` to make the public read API its default and only data source;
    record superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011,

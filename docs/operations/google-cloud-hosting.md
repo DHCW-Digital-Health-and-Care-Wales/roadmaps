@@ -4,8 +4,8 @@ How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod`
 ADR-021), are set up by hand before Terraform manages them, and what has been changed in
 them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
 [`infra/`](../../infra/README.md) they run; `STY-126` ran them live in `dev`. `STY-240`
-adds delegated DNS before `STY-255`–`STY-258` and `STY-264`–`STY-269` complete `pre-prod`
-and `STY-121` and `STY-122` complete `prod`. Where it says what a story builds, that
+adds delegated DNS before `STY-255`–`STY-258`, `STY-264`–`STY-269` and `STY-328` complete
+`pre-prod` and `STY-121` and `STY-122` complete `prod`. Where it says what a story builds, that
 control does not exist until the story is delivered. The Sheets OAuth client the editor
 uses today is a separate project, set up in [Google Cloud setup and
 troubleshooting](google-cloud-setup.md).
@@ -2890,9 +2890,10 @@ and application-default credentials on exit or pause (`STY-261` D5).
 ### Retire temporary IAP
 
 **Zero-real-data precondition (`STY-310` D1):** retire temporary IAP on `pre-prod` only
-while `pre-prod` holds **zero real data** (either before `STY-269` step 4 or after
-`STY-269` step 6's clean reset). Retiring temporary IAP while real tester data sits in
-`pre-prod` requires explicit owner acceptance before exposing untested edge paths.
+while `pre-prod` holds **zero real data** (either before `STY-269` step 4, or after
+`STY-269` step 6's clean reset and before `STY-328` creates `dhcw`). Retiring temporary IAP
+while real data sits in `pre-prod` requires explicit owner acceptance before exposing
+untested edge paths.
 
 For Path A, first confirm with the organisation administrators and a Cloud Run
 `validateOnly` update that both services can set `invoker_iam_disabled = true`.

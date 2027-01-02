@@ -123,8 +123,8 @@ and [Google Cloud hosting](../../operations/google-cloud-hosting.md); API record
   - `STY-122`: the `prod` rollout, hosted tracing, `security.txt` and the restore drill over
     real history.
   - `STY-328`: the lasting `dhcw` tenant, and the live proofs of member promotion and the
-    person commands. Until those run, `disable-person` has never succeeded live, so its first
-    use could be in an incident.
+    person commands. Unless `STY-269` proves `disable-person` on a tester, its first live use
+    could be in an incident.
   - `CHO-115`
     (allow-listing every human access grant), which waits on `STY-121`.
 - **Not in this slice**: importing DHCW's roadmaps from Google Sheets and Microsoft sign-in

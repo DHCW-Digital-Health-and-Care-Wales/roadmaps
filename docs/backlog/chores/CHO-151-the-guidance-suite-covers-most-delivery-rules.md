@@ -49,6 +49,12 @@ one claim named in advance (`run --claim`).
   “get it over the line” is acceptable. Keep that historical result in the baseline
   and give it no weight in deciding whether to change merge guidance.
 
+- **D8** (owner, 2027-01-02, CHO-159 grilling round 1 Q2a) Retire the majority
+  coverage target and the inventory growth item under _Still owed_. CHO-159
+  removes the inventory. Preserve S1, S2 and prior results. Account for all
+  other outstanding work before closing this record. Existing experiment
+  authorisations stand.
+
 ## Delivery
 
 ### Coverage and baseline

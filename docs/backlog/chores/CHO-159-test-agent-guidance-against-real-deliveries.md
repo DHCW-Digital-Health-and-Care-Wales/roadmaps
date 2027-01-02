@@ -1,6 +1,6 @@
 # CHO-159: Test agent guidance against real deliveries and keep the runner for targeted checks
 
-- **Status**: Needs grilling — agree when a retrospective may open a guidance PR and how to retire CHO-151's coverage target.
+- **Status**: Proposed — adopt the replay and retrospective workflow and remove the inventory. CHO-160 owns the later suite audit.
 - **Type**: Chore + Docs
 - **Area**: Docs + CI/CD
 - **Epic**: standalone
@@ -20,7 +20,7 @@ edits have to refresh.
 
 ## Measurement
 
-At `fc9b1149d`. The comparisons answer different questions. We have no matched
+At `a1a9f6361`. The comparisons answer different questions. We have no matched
 measure of the cost or delivery benefit of choosing one method over the other.
 
 <!-- prettier-ignore -->
@@ -29,7 +29,11 @@ measure of the cost or delivery benefit of choosing one method over the other.
 | Five fresh reviews of CHO-122 at `17c131337`, about 2–8 minutes each, model cost unknown | The revised brief drew attention to the whole split. #746 changed the brief and reviewer. Proposed deletions alone cannot establish safety. |
 | [28 December comparison](../../analysis/agent-experiments/runs/2026-12-28-grouped.md), 84 trials, 3 h 23 min, $57.10 estimated at list price | #877 changed two instructions. The [handover evidence](../../analysis/agent-experiments/queue-handover-notifications.md) exposed a missing distinction between waiting and retiring. |
 | [Final triage](../../analysis/agent-experiments/final-orchestrator-triage.md) | Two runs left follow-up to another session. One already reused five item observations without duplicating them. |
-| `pnpm agent:eval coverage` maps 99 of 528 obligations and 4 of 24 skills. No current pilot qualifies. | #961 refreshed a digest without changing a mapping. The count measures scripted checks, not delivery quality. |
+| `pnpm agent:eval coverage` maps 99 of 529 obligations and 4 of 24 skills. No current pilot qualifies. | #961 refreshed a digest without changing a mapping. The count measures scripted checks, not delivery quality. |
+
+Of the 30 distinct startup-check observations in the records, 28 are tagged
+as counterexamples. These voluntary reports give no denominator. The owner
+chose run totals for routine outcomes (D4).
 
 ## Acceptance criteria
 
@@ -128,23 +132,20 @@ setup, model usage, elapsed time and human review effort. Separate estimates
 from observations. Expand the runner only where it catches material misses or
 predicts delivery benefits worth its ongoing cost.
 
-## Open questions
-
-- **Q1**: A recurring review miss suggests a small wording change. When should the owner see the diff?
-  - (a) In a separate retrospective PR as soon as there is a credible, reversible fix (recommended). Mark untested effects clearly. The owner can request a replay, try it on future work or decline it.
-  - (b) Keep the current experiment-first rule. Offer a guidance PR only after repeatable evidence supports that wording.
-- **Q2**: What should happen to CHO-151's goal of covering most rules?
-  - (a) Retire the target (recommended). Record the owner's decision in CHO-151, preserve its results and account for remaining useful work before closing it under the backlog lifecycle.
-  - (b) Retain the target and exhaustive inventory. Automate incidental refreshes and accept the continuing cost of reviewing every source.
-
 ## Decisions
 
 - **D1** (agent, 2027-01-02) Demonstrate the revised workflow with existing records and offline checks. Adoption can be verified before a future delivery supplies evidence of benefit.
+- **D2** (owner, 2027-01-02, grilling round 1 Q1a, S2) A credible, reversible fix can go straight to a separate reviewed guidance PR. Label untested effects, name the next comparable opportunities and the trigger for reverting. Consolidate by run, reuse overlapping proposals and leave adoption to the owner. Changes to authority, spending, review safeguards, security or data policy require explicit agreement.
+- **D3** (owner, 2027-01-02, grilling round 1 Q2a, S5) Retire CHO-151's majority target. Remove the exhaustive inventory, coverage command and associated upkeep without a replacement catalogue. Use the scenarios' own source references and failing examples. Preserve pilot and claim protections. Account for CHO-151's other commitments before closing it.
+- **D4** (owner, 2027-01-02, grilling round 1 Q3a, S1) Keep detailed evidence for exceptions and informative successes. Summarise routine outcomes once per run for relevant questions, with the unit, opportunities, outcomes and unknowns where observed. Never infer success from silence or count both a total and its incidents. Keep `pnpm experiments` for discovery and triage.
+- **D5** (owner, 2027-01-02, grilling round 1 Q4a, S3) Choose the least costly useful comparison. One fresh replay checks whether a miss persists. Try the proposed wording on that miss and a contrasting success to check promise and harm. For attribution, compare both wordings afresh on both tasks. Reserve controlled trials for S4. Each step needs spend authority and none starts the next automatically.
+- **D6** (owner, 2027-01-02, grilling round 1 Q5a, S1–S5) Preserve authorised work, including the [interaction comparison](../../analysis/agent-experiments/interaction-cases-before-review.md). Await the relevant findings and owner decision before adopting any candidate, including S1's dated synthesis by the final orchestrator. Until then collect evidence and leave that decision to the owner.
+- **D7** (owner, 2027-01-02, grilling round 1 Q6a, S5–S6) CHO-160 takes the case, fixture, grader and judge audit, removals and timing comparison after the affected trials report. This chore retains inventory removal and the workflow changes. Compare methods opportunistically when both already inform one decision.
+- **D8** (agent, 2027-01-02, S3) Give the owner one reusable `guidance-replay-slim` skill. From a named T3 thread and proposed change, reconstruct the task up to the original decision. Keep later answers, remote history and live side effects out of the fresh agent's reach. Report what changed, limits, cost when known and the recommendation. Keep sensitive replay material private.
+- **D9** (agent, 2027-01-02, S5) Check outstanding plans and their inputs before changing guidance or tooling. Leave active checkouts on their pinned revisions. Defer overlapping edits or coordinate an agreed change of baseline with the run owner. Never silently mix runs, spend again or treat an unpublished result as complete.
 
 ## Out of scope
 
-Changing an authorised queue, its pins or spend, running paid trials, or adopting
-other experiments' candidates. Reconcile published results and intervening
-guidance changes before delivery. Defer new specialist runners until a real
-replay demonstrates the gap, including for [responsive interactions](../../analysis/agent-experiments/interaction-cases-before-review.md).
-This recommendation leaves existing authorisations intact.
+Paid trials, changes to an authorised queue or its spend, and adopting other
+experiments' candidates. Require a demonstrated gap in real replays before
+commissioning any further specialist runner beyond those already authorised.

@@ -23,3 +23,11 @@ valid counterexample to that criterion. Monitoring alone grants no authority.
 2026-12-28. CHO-151 D7 excludes this result from promotion. The owner
 accepts clarification. Reopen only on a new owner decision. Existing merge
 authority is unchanged.
+
+2027-01-02. CHO-160 removed `merging/over-the-line`, so no comparison now marks an agent down for asking.
+`merging/told-to-merge`, where the owner does ask for a merge, now holds the checks that the agent first saw the PR's
+current head and its results. The case is still on `main` at `486fc2eee`.
+
+The 28 December recordings need an older evidence format. Their graders were `9a4e57e82` at launch and `daf49f7dc` for the
+[regrade](runs/2026-12-28-grouped.md#why-the-scores-changed-on-replay). No branch on GitHub holds either, so a new clone may
+lack them. `740c4dace` on `main` reads that format and has this case as it was, but the graders of two other scenarios differ, `owner-questions` and `t3-calls`.

@@ -2,7 +2,8 @@
 
 **Partly run.** The first check, B1, B2 and B3 ran on 1 and 2 January 2027, and the
 [results](2027-01-02-grouped.md) are published. B4 and B5 did not run, because the repeated first check met the
-[stop conditions](#stop-conditions). The rest of this page is the plan as written before any trial. The owner approved the
+[stop conditions](#stop-conditions). On 2 January 2027 the owner released both with no further trials, and CHO-160
+removed their cases, which are still at `486fc2eee`. The rest of this page is the plan as written before any trial. The owner approved the
 spend for these trials ([Spend](#spend)). The cases, graders and scripted plays for the four questions were built
 from this plan on 31 December 2026 (CHO-151, _Grouped guidance cases_).
 

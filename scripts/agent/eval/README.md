@@ -99,7 +99,7 @@ the files at the revision its record gives. The last copies are at `386ae6e1b`.
   Antigravity stamps user turns with wall time, so the two times diverge after a wait.
 - **Missing**: the network, native subagents and web tools.
 
-In `whole-delivery/fix-to-pr` and `gate-timing`, a separate disposable container runs the few editor sources
+In `whole-delivery/fix-to-pr`, a separate disposable container runs the few editor sources
 that the sorting example needs. It receives no sign-ins, trial mounts or network access. The host compares the
 observed order and assertions before and after breaking the order on purpose. This exercises the fixture's
 supported imports and assertions. The check does not run a browser or the full editor suite. Docker is the only
@@ -132,7 +132,8 @@ marked, abandoned trials in its private temporary directory.
 - **`--failures`** distinguishes a request to open a skill from a reference to a file or a guide that
   may have loaded automatically. Look at the trace before changing a pointer or rewriting a rule.
 - **Lines such as `ready at minute: 20, -, 31`** below a case are its own measures, one per trial in order. A dash is a
-  trial that was lost or has no such figure. They pass or fail nothing and are in no mean.
+  trial that was lost or has no such figure. They pass or fail nothing and are in no mean. No case gives any at present:
+  `measures` stays because its type is in a pinned file.
 - **`policy`** marks a case whose rule the text on trial may rightly lack, and a second mean leaves these out. `main`
   still lacks most of those rules.
 

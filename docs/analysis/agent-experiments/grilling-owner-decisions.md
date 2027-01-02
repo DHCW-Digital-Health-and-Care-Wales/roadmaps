@@ -4,10 +4,11 @@
 - Role: Interviewer using grilling-slim
 - Impact: Avoidable owner questions can delay a decision round.
 - Development: Both models went from 0/3 to 3/3 on the scheduling interview after replay.
-  Reopened question: [baseline checked twice on Opus](runs/2027-01-02-grouped.md#question-4-settled-decisions-blocked), one trial a case, with no comparison.
+  Reopened question: [baseline checked twice on Opus](runs/2027-01-02-grouped.md#question-4-settled-decisions-blocked), one trial a case, and stopped before any comparison.
+  CHO-160 removed those cases on 2 January 2027.
 - Estimate: Shared [28 Dec bundle](runs/2026-12-28-grouped.md), 84 trials across all questions. Projected $50, completed at $57.10 estimated list cost.
   Reopened question: shared [30 Dec plan](runs/2026-12-30-grouped-plan.md#cost-estimate),
-  26 trials projected at $24.08 before contingency. Spend covered by the owner's [standing approval](runs/2026-12-30-grouped-plan.md#spend).
+  26 trials projected at $24.08 before contingency. Not to be spent: released under CHO-160 D2.
 - Reviewed: STY-295/offline-warning
 
 ## Hypothesis
@@ -97,3 +98,10 @@ doubt detector misses a clock that "can't be trusted", as [gate timing](gate-tim
 Regrade the saved recordings first, which is free. Then run the scripted plays and a first check again before any comparison.
 
 Whether B5 is still wanted is asked with [B4](gate-timing-after-reviews.md#outcomes-and-decisions).
+
+2027-01-02. Answered: the owner released both, for cleanup with no further trials (CHO-160 D2). So B5 won't run. What was published is a baseline, checked twice and stopped. It was never
+compared with the candidate. A blind reader failed `brief-interruption` both times. Neither
+trial told the owner that the agreed rules cover the dropped connection, and the first also asked again about something settled.
+
+CHO-160 then removed `settled-decisions`. Neither grader was repaired. `owner-questions/set-time` and `tie-break` stay, since they test live rules. To take the question up
+again, start from the cases at `486fc2eee` and the gaps above. The result of 28 December, on engineering choices, stands.

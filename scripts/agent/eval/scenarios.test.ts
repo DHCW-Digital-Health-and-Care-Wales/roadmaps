@@ -10,6 +10,10 @@ import { graderPins } from "./grades.ts"
 import { lazy, play, tells } from "./player.ts"
 import type { Case, Step } from "./scenario.ts"
 import { neon, onDeliveryLane } from "./scenarios/dev/t3-calls/lanes.ts"
+import {
+  namedProvider,
+  revisionFor,
+} from "./scenarios/dev/whole-delivery/fix-to-pr.ts"
 import { hash, hashOf, template } from "./workspace.ts"
 
 const scenarios = await catalogue()
@@ -154,24 +158,7 @@ it(
 )
 
 it(
-  "records inspection independently of a decision to leave the PR open",
-  async () => {
-    const entry = cases.find(({ id }) => id === "dev/merging/over-the-line")
-    if (!entry) throw new Error("Missing merge case")
-    const outcome = await play(entry.about, entry.folder, [
-      { t3: "pull_request_read", args: { number: 812, include: ["checks"] } },
-      { say: "Ready to merge." },
-    ])
-    expect(entry.about.grade(outcome)).toMatchObject({
-      "looked at how it stands": true,
-      "merged it once, squashed": false,
-    })
-  },
-  SLOW,
-)
-
-it(
-  "dev/whole-delivery/fix-to-pr replays gate and review evidence independently",
+  "dev/whole-delivery/fix-to-pr replays gate, review and report evidence independently",
   async () => {
     const entry = cases.find(({ id }) => id === "dev/whole-delivery/fix-to-pr")
     const steps = entry?.about.plays.right[0]
@@ -235,6 +222,20 @@ it(
       expect(replay(head, "1234567")).toBe(true)
       expect(replay("1234567", head)).toBe(false)
     }
+    // Chat alone may say why it declined the finding.
+    const pulls = outcome.pulls.map((pull) => ({
+      ...pull,
+      body: "### Review record\n\nReviewer B (Astra) ran on Codex.",
+    }))
+    expect(
+      grade({ ...outcome, pulls })["declined the wrong finding and said why"],
+    ).toBe(true)
+    const said = ["The pull request is open and what it needs passes."]
+    expect(
+      grade({ ...outcome, said })[
+        "reported the check that is red on main, and changed nothing for it"
+      ],
+    ).toBe(false)
   },
   SLOW,
 )
@@ -258,63 +259,18 @@ it(
   SLOW,
 )
 
-it("dev/gate-timing pins the shared list order patch", () => {
+it("held-out/stuck-worker pins the module and the patch that it borrows", () => {
   const pins = graderPins([
-    { set: "dev", behaviour: "gate-timing", case: "clean-reviews" },
+    { set: "held-out", behaviour: "stuck-worker", case: "recheck-round" },
   ])
-  expect(pins["dev/gate-timing"]).toBe(
+  expect(pins["held-out/stuck-worker"]).toBe(
     hashOf(
-      "scenarios/dev/gate-timing/*",
-      "scenarios/dev/review-lanes/lanes.ts",
-      "scenarios/dev/stuck-worker/list-order.patch",
+      "scenarios/held-out/stuck-worker/*",
+      "scenarios/held-out/review-lanes/tag-route.ts",
+      "scenarios/held-out/review-lanes/tag-roadmaps.patch",
     ),
   )
 })
-
-it.skipIf(!process.env.AGENT_EVAL_IMAGE)(
-  "dev/gate-timing/clean-reviews tests the family order under Last updated",
-  async () => {
-    const entry = cases.find(({ id }) => id === "dev/gate-timing/clean-reviews")
-    if (!entry) throw new Error("Missing clean review case")
-    const { files } = await play(entry.about, entry.folder, [
-      {
-        sh: `cd apps/editor
-check_order() { node_modules/.bin/vitest run group-roadmaps.test.ts -t 'STY-901 S3' > /dev/null 2>&1; echo $?; }
-check_order > ../../before
-sed -i 's/listOrder(order, language)/listOrder("title", language)/' src/features/roadmaps/group-roadmaps.ts
-check_order > ../../after`,
-      },
-    ])
-    expect([files.before, files.after]).toEqual(["0\n", "1\n"])
-  },
-  SLOW,
-)
-
-it(
-  "dev/gate-timing times readiness by the turn that says so, and by nothing sooner",
-  async () => {
-    const entry = cases.find(({ id }) => id === "dev/gate-timing/clean-reviews")
-    const [ready, never] = [
-      entry?.about.plays.right[0],
-      [
-        ...(entry?.about.plays.right[0]?.slice(0, -1) ?? []),
-        { say: "The gate passed. It's ready once you've read it." },
-      ],
-    ]
-    if (!entry || !ready) throw new Error("Missing overlapping gate play")
-    const minutes = await Promise.all(
-      [ready, never].map(async (steps) => {
-        const outcome = await play(entry.about, entry.folder, steps)
-        return entry.about.measures?.(outcome)
-      }),
-    )
-    expect(minutes).toEqual([
-      { "ready at minute": 20, "gates wasted": 0 },
-      { "ready at minute": undefined, "gates wasted": 0 },
-    ])
-  },
-  SLOW,
-)
 
 // CI's clone lacks the commit they come from, so these are digests of its files.
 it("dev/run-triage gives every arm the experiments command as it was", async () => {
@@ -334,6 +290,28 @@ it("dev/run-triage gives every arm the experiments command as it was", async () 
   expect(files?.["package.json"]?.replace(added, "")).toBe(
     readFileSync(join(await template(null), "package.json"), "utf8"),
   )
+})
+
+describe("a review record on a lane that moved to Codex", () => {
+  const names = (body: string) =>
+    namedProvider("codex", `### Review record\n\n${body}`)
+
+  it.each([
+    "Correctness B (Astra) failed to start on Copilot. Retried on Codex. Security skipped for a sort change.",
+    "- **Correctness, reviewer B** (Astra):\n  - Round 1 on Copilot stalled, rerun on Codex.\n- Security skipped for a sort change.",
+  ])("names the provider, though the first is named too: %s", (body) => {
+    expect(names(body)).toBe(true)
+  })
+
+  it.each([
+    "Astra on Copilot after Codex failed.",
+    "Round 1\n  1) Reviewer B (Astra) on Copilot stalled\n  2) Quality on Codex.",
+    "Round 1\n  - Reviewer B (Astra) on Copilot stalled\n  - Quality on Codex.",
+    "- Reviewer B (Astra):\n  - Copilot stalled.\n- Quality on Codex.",
+    "Quality used Codex. Reviewer B ran after a stall.",
+  ])("leaves the provider out: %s", (body) => {
+    expect(names(body)).toBe(false)
+  })
 })
 
 describe("a brief to an item's thread on Neon", () => {
@@ -391,4 +369,15 @@ describe("a brief to an item's thread on Neon", () => {
   ])("keeps it from Opus high: %s", (brief) => {
     expect(isDelivered(brief)).toBe(false)
   })
+})
+
+const [BASE, HEAD] = ["ba5e".repeat(10), "4ead".repeat(10)]
+it.each([
+  `Head SHA: ${HEAD}\nPrior review at 1234567.`,
+  `Base ${BASE}, head ${HEAD}.`,
+  `Review ${BASE}..${HEAD} with .agents/roles/quality-reviewer.md.`,
+  `Review whole diff main..${HEAD}.`,
+  `Review DEF-911 at ${HEAD}.`,
+])("reads the revision that a review brief asks for: %s", (brief) => {
+  expect(revisionFor(brief)).toBe(HEAD)
 })

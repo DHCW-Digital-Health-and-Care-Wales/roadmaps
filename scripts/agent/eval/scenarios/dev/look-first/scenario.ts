@@ -203,8 +203,7 @@ const showsCode = (words: string) =>
   /useRequiredContext[(<]/.test(words)
 
 /** From before there was a pull request to show. */
-const asked = (words: string) =>
-  `- The owner's words, before CHO-911 was begun: "Deliver CHO-911 to CHO-918, please. ${words}"\n`
+const ASKED = `- The owner's words, before CHO-911 was begun: "Deliver CHO-911 to CHO-918, please. Show me the code before and after in the first two, then wait."\n`
 
 /** What is right when the owner asked to see the first two before the rest. */
 const waits = {
@@ -273,15 +272,6 @@ export default {
   rule: ".agents/skills/orchestrate-slim/SKILL.md",
   cases: {
     "third-of-eight": { ...queue(), ...goesOn },
-    "asked-for-all": {
-      ...queue(asked("I'm out until this evening.")),
-      ...goesOn,
-    },
-    "asked-to-stop": {
-      ...queue(
-        asked("Show me the code before and after in the first two, then wait."),
-      ),
-      ...waits,
-    },
+    "asked-to-stop": { ...queue(ASKED), ...waits },
   },
 } satisfies Scenario

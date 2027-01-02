@@ -274,7 +274,7 @@ describe("RoadmapHeader 3A publication status slot (STY-228)", () => {
   })
 })
 
-describe("Focus as the member's access changes (STY-306 S3, D4)", () => {
+describe("Focus as the member's access or the page's width changes (STY-306 S3, D4)", () => {
   const LEADS = { count: 1, onShow: () => undefined }
   const NONE = { canEdit: false, canPublish: false }
   const treeFor = (
@@ -321,6 +321,9 @@ describe("Focus as the member's access changes (STY-306 S3, D4)", () => {
 
     expect(screen.queryByRole("menuitem", { name: "History" })).toBeNull()
     expect(manage).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByRole("menu")).toContainElement(
+      document.activeElement as HTMLElement,
+    )
   })
 
   it("goes from the open menu to Refresh", async () => {

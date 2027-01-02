@@ -16,8 +16,6 @@ test.use({ reducedMotion: "reduce", permissions: ["clipboard-write"] })
 
 const ABOVE = "Book GP appointments"
 const ITEM = "Order repeat prescriptions"
-/** The last item on the page. */
-const FAR_DOWN = "Video consultations in the app"
 
 /** Opens the roadmap in the compact view, `ITEM` in the row under `ABOVE`. */
 async function openCompact(page: Page, width: number, height = 800) {
@@ -91,33 +89,19 @@ test("keeps its tooltip off the … of the row above, and lets a press through i
   await openMenu(above)
 })
 
-test("doesn't cover Edit as focus goes on to it from a link just copied (S3, S11)", async ({
+test("comes back to the …, clear of the pinned bars, from a version opened from the item's History, though the row opened above it has closed (S2)", async ({
   page,
   api,
 }) => {
   api.signIn()
-  await openCompact(page, 1280)
-  await chooseFromItemMenu(page, ITEM, "Copy link")
-  await expect(tooltip(page, "Link copied")).toBeVisible()
-  await page.keyboard.press("Shift+Tab")
-  await expect(
-    page.getByRole("button", { name: `Edit ${ITEM}`, exact: true }),
-  ).toBeFocused()
-  await expect(tooltip(page, "Link copied")).toHaveCount(0)
-  // The tick stays for its four seconds.
-  await expect(
-    itemMenuButton(page, ITEM).locator(".lucide-check"),
-  ).toBeVisible()
-})
-
-test("comes back to the … in view from a version opened from the item's History, far down the page (S2)", async ({
-  page,
-  api,
-}) => {
-  api.signIn()
-  await openCompact(page, 375, 480)
-  const more = itemMenuButton(page, FAR_DOWN)
-  await chooseFromItemMenu(page, FAR_DOWN, "History")
+  await openCompact(page, 375, 640)
+  const more = itemMenuButton(page, ITEM)
+  await page.getByRole("button", { name: `Show the rest of ${ABOVE}` }).click()
+  // At the top of the room the bars leave, where the closed row takes it out of sight.
+  await more.evaluate((element) => {
+    element.scrollIntoView({ block: "start" })
+  })
+  await chooseFromItemMenu(page, ITEM, "History")
   await page
     .getByRole("dialog", { name: "Item history" })
     .getByRole("link")

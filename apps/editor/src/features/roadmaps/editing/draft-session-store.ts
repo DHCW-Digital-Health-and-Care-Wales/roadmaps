@@ -15,8 +15,8 @@ interface StoredDraftSaveInputs {
 }
 
 /**
- * Where keyboard focus returns when coming back to the shared draft from a snapshot: a
- * control by its `id` is one that shows only once the items are read (STY-316).
+ * Where keyboard focus returns when coming back to the shared draft from a snapshot, by its
+ * `id` where that is an item's **…** or what opens the product details (STY-316).
  */
 export type DraftReturnFocusTarget =
   | "view-published-version"

@@ -64,10 +64,10 @@ const ORDER_MOVES = [
 
 /**
  * The choices of a menu that moves an item: every other placement by its heading, in page
- * order (STY-031 S2): an unplaced item is offered all six, and no choice unplaces one. Above them, for an
- * item with a `position`, its position in its placement, in numerals (D7), and where
- * it can go there: "To the top" and "Up one" unless it is first, "Down one" and "To
- * the bottom" unless it is last (STY-050 S1).
+ * order (STY-031 S2): an unplaced item is offered all six, and no choice unplaces one.
+ * Above them, for an item with a `position`, its position in its placement, in numerals
+ * (D7), and where it can go there: "To the top" and "Up one" unless it is first, "Down
+ * one" and "To the bottom" unless it is last (STY-050 S1).
  */
 export function MoveChoices({
   placement,

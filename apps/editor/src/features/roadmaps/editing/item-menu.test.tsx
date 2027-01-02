@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest"
 
 import { renderWithI18n } from "@/test/render-with-i18n"
 
-import { menuChoices, openItemMenu } from "../testing/item-menu"
+import {
+  chooseFromItemMenu,
+  menuChoices,
+  openItemMenu,
+} from "../testing/item-menu"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import { ItemMenu, type ItemMenuProps } from "./item-menu"
 
@@ -97,25 +101,47 @@ describe("An open … menu as its item changes (STY-316)", () => {
   })
 })
 
-it.each([
-  { key: "{Escape}", how: "on Escape" },
-  { key: "{Shift>}{Tab}{/Shift}", how: "as focus moves on" },
-])(
-  "sends “Link copied” away $how, keeping the tick, and says it again for the next copy (STY-316 D11)",
-  async ({ key }) => {
+describe("“Link copied” (STY-316 D11)", () => {
+  const COPIED = menu({ reading: { ...READING, copied: { key: "booking" } } })
+
+  /** Chooses Copy link, with focus back on … as the browser is yet to answer. */
+  async function chooseCopyLink() {
     const user = userEvent.setup()
-    const copied = (key: string) =>
-      menu({ reading: { ...READING, copied: { key } } })
-    const { rerender } = renderWithI18n(copied("booking"))
-    await screen.findByText("Link copied")
-    await user.tab()
-    await user.keyboard(key)
+    const { rerender } = renderWithI18n(menu({}))
+    await chooseFromItemMenu(user, "GP booking", "Copy link")
+    await waitFor(() => {
+      expect(button.current).toHaveFocus()
+    })
+    return { user, rerender }
+  }
+  const expectTickAlone = async () => {
     await waitFor(() => {
       expect(screen.queryByText("Link copied")).toBeNull()
     })
     expect(button.current?.querySelector(".lucide-check")).not.toBeNull()
+  }
 
-    rerender(copied("booking"))
-    expect(await screen.findByText("Link copied")).toBeVisible()
-  },
-)
+  it.each([
+    { key: "{Escape}", how: "on Escape" },
+    { key: "{Shift>}{Tab}{/Shift}", how: "as focus moves on" },
+  ])(
+    "goes $how, leaving the tick, and is said again for the next copy",
+    async ({ key }) => {
+      const { user, rerender } = await chooseCopyLink()
+      rerender(COPIED)
+      await screen.findByText("Link copied")
+      await user.keyboard(key)
+      await expectTickAlone()
+
+      await chooseFromItemMenu(user, "GP booking", "Copy link")
+      expect(await screen.findByText("Link copied")).toBeVisible()
+    },
+  )
+
+  it("isn't shown once focus has moved on before the browser answers", async () => {
+    const { user, rerender } = await chooseCopyLink()
+    await user.tab({ shift: true })
+    rerender(COPIED)
+    await expectTickAlone()
+  })
+})

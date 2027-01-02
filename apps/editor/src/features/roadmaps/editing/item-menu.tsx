@@ -101,10 +101,10 @@ export function ItemMenu({
   const [placing, setPlacing] = useState(false)
   const [hinted, setHinted] = useState(false)
   /**
-   * The copy whose "Link copied" went early: with Escape, or as focus moved on, perhaps to
-   * the button it covers.
+   * "Link copied" was sent away with Escape, or focus has gone on from the button since its
+   * link was copied or asked for, perhaps to the one the words would cover.
    */
-  const [dismissed, setDismissed] = useState<CopiedLink>()
+  const [wordsGone, setWordsGone] = useState(false)
   const popupRef = useRef<HTMLDivElement>(null)
   const backRef = useRef<HTMLDivElement>(null)
   const moveRef = useRef<HTMLDivElement>(null)
@@ -150,7 +150,7 @@ export function ItemMenu({
   })
 
   const copied = reading?.copied
-  const saysCopied = copied !== undefined && copied !== dismissed
+  const saysCopied = copied !== undefined && !wordsGone
   const Icon = copied === undefined ? EllipsisIcon : CheckIcon
   return (
     <DropdownMenu
@@ -165,11 +165,14 @@ export function ItemMenu({
         open={!open && (saysCopied || hinted)}
         onOpenChange={(next, { reason }) => {
           setHinted(next)
-          if (!next && reason !== "trigger-hover") setDismissed(copied)
+          if (!next && reason === "escape-key") setWordsGone(true)
         }}
         disableHoverablePopup
       >
         <TooltipTrigger
+          onBlur={() => {
+            setWordsGone(true)
+          }}
           render={
             <DropdownMenuTrigger
               ref={button}
@@ -275,6 +278,7 @@ export function ItemMenu({
                 <DropdownMenuItem
                   onClick={() => {
                     if (!button.current) return
+                    setWordsGone(false)
                     choose({
                       kind: "copied",
                       show: reading.onCopyLink(button.current),

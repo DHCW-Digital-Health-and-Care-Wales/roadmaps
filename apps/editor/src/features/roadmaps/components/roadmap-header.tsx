@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, type RefObject } from "react"
+import type { ReactElement, ReactNode, RefObject } from "react"
 
 import { LEFT_OUT } from "@/components/layout/left-out"
 import { StickyHeader } from "@/components/layout/sticky-header"

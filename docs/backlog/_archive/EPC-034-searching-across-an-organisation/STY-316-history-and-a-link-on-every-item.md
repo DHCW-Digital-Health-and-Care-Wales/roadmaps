@@ -243,7 +243,7 @@ See the epic's
 | --- | --- |
 | S1, S10, S11 | `roadmap-detail-page-item-menu.test.tsx` (the choices in each state, in cards and rows, and the buttons at each width), `item-menu.test.tsx` (an item that changes while its menu is open) |
 | S2, S14 | `roadmap-detail-page-item-menu.test.tsx` (the panel, its line, focus back on …, and the way back from a version), `api/item-menu.spec.ts` (that way back, far down a phone's page) |
-| S3 | `roadmap-detail-page-item-menu.test.tsx` (the address, the tick, a browser that refuses), `use-copy-item-link.test.tsx` (its four seconds), `item-menu.test.tsx` and `api/item-menu.spec.ts` ("Link copied" clear of **Edit**) |
+| S3 | `roadmap-detail-page-item-menu.test.tsx` (the address, the tick, a browser that refuses), `use-copy-item-link.test.tsx` (its four seconds), `item-menu.test.tsx` ("Link copied" gone as focus moves on) |
 | S4 | `roadmap-detail-page-item-menu.test.tsx` (names), `api/item-menu.spec.ts` (the tooltip and the row above) |
 | S5, S8, S9, S12, S13 | `roadmap-detail-page-item-menu.test.tsx`, and `api/item-menu.spec.ts` and `roadmap-header.test.tsx` for S13 as the page's width changes |
 | S6 | `roadmap-detail-page-item-menu.test.tsx` (Welsh, the keyboard), `api/item-menu.spec.ts` (320 px in Welsh), `api/accessibility.spec.ts` (both themes) |

@@ -8,12 +8,15 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import { editedItemFields } from "@/domain/roadmap/compared-fields"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { makeSnapshotDetail } from "@/domain/roadmap/testing/test-snapshot"
 import type { Language } from "@/i18n"
 import { DESKTOP_WIDTH, TABLET_WIDTH } from "@/lib/use-media-query"
+import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
+import { deferred } from "@/test/deferred"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
@@ -77,13 +80,14 @@ async function openPage({
     ? { ...ROADMAP, canEdit: false, canPublish: false }
     : ROADMAP
   const scratch = createControlledScratchRepository()
+  const repository = createInMemoryRoadmapRepository([roadmap], {
+    producta: [BOOKING, REMINDERS],
+  })
   const rendered = await renderWithProviders({
     path: "/dhcw/roadmaps/producta",
     authMode: "api",
     authState: apiConnected(createTestApiSession()),
-    repository: createInMemoryRoadmapRepository([roadmap], {
-      producta: [BOOKING, REMINDERS],
-    }),
+    repository,
     scratchRepositoryFor: () => scratch.repository,
     snapshotsRepositoryFor: () => ({
       ...createInMemorySnapshotsRepository({ snapshots: [SAVE] }),
@@ -137,7 +141,7 @@ async function openPage({
       await Promise.resolve()
     })
   }
-  return { ...rendered, user }
+  return { ...rendered, user, repository }
 }
 
 type User = Awaited<ReturnType<typeof openPage>>["user"]
@@ -478,29 +482,26 @@ describe("An item's History on the roadmap's own page (STY-316 S2, S14)", () => 
 })
 
 describe("Back from a version chosen in an item's History (STY-316 S2, STY-229 S8)", () => {
-  it.each(["GP booking", "Reminders"])(
-    "goes to the … of %s, where the page was",
-    async (title) => {
-      const { user } = await openPage()
-      const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue()
-      vi.spyOn(window, "scrollY", "get").mockReturnValue(640)
-      await chooseFromItemMenu(user, title, "History")
-      await visitVersion(user, await historyPanel())
-      scrollTo.mockClear()
-
-      await user.click(backToDraft())
-      await waitFor(() => {
-        expect(itemMenuButton(title)).toHaveFocus()
-      })
-      expect(scrollTo).toHaveBeenLastCalledWith({
-        top: 640,
-        behavior: "instant",
-      })
-    },
-  )
-
-  it("goes to Product details, closed again, from theirs", async () => {
+  it("goes to the item's …, where the page was", async () => {
     const { user } = await openPage()
+    const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue()
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(640)
+    await chooseFromItemMenu(user, "Reminders", "History")
+    await visitVersion(user, await historyPanel())
+    scrollTo.mockClear()
+
+    await user.click(backToDraft())
+    await waitFor(() => {
+      expect(itemMenuButton("Reminders")).toHaveFocus()
+    })
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      top: 640,
+      behavior: "instant",
+    })
+  })
+
+  it("goes to Product details, closed again, from theirs, even where the items can't be read", async () => {
+    const { user, repository, queryClient } = await openPage()
     const details = await openProductDetails(user)
     await user.click(
       within(details).getByRole("button", {
@@ -508,6 +509,12 @@ describe("Back from a version chosen in an item's History (STY-316 S2, STY-229 S
       }),
     )
     await visitVersion(user, await historyPanel("Product details history"))
+    queryClient.removeQueries({
+      queryKey: roadmapKeysFor("dhcw").items("producta"),
+    })
+    vi.spyOn(repository, "listRoadmapItems").mockRejectedValue(
+      new AppError("network"),
+    )
 
     await user.click(backToDraft())
     await waitFor(() => {
@@ -517,29 +524,71 @@ describe("Back from a version chosen in an item's History (STY-316 S2, STY-229 S
     })
   })
 
-  it("goes to the title, at the top, once the item has gone", async () => {
-    const { user, queryClient } = await openPage()
-    const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue()
-    vi.spyOn(window, "scrollY", "get").mockReturnValue(640)
-    await chooseFromItemMenu(user, "GP booking", "History")
-    await visitVersion(user, await historyPanel())
-    scrollTo.mockClear()
-    queryClient.setQueryData(roadmapKeysFor("dhcw").items("producta"), [
-      REMINDERS,
-    ])
+  describe("after the items are read again", () => {
+    /** Back from a version of the item's, as `items` are still to be read. */
+    async function goBack(view: ItemsView = "cards") {
+      const { user, repository } = await openPage({ view })
+      const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue()
+      vi.spyOn(window, "scrollY", "get").mockReturnValue(640)
+      await chooseFromItemMenu(user, "GP booking", "History")
+      await visitVersion(user, await historyPanel())
+      const reading = deferred<RoadmapItem[]>()
+      vi.spyOn(repository, "listRoadmapItems").mockReturnValue(reading.promise)
+      await user.click(backToDraft())
+      await waitFor(() => {
+        expect(itemMenuButton("GP booking")).toHaveFocus()
+      })
+      scrollTo.mockClear()
+      const read = async (items: RoadmapItem[]) => {
+        await act(async () => {
+          reading.resolve(items)
+          await reading.promise
+        })
+      }
+      return { user, read, scrollTo }
+    }
 
-    await user.click(backToDraft())
-    await waitFor(() => {
+    it.each(["cards", "compact"] as const)(
+      "follows the item's … to where it moved, in %s",
+      async (view) => {
+        const { read } = await goBack(view)
+        await read([REMINDERS, { ...BOOKING, placement: "later" }])
+        await waitFor(() => {
+          expect(titlesUnder("Later")).toContain("GP booking")
+        })
+        expect(itemMenuButton("GP booking")).toHaveFocus()
+      },
+    )
+
+    it("goes to the title, at the top, once the item has gone", async () => {
+      const { read, scrollTo } = await goBack()
+      await read([REMINDERS])
+      await waitFor(() => {
+        expect(
+          main().getByRole("heading", { level: 1, name: "NHS Wales App" }),
+        ).toHaveFocus()
+      })
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: "instant" })
+    })
+
+    it("leaves a reader who has gone on to something else", async () => {
+      const { user, read, scrollTo } = await goBack()
+      await user.tab()
+      const gone = document.activeElement
+      await read([REMINDERS])
+      await waitFor(() => {
+        expect(gone).not.toBeInTheDocument()
+      })
+      expect(scrollTo).not.toHaveBeenCalled()
       expect(
         main().getByRole("heading", { level: 1, name: "NHS Wales App" }),
-      ).toHaveFocus()
+      ).not.toHaveFocus()
     })
-    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: "instant" })
   })
 })
 
 describe("Copy link (STY-316 S3)", () => {
-  it("copies the item's own address, ticks its … for four seconds and says so", async () => {
+  it("copies the item's own address, ticks its … and says so", async () => {
     const { user } = await openPage()
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
     await chooseFromItemMenu(user, "GP booking", "Copy link")
@@ -549,7 +598,7 @@ describe("Copy link (STY-316 S3)", () => {
     expect(isTicked("GP booking")).toBe(true)
     expect(itemMenuButton("GP booking")).toHaveFocus()
 
-    // Another item's copy takes the tick, and the time starts again.
+    // Another item's copy takes the tick.
     await chooseFromItemMenu(user, "Reminders", "Copy link")
     await waitFor(() => {
       expect(isTicked("Reminders")).toBe(true)

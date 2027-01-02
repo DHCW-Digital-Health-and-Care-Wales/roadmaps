@@ -43,6 +43,9 @@ writes_).
   root alone. Each app's guide gives its preconditions.
 - Before a PR, run the checks `docs/operations/validation-slim.md` sets
   for the kind of change.
+- Run a long command (a build, test suite, gate or eval) in one blocking call or wait, or
+  in the background and let its completion wake you; look at it again only once it ends.
+  For a local check, block rather than end the turn (`docs/operations/validation-slim.md`).
 - In a shared checkout, or a scratch directory whose `node_modules` links to it, run
   binaries from the `node_modules/.bin/` of the package that declares them (the editor's
   in `apps/editor/`): `pnpm exec` there can reinstall and prune the shared `node_modules`.

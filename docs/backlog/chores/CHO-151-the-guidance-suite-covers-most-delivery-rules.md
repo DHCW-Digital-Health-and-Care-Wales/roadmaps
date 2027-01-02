@@ -1,6 +1,6 @@
 # CHO-151: The guidance suite covers most delivery rules
 
-- **Status**: In progress — `feat/grouped-guidance-eval-scenarios` adds the grouped guidance cases.
+- **Status**: Proposed — #972 merged. Reconcile the remaining work under D8 without repeating authorised trials.
 - **Type**: Chore
 - **Area**: CI/CD + Docs
 - **Epic**: standalone
@@ -48,6 +48,12 @@ one claim named in advance (`run --claim`).
 - **D7** (owner, 2026-12-28, chat) normally asks explicitly for a merge. Clarifying
   “get it over the line” is acceptable. Keep that historical result in the baseline
   and give it no weight in deciding whether to change merge guidance.
+
+- **D8** (owner, 2027-01-02, CHO-159 grilling round 1 Q2a) Retire the majority
+  coverage target and stop expanding the inventory for its own sake. CHO-159
+  removes the inventory. Preserve S1, S2 and prior results. Account for all
+  other outstanding work before closing this record. Existing experiment
+  authorisations stand.
 
 ## Delivery
 
@@ -251,9 +257,6 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
 
 - Separate active time by model and case size from renewal and quota waits when estimating
   future runs.
-- Grow the checked portion of the inventory. Start with placement of new records
-  and skills without a mapped behaviour. The inventory and
-  exploratory run alone do not establish majority coverage.
 
 - When the owner resumes pilots, re-establish validity on the reviewed profile. Include
   the routing cases and compare the updated independent-work and repeated-change
@@ -266,4 +269,4 @@ The `neon` pin moved from 1.6.2, since the CLI on the host updated itself and si
 - Compare the language judge with the owner's 32 labels again on Antigravity 1.6.7. The saved decisions are 1.6.2's,
   and asking again cost about $0.43.
 - Before letting a judge affect a claim, get independent human labels and validate
-  its error rates against them. No current case uses the judge.
+  its error rates against them. The four language checks use it in development only.

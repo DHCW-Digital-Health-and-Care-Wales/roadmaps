@@ -161,3 +161,8 @@ the order listed, which is also how the image scan waits for the build.
 | S2, failure | `scripts/ci/verify-gate.test.ts` (`stops a stage at its first failure…`, on both schedules), and the four failed gates in _Results_ |
 | S2, shared resources | `scripts/ci/verify-gate.test.ts` (`never runs two stages that share…`) |
 | S2, failed image build | `scripts/ci/verify-gate.test.ts` (`scans no image once the full-stack stage has failed…`, on both schedules) |
+
+### Agent experiments
+
+- [experiment:gate-timing-after-reviews] 2027-01-02 CHO-153/gate-after-reviews counter | delivery agent, Claude Opus 5.6 high | 386ae6e1 | one final gate on the revision to be submitted | held the gate back until the last review had reported, while three rounds of fixes changed the script | no gate cancelled or wasted | CHO-153 Delivery
+- Routine totals for timely-startup-checks: 10 reviewer launches, 5 read at about three minutes and running, 5 reported before their check

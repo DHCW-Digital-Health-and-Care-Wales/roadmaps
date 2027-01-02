@@ -35,7 +35,7 @@
 # order and its output printed whole when it ends. Stages that share the database, the
 # preview ports, the editor's builds or the images take turns, in the order listed. It is a
 # trial until the owner decides CHO-162: on a machine with 4 threads it saved little and
-# made suites time out.
+# made suites time out. It needs Bash 5.1.
 set -euo pipefail
 shopt -s inherit_errexit
 
